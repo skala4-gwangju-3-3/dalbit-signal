@@ -1,0 +1,162 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { mkdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { parse } from "yaml";
+const status = JSON.parse(
+  readFileSync("../contracts/mock/create_report_201.json", "utf8"),
+).status_path;
+const routes: [string, string, string][] = [
+  ["report", "/r/h3Nc8sYd1QeK6uWa", "textarea"],
+  ["status", status, ".steps"],
+  ["about", "/about/data", "table"],
+  ["login", "/login", "input"],
+  ["duty", "/m", ".record"],
+  ["merchant", "/m?mock=merchant", "article .handle button"],
+  ["ops", "/ops", ".zone"],
+  ["signal", "/ops/signal", ".basis"],
+  ["system", "/ops/system", "table"],
+  ["print", "/ops/print/qr", "canvas"],
+  ["try", "/try?mock=enabled", "textarea"],
+  ["gu", "/ops?mock=gu", ".zone"],
+];
+async function ready(p: Page, path: string, selector: string) {
+  await p.goto(path);
+  await p.locator(selector).first().waitFor();
+  if (path.includes("print"))
+    await expect(p.locator("canvas").first()).toHaveAttribute("width", "900");
+  if (path === "/ops" || path.startsWith("/ops?"))
+    await p.locator(".bars svg").first().waitFor();
+  await p.evaluate(() => document.fonts.ready);
+}
+const schemas = parse(readFileSync("../contracts/openapi.yaml", "utf8"))
+  .components.schemas;
+const codes = [
+  "Category",
+  "Urgency",
+  "ReportStatus",
+  "AiSource",
+  "Role",
+  "ReviewReason",
+  "ForecastBasis",
+  "NoiseBasis",
+  "Freshness",
+  "ResolveCode",
+  "HideReason",
+  "ReportTab",
+  "SignalLevel",
+].flatMap((key) => schemas[key].enum);
+const codePattern = new RegExp("\\b(" + codes.join("|") + ")\\b");
+for (const [name, path, selector] of routes)
+  test(`E14 E15 E18 E20 ${name}`, async ({ page: p }) => {
+    const errors: string[] = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.on("console", (m) => {
+      if (m.type() === "error" || m.text().includes("Content Security Policy"))
+        errors.push(m.text().split("?")[0].slice(0, 180));
+    });
+    await ready(p, path, selector);
+    mkdirSync("test-results/screens", { recursive: true });
+    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
+      const height =
+        width === 360 ? 640 : width === 1280 ? 720 : width === 1440 ? 789 : 844;
+      await p.setViewportSize({ width, height });
+      await p.evaluate(() => document.fonts.ready);
+      const size = await p.evaluate(() => {
+        const el = document.documentElement;
+        return {
+          x: el.scrollWidth - el.clientWidth,
+          y: el.scrollHeight - el.clientHeight,
+        };
+      });
+      expect.soft(size.x, `${name} ${width}`).toBeLessThanOrEqual(0);
+      if (width >= 1280 && ["ops", "gu"].includes(name))
+        expect.soft(size.y).toBeLessThanOrEqual(0);
+      if (name === "report" && width === 360)
+        expect(
+          (await p.locator("button[type=submit]").boundingBox())!.y +
+            (await p.locator("button[type=submit]").boundingBox())!.height,
+        ).toBeLessThanOrEqual(height);
+      if ([390, 1440].includes(width)) {
+        await p.screenshot({
+          path: `test-results/screens/${name}-${width}.png`,
+        });
+        const results = await new AxeBuilder({ page: p }).analyze();
+        expect
+          .soft(
+            results.violations
+              .filter((v) => ["critical", "serious"].includes(v.impact ?? ""))
+              .map((v) => [
+                v.id,
+                v.nodes.slice(0, 2).map((n) => n.target),
+                v.nodes[0].failureSummary,
+              ]),
+            name + width,
+          )
+          .toEqual([]);
+      }
+    }
+    expect(await p.locator("body").innerText()).not.toMatch(codePattern);
+    expect(errors).toEqual([]);
+  });
+test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
+  for (const sc of ["long", "many", "empty"]) {
+    await ready(p, "/m?mock=" + sc, sc === "empty" ? ".empty" : ".record");
+    if (sc === "many") {
+      await expect(p.getByText(/진행 중 1001/)).toBeVisible();
+      expect(await p.locator("article").count()).toBeLessThan(200);
+    }
+    expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
+      390,
+    );
+  }
+  await ready(p, routes[0][1], "textarea");
+  await p.locator("textarea").fill("야간 통행".repeat(100));
+  await p.getByText("보내기", { exact: true }).click();
+  await expect(p.locator(".ticket")).toBeVisible();
+});
+test("운영 200건 선택 응답 시간", async ({ page: p }) => {
+  await p.setViewportSize({ width: 1440, height: 789 });
+  await ready(p, "/ops?mock=large", ".record");
+  await expect(p.locator("article")).toHaveCount(200);
+  const duration = await p.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const t = performance.now();
+        document.querySelector<HTMLButtonElement>("article button")!.click();
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => resolve(performance.now() - t)),
+        );
+      }),
+  );
+  console.log("200건 클릭→두 프레임(ms)", duration);
+  expect(duration).toBeLessThanOrEqual(200);
+  await expect(p.getByRole("dialog")).toContainText("처리 기록");
+  await p.keyboard.press("Escape");
+  await p.evaluate(() => {
+    const durations: number[] = [];
+    Object.assign(window, { durations });
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries())
+        if (
+          (e as PerformanceEventTiming & { interactionId: number })
+            .interactionId
+        )
+          durations.push(e.duration);
+    }).observe({
+      type: "event",
+      durationThreshold: 16,
+    } as PerformanceObserverInit & { durationThreshold: number });
+  });
+  await p.locator("article button").first().click();
+  await expect(p.getByRole("dialog")).toContainText("처리 기록");
+  await p.waitForTimeout(300);
+  const events = await p.evaluate(
+    () => (window as Window & { durations?: number[] }).durations!,
+  );
+  console.log(
+    "200건 Event Timing(ms)",
+    events.length ? Math.max(...events) : "16ms 미만",
+  );
+  expect(Math.max(0, ...events)).toBeLessThanOrEqual(200);
+});

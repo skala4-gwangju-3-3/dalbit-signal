@@ -24,3 +24,9 @@ def region() -> str:
 
 def version() -> str:
     return (os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("VERCEL_DEPLOYMENT_ID") or "dev")[:12]
+
+
+def data_mode(setting: str | None = None) -> str:
+    """live | replay. 환경 변수 DATA_MODE가 settings.data_mode보다 앞선다."""
+    m = os.environ.get("DATA_MODE") or setting or "live"
+    return m if m in ("live", "replay") else "live"

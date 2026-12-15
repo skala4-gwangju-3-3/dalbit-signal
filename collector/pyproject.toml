@@ -1,0 +1,30 @@
+[project]
+name = "dalbit-collector"
+version = "0.1.0"
+description = "달빛신호등 자료 적재(loaders)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "psycopg[binary]>=3.3",
+  "pyproj>=3.7",
+  "openpyxl>=3.1",
+  "httpx>=0.28",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "ruff>=0.9",
+]
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+# E501: ruff 는 한글을 2칸으로 세어 한국어 설명 줄이 140을 쉽게 넘는다. 다른 규칙은 모두 켜 둔다.
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

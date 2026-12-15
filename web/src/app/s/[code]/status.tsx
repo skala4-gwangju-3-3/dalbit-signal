@@ -1,0 +1,167 @@
+"use client";
+import { useCallback, useRef, useState } from "react";
+import { useResource } from "@/lib/resource";
+import { api, result, Problem } from "@/lib/api/client";
+import type { S } from "@/lib/labels";
+import { useLanguage } from "@/components/language";
+import { remaining } from "@/lib/time";
+import { Public } from "@/components/public";
+import {
+  Banner,
+  Button,
+  ErrorState,
+  Wait,
+  StepBar,
+  Timeline,
+  Card,
+} from "@/components/ui";
+const poll = (p: S["PublicReportStatus"]) => p.poll_after_ms;
+export default function Status({
+  code,
+  token,
+}: {
+  code: string;
+  token: string;
+}) {
+  const last = useRef<{ tag: string; report: S["PublicReportStatus"] } | null>(
+    null,
+  );
+  const q = useResource(
+    useCallback(async () => {
+      const res = await api.GET("/api/v1/public/reports/{public_code}", {
+        params: {
+          path: { public_code: code },
+          query: { t: token },
+          header: last.current ? { "If-None-Match": last.current.tag } : {},
+        },
+      });
+      if (res.response.status === 304 && last.current)
+        return last.current.report;
+      if (!res.data) throw new Problem(res.response.status, res.error);
+      const tag = res.response.headers.get("ETag");
+      if (tag) last.current = { tag, report: res.data };
+      return res.data;
+    }, [code, token]),
+    poll,
+  );
+  return (
+    <Public>
+      {(cfg) =>
+        q.error instanceof Problem && q.error.status === 404 ? (
+          <ErrorState error={q.error}>신고를 찾을 수 없습니다</ErrorState>
+        ) : !q.data ? (
+          <Wait q={q} />
+        ) : (
+          <>
+            {q.error && <Wait q={q} />}
+            <Receipt p={q.data} token={token} enabled={cfg.features.i18n} />
+          </>
+        )
+      }
+    </Public>
+  );
+}
+function Receipt({
+  p,
+  token,
+  enabled,
+}: {
+  p: S["PublicReportStatus"];
+  token: string;
+  enabled: boolean;
+}) {
+  const { t, selector, date } = useLanguage(enabled);
+  const params = { path: { public_code: p.public_code }, query: { t: token } };
+  const left = remaining(
+    (Date.parse(p.reply_due_at) - Date.parse(p.server_time)) / 1000 -
+      (p.demo_shift_min ?? 0) * 60,
+  ).replace(/시간|분 남음|분 지남/g, t);
+  const [rated, mark] = useState(false);
+  const [busy, set] = useState(false);
+  const [error, fail] = useState<unknown>();
+  async function rate(score: number) {
+    set(true);
+    try {
+      await result(
+        api.POST("/api/v1/public/reports/{public_code}/feedback", {
+          params,
+          body: { score },
+        }),
+      );
+      mark(true);
+    } catch (e) {
+      fail(e);
+    } finally {
+      set(false);
+    }
+  }
+  return (
+    <>
+      <Banner tone="yellow">
+        {p.is_demo_case &&
+          `시연용 시간 이동 +${Math.floor((p.demo_shift_min ?? 0) / 60)}시간`}
+      </Banner>
+      <div className="row between">
+        <p>
+          {p.zone_name} · {t("내 신고")}
+        </p>
+        {selector}
+      </div>
+      <h1>{p.public_code}</h1>
+      <StepBar report={p} t={t} />
+      {p.status === "escalated" ? (
+        <Banner tone="yellow">
+          {t("24시간 안에 답을 드리지 못해 자치구 담당에게 넘겼습니다.")}
+        </Banner>
+      ) : p.status === "hidden" ? (
+        <Banner>
+          {t("이 신고는 운영 기준에 따라 처리하지 않기로 했습니다.")}
+        </Banner>
+      ) : (
+        p.status !== "replied" && (
+          <Card>
+            <h2>{t("회신 기한")}</h2>
+            <p>
+              {date(p.reply_due_at)}
+              {t("까지")} · {left}
+            </p>
+          </Card>
+        )
+      )}
+      <div aria-live="polite">
+        {p.reply && (
+          <Card>
+            <h2>
+              {t(p.reply.kind === "progress" ? "진행 안내" : "회신이 왔습니다")}
+            </h2>
+            <p className="reply" lang={p.reply.lang}>
+              {p.reply.text}
+            </p>
+            {p.reply.text_ko && <p>{p.reply.text_ko}</p>}
+            <small>{date(p.reply.approved_at)}</small>
+            {rated || p.feedback_score ? (
+              <strong>{t("고맙습니다")}</strong>
+            ) : (
+              p.feedback_allowed && (
+                <>
+                  <p>{t("도움이 되었나요?")}</p>
+                  <div className="row">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <Button key={n} disabled={busy} onClick={() => rate(n)}>
+                        {n}
+                        {t("점")}
+                      </Button>
+                    ))}
+                  </div>
+                  {error != null && <ErrorState error={error} />}
+                </>
+              )
+            )}
+          </Card>
+        )}
+      </div>
+      <h2>{t("처리 기록")}</h2>
+      <Timeline items={p.timeline} t={t} />
+    </>
+  );
+}

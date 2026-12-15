@@ -1,0 +1,139 @@
+"""신호 계산에 필요한 자료를 DB에서 읽는다(읽기 전용). 문장 수가 곧 지연이라 필요한 만큼만 묶어 읽는다."""
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from psycopg import AsyncConnection
+
+from app.domain.signal.engine import AreaInputs, SignalInputs, ZoneInfo
+
+_ZONES_SQL = """
+select z.id as zone_id, z.area_id, z.name, a.name as area_name, z.residential_adjacency::text as adjacency,
+       c.residential_ratio::float as ratio, vs.sensor_id, vs.distance_m,
+       (select count(*)::int from app.sdot_sensors s
+         where s.excluded and extensions.st_dwithin(z.geom::extensions.geography, s.geom::extensions.geography, %(radius)s)) as sensors_excluded
+  from app.zones z
+  join app.areas a on a.id = z.area_id
+  left join app.area_coefficients c on c.area_id = a.id
+  left join app.v_zone_sensor vs on vs.zone_id = z.id
+ where z.area_id = any(%(areas)s)
+ order by z.id
+"""
+
+_LATEST_SQL = """
+select distinct on (area_id, kind) area_id, kind, fetched_at, data_time, congest_lvl, fcst, weather, source
+  from app.city_snapshots
+ where area_id = any(%(areas)s)
+ order by area_id, kind, data_time desc
+"""
+
+_HISTORY_SQL = """
+select area_id,
+       ((data_time at time zone 'Asia/Seoul') - interval '6 hours')::date as night,
+       extract(hour from data_time at time zone 'Asia/Seoul')::int as hr,
+       congest_lvl, count(*)::int as n
+  from app.city_snapshots
+ where area_id = any(%(areas)s) and kind = 'ppltn'
+   and extract(hour from data_time at time zone 'Asia/Seoul')::int = any(%(hours)s)
+ group by 1, 2, 3, 4
+"""
+
+_STATE_SQL = "select area_id, last_fetched_at, fail_streak from app.collector_state where source = 'ppltn' and area_id = any(%(areas)s)"
+
+_NOISE_SQL = """
+select sensor_id,
+       extract(isodow from ((hour_ts at time zone 'Asia/Seoul') - interval '6 hours'))::int as dow,
+       extract(hour from hour_ts at time zone 'Asia/Seoul')::int as hr,
+       avg(noise_avg)::float as avg_db, count(*)::int as n
+  from app.sdot_hourly
+ where sensor_id = any(%(sensors)s) and noise_avg is not null
+ group by 1, 2, 3
+"""
+
+
+async def load_inputs(conn: AsyncConnection[Any], area_ids: list[str], cfg: dict[str, Any]) -> SignalInputs:
+    p = {"areas": area_ids, "radius": int(cfg.get("sensor_radius_m", 300)), "hours": [int(h) for h in cfg["hours"]]}
+    cur = await conn.execute(_ZONES_SQL, p)
+    zrows = await cur.fetchall()
+    zones = [
+        ZoneInfo(
+            zone_id=z["zone_id"],
+            area_id=z["area_id"],
+            name=z["name"],
+            adjacency=z["adjacency"],
+            ratio=None if z["ratio"] is None else float(z["ratio"]),
+            sensor_id=z["sensor_id"],
+            sensor_distance_m=z["distance_m"],
+            sensors_excluded=int(z["sensors_excluded"] or 0),
+        )
+        for z in zrows
+    ]
+    areas = {z["area_id"]: AreaInputs(area_id=z["area_id"], area_name=z["area_name"]) for z in zrows}
+    cur = await conn.execute(_LATEST_SQL, p)
+    for s in await cur.fetchall():
+        a = areas.get(s["area_id"])
+        if a is None:
+            continue
+        if s["kind"] == "ppltn":
+            a.latest = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "source": s["source"], "fcst": s["fcst"] or [], "lvl": s["congest_lvl"]}
+        else:
+            a.weather_snap = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "weather": s["weather"]}
+    cur = await conn.execute(_HISTORY_SQL, p)
+    for h in await cur.fetchall():
+        a = areas.get(h["area_id"])
+        if a is not None:
+            a.history[(h["night"], h["hr"], h["congest_lvl"])] = h["n"]
+    cur = await conn.execute(_STATE_SQL, p)
+    for st in await cur.fetchall():
+        a = areas.get(st["area_id"])
+        if a is not None:
+            a.last_fetched_at, a.fail_streak = st["last_fetched_at"], int(st["fail_streak"])
+    noise: dict[tuple[str, int, int], tuple[float, int]] = {}
+    sensors = sorted({z.sensor_id for z in zones if z.sensor_id})
+    if sensors:
+        cur = await conn.execute(_NOISE_SQL, {"sensors": sensors})
+        for n in await cur.fetchall():
+            noise[(n["sensor_id"], n["dow"], n["hr"])] = (float(n["avg_db"]), int(n["n"]))
+    # 같은 상권의 마지막 수집 시각은 (상태 표, 스냅샷) 중 늦은 쪽
+    for a in areas.values():
+        if a.latest is not None and (a.last_fetched_at is None or a.latest["fetched_at"] > a.last_fetched_at):
+            a.last_fetched_at = a.latest["fetched_at"]
+    return SignalInputs(cfg=cfg, areas=areas, zones=zones, noise=noise)
+
+
+_FRESH_SQL = """
+select s.fetched_at as snap_fetched_at, s.data_time, s.source, cs.last_fetched_at, coalesce(cs.fail_streak, 0) as fail_streak
+  from (select 1) x
+  left join lateral (select fetched_at, data_time, source from app.city_snapshots
+                      where area_id = %(a)s and kind = 'ppltn' order by data_time desc limit 1) s on true
+  left join app.collector_state cs on cs.source = 'ppltn' and cs.area_id = %(a)s
+"""
+
+
+async def load_freshness_parts(conn: AsyncConnection[Any], area_id: str) -> dict[str, Any]:
+    """(마지막 수집 시각, 자료 기준 시각, 연속 실패, 마지막 자료 출처) — 저장된 신호를 읽을 때 신선도 계산용."""
+    cur = await conn.execute(_FRESH_SQL, {"a": area_id})
+    r = await cur.fetchone()
+    assert r is not None
+    last: datetime | None = r["last_fetched_at"]
+    snap: datetime | None = r["snap_fetched_at"]
+    if snap is not None and (last is None or snap > last):
+        last = snap
+    return {"last_fetched_at": last, "data_time": r["data_time"], "fail_streak": int(r["fail_streak"]), "source": r["source"]}
+
+
+async def load_area_names(conn: AsyncConnection[Any], area_id: str) -> tuple[str, list[dict[str, str]]] | None:
+    cur = await conn.execute(
+        "select a.name as area_name, z.id as zone_id, z.name as zone_name from app.areas a left join app.zones z on z.area_id = a.id "
+        "where a.id = %s order by z.id",
+        (area_id,),
+    )
+    rows = await cur.fetchall()
+    if not rows:
+        return None
+    return rows[0]["area_name"], [{"id": r["zone_id"], "name": r["zone_name"]} for r in rows if r["zone_id"]]
+
+
+def parse_date(text: str | None, default: date) -> date:
+    return date.fromisoformat(text) if text else default

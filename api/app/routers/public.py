@@ -1,35 +1,52 @@
-"""공개 경로의 뼈대판. 계약: contracts/openapi.yaml (getPublicZone, createReport)."""
-import hashlib
-import hmac
-import os
+"""공개 경로: config, zones, data-sources. 계약: contracts/openapi.yaml."""
+from __future__ import annotations
+
 import re
 import secrets
-from datetime import UTC
+from datetime import UTC, datetime
 
-from fastapi import APIRouter, Header, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from app.core import db
+from app.core import appsettings, db
+from app.core.errors import ApiError
+from app.core.http import PUBLIC_SHORT, iso, json_response
+from app.core.ratelimit import enforce_mem
 
 router = APIRouter()
 QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
-PUBLIC_SHORT = "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
-CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+EXAMPLES = ["가게 앞 음악 소리가 너무 커요", "골목에 쓰레기가 쌓여 있어요", "입간판이 길을 막고 있어요"]
 
 
-def error(status: int, code: str, message: str, request: Request) -> JSONResponse:
-    return JSONResponse(
-        {"code": code, "message": message, "request_id": getattr(request.state, "request_id", "")},
-        status_code=status,
-        headers={"Cache-Control": "no-store"},
-    )
+def scale_poll(poll: dict, scale: float) -> dict:
+    keys = ("reporter_ms", "reporter_slow_ms", "staff_ms", "ops_ms", "signal_ms")
+    return {k: int(poll[k] * max(scale, 1)) for k in keys}
+
+
+@router.get("/api/v1/public/config")
+async def get_public_config(request: Request):
+    enforce_mem(request, "pub", 600, 600)
+    s = await appsettings.load_all()
+    demo = s.get("demo") or {}
+    poll = s.get("poll") or {}
+    body = {
+        "features": s.get("features") or {},
+        "poll": scale_poll(poll, float(poll.get("scale", 1))),
+        "emergency_numbers": ["112", "119"],
+        "demo_banner": demo.get("banner") if demo.get("enabled") else None,
+        "text_max": 500,
+        "turnstile_site_key": None,
+        "server_time": iso(datetime.now(UTC)),
+    }
+    return json_response(body, cache=PUBLIC_SHORT)
 
 
 @router.get("/api/v1/public/zones/{qr_token}")
 async def get_public_zone(qr_token: str, request: Request):
-    """QR 토큰 → 구역 이름. DB 1쿼리."""
+    """QR 토큰 → 구역 이름. 처음이면 기기 쿠키 dalbit_did를 심는다(그때는 캐시하지 않는다)."""
+    enforce_mem(request, "zone", 600, 600)
     if not QR_RE.match(qr_token):
-        return error(404, "INVALID_QR", "QR 코드가 올바르지 않아요. 다시 찍어 주세요.", request)
+        raise ApiError(404, "INVALID_QR")
     async with db.tx() as conn:
         cur = await conn.execute(
             "select z.id as zone_id, z.name as zone_name, a.id as area_id, a.name as area_name, z.accepting "
@@ -38,55 +55,57 @@ async def get_public_zone(qr_token: str, request: Request):
         )
         row = await cur.fetchone()
     if row is None:
-        return error(404, "INVALID_QR", "QR 코드가 올바르지 않아요. 다시 찍어 주세요.", request)
-    return JSONResponse(row, headers={"Cache-Control": PUBLIC_SHORT})
+        raise ApiError(404, "INVALID_QR")
+    row["example_texts"] = EXAMPLES
+    if request.cookies.get("dalbit_did"):
+        return json_response(row, cache=PUBLIC_SHORT)
+    resp = JSONResponse(row, headers={"Cache-Control": "private, no-store"})
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    resp.set_cookie("dalbit_did", secrets.token_urlsafe(18), max_age=365 * 86400, httponly=True, secure=secure, samesite="lax", path="/")
+    return resp
 
 
-@router.post("/api/v1/public/reports", status_code=201)
-async def create_report_skeleton(request: Request, x_internal_secret: str | None = Header(default=None)):
-    """0단계 쓰기 경로 측정용 뼈대. 실제 접수(P3)가 이 함수를 대체한다.
+AI_SERVICES = [
+    {"name": "Jev jev-1.14.0 (TypeSafe)", "purpose": "신고 유형·긴급도 판정, 조작·욕설·개인정보 감지", "sends": "개인정보를 정규식으로 가린 신고 글"},
+    {"name": "gpt-6-luna (OpenAI)", "purpose": "외국어 신고 한국어 요약, 회신 초안 문장", "sends": "개인정보를 가린 신고 글과 신고 유형"},
+]
+STORED = [
+    "개인정보를 가린 신고 글(원문은 저장하지 않음)",
+    "신고 유형·긴급도, 처리 기록(열람·조치·회신 시각)",
+    "AI 호출 횟수·비용·지연(내용 없음)",
+    "서울시 실시간 자료에서 뽑은 값(혼잡 단계·예측·날씨)",
+]
+NOT_STORED = [
+    "신고 원문(전화번호·주민번호·이메일·차량번호·계좌번호 가리기 전 글)",
+    "신고자 이름·연락처·IP 원본(IP는 해시로만 24시간)",
+    "인허가 자료의 상호·전화번호",
+    "서울시 실시간 응답 전체(뽑은 값만)",
+]
 
-    - 사용자 글은 읽지도 저장하지도 않는다(고정 문구 '[측정]…'). is_test=true.
-    - 공개 주소에서 아무나 쓰지 못하게 X-Internal-Secret 이 맞을 때만 저장한다(뼈대 한정, 계약과 다름).
-    - 한 트랜잭션 3문: 구역 조회 → 접수 저장 → 이벤트 저장.
-    """
-    expected = os.environ.get("INTERNAL_CRON_SECRET", "")
-    if not expected or not x_internal_secret or not hmac.compare_digest(x_internal_secret, expected):
-        return error(404, "NOT_FOUND", "찾을 수 없어요.", request)
-    body = await request.json()
-    token = str(body.get("qr_token", ""))
-    if not QR_RE.match(token):
-        return error(404, "INVALID_QR", "QR 코드가 올바르지 않아요. 다시 찍어 주세요.", request)
+
+@router.get("/api/v1/public/data-sources")
+async def get_data_sources(request: Request):
+    enforce_mem(request, "pub", 600, 600)
     async with db.tx() as conn:
-        cur = await conn.execute("select id, area_id, zone_no from app.zones z where qr_token = %s", (token,))
-        z = await cur.fetchone()
-        if z is None:
-            return error(404, "INVALID_QR", "QR 코드가 올바르지 않아요. 다시 찍어 주세요.", request)
-        prefix = {"seongsu-cafe": "SS", "kondae": "KD"}[z["area_id"]]
-        code = f"{prefix}{z['zone_no']}-" + "".join(secrets.choice(CROCKFORD) for _ in range(4))
         cur = await conn.execute(
-            "insert into app.reports (public_code, zone_id, area_id, text_masked, category, urgency, rule_category, rule_urgency,"
-            " ack_due_at, action_due_at, reply_due_at, is_test)"
-            " select %s, %s, %s, %s, 'other', 'normal', 'other', 'normal', d.ack_due, d.action_due, d.reply_due, true"
-            " from app.due_times(now(), 'normal') d returning id, created_at, reply_due_at",
-            (code, z["id"], z["area_id"], "[측정] 0단계 뼈대 시험 접수"),
+            "select d.id, d.name, d.provider, d.dataset_id, d.url, d.use, d.kind, "
+            " coalesce(c.period_from, d.period_from) as period_from, coalesce(c.period_to, d.period_to) as period_to,"
+            " coalesce(c.rows, d.rows)::int as rows, d.attribution "
+            "from app.data_sources d left join app.v_data_coverage c on c.source_id = d.id order by d.sort_order, d.id"
         )
-        r = await cur.fetchone()
-        await conn.execute(
-            "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'received', 'resident', '{}')",
-            (r["id"],),
-        )
-    secret = os.environ.get("STATUS_TOKEN_SECRET", "dev").encode()
-    status_token = hmac.new(secret, code.encode(), hashlib.sha256).hexdigest()[:32]
-    return JSONResponse(
-        {
-            "public_code": code,
-            "status_token": status_token,
-            "status_path": f"/s/{code}?t={status_token}",
-            "reply_due_at": r["reply_due_at"].astimezone(UTC).isoformat(),
-            "emergency_notice": False,
-            "created_at": r["created_at"].astimezone(UTC).isoformat(),
-        },
-        status_code=201,
-        headers={"Cache-Control": "no-store"},
-    )
+        rows = await cur.fetchall()
+        cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null")
+        syn = (await cur.fetchone() or {"n": 0})["n"]
+    sources = []
+    for r in rows:
+        r["period_from"], r["period_to"] = iso(r["period_from"]), iso(r["period_to"])
+        sources.append(r)
+    body = {
+        "sources": sources,
+        "synthetic_report_count": syn,
+        "ai_services": AI_SERVICES,
+        "stored": STORED,
+        "not_stored": NOT_STORED,
+        "generated_at": iso(datetime.now(UTC)),
+    }
+    return json_response(body, cache=PUBLIC_SHORT)

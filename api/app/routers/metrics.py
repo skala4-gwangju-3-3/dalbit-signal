@@ -1,0 +1,114 @@
+"""지표(처리율·24시간 안 회신·분포·경보). duty·ops·gu."""
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+from fastapi import APIRouter, Query, Request
+
+from app.core import appsettings, db
+from app.core.auth import Principal, require_roles
+from app.core.errors import ApiError
+from app.core.http import PRIVATE_NO_STORE, iso, json_response
+
+router = APIRouter()
+CATEGORIES = ["noise", "trash", "passage", "smoking", "outdoor_area", "safety", "other"]
+
+BASE_WHERE = (
+    " where r.archived_at is null and not r.is_sandbox and not r.is_test and r.status <> 'hidden'"
+    " and r.created_at >= %s and r.created_at < %s and (%s or not r.is_synthetic)"
+)
+
+SUMMARY_SQL = """
+select count(*)::int as received,
+  count(*) filter (where r.resolved_at is not null)::int as processed_num,
+  count(*) filter (where r.acked_at is not null or r.ack_due_at < now())::int as ack_den,
+  count(*) filter (where r.acked_at is not null and r.acked_at <= r.ack_due_at)::int as ack_num,
+  count(*) filter (where r.resolved_at is not null or r.action_due_at < now())::int as action_den,
+  count(*) filter (where r.resolved_at is not null and r.resolved_at <= r.action_due_at)::int as action_num,
+  count(*) filter (where r.replied_at is not null or r.reply_due_at < now())::int as reply_den,
+  count(*) filter (where r.replied_at is not null and r.replied_at <= r.reply_due_at)::int as reply_num,
+  count(*) filter (where r.status = 'escalated')::int as escalated,
+  count(*) filter (where r.is_synthetic)::int as synthetic_count,
+  count(r.replied_at)::int as first_reply_n,
+  percentile_cont(0.5) within group (order by extract(epoch from (r.replied_at - r.created_at)) / 60.0) filter (where r.replied_at is not null) as p50,
+  percentile_cont(0.9) within group (order by extract(epoch from (r.replied_at - r.created_at)) / 60.0) filter (where r.replied_at is not null) as p90
+from app.reports r
+""" + BASE_WHERE
+
+
+async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthetic: bool) -> dict[str, Any]:
+    prm = (frm, to, include_synthetic)
+    cur = await conn.execute(SUMMARY_SQL, prm)
+    a = await cur.fetchone()
+    cur = await conn.execute("select r.status::text as k, count(*)::int as n from app.reports r" + BASE_WHERE + " group by 1", prm)
+    by_status = {x["k"]: x["n"] for x in await cur.fetchall()}
+    cur = await conn.execute("select r.category::text as k, count(*)::int as n from app.reports r" + BASE_WHERE + " group by 1", prm)
+    cats = {x["k"]: x["n"] for x in await cur.fetchall()}
+    cur = await conn.execute(
+        "select extract(hour from r.created_at at time zone 'Asia/Seoul')::int as h, count(*)::int as n from app.reports r" + BASE_WHERE + " group by 1", prm
+    )
+    hours = {x["h"]: x["n"] for x in await cur.fetchall()}
+    cur = await conn.execute(
+        "select r.zone_id, z.name as zone_name, r.category::text as category, count(*)::int as count from app.reports r join app.zones z on z.id = r.zone_id"
+        + BASE_WHERE + " group by 1, 2, 3 order by count desc, r.zone_id limit 5",
+        prm,
+    )
+    hotspots = await cur.fetchall()
+    zs = await appsettings.get("zone_alert", {}) or {}
+    cur = await conn.execute(
+        "select r.zone_id, count(*)::int as count_10m from app.reports r where r.created_at > now() - make_interval(mins => %s)"
+        " and r.archived_at is null and not r.is_sandbox and not r.is_synthetic group by 1 having count(*) >= %s",
+        (int(zs.get("window_min", 10)), int(zs.get("threshold", 100))),
+    )
+    alerts = [{**x, "threshold": int(zs.get("threshold", 100))} for x in await cur.fetchall()]
+    cur = await conn.execute(
+        "select count(*)::int as den, count(*) filter (where done_at is not null)::int as num from app.actions where target_date >= %s and target_date <= %s",
+        ((frm.astimezone(UTC) + timedelta(hours=9)).date(), (to.astimezone(UTC) + timedelta(hours=9)).date()),
+    )
+    act = await cur.fetchone() or {"den": 0, "num": 0}
+    assert a is not None
+    return {
+        "from": iso(frm), "to": iso(to), "include_synthetic": include_synthetic, "received": a["received"], "by_status": by_status,
+        "processed": {"num": a["processed_num"], "den": a["received"]},
+        "ack_on_time": {"num": a["ack_num"], "den": a["ack_den"]},
+        "action_on_time": {"num": a["action_num"], "den": a["action_den"]},
+        "reply_within_24h": {"num": a["reply_num"], "den": a["reply_den"]},
+        "first_reply_min": {"p50": round(float(a["p50"]), 1) if a["p50"] is not None else None,
+                            "p90": round(float(a["p90"]), 1) if a["p90"] is not None else None, "n": a["first_reply_n"]},
+        "escalated": a["escalated"],
+        "by_category": [{"category": c, "count": cats.get(c, 0)} for c in CATEGORIES],
+        "by_hour": [{"hour": h, "count": hours.get(h, 0)} for h in range(24)],
+        "hotspots": hotspots, "zone_alerts": alerts, "action_completion": {"num": act["num"], "den": act["den"]},
+        "synthetic_count": a["synthetic_count"], "generated_at": iso(datetime.now(UTC)),
+    }
+
+
+@router.get("/api/v1/metrics/summary")
+async def get_metrics_summary(
+    request: Request, from_: datetime | None = Query(default=None, alias="from"), to: datetime | None = None,
+    include_synthetic: bool = True, p: Principal = require_roles("duty", "ops", "gu"),
+):
+    now = datetime.now(UTC)
+    to = to or now + timedelta(minutes=1)
+    frm = from_ or (to - timedelta(days=15))
+    if frm >= to:
+        raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "from", "reason": "invalid_value"}])
+    async with db.tx() as conn:
+        body = await compute_summary(conn, frm, to, include_synthetic)
+    return json_response(body, cache=PRIVATE_NO_STORE)
+
+
+@router.get("/api/v1/metrics/report")
+async def get_monthly_report(request: Request, from_: date = Query(alias="from"), to: date = Query(), p: Principal = require_roles("duty", "ops", "gu")):
+    feats = await appsettings.get("features", {}) or {}
+    if not feats.get("report_narrative"):
+        raise ApiError(404, "NOT_FOUND", "기간 리포트 문장은 꺼져 있어요.")
+    if from_ > to:
+        raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "from", "reason": "invalid_value"}])
+    kst = timedelta(hours=9)
+    frm = datetime.combine(from_, datetime.min.time(), tzinfo=UTC) - kst
+    end = datetime.combine(to + timedelta(days=1), datetime.min.time(), tzinfo=UTC) - kst
+    async with db.tx() as conn:
+        m = await compute_summary(conn, frm, end, True)
+    return json_response({"metrics": m, "narrative": None, "narrative_checked": False}, cache=PRIVATE_NO_STORE)

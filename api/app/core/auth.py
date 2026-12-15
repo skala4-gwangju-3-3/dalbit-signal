@@ -1,0 +1,203 @@
+"""직원 인증·권한. 쿠키(dalbit_session, 암호화) 또는 Authorization: Bearer(Supabase access token).
+
+JWT는 Supabase JWKS(ES256)로 검증하고, 역할·소속은 app.profiles에서 읽는다(SPEC 3-2, 0-10).
+쿠키 인증의 변경 요청(POST 등)은 X-Requested-With: dalbit-web 헤더가 있어야 한다(CSRF).
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import hmac
+import json
+import os
+import time
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID
+
+import httpx
+import jwt
+from cryptography.fernet import Fernet, InvalidToken
+from fastapi import Depends, Request
+
+from app.core import db
+from app.core.errors import ApiError
+
+COOKIE_NAME = "dalbit_session"
+COOKIE_MAX_AGE = 12 * 3600
+CSRF_VALUE = "dalbit-web"
+
+_jwk_client: jwt.PyJWKClient | None = None
+_profile_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}
+PROFILE_TTL_S = 20.0
+
+
+@dataclass(frozen=True)
+class Principal:
+    user_id: UUID
+    role: str  # merchant | duty | ops | gu
+    display_name: str
+    store_id: UUID | None = None
+    area_ids: list[str] = field(default_factory=list)
+    via: str = "bearer"  # bearer | cookie
+
+
+# ---- 쿠키 암호화 -------------------------------------------------------------
+def _fernet() -> Fernet:
+    secret = os.environ.get("SESSION_ENC_KEY", "")
+    if not secret:
+        raise ApiError(500, "INTERNAL")
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest()))
+
+
+def seal_session(access_token: str, refresh_token: str | None) -> str:
+    payload = json.dumps({"at": access_token, "rt": refresh_token}).encode()
+    return _fernet().encrypt(payload).decode()
+
+
+def unseal_session(value: str) -> dict[str, Any] | None:
+    try:
+        return json.loads(_fernet().decrypt(value.encode(), ttl=COOKIE_MAX_AGE))
+    except (InvalidToken, ValueError):
+        return None
+
+
+# ---- JWT ------------------------------------------------------------------
+def _jwks() -> jwt.PyJWKClient:
+    global _jwk_client
+    if _jwk_client is None:
+        url = os.environ["SUPABASE_URL"].rstrip("/") + "/auth/v1/.well-known/jwks.json"
+        _jwk_client = jwt.PyJWKClient(url, cache_keys=True, lifespan=3600, timeout=5)
+    return _jwk_client
+
+
+def _verify_sync(token: str) -> dict[str, Any]:
+    key = _jwks().get_signing_key_from_jwt(token)
+    return jwt.decode(token, key.key, algorithms=["ES256", "RS256"], audience="authenticated", options={"require": ["exp", "sub"]})
+
+
+async def verify_jwt(token: str) -> dict[str, Any] | None:
+    try:
+        return await asyncio.to_thread(_verify_sync, token)
+    except jwt.ExpiredSignatureError:
+        return None
+    except (jwt.PyJWTError, httpx.HTTPError, KeyError):
+        return None
+
+
+async def _refresh(rt: str) -> dict[str, Any] | None:
+    base = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    key = os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_ANON_KEY", "")
+    if not base or not key:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=5) as c:
+            r = await c.post(f"{base}/auth/v1/token?grant_type=refresh_token", json={"refresh_token": rt}, headers={"apikey": key})
+        if r.status_code == 200:
+            return r.json()
+    except httpx.HTTPError:
+        return None
+    return None
+
+
+async def load_profile(user_id: str) -> dict[str, Any] | None:
+    now = time.monotonic()
+    hit = _profile_cache.get(user_id)
+    if hit and now - hit[0] < PROFILE_TTL_S:
+        return hit[1]
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "select p.user_id, p.role::text as role, p.store_id, p.display_name, p.area_ids, p.active "
+            "from app.profiles p where p.user_id = %s",
+            (user_id,),
+        )
+        row = await cur.fetchone()
+    if row is not None and not row["active"]:
+        row = None
+    _profile_cache[user_id] = (now, row)
+    return row
+
+
+def forget_profile(user_id: str) -> None:
+    _profile_cache.pop(user_id, None)
+
+
+async def authenticate(request: Request) -> Principal:
+    """401이면 ApiError. 같은 요청에서 두 번 부르면 캐시를 쓴다."""
+    cached = getattr(request.state, "principal", None)
+    if cached is not None:
+        return cached  # type: ignore[no-any-return]
+    token: str | None = None
+    via = "bearer"
+    refresh: str | None = None
+    authz = request.headers.get("authorization", "")
+    if authz.lower().startswith("bearer "):
+        token = authz[7:].strip()
+    else:
+        raw = request.cookies.get(COOKIE_NAME)
+        if raw:
+            sess = unseal_session(raw)
+            if sess:
+                token, refresh, via = sess.get("at"), sess.get("rt"), "cookie"
+    if not token:
+        raise ApiError(401, "UNAUTHENTICATED")
+    claims = await verify_jwt(token)
+    if claims is None and via == "cookie" and refresh:
+        fresh = await _refresh(refresh)
+        if fresh and fresh.get("access_token"):
+            claims = await verify_jwt(fresh["access_token"])
+            if claims is not None:
+                request.state.new_session = seal_session(fresh["access_token"], fresh.get("refresh_token") or refresh)
+    if claims is None:
+        raise ApiError(401, "UNAUTHENTICATED")
+    if via == "cookie" and request.method not in ("GET", "HEAD", "OPTIONS"):
+        if not hmac.compare_digest(request.headers.get("x-requested-with", ""), CSRF_VALUE):
+            raise ApiError(403, "FORBIDDEN", "요청 출처를 확인할 수 없어요.")
+    prof = await load_profile(str(claims["sub"]))
+    if prof is None:
+        raise ApiError(401, "UNAUTHENTICATED")
+    p = Principal(
+        user_id=prof["user_id"],
+        role=prof["role"],
+        display_name=prof["display_name"],
+        store_id=prof["store_id"],
+        area_ids=list(prof["area_ids"] or []),
+        via=via,
+    )
+    request.state.principal = p
+    return p
+
+
+def require_roles(*roles: str, hide_as_404: bool = False):  # noqa: ANN201
+    """FastAPI 의존성 팩토리. 역할이 아니면 403(숨김이면 404)."""
+
+    async def dep(request: Request) -> Principal:
+        try:
+            p = await authenticate(request)
+        except ApiError:
+            if hide_as_404:
+                raise ApiError(404, "NOT_FOUND") from None
+            raise
+        if p.role not in roles:
+            raise ApiError(404, "NOT_FOUND") if hide_as_404 else ApiError(403, "FORBIDDEN")
+        return p
+
+    dep.__roles__ = roles  # type: ignore[attr-defined]  # scripts/check_contract.py 가 x-roles 와 대조한다
+    return Depends(dep)
+
+
+STAFF = ("merchant", "duty", "ops", "gu")
+DUTY_OPS = ("duty", "ops")
+
+
+async def require_internal(request: Request) -> None:
+    """X-Internal-Secret(고정 시간 비교). 틀리면 401."""
+    expected = os.environ.get("INTERNAL_CRON_SECRET", "")
+    got = request.headers.get("x-internal-secret", "")
+    if not expected or not got or not hmac.compare_digest(got.encode(), expected.encode()):
+        raise ApiError(401, "UNAUTHENTICATED")
+
+
+InternalOnly = Depends(require_internal)
+require_internal.__internal__ = True  # type: ignore[attr-defined]

@@ -1,0 +1,70 @@
+import { test, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { parse } from "yaml";
+import { setupServer } from "msw/node";
+import { handlers } from "../mocks/handlers";
+import * as labels from "./labels";
+import { clock, dateTime, draft, remaining, interval } from "./time";
+const schemas = parse(readFileSync("../contracts/openapi.yaml", "utf8"))
+  .components.schemas;
+test("모든 사용자 라벨이 계약에 맞는다", () => {
+  const sets = {
+    Category: labels.category,
+    Urgency: labels.urgency,
+    ReportStatus: labels.status,
+    PublicStep: labels.step,
+    ReportTab: labels.tab,
+    Role: labels.role,
+    AiSource: labels.source,
+    ReviewReason: labels.review,
+    ResolveCode: labels.resolve,
+    HideReason: labels.hide,
+    SignalLevel: labels.level,
+    ForecastBasis: labels.forecast,
+    NoiseBasis: labels.noise,
+    Freshness: labels.fresh,
+    AreaId: labels.areas,
+    Lang: labels.lang,
+    FieldReason: labels.reason,
+  };
+  for (const [k, set] of Object.entries(sets))
+    expect(Object.keys(set).sort()).toEqual([...schemas[k].enum].sort());
+  for (const [k, name, map] of [
+    ["TimelineItem", "kind", labels.events],
+    ["ReportEvent", "type", labels.events],
+    ["Notification", "kind", labels.notice],
+  ] as const)
+    for (const code of schemas[k].properties[name].enum)
+      expect(map).toHaveProperty(code);
+});
+test("한국 시각", () => {
+  expect(dateTime("2026-12-19T12:40:00Z")).toBe("12월 19일(토) 21:40");
+  expect(clock("2026-12-18T15:00:00Z")).toBe("00:00");
+});
+test("남은 시간과 지남", () => {
+  expect(remaining(0)).toBe("0분 남음");
+  expect(remaining(-1)).toBe("1분 지남");
+  expect(remaining(7140)).toBe("1시간 59분 남음");
+});
+test("폴링 간격과 정지", () => {
+  expect(interval(0)).toBe(false);
+  expect(interval()).toBe(3000);
+  expect(interval(15000)).toBe(15000);
+});
+test("다시 보낼 때만 같은 키", () => {
+  const d = draft("신고");
+  expect(draft("신고", d).key).toBe(d.key);
+  expect(draft("변경", d).key).not.toBe(d.key);
+});
+test("MSW 직원 POST 위조 방지", async () => {
+  const server = setupServer(...handlers);
+  server.listen({ onUnhandledFrame: "error" });
+  try {
+    const res = await fetch("http://localhost/api/v1/auth/logout", {
+      method: "POST",
+    });
+    expect(res.status).toBe(403);
+  } finally {
+    server.close();
+  }
+});

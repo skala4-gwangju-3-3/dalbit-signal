@@ -1,0 +1,260 @@
+"""시연 도구: 초기화·시간 이동·팀 기기 등록(ops + settings.demo.enabled, 아니면 404). 셀프 체험(S5)은 스위치가 꺼져 있으면 404."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+import time
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+import psycopg
+from fastapi import APIRouter, Header, Path, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.core import appsettings, db
+from app.core.auth import Principal, require_roles
+from app.core.errors import ApiError
+from app.core.http import (
+    CROCKFORD,
+    PRIVATE_NO_STORE,
+    TEAM_COOKIE,
+    TEAM_MAX_AGE,
+    client_ip,
+    device_hash,
+    iso,
+    json_response,
+    sign_team_cookie,
+)
+from app.core.ratelimit import mem_hit
+from app.domain.ai.intake import mask_pii_regex, normalize, rule_classify
+from app.domain.ai.templates import default_reply, validate_reply
+from app.domain.demo import synthetic
+from app.routers.public_reports import STATUS_SQL, build_public_status
+from app.routers.staff_reports import load_detail
+
+router = APIRouter()
+RidPath = Annotated[UUID, Path(alias="id")]
+
+DEMO_CASES = [
+    ("noise", "urgent", "가게 앞에서 30분째 고성이 이어진다는 신고", "가게 앞에서 30분째 고성이 이어져요"),
+    ("trash", "normal", "골목에 쓰레기가 쌓여 냄새가 난다는 신고", "골목에 쓰레기가 쌓여서 냄새가 심해요"),
+]
+
+
+class AgeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    minutes: Literal[0, 1200, 1441]
+
+
+class DeviceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(min_length=1, max_length=30)
+
+
+async def require_demo_on() -> None:
+    d = await appsettings.get("demo", {}) or {}
+    if not d.get("enabled"):
+        raise ApiError(404, "NOT_FOUND")
+
+
+def _ops(): # noqa: ANN202
+    return require_roles("ops", hide_as_404=True)
+
+
+@router.post("/api/v1/demo/reset")
+async def demo_reset(request: Request, p: Principal = _ops()):
+    await require_demo_on()
+    t0 = time.perf_counter()
+    rows = synthetic.build_rows()
+    async with db.tx() as conn:
+        cur = await conn.execute("update app.reports set archived_at = now() where archived_at is null and not is_synthetic")
+        archived = cur.rowcount
+        await conn.execute("update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where archived_at is not null)")
+        cur = await conn.execute("delete from app.rate_limits")
+        cleared = cur.rowcount
+        cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null")
+        have = (await cur.fetchone() or {"n": 0})["n"]
+        if have < synthetic.COUNT:
+            cur = await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null")
+            async with conn.cursor() as c2:
+                await c2.executemany(synthetic.INSERT_SQL, [synthetic.insert_params(r) for r in rows])
+            await conn.execute(
+                "insert into app.replies (report_id, lang, approved_text, approved_kind, approved_at) "
+                "select r.id, 'ko', '신고해 주셔서 고맙습니다. 해당 가게에 안내했고 조치를 마쳤습니다.', 'final', r.replied_at "
+                "from app.reports r where r.is_synthetic and r.status = 'replied' and r.archived_at is null "
+                "and not exists (select 1 from app.replies x where x.report_id = r.id)"
+            )
+        cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null")
+        syn = (await cur.fetchone() or {"n": 0})["n"]
+        ids: list[str] = []
+        for i, (cat, urg, summary, text) in enumerate(DEMO_CASES):
+            code = f"SS2-D{'ABCDEFGHJKMNPQRSTVWXYZ'[(int(time.time()) // 7 + i) % 22]}{'0123456789ABCDEFGHJKMNPQRSTVWXYZ'[(int(time.time() * 1000) + i * 7) % 32]}{i + 1}"
+            cur = await conn.execute(
+                "with z as (select id, area_id from app.zones where id = 'SS-2'), "
+                "st as (select coalesce(array_agg(id), '{}'::uuid[]) as ids from app.stores where zone_id = 'SS-2' and active), "
+                "dt as (select * from app.due_times(now(), %s::app.urgency)), "
+                "ins as (insert into app.reports (public_code, zone_id, area_id, lang, text_masked, summary_ko, category, urgency, rule_category, rule_urgency, ai_source, "
+                " ai_attempted_at, status, store_ids, ack_due_at, action_due_at, reply_due_at, is_demo_case) "
+                " select %s, z.id, z.area_id, 'ko', %s, %s, %s::app.category, %s::app.urgency, %s::app.category, %s::app.urgency, 'rule', now(), 'assigned', st.ids, "
+                " dt.ack_due, dt.action_due, dt.reply_due, true from z, st, dt returning id, store_ids), "
+                "ev as (insert into app.report_events (report_id, type, actor_role, detail) select id, 'received', 'system', '{}'::jsonb from ins "
+                " union all select id, 'assigned', 'system', jsonb_build_object('stores', cardinality(store_ids)) from ins returning 1), "
+                "nt as (insert into app.notifications (report_id, kind, target_role, target_store_id) select ins.id, 'new_report', null, sid from ins, unnest(ins.store_ids) sid "
+                " union all select ins.id, 'new_report', 'duty', null from ins union all select ins.id, 'new_report', 'ops', null from ins on conflict do nothing returning 1) "
+                "select id from ins",
+                (urg, code, text, summary, cat, urg, cat, urg),
+            )
+            ids.append(str((await cur.fetchone())["id"]))  # type: ignore[index]
+    body = {"archived": archived, "demo_case_ids": ids, "synthetic_count": syn, "rate_limits_cleared": cleared, "took_ms": int((time.perf_counter() - t0) * 1000)}
+    return json_response(body, cache=PRIVATE_NO_STORE)
+
+
+@router.post("/api/v1/demo/reports/{id}/age")
+async def demo_age(rid: RidPath, body: AgeRequest, request: Request, p: Principal = _ops()):
+    await require_demo_on()
+    try:
+        async with db.tx() as conn:
+            await conn.execute("select app.demo_age(%s, %s, %s)", (rid, body.minutes, p.user_id))
+            d = await load_detail(conn, rid, p)
+    except psycopg.errors.NoDataFound:
+        raise ApiError(404, "NOT_FOUND") from None
+    except psycopg.errors.RaiseException as e:
+        if "not_demo_case" in str(e):
+            raise ApiError(409, "CONFLICT_STATE", "시연 신고만 시간을 옮길 수 있어요.") from None
+        raise ApiError(404, "NOT_FOUND") from None
+    return json_response(d, cache=PRIVATE_NO_STORE)
+
+
+@router.post("/api/v1/demo/device")
+async def demo_device(body: DeviceRequest, request: Request, p: Principal = _ops()):
+    await require_demo_on()
+    did = request.cookies.get("dalbit_did") or f"team-{p.user_id}-{body.label}"
+    exp = datetime.now(UTC) + timedelta(seconds=TEAM_MAX_AGE)
+    async with db.tx() as conn:
+        await conn.execute(
+            "insert into app.team_devices (device_hash, label, created_by, expires_at) values (%s, %s, %s, %s) "
+            "on conflict (device_hash) do update set label = excluded.label, expires_at = excluded.expires_at",
+            (device_hash(did), body.label, p.user_id, exp),
+        )
+    resp = JSONResponse({"label": body.label, "expires_at": iso(exp)}, headers={"Cache-Control": "no-store"})
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    resp.set_cookie(TEAM_COOKIE, sign_team_cookie(), max_age=TEAM_MAX_AGE, httponly=True, secure=secure, samesite="lax", path="/")
+    return resp
+
+
+SBX_TTL_MIN = 30
+
+
+class SandboxStartRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=500)
+    lang: Literal["ko", "en", "zh", "ja"]
+
+
+class SandboxStepRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["ack", "resolve", "draft", "approve"]
+    resolve_code: Literal["warned", "cleaned", "not_applicable", "cannot_handle"] | None = None
+    reply_text: str | None = Field(default=None, max_length=600)
+
+
+async def _sandbox_on() -> None:
+    feats = await appsettings.get("features", {}) or {}
+    d = await appsettings.get("demo", {}) or {}
+    if not (feats.get("sandbox") and d.get("enabled")):
+        raise ApiError(404, "NOT_FOUND")
+
+
+def _sbx_hash(token: str) -> bytes:
+    return hashlib.sha256(token.encode()).digest()
+
+
+async def _sbx_state(conn: Any, sid: UUID, token: str, step: str, expires_at: datetime, report_id: UUID, draft: dict[str, Any] | None) -> dict[str, Any]:
+    cur = await conn.execute(STATUS_SQL.replace(" and not r.is_sandbox", "").replace("r.public_code = %s", "r.id = %s"), (report_id,))
+    r = await cur.fetchone()
+    poll = await appsettings.get("poll", {}) or {}
+    return {
+        "sid": str(sid), "sandbox_token": token, "expires_at": iso(expires_at), "step": step,
+        "report": {**build_public_status(r, poll, datetime.now(UTC)), "server_time": iso(datetime.now(UTC))}, "draft": draft,
+    }
+
+
+@router.post("/api/v1/demo/sandbox")
+async def sandbox_start(body: SandboxStartRequest, request: Request):
+    await _sandbox_on()
+    ok, retry = mem_hit(f"sbx:{client_ip(request)}", 10, 600)
+    if not ok:
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry)
+    text = normalize(body.text)
+    if not text:
+        raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "text", "reason": "empty"}])
+    masked, _ = mask_pii_regex(text)
+    rule = rule_classify(masked)
+    token = "sbx_" + secrets.token_hex(16)
+    code = "SS2-" + "".join(secrets.choice(CROCKFORD) for _ in range(4))
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "with z as (select id, area_id from app.zones where id = 'SS-2'), dt as (select * from app.due_times(now(), %(urg)s::app.urgency)), "
+            "ins as (insert into app.reports (public_code, zone_id, area_id, lang, text_masked, category, urgency, rule_category, rule_urgency, ai_source, ai_attempted_at, "
+            " status, store_ids, ack_due_at, action_due_at, reply_due_at, is_sandbox) "
+            " select %(code)s, z.id, z.area_id, %(lang)s, %(text)s, %(cat)s::app.category, %(urg)s::app.urgency, %(cat)s::app.category, %(urg)s::app.urgency, 'rule', now(), "
+            " 'assigned', '{}'::uuid[], dt.ack_due, dt.action_due, dt.reply_due, true from z, dt returning id), "
+            "ses as (insert into app.sandbox_sessions (report_id, token_hash, expires_at) select id, %(th)s, now() + make_interval(mins => %(ttl)s) from ins returning sid, expires_at, step) "
+            "select ins.id, ses.sid, ses.expires_at, ses.step from ins, ses",
+            {"urg": rule.urgency, "code": code, "lang": body.lang, "text": masked[:500], "cat": rule.category, "th": _sbx_hash(token), "ttl": SBX_TTL_MIN},
+        )
+        row = await cur.fetchone()
+        assert row is not None
+        state = await _sbx_state(conn, row["sid"], token, row["step"], row["expires_at"], row["id"], None)
+    return json_response(state, 201)
+
+
+@router.post("/api/v1/demo/sandbox/{sid}/step")
+async def sandbox_step(sid: UUID, body: SandboxStepRequest, request: Request, x_sandbox_token: Annotated[str, Header(min_length=32, max_length=64)]):
+    await _sandbox_on()
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "select s.sid, s.report_id, s.token_hash, s.step, s.expires_at, r.lang, r.category::text as category, r.resolve_code::text as resolve_code, r.status::text as status "
+            "from app.sandbox_sessions s join app.reports r on r.id = s.report_id where s.sid = %s and r.is_sandbox for update of s",
+            (sid,),
+        )
+        ses = await cur.fetchone()
+        if ses is None or not hmac.compare_digest(bytes(ses["token_hash"]), _sbx_hash(x_sandbox_token)) or ses["expires_at"] < datetime.now(UTC):
+            raise ApiError(404, "NOT_FOUND")
+        rid, step = ses["report_id"], ses["step"]
+        draft: dict[str, Any] | None = None
+        order = {"ack": ("reported", "acked"), "resolve": ("acked", "resolved"), "draft": ("resolved", "drafted"), "approve": ("drafted", "replied")}
+        need, nxt = order[body.action]
+        if step != need:
+            raise ApiError(409, "CONFLICT_STATE", "체험 순서(열람 → 조치 → 초안 → 승인)를 따라 주세요.")
+        if body.action == "ack":
+            await conn.execute("update app.reports set status = 'acked', acked_at = now() where id = %s", (rid,))
+        elif body.action == "resolve":
+            await conn.execute("update app.reports set status = 'resolved', resolved_at = now(), resolve_code = %s::app.resolve_code where id = %s", (body.resolve_code or "cleaned", rid))
+        elif body.action == "draft":
+            text, text_ko = default_reply(ses["category"], "final", ses["lang"], ses["resolve_code"])
+            now = datetime.now(UTC)
+            await conn.execute("insert into app.replies (report_id, lang, draft_text, draft_text_ko, draft_source, draft_created_at) values (%s,%s,%s,%s,'template', %s)", (rid, ses["lang"], text, text_ko, now))
+            draft = {"text": text, "lang": ses["lang"], "text_ko": text_ko, "source": "template", "created_at": iso(now), "latency_ms": None}
+        else:
+            cur = await conn.execute("select id, draft_text, draft_text_ko from app.replies where report_id = %s and approved_at is null order by id desc limit 1", (rid,))
+            dr = await cur.fetchone()
+            text = body.reply_text or (dr["draft_text"] if dr else "")
+            issues = validate_reply(text, ses["lang"])
+            if issues:
+                raise ApiError(422, "REPLY_REJECTED", fields=issues)
+            if dr is None:
+                raise ApiError(409, "CONFLICT_STATE")
+            await conn.execute("update app.replies set approved_text = %s, approved_text_ko = %s, approved_kind = 'final', approved_at = now() where id = %s", (text, dr["draft_text_ko"], dr["id"]))
+            await conn.execute("update app.reports set status = 'replied', replied_at = now() where id = %s", (rid,))
+        await conn.execute("update app.sandbox_sessions set step = %s where sid = %s", (nxt, sid))
+        if body.action == "approve":
+            cur = await conn.execute("select draft_text as text, lang, draft_text_ko as text_ko, draft_created_at from app.replies where report_id = %s order by id desc limit 1", (rid,))
+            dr2 = await cur.fetchone()
+            if dr2:
+                draft = {"text": dr2["text"], "lang": dr2["lang"], "text_ko": dr2["text_ko"], "source": "template", "created_at": iso(dr2["draft_created_at"]), "latency_ms": None}
+        state = await _sbx_state(conn, sid, x_sandbox_token, nxt, ses["expires_at"], rid, draft)
+    return json_response(state, 200)

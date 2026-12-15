@@ -1,0 +1,310 @@
+"""주민 신고 흐름: 접수 · AI 분류 시작 · 내 신고 · 만족도. 계약: contracts/openapi.yaml."""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import re
+import secrets
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+import psycopg
+from fastapi import APIRouter, Header, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.core import appsettings, db
+from app.core.errors import ApiError
+from app.core.http import CROCKFORD, device_hash, iso, json_response, key_hash, no_content, status_token, token_ok
+from app.core.ratelimit import enforce_mem, report_limits
+from app.domain.ai.intake import detect_emergency, mask_pii_regex, normalize, rule_classify
+
+log = logging.getLogger("dalbit.reports")
+router = APIRouter()
+
+QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
+CODE_RE = re.compile(r"^(SS|KD)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$")
+TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
+
+
+class CreateReportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    qr_token: str = Field(max_length=64)
+    text: str = Field(min_length=1, max_length=500)
+    lang: Literal["ko", "en", "zh", "ja"]
+    turnstile_token: str | None = Field(default=None, max_length=2048)
+
+
+class FeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    score: int = Field(ge=1, le=5)
+
+
+INSERT_SQL = """
+with z as (
+  select z.id, z.area_id, z.zone_no, a.code_prefix, z.geom, z.accepting
+    from app.zones z join app.areas a on a.id = z.area_id where z.qr_token = %(qr)s),
+st as (
+  select coalesce(array_agg(x.id order by x.d), '{}'::uuid[]) as ids from (
+    select s.id, extensions.st_distance(s.geom::extensions.geography, extensions.st_centroid(z.geom)::extensions.geography) as d
+      from app.stores s, z where s.zone_id = z.id and s.active order by d limit 3) x),
+dt as (select * from app.due_times(now(), %(urg)s::app.urgency)),
+ins as (
+  insert into app.reports (public_code, zone_id, area_id, lang, text_masked, category, urgency, rule_category, rule_urgency,
+                           ai_source, status, store_ids, emergency_notice, ack_due_at, action_due_at, reply_due_at,
+                           device_hash, idempotency_key, idem_body_hash)
+  select z.code_prefix || z.zone_no::text || '-' || %(suffix)s, z.id, z.area_id, %(lang)s, %(text)s,
+         %(cat)s::app.category, %(urg)s::app.urgency, %(cat)s::app.category, %(urg)s::app.urgency, 'rule',
+         (case when cardinality(st.ids) > 0 then 'assigned' else 'received' end)::app.report_status,
+         st.ids, %(emerg)s, dt.ack_due, dt.action_due, dt.reply_due, %(dh)s, %(idem)s, %(bh)s
+    from z, st, dt where z.accepting
+  returning id, public_code, created_at, reply_due_at, store_ids, emergency_notice),
+ev as (
+  insert into app.report_events (report_id, type, actor_role, detail)
+  select id, 'received', 'resident', '{}'::jsonb from ins
+  union all select id, 'rule_classified', 'system', jsonb_build_object('category', %(cat)s::text, 'urgency', %(urg)s::text) from ins
+  union all select id, 'assigned', 'system', jsonb_build_object('stores', cardinality(store_ids)) from ins where cardinality(store_ids) > 0
+  returning 1),
+nt as (
+  insert into app.notifications (report_id, kind, target_role, target_store_id)
+  select ins.id, 'new_report', null, sid from ins, unnest(ins.store_ids) as sid
+  union all select ins.id, 'new_report', 'duty', null from ins
+  union all select ins.id, 'new_report', 'ops', null from ins
+  on conflict do nothing returning 1)
+select ins.*, (select count(*) from ev) as n_events from ins
+"""
+
+
+def _suffix() -> str:
+    return "".join(secrets.choice(CROCKFORD) for _ in range(4))
+
+
+def _create_body(public_code: str, created_at: datetime, reply_due_at: datetime, emergency: bool) -> dict[str, Any]:
+    tok = status_token(public_code)
+    return {
+        "public_code": public_code,
+        "status_token": tok,
+        "status_path": f"/s/{public_code}?t={tok}",
+        "reply_due_at": iso(reply_due_at),
+        "emergency_notice": emergency,
+        "created_at": iso(created_at),
+    }
+
+
+@router.post("/api/v1/public/reports")
+async def create_report(
+    request: Request,
+    body: CreateReportRequest,
+    idempotency_key: Annotated[UUID, Header(alias="Idempotency-Key")],
+):
+    if not QR_RE.match(body.qr_token):
+        raise ApiError(404, "INVALID_QR")
+    text = normalize(body.text)
+    if not text:
+        raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "text", "reason": "empty"}])
+    masked, _kinds = mask_pii_regex(text)
+    masked = masked[:500]
+    emergency = detect_emergency(text)
+    rule = rule_classify(masked)
+    body_hash = hashlib.sha256(f"{body.qr_token}|{body.lang}|{text}".encode()).digest()
+    did = request.cookies.get("dalbit_did")
+    dh = device_hash(did) if did else None
+    limits, _profile = await report_limits(request)
+
+    blocked_retry: int | None = None
+    row: dict[str, Any] | None = None
+    replay: dict[str, Any] | None = None
+    for _attempt in range(3):
+        try:
+            async with db.tx() as conn:
+                if limits:
+                    ph = ",".join(["(%s,%s,%s)"] * len(limits))
+                    params: list[Any] = [x for lim in limits for x in lim]
+                    cur = await conn.execute(
+                        f"select r.allowed, r.retry_after_s from (values {ph}) as v(k, w, l), lateral app.rl_hit(v.k, v.w::int, v.l::int) as r",
+                        params,
+                    )
+                    rl_rows = await cur.fetchall()
+                    bad = [x for x in rl_rows if not x["allowed"]]
+                    if bad:
+                        blocked_retry = max(int(x["retry_after_s"]) for x in bad)
+                if blocked_retry is None:
+                    cur = await conn.execute(
+                        "select public_code, created_at, reply_due_at, emergency_notice, idem_body_hash from app.reports where idempotency_key = %s",
+                        (idempotency_key,),
+                    )
+                    replay = await cur.fetchone()
+                if blocked_retry is None and replay is None:
+                    cur = await conn.execute(
+                        INSERT_SQL,
+                        {
+                            "qr": body.qr_token, "urg": rule.urgency, "cat": rule.category, "lang": body.lang, "text": masked,
+                            "emerg": emergency, "dh": dh, "idem": idempotency_key, "bh": body_hash, "suffix": _suffix(),
+                        },
+                    )
+                    row = await cur.fetchone()
+            break
+        except psycopg.errors.UniqueViolation as e:
+            name = e.diag.constraint_name or ""
+            if "idempotency" in name:
+                replay = None
+                continue  # 다음 시도에서 재전송으로 처리
+            continue  # public_code 충돌: 다른 접미사로 다시
+    if blocked_retry is not None:
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=blocked_retry)
+    if replay is not None:
+        if bytes(replay["idem_body_hash"] or b"") != body_hash:
+            raise ApiError(409, "IDEMPOTENCY_MISMATCH")
+        return json_response(_create_body(replay["public_code"], replay["created_at"], replay["reply_due_at"], replay["emergency_notice"]), 200)
+    if row is None:
+        async with db.tx() as conn:
+            cur = await conn.execute("select accepting from app.zones where qr_token = %s", (body.qr_token,))
+            z = await cur.fetchone()
+        if z is None:
+            raise ApiError(404, "INVALID_QR")
+        if not z["accepting"]:
+            raise ApiError(409, "CONFLICT_STATE", "지금은 신고를 받지 않는 구역이에요.")
+        raise ApiError(500, "INTERNAL")
+    return json_response(_create_body(row["public_code"], row["created_at"], row["reply_due_at"], row["emergency_notice"]), 201)
+
+
+def _check_code_token(public_code: str, t: str | None) -> None:
+    """토큰이 틀리거나 형식이 잘못되면 없는 번호와 똑같이 404."""
+    if not CODE_RE.match(public_code) or not t or not TOKEN_RE.match(t) or not token_ok(public_code, t):
+        raise ApiError(404, "NOT_FOUND")
+
+
+@router.post("/api/v1/public/reports/{public_code}/classify")
+async def classify_report(public_code: str, request: Request, t: str | None = None):
+    enforce_mem(request, "classify", 600, 600)
+    _check_code_token(public_code, t)
+    async with db.tx() as conn:
+        cur = await conn.execute("select id from app.reports where public_code = %s and archived_at is null", (public_code,))
+        row = await cur.fetchone()
+    if row is None:
+        raise ApiError(404, "NOT_FOUND")
+    try:
+        from app.domain.ai import pipeline
+
+        await asyncio.wait_for(pipeline.refine_report(row["id"], "request"), timeout=5.0)
+    except Exception as e:  # AI가 실패해도 204(규칙 분류가 남는다). 본문은 로그에 남기지 않는다.
+        log.warning("classify failed: %s", type(e).__name__)
+    return no_content()
+
+
+STEPS = ("received", "acked", "resolved", "replied")
+
+STATUS_SQL = """
+select r.id, r.public_code, z.name as zone_name, r.status::text as status, v.effective_status::text as eff_status,
+       r.created_at, r.acked_at, r.resolved_at, r.replied_at, r.escalated_at, r.hidden_at, r.reply_due_at,
+       r.emergency_notice, r.feedback_score, r.is_demo_case, r.demo_shift_min,
+       (select to_jsonb(x) from (select approved_text as text, approved_text_ko as text_ko, lang, approved_at, approved_kind as kind
+                                   from app.replies where report_id = r.id and approved_at is not null
+                                  order by approved_at desc limit 1) x) as reply,
+       (select coalesce(jsonb_agg(jsonb_build_object('at', y.approved_at, 'kind', y.approved_kind) order by y.approved_at), '[]'::jsonb)
+          from app.replies y where y.report_id = r.id and y.approved_at is not null and y.approved_kind = 'progress') as progress
+  from app.reports r join app.zones z on z.id = r.zone_id join app.v_report_state v on v.id = r.id
+ where r.public_code = %s and r.archived_at is null and not r.is_sandbox
+"""
+
+
+def _t(v: Any) -> str | None:
+    if isinstance(v, str):
+        v = datetime.fromisoformat(v)
+    return iso(v)
+
+
+def build_public_status(r: dict[str, Any], poll: dict[str, Any], now: datetime) -> dict[str, Any]:
+    done = {"received": r["created_at"], "acked": r["acked_at"], "resolved": r["resolved_at"], "replied": r["replied_at"]}
+    step = "received"
+    for s in STEPS:
+        if done[s] is not None:
+            step = s
+    timeline = [{"at": iso(r["created_at"]), "kind": "received"}]
+    for kind, col in (("acked", "acked_at"), ("resolved", "resolved_at"), ("replied", "replied_at"), ("escalated", "escalated_at"), ("hidden", "hidden_at")):
+        if r[col] is not None:
+            timeline.append({"at": iso(r[col]), "kind": kind})
+    for p in r["progress"] or []:
+        timeline.append({"at": _t(p["at"]), "kind": "progress_note"})
+    timeline.sort(key=lambda x: str(x["at"]))
+    reply = None
+    if r["reply"]:
+        rp = r["reply"]
+        reply = {"text": rp["text"], "lang": rp["lang"], "text_ko": rp.get("text_ko"), "approved_at": _t(rp["approved_at"]), "kind": rp.get("kind") or "final"}
+    status = r["eff_status"]
+    scale = max(float(poll.get("scale", 1)), 1.0)
+    if status in ("replied", "escalated", "hidden"):
+        poll_after = 0
+    elif (now - r["created_at"]).total_seconds() > float(poll.get("reporter_slow_after_s", 600)):
+        poll_after = int(poll.get("reporter_slow_ms", 15000) * scale)
+    else:
+        poll_after = int(poll.get("reporter_ms", 3000) * scale)
+    out: dict[str, Any] = {
+        "public_code": r["public_code"],
+        "zone_name": r["zone_name"],
+        "status": status,
+        "step": step,
+        "steps": [{"key": s, "done_at": iso(done[s])} for s in STEPS],
+        "timeline": timeline,
+        "reply": reply,
+        "reply_due_at": iso(r["reply_due_at"]),
+        "emergency_notice": r["emergency_notice"],
+        "feedback_allowed": r["replied_at"] is not None and r["feedback_score"] is None,
+        "feedback_score": r["feedback_score"],
+        "poll_after_ms": poll_after,
+    }
+    if r["is_demo_case"]:
+        out["is_demo_case"] = True
+        out["demo_shift_min"] = r["demo_shift_min"]
+    return out
+
+
+@router.get("/api/v1/public/reports/{public_code}")
+async def get_public_report(public_code: str, request: Request, t: str | None = None, if_none_match: Annotated[str | None, Header()] = None):
+    enforce_mem(request, "rstatus", 60, 60, per="device", fallback=public_code)
+    _check_code_token(public_code, t)
+    async with db.tx() as conn:
+        cur = await conn.execute(STATUS_SQL, (public_code,))
+        r = await cur.fetchone()
+    if r is None:
+        raise ApiError(404, "NOT_FOUND")
+    poll = await appsettings.get("poll", {}) or {}
+    now = datetime.now(UTC)
+    body = build_public_status(r, poll, now)
+    # ETag: 바뀌는 값(server_time)을 뺀 내용으로. 폴링 304를 위해.
+    etag = '"' + hashlib.sha1(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:20] + '"'
+    headers = {"Cache-Control": "private, no-store", "ETag": etag}
+    if if_none_match and etag in [x.strip().removeprefix("W/") for x in if_none_match.split(",")]:
+        return Response(status_code=304, headers=headers)
+    body["server_time"] = iso(now)
+    return json_response(body, 200, cache="private, no-store", headers={"ETag": etag})
+
+
+@router.post("/api/v1/public/reports/{public_code}/feedback")
+async def send_feedback(public_code: str, body: FeedbackRequest, request: Request, t: str | None = None):
+    enforce_mem(request, "feedback", 10, 600, per="device", fallback=public_code)
+    _check_code_token(public_code, t)
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "with u as (update app.reports set feedback_score = %s, feedback_at = now() "
+            " where public_code = %s and replied_at is not null and feedback_score is null and archived_at is null "
+            " returning id), e as (insert into app.report_events (report_id, type, actor_role, detail) "
+            " select id, 'feedback', 'resident', jsonb_build_object('score', %s::int) from u returning 1) "
+            "select (select count(*) from u) as updated, "
+            " (select replied_at is not null from app.reports where public_code = %s) as replied, "
+            " (select feedback_score is not null from app.reports where public_code = %s) as has_score",
+            (body.score, public_code, body.score, public_code, public_code),
+        )
+        r = await cur.fetchone()
+    if r and r["updated"]:
+        return no_content()
+    if r is None or r["replied"] is None:
+        raise ApiError(404, "NOT_FOUND")
+    if not r["replied"]:
+        raise ApiError(409, "CONFLICT_STATE", "회신이 온 뒤에 남길 수 있어요.")
+    raise ApiError(409, "ALREADY_DONE")
+
+
+_ = key_hash  # 다른 모듈이 같은 해시를 쓴다

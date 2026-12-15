@@ -1,0 +1,535 @@
+"use client";
+import { useState, useRef, useEffect, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { api, result, csrf, Problem, getAreas } from "@/lib/api/client";
+import {
+  keys,
+  resolve,
+  hide,
+  category,
+  urgency,
+  review,
+  source,
+  type S,
+} from "@/lib/labels";
+import { dateTime, interval } from "@/lib/time";
+import {
+  Button,
+  Badge,
+  Card,
+  Dialog,
+  Countdown,
+  ErrorState,
+  Timeline,
+  Wait,
+  Field,
+  TextArea,
+} from "./ui";
+import { Labels } from "./staff";
+export function useAction(id: string) {
+  const client = useQueryClient();
+  const [busy, set] = useState(false);
+  const [error, fail] = useState<unknown>();
+  const lock = useRef(false);
+  const params = { path: { id }, header: csrf };
+  async function act(job: () => Promise<S["ReportDetail"]>, done?: () => void) {
+    if (lock.current) return;
+    lock.current = true;
+    set(true);
+    fail(null);
+    try {
+      const next = await job();
+      await client.cancelQueries({ queryKey: ["detail", id] });
+      client.setQueryData(["detail", id], next);
+      done?.();
+      await client.invalidateQueries({ queryKey: ["reports"] });
+    } catch (e) {
+      fail(e);
+      if (e instanceof Problem && e.status === 409) {
+        toast("이미 처리된 신고입니다");
+        void client.invalidateQueries({ queryKey: ["detail", id] });
+        void client.invalidateQueries({ queryKey: ["reports"] });
+      }
+    } finally {
+      set(false);
+      lock.current = false;
+    }
+  }
+  return { act, params, busy, error };
+}
+function Undo({ r }: { r: S["ReportDetail"] }) {
+  const { act, busy, error, params } = useAction(r.id);
+  const [expired, set] = useState(false);
+  const ev = r.events.findLast(
+    (x) => x.type === "acked" || x.type === "resolved",
+  );
+  useEffect(() => {
+    const timer = setTimeout(
+      () => set(true),
+      Math.max(0, Date.parse(r.undo_until!) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [r.undo_until]);
+  return expired || !ev ? null : (
+    <>
+      <Button
+        busy={busy}
+        onClick={() =>
+          act(() =>
+            result(
+              api.POST("/api/v1/reports/{id}/undo", {
+                params,
+                body: { event_id: ev.id },
+              }),
+            ),
+          )
+        }
+      >
+        되돌리기
+      </Button>
+      {error != null && <ErrorState error={error} />}
+    </>
+  );
+}
+export function Handle({ row }: { row: S["ReportCore"] }) {
+  const { params, act, busy, error } = useAction(row.id);
+  const [open, show] = useState(false);
+  const [memo, write] = useState("");
+  const cached = useQuery<S["ReportDetail"]>({
+    queryKey: ["detail", row.id],
+    enabled: false,
+  }).data;
+  const r =
+    cached && Date.parse(cached.updated_at) >= Date.parse(row.updated_at)
+      ? cached
+      : row;
+  return (
+    <div className="stack handle">
+      {["assigned", "received"].includes(r.status) ? (
+        <Button
+          className="primary big"
+          busy={busy}
+          onClick={() =>
+            act(() => result(api.POST("/api/v1/reports/{id}/ack", { params })))
+          }
+        >
+          열람
+        </Button>
+      ) : r.status === "acked" ? (
+        <Button className="primary big" busy={busy} onClick={() => show(true)}>
+          조치 완료
+        </Button>
+      ) : null}
+      {open && (
+        <Dialog title="어떻게 조치했나요?" close={() => show(false)}>
+          <Field
+            label="메모 (선택)"
+            value={memo}
+            maxLength={200}
+            onChange={(e) => write(e.target.value)}
+          />
+          {keys(resolve).map((code) => (
+            <Button
+              key={code}
+              busy={busy}
+              onClick={() =>
+                act(
+                  () =>
+                    result(
+                      api.POST("/api/v1/reports/{id}/resolve", {
+                        params,
+                        body: { code, memo },
+                      }),
+                    ),
+                  () => show(false),
+                )
+              }
+            >
+              {resolve[code]}
+            </Button>
+          ))}
+          {error != null && <ErrorState error={error} />}
+        </Dialog>
+      )}
+      {cached === r && cached?.undo_until && (
+        <Undo key={cached.undo_until} r={cached} />
+      )}
+      {!open && error != null && <ErrorState error={error} />}
+    </div>
+  );
+}
+export function Detail({ id, me }: { id: string; me: S["Me"] }) {
+  const q = useQuery({
+    queryKey: ["detail", id],
+    queryFn: ({ signal }) =>
+      result(
+        api.GET("/api/v1/reports/{id}", { signal, params: { path: { id } } }),
+      ),
+    refetchInterval: interval(me.poll.staff_ms),
+  });
+  const r = q.data;
+  const merchant = me.role === "merchant";
+  const masked = merchant && r?.is_flagged;
+  if (!r || (q.error instanceof Problem && q.error.status === 403))
+    return <Wait q={q} />;
+  return (
+    <div className="stack">
+      {q.error && <Wait q={q} />}
+      <h2>
+        {r.public_code} · {r.zone_name}
+      </h2>
+      <Labels r={r} />
+      <strong>{masked ? "당번이 확인 중입니다" : r.summary_ko}</strong>
+      {!merchant && (
+        <>
+          <Card>
+            <h3>
+              {source[r.ai_source]} ·{" "}
+              {r.ai_confidence != null
+                ? `확신도 ${Math.round(r.ai_confidence * 100)}%`
+                : "확신도 없음"}
+            </h3>
+            {r.review_reasons.map((reason) => (
+              <span key={reason}>{review[reason]}</span>
+            ))}
+            <p>배정 가게 · 가상 상호</p>
+            {r.stores.map((s) => (
+              <small key={s.id}>
+                {s.display_name} · {s.category}
+              </small>
+            ))}
+          </Card>
+          <div>
+            {(["ack", "action", "reply"] as const).map((k, i) => (
+              <div key={k} className="row between deadline">
+                <span>
+                  {["열람", "조치", "회신"][i]} ·{" "}
+                  {dateTime(r.deadlines[k].due_at)}
+                </span>
+                <Countdown deadline={r.deadlines[k]} />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      {me.role !== "gu" && <Handle row={r} />}
+      {["duty", "ops"].includes(me.role) ? (
+        <Review r={r} />
+      ) : (
+        !masked && <p>{r.text_masked}</p>
+      )}
+      {r.replies.approved.map((reply) => (
+        <p className="reply" key={reply.approved_at}>
+          {reply.text}
+        </p>
+      ))}
+      <h3>처리 기록</h3>
+      <Timeline items={r.events} />
+    </div>
+  );
+}
+function Review({ r }: { r: S["ReportDetail"] }) {
+  const { act, params, busy, error } = useAction(r.id);
+  const [mode, set] = useState("");
+  const [message, write] = useState<string>();
+  const [ko, translate] = useState<string>();
+  const [kind, confirm] = useState<S["ReplyRequest"]["kind"]>();
+  const [drafting, lock] = useState(false);
+  const [draftErr, fail] = useState<unknown>();
+  const [template, mark] = useState(false);
+  const mask = useRef<HTMLTextAreaElement>(null);
+  const [warning, warn] = useState("");
+  const text = message ?? r.replies.draft?.text ?? "";
+  const text_ko = ko ?? r.replies.draft?.text_ko ?? "";
+  const closed = ["replied", "hidden"].includes(r.status);
+  const areas = useQuery({
+    queryKey: ["areas"],
+    queryFn: getAreas,
+    enabled: mode === "고치기",
+  });
+  const stores = areas.data?.areas.flatMap((a) => a.stores) ?? [];
+  async function draft() {
+    lock(true);
+    fail(null);
+    try {
+      const d = await result(
+        api.POST("/api/v1/reports/{id}/reply-draft", { params }),
+      );
+      write(d.text);
+      translate(d.text_ko ?? "");
+      mark(d.source === "template");
+    } catch (e) {
+      fail(e);
+    } finally {
+      lock(false);
+    }
+  }
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const reason = String(f.get("reason"));
+    const close = () => set("");
+    if (mode === "가리기") {
+      const el = mask.current!;
+      const start = Array.from(el.value.slice(0, el.selectionStart)).length;
+      const end = Array.from(el.value.slice(0, el.selectionEnd)).length;
+      if (start === end) {
+        warn("가릴 글을 먼저 선택하세요");
+        return;
+      }
+      void act(
+        () =>
+          result(
+            api.POST("/api/v1/reports/{id}/mask", {
+              params,
+              body: { spans: [{ start, end }] },
+            }),
+          ),
+        close,
+      );
+    }
+    if (mode === "숨기기")
+      void act(
+        () =>
+          result(
+            api.POST("/api/v1/reports/{id}/hide", {
+              params,
+              body: { reason: reason as S["HideReason"] },
+            }),
+          ),
+        close,
+      );
+    if (mode === "자치구로 넘기기")
+      void act(
+        () =>
+          result(
+            api.POST("/api/v1/reports/{id}/escalate", {
+              params,
+              body: { reason },
+            }),
+          ),
+        close,
+      );
+    if (mode === "고치기")
+      void act(
+        () =>
+          result(
+            api.POST("/api/v1/reports/{id}/reassign", {
+              params,
+              body: {
+                reason,
+                category: f.get("category") as S["Category"],
+                urgency: f.get("urgency") as S["Urgency"],
+                summary_ko: String(f.get("summary")),
+                store_ids: f.getAll("store").map(String),
+              },
+            }),
+          ),
+        close,
+      );
+  }
+  return (
+    <>
+      <div className="excerpt">{r.text_masked}</div>
+      {!closed && (
+        <>
+          <div className="row">
+            {["고치기", "가리기", "숨기기", "자치구로 넘기기"].map((m) => (
+              <Button
+                key={m}
+                onClick={() => {
+                  set(m);
+                  warn("");
+                }}
+              >
+                {m}
+              </Button>
+            ))}
+          </div>
+          {mode && (
+            <Dialog title={mode} close={() => set("")}>
+              <form className="stack" onSubmit={submit}>
+                {mode === "고치기" && (
+                  <>
+                    <label>
+                      유형{" "}
+                      <select name="category" defaultValue={r.category}>
+                        {keys(category).map((k) => (
+                          <option key={k} value={k}>
+                            {category[k]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      긴급도{" "}
+                      <select name="urgency" defaultValue={r.urgency}>
+                        {keys(urgency).map((k) => (
+                          <option key={k} value={k}>
+                            {urgency[k]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <Field
+                      label="요약"
+                      name="summary"
+                      required
+                      maxLength={120}
+                      defaultValue={r.summary_ko ?? ""}
+                    />
+                    <fieldset>
+                      <legend>배정 가게 · 가상 상호 (최대 5곳)</legend>
+                      {!areas.data ? (
+                        <Wait q={areas} />
+                      ) : (
+                        stores
+                          .filter(
+                            (s) =>
+                              s.zone_id === r.zone_id ||
+                              r.stores.some((x) => x.id === s.id),
+                          )
+                          .map((s) => (
+                            <label className="row" key={s.id}>
+                              <input
+                                type="checkbox"
+                                name="store"
+                                value={s.id}
+                                defaultChecked={r.stores.some(
+                                  (x) => x.id === s.id,
+                                )}
+                              />
+                              {s.display_name}
+                            </label>
+                          ))
+                      )}
+                    </fieldset>
+                  </>
+                )}
+                {mode === "가리기" ? (
+                  <>
+                    <label>
+                      가릴 부분을 선택하세요
+                      <textarea
+                        readOnly
+                        rows={5}
+                        ref={mask}
+                        value={r.text_masked ?? ""}
+                      />
+                    </label>
+                    <p role="status">{warning}</p>
+                  </>
+                ) : mode === "숨기기" ? (
+                  <label>
+                    이유{" "}
+                    <select name="reason">
+                      {keys(hide).map((k) => (
+                        <option key={k} value={k}>
+                          {hide[k]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <Field label="이유" name="reason" maxLength={200} required />
+                )}
+                {error != null && <ErrorState error={error} />}
+                <Button
+                  type="submit"
+                  busy={busy}
+                  disabled={mode === "고치기" && !areas.data}
+                  className="primary"
+                >
+                  저장
+                </Button>
+              </form>
+            </Dialog>
+          )}
+          <Card>
+            <div className="row between">
+              <h3>신고자에게 회신</h3>
+              <Button busy={drafting && "작성 중"} onClick={draft}>
+                초안 만들기
+              </Button>
+            </div>
+            {(template || r.replies.draft?.source === "template") && (
+              <Badge>기본 문안</Badge>
+            )}
+            {draftErr != null && <ErrorState error={draftErr} retry={draft} />}
+            <TextArea
+              label="회신 글"
+              rows={5}
+              value={text}
+              maxLength={600}
+              readOnly={drafting}
+              onChange={(e) => write(e.target.value)}
+              issue={
+                !mode && error != null ? (
+                  <ErrorState error={error} />
+                ) : undefined
+              }
+            />
+            {r.lang !== "ko" && (
+              <TextArea
+                label="한국어 회신"
+                value={text_ko}
+                maxLength={600}
+                onChange={(e) => translate(e.target.value)}
+              />
+            )}
+            <div className="row">
+              <Button
+                disabled={text.trim().length < 5 || drafting}
+                onClick={() => confirm("progress")}
+              >
+                진행 안내 보내기
+              </Button>
+              <Button
+                className="primary"
+                disabled={
+                  text.trim().length < 5 ||
+                  drafting ||
+                  !["resolved", "escalated"].includes(r.status)
+                }
+                onClick={() => confirm("final")}
+              >
+                승인
+              </Button>
+            </div>
+            {kind && (
+              <Dialog
+                title="신고자에게 이 글이 나갑니다"
+                close={() => confirm(undefined)}
+              >
+                <p>{text}</p>
+                <Button
+                  className="primary"
+                  busy={busy}
+                  onClick={async () => {
+                    await act(
+                      () =>
+                        result(
+                          api.POST("/api/v1/reports/{id}/reply", {
+                            params,
+                            body: { kind, text, text_ko: text_ko || null },
+                          }),
+                        ),
+                      () => {
+                        write("");
+                        toast("회신을 보냈습니다");
+                      },
+                    );
+                    confirm(undefined);
+                  }}
+                >
+                  {kind === "final" ? "승인" : "진행 안내 보내기"}
+                </Button>
+              </Dialog>
+            )}
+          </Card>
+        </>
+      )}
+    </>
+  );
+}

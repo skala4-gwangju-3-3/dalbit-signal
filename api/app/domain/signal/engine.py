@@ -1,0 +1,246 @@
+"""신호 셀 계산(입력 자료 묶음 → 구역×시간 셀). 순수 함수 — DB는 `inputs.py`가 읽는다."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from typing import Any
+
+from app.domain.signal import rule_v1 as r
+
+KST = timezone(timedelta(hours=9))
+
+
+@dataclass(frozen=True)
+class ZoneInfo:
+    zone_id: str
+    area_id: str
+    name: str
+    adjacency: str  # adjacent | one_block | apart
+    ratio: float | None  # 주거 비율(area_coefficients). None=미계산
+    sensor_id: str | None = None
+    sensor_distance_m: int | None = None
+    sensors_excluded: int = 0
+
+
+@dataclass
+class AreaInputs:
+    area_id: str
+    area_name: str
+    latest: dict[str, Any] | None = None  # 최신 ppltn 스냅샷: fetched_at, data_time, source, fcst
+    weather_snap: dict[str, Any] | None = None  # 최신 citydata 스냅샷(weather 포함)
+    # 관측 횟수: {(밤 날짜, 시, 혼잡 단계): 횟수}
+    history: dict[tuple[date, int, str], int] = field(default_factory=dict)
+    last_fetched_at: datetime | None = None
+    fail_streak: int = 0
+
+
+@dataclass
+class SignalInputs:
+    cfg: dict[str, Any]
+    areas: dict[str, AreaInputs]
+    zones: list[ZoneInfo]
+    # {(센서 id, 밤 요일 isodow, 시): (평균 dB, 표본 수)}
+    noise: dict[tuple[str, int, int], tuple[float, int]] = field(default_factory=dict)
+
+
+def night_date(now: datetime) -> date:
+    """00~05시는 전날 밤에 속한다."""
+    k = now.astimezone(KST)
+    return (k - timedelta(hours=6)).date() if k.hour < 6 else k.date()
+
+
+def target_datetime(target_date: date, hour: int) -> datetime:
+    d = target_date + timedelta(days=1) if hour < 6 else target_date
+    return datetime(d.year, d.month, d.day, hour, 0, tzinfo=KST)
+
+
+def _parse_t(text: Any) -> datetime | None:
+    from app.adapters import seoul
+
+    try:
+        return seoul.parse_kst(str(text))
+    except (ValueError, TypeError):
+        return None
+
+
+# ---- 인구 축 ---------------------------------------------------------------------
+def population_axis(
+    area: AreaInputs, target_date: date, hour: int, cfg: dict[str, Any], what_if: r.WhatIf
+) -> dict[str, Any]:
+    """{score, label, basis, typical_days, input}. 순서: 가정 → 예측 → 같은 요일·시각 중앙값 → 모든 밤 중앙값 → 없음."""
+    if what_if.congest is not None:
+        return {
+            "score": r.congest_to_score(what_if.congest, cfg),
+            "label": what_if.congest,
+            "basis": "forecast",
+            "typical_days": None,
+            "input": f"'{what_if.congest}'(가정값)",
+        }
+    tdt = target_datetime(target_date, hour)
+    if area.latest:
+        for f in area.latest.get("fcst") or []:
+            t = _parse_t(f.get("t"))
+            if t is not None and t == tdt and f.get("lvl") in cfg["congest_score"]:
+                return {
+                    "score": r.congest_to_score(f["lvl"], cfg),
+                    "label": f["lvl"],
+                    "basis": "forecast",
+                    "typical_days": None,
+                    "input": f"'{f['lvl']}' 예측",
+                }
+    wd = target_date.weekday()
+    same_wd: dict[str, int] = {}
+    all_nights: dict[str, int] = {}
+    days_wd: set[date] = set()
+    days_all: set[date] = set()
+    for (night, h, lvl), n in area.history.items():
+        if h != hour:
+            continue
+        all_nights[lvl] = all_nights.get(lvl, 0) + n
+        days_all.add(night)
+        if night.weekday() == wd:
+            same_wd[lvl] = same_wd.get(lvl, 0) + n
+            days_wd.add(night)
+    med = r.weighted_median(list(same_wd.items()), cfg)
+    if med is not None:
+        lab = r.score_to_congest(med, cfg)
+        return {"score": med, "label": lab, "basis": "typical_weekday", "typical_days": len(days_wd), "input": f"'{lab}' 평소 기준(같은 요일 {len(days_wd)}일)"}
+    med = r.weighted_median(list(all_nights.items()), cfg)
+    if med is not None:
+        lab = r.score_to_congest(med, cfg)
+        return {"score": med, "label": lab, "basis": "typical_all", "typical_days": len(days_all), "input": f"'{lab}' 모은 밤 {len(days_all)}일 평균"}
+    return {"score": None, "label": None, "basis": "none", "typical_days": None, "input": "자료 없음"}
+
+
+# ---- 날씨 -------------------------------------------------------------------------
+def weather_axis(area: AreaInputs, target_date: date, hour: int, cfg: dict[str, Any], what_if: r.WhatIf) -> dict[str, Any]:
+    """{value, input, text}. 그 시각 예보(fcst24) → 없으면 최신 현재 날씨. 가정값은 입력만 덮어쓴다."""
+    tdt = target_datetime(target_date, hour)
+    temp: float | None = None
+    ptype: str | None = None
+    chance: float | None = None
+    sky: str | None = None
+    w = (area.weather_snap or {}).get("weather") or {}
+    hit = None
+    for f in w.get("fcst24") or []:
+        t = _parse_t(f.get("dt"))
+        if t is not None and t == tdt:
+            hit = f
+            break
+    if hit is not None:
+        temp, ptype, chance, sky = hit.get("temp"), hit.get("precpt_type"), hit.get("rain_chance"), hit.get("sky")
+    elif w:
+        temp, ptype = w.get("temp"), w.get("precpt_type")
+    assumed = what_if.temp_c is not None or what_if.precip is not None
+    if what_if.temp_c is not None:
+        temp = what_if.temp_c
+    if what_if.precip is not None:
+        ptype = "비" if what_if.precip else "없음"
+        if not what_if.precip:
+            chance = 0
+    val, why = r.weather_multiplier(temp, ptype, chance, cfg)
+    tmp_txt = f"{temp:g}℃" if temp is not None else ""
+    text = " ".join(x for x in (ptype if r.has_precip(ptype) else sky, tmp_txt) if x)
+    lead = " ".join(x for x in (ptype if r.has_precip(ptype) else sky, tmp_txt) if x) or "날씨 자료 없음"
+    inp = f"{lead}({why}){'(가정값)' if assumed else ''}" if (temp is not None or r.has_precip(ptype)) else why
+    return {"value": val, "input": inp, "text": text}
+
+
+# ---- 셀 ---------------------------------------------------------------------------
+def noise_axis(zone: ZoneInfo, target_date: date, hour: int, noise: dict[tuple[str, int, int], tuple[float, int]]) -> dict[str, Any]:
+    if zone.sensor_id is not None:
+        hit = noise.get((zone.sensor_id, target_date.isoweekday(), hour))
+        if hit is not None:
+            avg = round(hit[0], 1)
+            return {
+                "db": avg,
+                "basis": "weekly_file",
+                "used": [{"id": zone.sensor_id, "distance_m": int(zone.sensor_distance_m or 0), "avg_db": avg}],
+            }
+    return {"db": None, "basis": "none", "used": []}
+
+
+def compute_cell(
+    zone: ZoneInfo,
+    area: AreaInputs,
+    target_date: date,
+    hour: int,
+    cfg: dict[str, Any],
+    noise: dict[tuple[str, int, int], tuple[float, int]],
+    what_if: r.WhatIf | None = None,
+) -> dict[str, Any]:
+    wi = what_if or r.WhatIf()
+    pop = population_axis(area, target_date, hour, cfg, wi)
+    res_score = r.residential_score(zone.ratio, zone.adjacency, hour, cfg)
+    nz = noise_axis(zone, target_date, hour, noise)
+    n_score = r.noise_score(nz["db"], cfg)
+    wx = weather_axis(area, target_date, hour, cfg, wi)
+    score, weights = r.combine({"population": pop["score"], "residential": res_score, "noise": n_score}, wx["value"], cfg)
+    level = r.level_of(score, cfg)
+    reason = r.make_reason(
+        weekday=target_date.weekday(),
+        hour=hour,
+        level=level,
+        score=score,
+        basis=pop["basis"],
+        pop_label=pop["label"],
+        typical_days=pop["typical_days"],
+        adjacency=zone.adjacency,
+        has_ratio=res_score is not None,
+        sensor_count=len(nz["used"]),
+        noise_db=nz["db"],
+        weather_text=wx["text"],
+        assumed=wi.active,
+    )
+    res_in = (
+        f"주택가 {r.ADJACENCY_KO[zone.adjacency]} · 주거 비율 {zone.ratio:g}" if res_score is not None and zone.ratio is not None else "자료 없음"
+    )
+    return {
+        "zone_id": zone.zone_id,
+        "area_id": zone.area_id,
+        "hour": hour,
+        "level": level,
+        "score": score,
+        "components": {
+            "population": {
+                "score": None if pop["score"] is None else round(float(pop["score"]), 1),
+                "weight": round(weights["population"], 4),
+                "input": pop["input"],
+                "congest": pop["label"],
+            },
+            "residential": {
+                "score": None if res_score is None else round(res_score, 1),
+                "weight": round(weights["residential"], 4),
+                "input": res_in,
+            },
+            "noise": {
+                "score": None if n_score is None else round(n_score, 1),
+                "weight": round(weights["noise"], 4),
+                "input": f"센서 1대 평균 {nz['db']:.0f}dB" if nz["db"] is not None else "센서 없음",
+            },
+        },
+        "weather_multiplier": {"value": wx["value"], "input": wx["input"]},
+        "reason": reason,
+        "forecast_basis": pop["basis"],
+        "typical_days": pop["typical_days"],
+        "noise_basis": nz["basis"],
+        "sensors_used": nz["used"],
+        "sensors_excluded": zone.sensors_excluded,
+        "fetched_at": area.latest["fetched_at"] if area.latest else None,
+        "data_time": area.latest["data_time"] if area.latest else None,
+    }
+
+
+def compute_cells(
+    inputs: SignalInputs, area_ids: list[str], target_date: date, what_if: r.WhatIf | None = None
+) -> list[dict[str, Any]]:
+    """구역 × 시간 셀(구역 id, 시 순서). 같은 입력 → 같은 출력."""
+    hours = [int(h) for h in inputs.cfg["hours"]]
+    cells: list[dict[str, Any]] = []
+    for z in sorted(inputs.zones, key=lambda x: x.zone_id):
+        if z.area_id not in area_ids or z.area_id not in inputs.areas:
+            continue
+        area = inputs.areas[z.area_id]
+        for h in hours:
+            cells.append(compute_cell(z, area, target_date, h, inputs.cfg, inputs.noise, what_if))
+    return cells

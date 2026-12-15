@@ -1,0 +1,123 @@
+import { test, expect } from "@playwright/test";
+const report = "/r/h3Nc8sYd1QeK6uWa";
+test("권한과 꺼진 기능", async ({ page: p }) => {
+  for (const path of [
+    "/ops?mock=merchant",
+    "/ops/system?mock=duty",
+    "/ops/print/qr?mock=gu",
+    "/m?mock=gu",
+  ]) {
+    await p.goto(path);
+    await expect(p.locator("main")).toContainText(
+      "이 화면을 볼 권한이 없습니다",
+    );
+    await expect(p.getByText("시연 초기화")).toHaveCount(0);
+  }
+  await p.goto("/ops/signal?mock=disabled");
+  await expect(p.locator(".cell").first()).toBeVisible();
+  await expect(p.getByText("가정 바꿔 보기")).toHaveCount(0);
+  await p.goto("/try");
+  await expect(p.getByText("지금은 체험을 할 수 없습니다")).toBeVisible();
+});
+test("접수 중단, 느린 응답, 500 오류와 글 복구", async ({ page: p }) => {
+  await p.goto(report + "?mock=closed");
+  await expect(p.locator("main")).toContainText(
+    "지금은 이 구역에서 신고를 받지 않습니다",
+  );
+  await p.goto(report + "?mock=slow");
+  await expect(p.getByText("불러오는 중")).toBeVisible();
+  await p.locator("textarea").fill("지나갈 수가 없어요");
+  await p.goto(report + "?mock=error_send");
+  await expect(p.locator("textarea")).toHaveValue("지나갈 수가 없어요");
+  await p.getByText("보내기", { exact: true }).click();
+  await expect(p.getByText(/문의 번호/)).toBeVisible();
+  await expect(p.locator("textarea")).toHaveValue("지나갈 수가 없어요");
+});
+test("가게 가정값은 완료 불가", async ({ page: p }) => {
+  await p.goto("/m?mock=merchant");
+  await p.getByText("가정 신호로 미리 보기").click();
+  await expect(p.getByText("가정값")).toBeVisible();
+  await expect(p.getByText("했어요")).toBeDisabled();
+});
+test("기본 문안·회신 거절·직접 가리기·진행 안내", async ({ page: p }) => {
+  await p.goto("/m?mock=ai_fallback");
+  await p.locator(".record").first().click();
+  await p.getByText("가리기", { exact: true }).click();
+  const mask = p.getByRole("dialog").locator("textarea");
+  await mask.selectText();
+  await p.getByText("저장", { exact: true }).click();
+  await expect(p.locator(".excerpt")).toHaveText("[가림]");
+  await p.getByText("초안 만들기").click();
+  await expect(p.getByText("기본 문안")).toBeVisible();
+  const text = await p.getByLabel("회신 글").inputValue();
+  const progress = async () => {
+    await p.getByText("진행 안내 보내기", { exact: true }).click();
+    await p.getByRole("dialog").getByText("진행 안내 보내기").click();
+    await expect(p.getByRole("dialog")).toHaveCount(0);
+  };
+  await p.evaluate(() => history.replaceState(null, "", "?mock=rejected"));
+  await progress();
+  await expect(p.locator(".problem")).toContainText("전화번호");
+  await expect(p.getByLabel("회신 글")).toHaveValue(text);
+  await p.evaluate(() => history.replaceState(null, "", "?mock=default"));
+  await progress();
+  await expect(p.locator(".reply")).toHaveText(text);
+});
+test("신호 지연, 재생, 예보 비교", async ({ page: p }) => {
+  await p.goto("/ops/signal?mock=stale");
+  await expect(p.getByText(/최신 아님/)).toBeVisible();
+  await p.goto("/ops/signal?mock=replay");
+  await expect(p.getByText("재생 자료")).toBeVisible();
+  await p.getByText("예보 대 실제").click();
+  await expect(p.getByText("3칸 중 2칸 맞음")).toBeVisible();
+});
+test("체험 흐름", async ({ page: p }) => {
+  await p.goto("/try?mock=enabled");
+  await p.locator("textarea").fill("너무 시끄러워요");
+  for (const name of ["보내기", "열람", "조치 완료", "초안 만들기", "승인"])
+    await p.getByRole("button", { name, exact: true }).click();
+  await expect(p.getByText("다시 체험")).toBeVisible();
+});
+test("주민 언어와 요청 lang", async ({ page: p }) => {
+  await p.goto(report);
+  for (const [code, title] of [
+    ["ja", "何がありましたか？"],
+    ["zh", "发生了什么事？"],
+    ["en", "What happened?"],
+  ]) {
+    await p.getByRole("combobox").selectOption(code);
+    await expect(p.getByRole("heading")).toHaveText(title);
+    await expect(p.locator("html")).toHaveAttribute("lang", code);
+  }
+  await p.locator("textarea").fill("Too loud");
+  const post = p.waitForRequest((r) => r.url().endsWith("/public/reports"));
+  await p.getByText("Send", { exact: true }).click();
+  expect((await post).postDataJSON().lang).toBe("en");
+  await p.getByText("View my report").click();
+  await expect(p.getByText("Reply deadline")).toBeVisible();
+});
+test("서랍 중간에 취소하고 다시 열기", async ({ page: p }) => {
+  await p.goto("/ops");
+  const row = p.locator("article .record").first();
+  for (let n = 0; n < 3; n++) {
+    await row.click();
+    await p.keyboard.press("Escape");
+    await expect(p.getByRole("dialog")).toHaveCount(0);
+    await expect(row).toBeFocused();
+  }
+  await row.click();
+  await expect(p.getByRole("dialog")).toContainText("신고 상세");
+});
+test("구역 목록 필터와 자치구 읽기 전용", async ({ page: p }) => {
+  await p.goto("/ops?mock=gu");
+  await expect(p.getByRole("checkbox", { name: "자치구 인계" })).toBeChecked();
+  await expect(
+    p.getByText("지도 대신 구역 목록을 보여 드립니다."),
+  ).toBeVisible();
+  await p.locator(".zone").first().click();
+  await expect(p.getByText("신고가 없습니다")).toBeVisible();
+  await p.getByText("구역 선택 해제").click();
+  await p.locator("article .record").first().click();
+  await expect(p.getByRole("dialog")).toContainText("처리 기록");
+  await expect(p.getByRole("dialog").getByRole("button")).toHaveCount(1);
+});

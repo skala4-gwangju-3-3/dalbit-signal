@@ -1,0 +1,343 @@
+"use client";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type ComponentProps,
+} from "react";
+import { type S, level, events, step, reason } from "@/lib/labels";
+import { clock, remaining } from "@/lib/time";
+import { Problem } from "@/lib/api/client";
+type Child = { children: ReactNode };
+export function Button({
+  busy,
+  children,
+  ...props
+}: ComponentProps<"button"> & { busy?: boolean | string }) {
+  return (
+    <button type="button" {...props} disabled={!!busy || props.disabled}>
+      {busy ? (typeof busy === "string" ? busy : "처리 중") : children}
+    </button>
+  );
+}
+export function Banner({ children, tone = "" }: Child & { tone?: string }) {
+  return children ? <div className={"banner " + tone}>{children}</div> : null;
+}
+export function Card({ children, ...props }: ComponentProps<"section">) {
+  return (
+    <section {...props} className={"card stack " + (props.className || "")}>
+      {children}
+    </section>
+  );
+}
+export function Brand({ children }: Partial<Child>) {
+  return (
+    <header className="nav noPrint">
+      <strong className="brand">
+        <i aria-hidden="true">
+          <b />
+          <b />
+          <b />
+        </i>
+        달빛신호등
+      </strong>
+      {children}
+    </header>
+  );
+}
+export function Badge({ children, tone = "" }: Child & { tone?: string }) {
+  return <span className={"badge " + tone}>{children}</span>;
+}
+export function Hatch({ children, active }: Child & { active: boolean }) {
+  return (
+    <div className={active ? "hatch stack" : "stack"}>
+      {active && (
+        <div>
+          <Badge tone="yellow">가정값</Badge>
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+export function SignalLight({
+  value,
+  score,
+  small = false,
+}: {
+  value: S["SignalLevel"];
+  score?: number;
+  small?: boolean;
+}) {
+  return (
+    <span className={"light " + value}>
+      <span aria-hidden="true">
+        {(small ? [value] : ["red", "yellow", "green"]).map((c) => (
+          <i key={c} className={c === value ? "lit" : ""} />
+        ))}
+      </span>
+      {level[value]}
+      {score != null && <strong>{score}점</strong>}
+    </span>
+  );
+}
+export function EmptyState({ children = "신고가 없습니다" }: Partial<Child>) {
+  return <p className="empty">{children}</p>;
+}
+export function Skeleton() {
+  const [show, set] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => set(true), 300);
+    return () => clearTimeout(t);
+  }, []);
+  return show ? (
+    <div role="status" className="skeleton">
+      <span>불러오는 중</span>
+      <i />
+      <i />
+      <i />
+    </div>
+  ) : null;
+}
+export function ErrorState({
+  error,
+  retry,
+  children,
+  id,
+}: {
+  error: unknown;
+  retry?: () => void;
+  children?: ReactNode;
+  id?: string;
+}) {
+  const e = error instanceof Problem ? error : null;
+  const info = e?.info;
+  const msg =
+    e?.status === 403
+      ? "이 화면을 볼 권한이 없습니다"
+      : e?.status === 409
+        ? "이미 처리된 신고입니다"
+        : e?.status === 429
+          ? `잠시 뒤에 다시 보내 주세요(${Math.ceil((info?.retry_after_s ?? 60) / 60)}분 뒤)`
+          : info?.message || "인터넷 연결을 확인해 주세요";
+  return (
+    <div role="alert" id={id} className="problem stack">
+      <strong>{children ?? msg}</strong>
+      {info?.fields?.map(
+        (f, i) =>
+          !msg.includes(reason[f.reason]) && (
+            <span key={i}>{reason[f.reason]}</span>
+          ),
+      )}
+      {retry && <Button onClick={retry}>다시 시도</Button>}
+      {info?.request_id && <small>문의 번호 {info.request_id}</small>}
+    </div>
+  );
+}
+export function Wait({
+  q,
+}: {
+  q: { error?: unknown; refetch: () => unknown };
+}) {
+  return q.error ? (
+    <ErrorState error={q.error} retry={() => q.refetch()} />
+  ) : (
+    <Skeleton />
+  );
+}
+export function Field({
+  label,
+  help,
+  error,
+  ...props
+}: ComponentProps<"input"> & { label: string; help?: string; error?: string }) {
+  const id = useId();
+  return (
+    <label className="field">
+      {label}
+      <input {...props} aria-invalid={!!error} aria-describedby={id} />
+      <small id={id}>{error || help}</small>
+    </label>
+  );
+}
+export function TextArea({
+  label,
+  value,
+  maxLength = 500,
+  hint,
+  issue,
+  suffix = "자 남음",
+  ...props
+}: ComponentProps<"textarea"> & {
+  label: string;
+  value: string;
+  hint?: string;
+  issue?: ReactNode;
+  suffix?: string;
+}) {
+  const id = useId();
+  return (
+    <div className="field">
+      <div className="row between">
+        <label htmlFor={id}>{label}</label>
+        <small>
+          {maxLength - Array.from(value).length}
+          {suffix}
+        </small>
+      </div>
+      <textarea
+        id={id}
+        value={value}
+        aria-describedby={id + "help"}
+        aria-invalid={!!issue}
+        {...props}
+      />
+      <div id={id + "help"}>
+        {hint && <small>{hint}</small>}
+        {issue}
+      </div>
+    </div>
+  );
+}
+export function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
+  return rows.length ? (
+    <table>
+      <thead>
+        <tr>
+          {head.map((h) => (
+            <th key={h} scope="col">
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, i) => (
+          <tr key={i}>
+            {row.map((v, j) => (
+              <td
+                key={j}
+                className={typeof v === "number" ? "num" : ""}
+                data-label={head[j]}
+              >
+                {v}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ) : (
+    <EmptyState>자료 없음</EmptyState>
+  );
+}
+export function Tabs({
+  items,
+  value,
+  onSelect,
+}: {
+  items: Record<string, string>;
+  value: string;
+  onSelect: (key: string) => void;
+}) {
+  return (
+    <div className="tabs">
+      {Object.entries(items).map(([k, t]) => (
+        <Button aria-pressed={k === value} key={k} onClick={() => onSelect(k)}>
+          {t}
+        </Button>
+      ))}
+    </div>
+  );
+}
+export function Dialog({
+  title,
+  children,
+  close,
+  drawer = false,
+}: Child & { title: string; close: () => void; drawer?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const d = ref.current!;
+    const previous = document.activeElement;
+    d.showModal();
+    return () => {
+      d.close();
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <dialog
+      className={drawer ? "drawer" : ""}
+      ref={ref}
+      onCancel={close}
+      aria-labelledby={id}
+    >
+      <div className="stack">
+        <div className="row between">
+          <h2 id={id}>{title}</h2>
+          <Button onClick={close}>닫기</Button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+export function Drawer(props: ComponentProps<typeof Dialog>) {
+  return <Dialog {...props} drawer />;
+}
+export function Timeline({
+  items,
+  t = (s) => s,
+}: {
+  t?: (s: string) => string;
+  items: (S["TimelineItem"] | S["ReportEvent"])[];
+}) {
+  return (
+    <ol className="timeline">
+      {items.map((e, i) => (
+        <li key={i}>
+          <time dateTime={e.at}>{clock(e.at)}</time>
+          {t(events["type" in e ? e.type : e.kind])}
+        </li>
+      ))}
+    </ol>
+  );
+}
+export function StepBar({
+  report,
+  t = (s) => s,
+}: {
+  t?: (s: string) => string;
+  report: S["PublicReportStatus"];
+}) {
+  return (
+    <ol className="steps">
+      {report.steps.map((s) => (
+        <li
+          key={s.key}
+          data-done={!!s.done_at}
+          aria-current={report.step === s.key ? "step" : undefined}
+        >
+          <b>{t(step[s.key])}</b>
+          <small>{s.done_at ? clock(s.done_at) : t("대기")}</small>
+        </li>
+      ))}
+    </ol>
+  );
+}
+export function Countdown({ deadline: d }: { deadline: S["Deadline"] }) {
+  return (
+    <span
+      className={
+        d.state === "overdue" ? "red" : d.state === "warn" ? "yellow" : ""
+      }
+    >
+      {d.state === "done" ? "완료" : remaining(d.remaining_s)}
+    </span>
+  );
+}

@@ -1,0 +1,39 @@
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+let warned = false;
+export default function Providers({ children }: { children: ReactNode }) {
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    if (!warned) {
+      console.log(
+        "%c멈추세요!",
+        "font-size:32px;color:#B42318;font-weight:bold",
+        "누가 여기에 무언가를 붙여 넣으라고 했다면 사기입니다. 붙여 넣은 코드는 내 계정으로 실행됩니다.",
+      );
+      warned = true;
+    }
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return (
+    <>
+      {process.env.NEXT_PUBLIC_API_MOCKING === "on" && (
+        <div className="mock noPrint" role="note">
+          목 자료
+        </div>
+      )}
+      {offline && (
+        <div role="alert" className="banner red">
+          인터넷 연결을 확인해 주세요
+        </div>
+      )}
+      {children}
+    </>
+  );
+}

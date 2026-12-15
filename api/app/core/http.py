@@ -1,0 +1,96 @@
+"""요청 도우미: 클라이언트 IP, 해시, 시각 문자열, 응답 만들기."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import os
+import time
+from datetime import UTC, date, datetime
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import JSONResponse, Response
+
+CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+PUBLIC_SHORT = "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
+PRIVATE_SHORT = "private, max-age=30"
+PRIVATE_NO_STORE = "private, no-store"
+NO_STORE = "no-store"
+
+
+def client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    real = request.headers.get("x-real-ip")
+    if real:
+        return real.strip()
+    return request.client.host if request.client else "0.0.0.0"
+
+
+def _secret(name: str) -> bytes:
+    return os.environ.get(name, "dev-" + name).encode()
+
+
+def hmac_hex(secret_name: str, value: str, n: int = 32) -> str:
+    return hmac.new(_secret(secret_name), value.encode(), hashlib.sha256).hexdigest()[:n]
+
+
+def device_hash(did: str) -> bytes:
+    return hmac.new(_secret("DEVICE_HASH_SECRET"), did.encode(), hashlib.sha256).digest()
+
+
+def key_hash(value: str) -> str:
+    """속도 제한 키용 짧은 해시(원본 IP·이메일을 저장하지 않는다)."""
+    return hmac.new(_secret("DEVICE_HASH_SECRET"), value.encode(), hashlib.sha256).hexdigest()[:20]
+
+
+def status_token(public_code: str) -> str:
+    return hmac_hex("STATUS_TOKEN_SECRET", public_code, 32)
+
+
+def token_ok(public_code: str, t: str) -> bool:
+    return hmac.compare_digest(status_token(public_code), t)
+
+
+def iso(v: datetime | date | None) -> str | None:
+    if v is None:
+        return None
+    if isinstance(v, datetime):
+        return v.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    return v.isoformat()
+
+
+def now_iso() -> str:
+    return iso(datetime.now(UTC)) or ""
+
+
+def json_response(body: Any, status: int = 200, cache: str = NO_STORE, headers: dict[str, str] | None = None) -> JSONResponse:
+    h = {"Cache-Control": cache}
+    if headers:
+        h.update(headers)
+    return JSONResponse(body, status_code=status, headers=h)
+
+
+def no_content(cache: str = NO_STORE) -> Response:
+    return Response(status_code=204, headers={"Cache-Control": cache})
+
+
+# ---- 팀 기기 서명 쿠키(속도 제한 제외) ---------------------------------------
+TEAM_COOKIE = "dalbit_team"
+TEAM_MAX_AGE = 7 * 86400
+
+
+def sign_team_cookie(label: str = "team") -> str:
+    exp = int(time.time()) + TEAM_MAX_AGE
+    sig = hmac_hex("TEAM_DEVICE_SIGNING_SECRET", f"team.{exp}", 32)
+    return f"{exp}.{sig}"
+
+
+def team_cookie_ok(value: str | None) -> bool:
+    if not value or "." not in value:
+        return False
+    exp_s, _, sig = value.partition(".")
+    if not exp_s.isdigit() or int(exp_s) < time.time():
+        return False
+    return hmac.compare_digest(hmac_hex("TEAM_DEVICE_SIGNING_SECRET", f"team.{exp_s}", 32), sig)

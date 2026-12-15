@@ -1,0 +1,374 @@
+import { http, HttpResponse, delay } from "msw";
+import raw from "./fixtures.json";
+import type { S } from "../lib/labels";
+import { load, store } from "../lib/time";
+const { routes, responses, files } = raw as unknown as {
+  routes: { path: string; method: string; id: string; roles: string[] }[];
+  responses: {
+    operationId: string;
+    scenario: string;
+    status: number;
+    file: string | null;
+  }[];
+  files: Record<string, unknown>;
+};
+const fixture = <K extends keyof S>(name: string) =>
+  structuredClone(files[name + ".json"]) as S[K];
+const json = (value: unknown, status = 200, headers?: HeadersInit) =>
+  HttpResponse.json(value as object, { status, headers });
+const fail = (n: number) =>
+  json(
+    files[`error_${n}.json`],
+    n,
+    n === 429 ? { "Retry-After": "120" } : undefined,
+  );
+const stateKey = "dalbit.mock.reports";
+function initial() {
+  return fixture<"ReportList">("reports_list").items.map((row) => ({
+    ...fixture<"ReportDetail">("report_detail"),
+    ...row,
+  }));
+}
+function bucket(r: S["ReportCore"]) {
+  return ["replied", "hidden", "escalated"].includes(r.status)
+    ? "done"
+    : r.needs_review
+      ? "review"
+      : r.status === "resolved"
+        ? "awaiting_reply"
+        : "open";
+}
+function view(r: S["ReportDetail"]) {
+  const p = fixture<"PublicReportStatus">("public_report_received");
+  const reply = r.replies.approved.at(-1);
+  p.emergency_notice = r.emergency_notice;
+  p.public_code = r.public_code;
+  p.zone_name = r.zone_name;
+  p.status = r.status;
+  p.demo_shift_min = r.demo_shift_min;
+  p.is_demo_case = r.is_demo_case;
+  p.feedback_score = r.feedback_score ?? null;
+  p.step =
+    r.status === "replied"
+      ? "replied"
+      : r.status === "resolved"
+        ? "resolved"
+        : r.status === "acked"
+          ? "acked"
+          : "received";
+  p.steps.forEach((s, i) => {
+    if (i <= p.steps.findIndex((x) => x.key === p.step))
+      s.done_at = r.events.find((e) => e.type === s.key)?.at ?? r.created_at;
+  });
+  p.timeline = p.steps.flatMap((s) =>
+    s.done_at ? [{ kind: s.key, at: s.done_at }] : [],
+  );
+  if (r.status === "escalated" || r.status === "hidden")
+    p.timeline.push({ kind: r.status, at: r.updated_at });
+  if (reply) p.reply = reply;
+  p.feedback_allowed = !!reply && !p.feedback_score;
+  if (bucket(r) === "done") p.poll_after_ms = 0;
+  return p;
+}
+const transitions: Record<string, S["ReportEvent"]["type"]> = {
+  ackReport: "acked",
+  resolveReport: "resolved",
+  undoReportAction: "undone",
+  reassignReport: "reassigned",
+  maskReportText: "masked",
+  approveReply: "replied",
+  escalateReport: "escalated",
+  hideReport: "hidden",
+  demoAgeReport: "demo_aged",
+};
+export const handlers = routes.map(({ path, method, id, roles }) =>
+  http[method === "get" ? "get" : "post"](
+    "*" + path,
+    async ({ request, params }) => {
+      const browser = typeof window !== "undefined";
+      const page = browser ? location : new URL(request.url);
+      const q = new URL(request.url).searchParams;
+      let sc =
+        new URLSearchParams(page.search).get("mock") ||
+        (browser && localStorage.getItem("dalbit.mock")) ||
+        "default";
+      const staff = !roles.includes("public");
+      const post = method === "post";
+      await delay(sc === "slow" ? 3000 : 80 + Math.floor(Math.random() * 121));
+      if (sc === "offline" || (sc === "offline_send" && post))
+        return HttpResponse.error();
+      if (sc === "error" || (sc === "error_send" && post)) return fail(500);
+      if (sc === "ratelimit" && post) return fail(429);
+      if (sc === "unauth" && staff) return fail(401);
+      if (
+        (staff &&
+          post &&
+          request.headers.get("X-Requested-With") !== "dalbit-web") ||
+        sc === "denied"
+      )
+        return fail(403);
+      if (q.has("wi_congest")) sc = "what_if";
+      if (q.get("preview") === "true") sc = "preview";
+      const choices = responses.filter((r) => r.operationId === id);
+      const match =
+        choices.find((r) => r.scenario === sc) ??
+        choices.find((r) => r.scenario === "default")!;
+      const data = match.file ? structuredClone(files[match.file]) : null;
+      if (match.status >= 400) return json(data, match.status);
+      const body = (
+        post &&
+        request.headers.get("content-type")?.includes("application/json")
+          ? JSON.parse((await request.text()) || "{}")
+          : {}
+      ) as S["LoginRequest"] &
+        S["FeedbackRequest"] &
+        S["DemoAgeRequest"] &
+        S["ResolveRequest"] &
+        S["ReplyRequest"] &
+        Required<S["ReassignRequest"]> &
+        S["MaskRequest"] &
+        S["SandboxStepRequest"];
+      const rows = load<S["ReportDetail"][]>(stateKey, initial());
+      const r = rows.find(
+        (row) => row.id === params.id || row.public_code === params.public_code,
+      );
+      const persist = () => store(stateKey, rows);
+      if (id === "login" || id === "getMe") {
+        const role =
+          id === "login"
+            ? ((["gu", "ops", "merchant"] as const).find((x) =>
+                body.email.startsWith(x),
+              ) ?? "duty")
+            : ["gu", "merchant", "ops", "duty"].includes(sc)
+              ? (sc as S["Role"])
+              : load<S["Role"]>(
+                  "dalbit.mock.role",
+                  page.pathname.startsWith("/ops") ? "ops" : "duty",
+                );
+        if (id === "login") store("dalbit.mock.role", role);
+        const me = fixture<"Me">("me_" + (role === "gu" ? "ops" : role));
+        me.role = role;
+        if (role === "gu") me.display_name = "자치구 담당";
+        if (sc === "long") {
+          me.display_name = "성수 뚝섬 서울숲 밤마실 카페 본점과 별관 담당";
+          me.store_name = "성수 뚝섬 서울숲 밤마실 카페 본점과 별관".repeat(3);
+        }
+        if (sc === "disabled")
+          for (const k of Object.keys(me.features))
+            Object.assign(me.features, { [k]: false });
+        return json(me);
+      }
+      if (id === "readNotification")
+        store("dalbit.mock.read", [
+          ...load<number[]>("dalbit.mock.read", []),
+          Number(params.nid),
+        ]);
+      if (id === "listNotifications") {
+        const list = data as S["NotificationList"];
+        const read = load<number[]>("dalbit.mock.read", []);
+        list.items.forEach((n) => {
+          if (read.includes(n.id)) n.read_at = list.server_time;
+        });
+        list.unread = list.items.filter((n) => !n.read_at).length;
+      }
+      if (id === "logout") store("dalbit.mock.role");
+      if (id === "getPublicConfig" && sc === "enabled")
+        (data as S["PublicConfig"]).features.sandbox = true;
+      if (id === "getPublicZone" && ["closed", "empty"].includes(sc))
+        (data as S["PublicZone"]).accepting = false;
+      if (id === "createReport") {
+        const key = request.headers.get("Idempotency-Key");
+        if (!key) return json(files["error_422_text.json"], 422);
+        const prior = load<S["CreateReportResponse"] | null>(
+          "dalbit.mock." + key,
+          null,
+        );
+        if (prior) return json(prior, 201);
+        const receipt = data as S["CreateReportResponse"];
+        const row = initial()[0];
+        if (receipt.emergency_notice) {
+          row.id = crypto.randomUUID();
+          row.public_code = receipt.public_code;
+          row.emergency_notice = true;
+          row.urgency = "urgent";
+          row.category = "safety";
+        }
+        const index = rows.findIndex((i) => i.public_code === row.public_code);
+        if (index >= 0) rows.splice(index, 1);
+        rows.unshift(row);
+        persist();
+        store("dalbit.mock." + key, data);
+      }
+      if (id === "getPublicReport" && sc !== "escalated" && sc !== "replied") {
+        if (
+          !r ||
+          !q.get("t") ||
+          sc === "empty" ||
+          (r.demo_status_path
+            ? new URL(r.demo_status_path, "http://localhost").searchParams.get(
+                "t",
+              )
+            : fixture<"CreateReportResponse">(
+                r.emergency_notice
+                  ? "create_report_201_emergency"
+                  : "create_report_201",
+              ).status_token) !== q.get("t")
+        )
+          return fail(404);
+        const etag = `"${r.updated_at}-${r.feedback_score}"`;
+        if (request.headers.get("If-None-Match") === etag)
+          return new HttpResponse(null, { status: 304 });
+        return json(view(r), 200, { ETag: etag });
+      }
+      if (id === "sendFeedback" && r) {
+        r.feedback_score = body.score;
+        persist();
+      }
+      if (id === "listReports" && sc !== "empty") {
+        const list = data as S["ReportList"];
+        if (!page.pathname.startsWith("/ops")) list.poll_after_ms = 3000;
+        const tab = q.get("tab");
+        const zone = q.get("zone");
+        let items = rows.filter(
+          (i) =>
+            (!zone || zone === i.zone_id) &&
+            (!q.get("status") || q.get("status") === i.status) &&
+            (!tab || tab === "all" || bucket(i) === tab),
+        );
+        if (sc === "many" || sc === "large")
+          items = Array.from({ length: sc === "many" ? 1001 : 200 }, (_, i) =>
+            i === 0
+              ? rows[0]
+              : { ...rows[0], id: String(i), public_code: "SS2-" + i },
+          );
+        if (sc === "long") items[0].summary_ko = "긴신고내용".repeat(100);
+        list.items = items;
+        list.counts = {
+          review: 0,
+          open: 0,
+          awaiting_reply: 0,
+          done: 0,
+          all: rows.length,
+        };
+        rows.forEach((i) => list.counts[bucket(i)]++);
+        if (sc === "many") list.counts.open = items.length;
+        if (q.has("since"))
+          list.removed_ids = rows
+            .filter((i) => !items.includes(i))
+            .map((i) => i.id);
+        return json(list);
+      }
+      if (id === "getReport") return r ? json(r) : fail(404);
+      if (id === "demoReset") store(stateKey);
+      if (id === "createReplyDraft" && r) {
+        r.replies.draft = data as S["ReplyDraft"];
+        persist();
+      }
+      if (transitions[id] && r) {
+        let type = transitions[id];
+        const at = new Date(
+          Math.max(Date.now(), Date.parse(r.updated_at) + 1),
+        ).toISOString();
+        const previous = structuredClone(r);
+        if (id === "demoAgeReport") {
+          r.demo_shift_min = body.minutes;
+          r.status = body.minutes === 1441 ? "escalated" : "acked";
+          r.deadlines.reply.remaining_s = 86400 - body.minutes * 60;
+          r.deadlines.reply.state =
+            body.minutes === 1441 ? "overdue" : body.minutes ? "warn" : "ok";
+          if (!body.minutes) type = "demo_reverted";
+        } else if (id === "undoReportAction") {
+          const old = load<S["ReportDetail"] | null>("undo." + r.id, null);
+          if (!old || !r.undo_until || Date.parse(r.undo_until) < Date.now())
+            return fail(409);
+          Object.assign(r, old, { undo_until: null });
+        } else if (id === "ackReport" || id === "resolveReport") {
+          store("undo." + r.id, previous);
+          r.undo_until = new Date(Date.now() + 10000).toISOString();
+          r.status = id === "ackReport" ? "acked" : "resolved";
+          const d = r.status === "acked" ? r.deadlines.ack : r.deadlines.action;
+          d.state = "done";
+          d.done_at = at;
+          r.needs_review = false;
+          if (r.status === "resolved") {
+            r.resolve_code = body.code;
+            r.resolve_memo = body.memo;
+          }
+        } else if (id === "approveReply") {
+          if (body.kind === "final") {
+            r.status = "replied";
+            r.deadlines.reply.state = "done";
+            r.deadlines.reply.done_at = at;
+          } else type = "progress_replied";
+          r.replies.approved.push({ ...body, approved_at: at, lang: r.lang });
+          r.replies.draft = null;
+          r.undo_until = null;
+        } else if (id === "reassignReport") {
+          Object.assign(r, {
+            category: body.category,
+            urgency: body.urgency,
+            summary_ko: body.summary_ko,
+            ai_source: "human",
+            needs_review: false,
+          });
+          r.stores = fixture<"AreaList">("areas")
+            .areas.flatMap((a) => a.stores)
+            .filter((s) => body.store_ids.includes(s.id));
+        } else if (id === "maskReportText") {
+          const { start, end } = body.spans[0];
+          const chars = Array.from(r.text_masked ?? "");
+          chars.splice(start, end - start, "[가림]");
+          r.text_masked = chars.join("");
+        } else r.status = id === "hideReport" ? "hidden" : "escalated";
+        r.updated_at = at;
+        r.events.push({ type, id: Date.now(), at, actor_role: "duty" });
+        persist();
+        return json(r);
+      }
+      if (sc === "empty" && data && typeof data === "object")
+        for (const [k, v] of Object.entries(data))
+          if (Array.isArray(v)) Object.assign(data, { [k]: [] });
+      if (
+        id === "getMetricsSummary" &&
+        (sc === "empty" || q.get("include_synthetic") === "false")
+      ) {
+        const metrics = data as S["MetricsSummary"];
+        metrics.received = 0;
+        metrics.first_reply_min.n = 0;
+        metrics.by_category = [];
+        metrics.by_hour = [];
+        metrics.hotspots = [];
+        for (const ratio of [
+          metrics.processed,
+          metrics.reply_within_24h,
+          metrics.action_completion,
+        ])
+          if (ratio) ratio.num = ratio.den = 0;
+      }
+      if (id === "getSignalBoard" && (sc === "stale" || sc === "replay"))
+        (data as S["SignalBoard"]).freshness = sc;
+      if (id === "sandboxStep") {
+        const s = fixture<"SandboxState">("sandbox_start");
+        s.step =
+          body.action === "ack"
+            ? "acked"
+            : body.action === "resolve"
+              ? "resolved"
+              : body.action === "draft"
+                ? "drafted"
+                : "replied";
+        if (s.step === "drafted")
+          s.draft = fixture<"ReplyDraft">("reply_draft_template");
+        if (s.step === "replied") {
+          s.report = fixture<"PublicReportStatus">("public_report_replied");
+          if (s.report.reply)
+            s.report.reply.text = body.reply_text ?? s.report.reply.text;
+        }
+        return json(s);
+      }
+      return match.status === 204
+        ? new HttpResponse(null, { status: 204 })
+        : json(data, match.status);
+    },
+  ),
+);

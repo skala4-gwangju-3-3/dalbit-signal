@@ -1,0 +1,35 @@
+const seoul = (iso: string) => new Date(Date.parse(iso) + 9 * 3600000);
+export function clock(iso?: string | null) {
+  return iso ? seoul(iso).toISOString().slice(11, 16) : "자료 없음";
+}
+export function dateTime(iso?: string | null) {
+  if (!iso) return "자료 없음";
+  const d = seoul(iso);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${clock(iso)}`;
+}
+export const day = (iso: string) => seoul(iso).toISOString().slice(0, 10);
+export function remaining(seconds: number) {
+  const min = Math.ceil(Math.abs(seconds) / 60);
+  return `${min >= 60 ? Math.floor(min / 60) + "시간 " : ""}${min % 60}분 ${seconds < 0 ? "지남" : "남음"}`;
+}
+export function interval(ms?: number, fallback = 3000) {
+  return (ms ?? fallback) || false;
+}
+export function draft(text: string, old?: { text: string; key: string }) {
+  return { text, key: old?.text === text ? old.key : crypto.randomUUID() };
+}
+export function load<T>(key: string, initial: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null") ?? initial;
+  } catch {
+    return initial;
+  }
+}
+export function store(key: string, value?: unknown) {
+  try {
+    if (value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* 제한된 브라우저에서도 현재 화면은 유지 */
+  }
+}

@@ -1,0 +1,231 @@
+"use client";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
+import { Toaster, toast } from "sonner";
+import { api, csrf, result, Problem } from "@/lib/api/client";
+import {
+  type S,
+  category,
+  role,
+  source,
+  status,
+  urgency,
+  areas,
+} from "@/lib/labels";
+import { interval } from "@/lib/time";
+import { Badge, Banner, Brand, Button, Wait, ErrorState } from "./ui";
+export function Staff({
+  allow,
+  children,
+}: {
+  allow: S["Role"][];
+  children: (me: S["Me"]) => ReactNode;
+}) {
+  const q = useQuery({
+    queryKey: ["me"],
+    queryFn: () => result(api.GET("/api/v1/me")),
+  });
+  const me = q.data;
+  const [busy, set] = useState(false);
+  async function logout() {
+    set(true);
+    try {
+      await result(
+        api.POST("/api/v1/auth/logout", { params: { header: csrf } }),
+      );
+      location.replace("/login");
+    } catch {
+      toast("로그아웃하지 못했습니다. 다시 시도해 주세요.");
+      set(false);
+    }
+  }
+  return (
+    <>
+      <Toaster position="top-center" />
+      <Brand>
+        {me && (
+          <>
+            <nav aria-label="직원 메뉴">
+              {["merchant", "duty"].includes(me.role) && (
+                <a href="/m">신고 처리</a>
+              )}
+              {me.role !== "merchant" && <a href="/ops">운영 현황</a>}
+              <a href="/ops/signal">오늘 밤 신호</a>
+              {me.role === "ops" && (
+                <>
+                  <a href="/ops/system">시스템</a>
+                  <a href="/ops/print/qr">QR 인쇄</a>
+                </>
+              )}
+            </nav>
+            <span className="user">
+              {role[me.role]} · {me.display_name}
+            </span>
+            <Button onClick={logout} busy={busy}>
+              로그아웃
+            </Button>
+          </>
+        )}
+      </Brand>
+      {!me ? (
+        <main className="wrap">
+          <Wait q={q} />
+        </main>
+      ) : !allow.includes(me.role) ? (
+        <main className="wrap">
+          <ErrorState error={new Problem(403)} />
+        </main>
+      ) : (
+        <>
+          {me.demo_mode && (
+            <div className="noPrint">
+              <Banner>시연 중입니다. 가게 이름은 가상 상호입니다.</Banner>
+            </div>
+          )}
+          {children(me)}
+        </>
+      )}
+    </>
+  );
+}
+export function AreaSelect({
+  me,
+  value,
+  change,
+}: {
+  me: S["Me"];
+  value: S["AreaId"];
+  change: (a: S["AreaId"]) => void;
+}) {
+  return (
+    <select
+      aria-label="상권"
+      value={value}
+      onChange={(e) => change(e.target.value as S["AreaId"])}
+    >
+      {me.area_ids.map((a) => (
+        <option key={a} value={a}>
+          {areas[a]}
+        </option>
+      ))}
+    </select>
+  );
+}
+export function Labels({ r }: { r: S["ReportCore"] }) {
+  return (
+    <div className="row tags">
+      <Badge tone="navy">{category[r.category]}</Badge>
+      <Badge tone={r.urgency === "urgent" ? "red" : ""}>
+        {urgency[r.urgency]}
+      </Badge>
+      <Badge tone={r.status === "escalated" ? "red" : "green"}>
+        {status[r.status]}
+      </Badge>
+      <Badge>{source[r.ai_source]}</Badge>
+      {r.group_size > 1 && <Badge>같은 신고 {r.group_size}건</Badge>}
+      {r.is_synthetic && <Badge>가상 신고</Badge>}
+      {r.is_demo_case && (
+        <Badge tone="yellow">
+          {r.demo_shift_min
+            ? `시연용 시간 이동 +${Math.floor(r.demo_shift_min / 60)}시간`
+            : "시연용"}
+        </Badge>
+      )}
+    </div>
+  );
+}
+export function merge(
+  prev: S["ReportList"] | undefined,
+  fresh: S["ReportList"],
+) {
+  const elapsed = prev
+    ? Math.max(
+        0,
+        Math.round(
+          (Date.parse(fresh.server_time) - Date.parse(prev.server_time)) / 1000,
+        ),
+      )
+    : 0;
+  const map = new Map(prev?.items.map((x) => [x.id, x]));
+  // The delta API omits unchanged rows. Age only those deadlines using the server clock.
+  if (elapsed)
+    for (const [id, item] of map) {
+      const deadlines = { ...item.deadlines };
+      for (const key of ["ack", "action", "reply"] as const) {
+        const d = deadlines[key];
+        if (d.state === "done") continue;
+        const remaining_s = d.remaining_s - elapsed;
+        const warn =
+          (Date.parse(d.due_at) - Date.parse(item.created_at)) / 5000;
+        deadlines[key] = {
+          ...d,
+          remaining_s,
+          state:
+            remaining_s < 0 ? "overdue" : remaining_s < warn ? "warn" : "ok",
+        };
+      }
+      map.set(id, { ...item, deadlines });
+    }
+  fresh.items.forEach((x) => map.set(x.id, x));
+  fresh.removed_ids.forEach((id) => map.delete(id));
+  return {
+    ...fresh,
+    items: Array.from(map.values()).sort(
+      (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+    ),
+  };
+}
+export function useReports(
+  me: S["Me"],
+  filter: {
+    tab?: S["ReportTab"];
+    zone?: string;
+    status?: S["ReportStatus"][];
+    include_synthetic?: boolean;
+  },
+  ops = false,
+) {
+  const client = useQueryClient();
+  const queryKey = ["reports", me.user_id, filter];
+  return useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const prev = client.getQueryData<S["ReportList"]>(queryKey);
+      const data = await result(
+        api.GET("/api/v1/reports", {
+          signal,
+          params: {
+            query: {
+              ...filter,
+              tab: prev ? "all" : filter.tab,
+              since: prev?.server_time,
+              limit: 200,
+            },
+          },
+          querySerializer: { array: { style: "form", explode: false } },
+        }),
+      );
+      const merged = merge(prev, data);
+      if (filter.tab && filter.tab !== "all")
+        merged.items = merged.items.filter((row) => {
+          const open = ["received", "assigned", "acked"].includes(row.status);
+          switch (filter.tab) {
+            case "review":
+              return row.needs_review && (open || row.status === "resolved");
+            case "open":
+              return open;
+            case "awaiting_reply":
+              return row.status === "resolved";
+            case "done":
+              return ["replied", "escalated"].includes(row.status);
+          }
+        });
+      return merged;
+    },
+    refetchInterval: (q) =>
+      interval(
+        q.state.data?.poll_after_ms,
+        ops ? me.poll.ops_ms : me.poll.staff_ms,
+      ),
+  });
+}

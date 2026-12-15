@@ -89,6 +89,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PublicConfig' }
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/public/zones/{qr_token}:
     get:
@@ -237,6 +239,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/public/signal:
     get:
@@ -275,6 +279,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DataSourceList' }
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/auth/login:
     post:
@@ -386,6 +392,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}:
     get:
@@ -410,6 +418,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/ack:
     post:
@@ -431,6 +441,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/resolve:
     post:
@@ -459,6 +471,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/undo:
     post:
@@ -481,6 +495,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/reassign:
     post:
@@ -505,6 +521,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/mask:
     post:
@@ -527,6 +545,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/reply-draft:
     post:
@@ -550,6 +570,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/reply:
     post:
@@ -579,6 +601,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/escalate:
     post:
@@ -601,6 +625,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/reports/{id}/hide:
     post:
@@ -623,6 +649,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/notifications:
     get:

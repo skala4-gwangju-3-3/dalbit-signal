@@ -36,3 +36,5 @@ loadtest/results/**/*.csv
 .DS_Store
 *.log
 supabase/.temp/
+
+api/.schemathesis/

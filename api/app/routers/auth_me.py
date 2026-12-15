@@ -1,0 +1,109 @@
+"""직원 로그인·로그아웃·내 정보. 서버가 Supabase Auth에 대신 로그인하고 암호화 쿠키를 심는다."""
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+from fastapi import APIRouter, Request, Response
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.core import appsettings, auth, db
+from app.core.auth import STAFF, Principal, require_roles
+from app.core.errors import ApiError
+from app.core.http import client_ip, iso, json_response, key_hash, no_content
+from app.routers.public import scale_poll
+
+router = APIRouter()
+LOGIN_LIMIT = 5
+LOGIN_WINDOW_S = 600
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+
+
+async def build_me(p: Principal) -> dict[str, Any]:
+    s = await appsettings.load_all()
+    store_name = None
+    if p.store_id:
+        async with db.tx() as conn:
+            cur = await conn.execute("select display_name from app.stores where id = %s", (p.store_id,))
+            r = await cur.fetchone()
+        store_name = r["display_name"] if r else None
+    poll = s.get("poll") or {}
+    return {
+        "user_id": str(p.user_id),
+        "role": p.role,
+        "display_name": p.display_name,
+        "store_id": str(p.store_id) if p.store_id else None,
+        "store_name": store_name,
+        "area_ids": p.area_ids,
+        "demo_mode": bool((s.get("demo") or {}).get("enabled")),
+        "night_rule_on": bool((s.get("night_rule") or {}).get("enabled")),
+        "features": s.get("features") or {},
+        "poll": scale_poll(poll, float(poll.get("scale", 1))),
+        "server_time": iso(datetime.now(UTC)),
+    }
+
+
+@router.get("/api/v1/me")
+async def get_me(request: Request, p: Principal = require_roles(*STAFF)):
+    return json_response(await build_me(p), cache="private, no-store")
+
+
+@router.post("/api/v1/auth/login")
+async def login(body: LoginRequest, request: Request):
+    keys = [f"login:ip:{key_hash(client_ip(request))}", f"login:em:{key_hash(body.email.lower())}"]
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "select coalesce(max(count), 0)::int as c, "
+            " greatest(1, ceil(extract(epoch from (to_timestamp(floor(extract(epoch from now()) / %s) * %s) + make_interval(secs => %s) - now()))))::int as retry "
+            "from app.rate_limits where key = any(%s) and window_s = %s "
+            " and window_start = to_timestamp(floor(extract(epoch from now()) / %s) * %s)",
+            (LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S, keys, LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S),
+        )
+        r = await cur.fetchone()
+    if r and r["c"] >= LOGIN_LIMIT:
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=int(r["retry"]))
+    base = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    apikey = os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_ANON_KEY", "")
+    if not base or not apikey:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE")
+    try:
+        async with httpx.AsyncClient(timeout=8) as c:
+            resp = await c.post(f"{base}/auth/v1/token?grant_type=password", json={"email": body.email, "password": body.password}, headers={"apikey": apikey})
+    except httpx.HTTPError:
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE") from None
+    tok = resp.json() if resp.status_code == 200 else None
+    principal: Principal | None = None
+    if tok and tok.get("access_token"):
+        claims = await auth.verify_jwt(tok["access_token"])
+        prof = await auth.load_profile(str(claims["sub"])) if claims else None
+        if prof:
+            principal = Principal(prof["user_id"], prof["role"], prof["display_name"], prof["store_id"], list(prof["area_ids"] or []), "cookie")
+    if principal is None or tok is None:
+        async with db.tx() as conn:
+            for k in keys:
+                await conn.execute("select app.rl_hit(%s, %s, %s)", (k, LOGIN_WINDOW_S, LOGIN_LIMIT))
+        raise ApiError(401, "UNAUTHENTICATED", "이메일 또는 비밀번호가 올바르지 않아요.")
+    resp_out = json_response(await build_me(principal), cache="no-store")
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    resp_out.set_cookie(
+        auth.COOKIE_NAME, auth.seal_session(tok["access_token"], tok.get("refresh_token")),
+        max_age=auth.COOKIE_MAX_AGE, httponly=True, secure=secure, samesite="lax", path="/",
+    )
+    return resp_out
+
+
+@router.post("/api/v1/auth/logout")
+async def logout(request: Request, p: Principal = require_roles(*STAFF)):
+    resp = no_content()
+    resp.delete_cookie(auth.COOKIE_NAME, path="/")
+    return resp
+
+
+_ = (Response, EmailStr)
