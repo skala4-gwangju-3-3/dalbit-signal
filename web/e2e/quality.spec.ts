@@ -70,6 +70,23 @@ for (const [name, path, selector] of routes)
         };
       });
       expect.soft(size.x, `${name} ${width}`).toBeLessThanOrEqual(0);
+      if (name === "ops") {
+        const layout = await p.evaluate(() => {
+          const zones = [...document.querySelectorAll(".record.zone")];
+          const rows = zones.map((z) => z.getBoundingClientRect());
+          return {
+            clipped: zones.filter((z) => z.scrollHeight > z.clientHeight)
+              .length,
+            overlap: rows.some((r, i) => i > 0 && r.top < rows[i - 1].bottom),
+            beforeList:
+              rows[rows.length - 1].bottom <
+              document.querySelector("article")!.getBoundingClientRect().top,
+          };
+        });
+        expect(layout.clipped).toBe(0);
+        expect(layout.overlap).toBe(false);
+        if (width < 1200) expect(layout.beforeList).toBe(true);
+      }
       if (width >= 1280 && ["ops", "gu"].includes(name))
         expect.soft(size.y).toBeLessThanOrEqual(0);
       if (name === "report" && width === 360)

@@ -186,6 +186,14 @@ def test_emergency_notice_and_pii_kinds(client, created_reports):
     assert r.json()["emergency_notice"] is True
 
 
+def test_list_reports_poll_interval_follows_role(client, merchant, duty, ops, gu):
+    """SPEC 3-4: ops·gu는 ops_ms, merchant·duty는 staff_ms(공개 설정의 poll과 같은 값)."""
+    poll = client.get("/api/v1/public/config").json()["poll"]
+    got = {n: who.get("/api/v1/reports", params={"limit": 1}).json()["poll_after_ms"] for n, who in (("merchant", merchant), ("duty", duty), ("ops", ops), ("gu", gu))}
+    assert got == {"merchant": poll["staff_ms"], "duty": poll["staff_ms"], "ops": poll["ops_ms"], "gu": poll["ops_ms"]}
+    assert poll["ops_ms"] != poll["staff_ms"]
+
+
 def test_staff_flow_roles_and_replies(client, merchant, duty, ops, gu, created_reports):
     r = post_report(client, "SS-2", "골목에 쓰레기가 쌓여서 냄새가 심해요")
     code, tok = r.json()["public_code"], r.json()["status_token"]
@@ -316,6 +324,20 @@ def test_report_rate_limit_429_with_retry_after(client, created_reports):
         validate_response("createReport", 429, r.json())
     finally:
         client.cookies.clear()
+
+
+def test_demo_reset_repeated_codes_unique(ops):
+    """초기화를 연달아 눌러도 500이 나지 않는다(예전: 시각 기반 시연 번호가 보관 건과 겹쳐 UniqueViolation)."""
+    codes: set[str] = set()
+    for _ in range(4):
+        r = ops.post("/api/v1/demo/reset")
+        assert r.status_code == 200, r.text
+        ids = r.json()["demo_case_ids"]
+        assert len(ids) == 2
+        for i in ids:
+            code = ops.get(f"/api/v1/reports/{i}").json()["public_code"]
+            assert code.startswith("SS2-D") and code not in codes
+            codes.add(code)
 
 
 def test_demo_reset_age_and_isolation(client, ops, created_reports):

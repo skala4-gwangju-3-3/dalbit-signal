@@ -100,6 +100,12 @@ DETAIL_EXTRA = """
 DETAIL_SQL = view.CORE_SELECT.replace("  from app.reports r\n", "," + DETAIL_EXTRA + "  from app.reports r\n", 1) + " where r.id = %s"
 
 
+def poll_after_ms(poll: dict[str, Any], role: str) -> int:
+    """SPEC 3-4: ops·gu는 ops_ms(기본 5초), merchant·duty는 staff_ms(기본 3초). 운영 배율(scale)은 1 이상만 반영."""
+    key, default = ("ops_ms", 5000) if role in ("ops", "gu") else ("staff_ms", 3000)
+    return int(poll.get(key, default) * max(float(poll.get("scale", 1)), 1))
+
+
 def _dt(v: Any) -> datetime | None:
     if v is None:
         return None
@@ -211,7 +217,7 @@ async def list_reports(
         "counts": counts,
         "zone_alerts": alerts,
         "server_time": iso(datetime.now(UTC)),
-        "poll_after_ms": int(poll.get("staff_ms", 3000) * max(float(poll.get("scale", 1)), 1)),
+        "poll_after_ms": poll_after_ms(poll, p.role),
     }
     return json_response(body, cache=PRIVATE_NO_STORE)
 

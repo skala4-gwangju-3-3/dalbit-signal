@@ -90,8 +90,16 @@ async def demo_reset(request: Request, p: Principal = _ops()):
         cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null")
         syn = (await cur.fetchone() or {"n": 0})["n"]
         ids: list[str] = []
-        for i, (cat, urg, summary, text) in enumerate(DEMO_CASES):
-            code = f"SS2-D{'ABCDEFGHJKMNPQRSTVWXYZ'[(int(time.time()) // 7 + i) % 22]}{'0123456789ABCDEFGHJKMNPQRSTVWXYZ'[(int(time.time() * 1000) + i * 7) % 32]}{i + 1}"
+        for cat, urg, summary, text in DEMO_CASES:
+            # 시연 신고 번호: 'SS2-D' + 무작위 3자. 보관된 예전 시연 건과 겹치면 다시 뽑는다(예전 방식은 시각 기반 704가지라
+            # 초기화를 여러 번 하면 reports_public_code_key 충돌로 500이 났다. P4 운영 종단 시험에서 재현).
+            for _ in range(20):
+                code = "SS2-D" + "".join(secrets.choice(CROCKFORD) for _ in range(3))
+                cur = await conn.execute("select 1 from app.reports where public_code = %s", (code,))
+                if await cur.fetchone() is None:
+                    break
+            else:
+                raise ApiError(500, "INTERNAL", "시연 신고 번호를 만들지 못했어요. 다시 눌러 주세요.")
             cur = await conn.execute(
                 "with z as (select id, area_id from app.zones where id = 'SS-2'), "
                 "st as (select coalesce(array_agg(id), '{}'::uuid[]) as ids from app.stores where zone_id = 'SS-2' and active), "

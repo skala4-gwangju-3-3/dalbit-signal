@@ -240,42 +240,42 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             />
           )}
         </section>
+        <section className="panel stack area-panel">
+          <h2>구역별 현황</h2>
+          {!places.data ? (
+            <Wait q={places} />
+          ) : !a ? (
+            <EmptyState>구역 자료가 없습니다</EmptyState>
+          ) : q.data || q.error ? (
+            <MapPanel
+              area={a}
+              nonce={nonce}
+              me={me}
+              zone={zone}
+              filter={filter}
+              rows={rows}
+            />
+          ) : (
+            <Skeleton />
+          )}
+        </section>
         {(q.data || q.error) && (
-          <>
-            <section className="panel stack">
-              <h2>구역별 현황</h2>
-              {!places.data ? (
-                <Wait q={places} />
-              ) : a ? (
-                <MapPanel
-                  area={a}
-                  nonce={nonce}
-                  me={me}
-                  zone={zone}
-                  filter={filter}
-                  rows={rows}
-                />
-              ) : (
-                <EmptyState>구역 자료가 없습니다</EmptyState>
-              )}
-            </section>
-            <section className="panel stack">
-              <h2>전체 상권 지표</h2>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={synthetic}
-                  onChange={(e) => toggle(e.target.checked)}
-                />{" "}
-                가상 신고 {metrics.data?.synthetic_count ?? "–"}건(합성데이터)
-                포함
-              </label>
-              {(!metrics.data || metrics.error) && <Wait q={metrics} />}
-              {metrics.data && (
-                <Metrics d={metrics.data} actions={me.features.actions} />
-              )}
-            </section>
-          </>
+          <section className="panel stack">
+            <h2>전체 상권 지표</h2>
+            <label>
+              <input
+                type="checkbox"
+                checked={synthetic}
+                onChange={(e) => toggle(e.target.checked)}
+              />{" "}
+              가상 신고 {metrics.data?.synthetic_count ?? "–"}건(합성데이터)
+              포함
+            </label>
+            {(!metrics.data || metrics.error) && <Wait q={metrics} />}
+            {metrics.data && (
+              <Metrics d={metrics.data} actions={me.features.actions} />
+            )}
+          </section>
         )}
       </div>
       {id && (
@@ -316,7 +316,7 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
       />
       <Bars
         name="시간대별 신고"
-        values={d.by_hour.map((x) => [x.hour + "시", x.count])}
+        values={d.by_hour.map((x) => [String(x.hour), x.count])}
       />
       <h3>반복 지점</h3>
       {d.hotspots.length ? (

@@ -16,6 +16,7 @@ __pycache__/
 
 # 노드·Next
 node_modules/
+qa/e2e_prod/node_modules
 .next/
 out/
 web/test-results/

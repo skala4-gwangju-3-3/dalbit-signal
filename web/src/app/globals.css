@@ -693,36 +693,79 @@ body:has(dialog[open]) {
   width: 64%;
   margin: 4px 0;
 }
+.area-panel {
+  gap: 12px;
+}
+/* Reserve the light's line plus its padding while signals load. */
+.area-panel > .row {
+  min-height: 25px;
+}
+.zone > .row {
+  min-height: 23px;
+}
+.zone > .row small {
+  margin-left: auto;
+}
 .zone {
+  flex: none;
+  gap: 4px;
+  padding-block: 8px;
   border-color: var(--line);
 }
 .map {
   min-height: 260px;
   border-radius: 8px;
 }
-.pin {
+.pin-anchor {
+  position: relative;
+  display: block;
+  width: max-content;
+  line-height: 0;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.pin-anchor::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--length, 0px);
+  height: 1px;
+  background: var(--brand);
+  transform-origin: left;
+  rotate: var(--angle, 0rad);
+}
+.pin-anchor .pin {
+  display: block;
+  pointer-events: auto;
+  translate: var(--offset, 0 0);
+}
+button.pin {
+  width: max-content;
+  max-width: none;
+  white-space: pre;
+  border-color: currentColor;
   font-size: 14px;
   font-weight: 700;
-  padding: 4px;
-  background-color: white;
-  border-radius: 8px;
+  line-height: 1.25;
+  padding: 4px 6px;
 }
-.pin.shop:before,
-.pin.sensor:before {
-  content: "";
+.map-dot {
   display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 4px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--paper);
   background: var(--brand);
+  border-radius: 2px;
+}
+.map-dot.sensor {
+  background: var(--paper);
+  border: 2px solid var(--g-text);
   border-radius: 50%;
 }
-.pin.sensor:before {
-  background: none;
-  border: 2px solid;
-}
-.excluded {
-  color: #626974;
+.map-dot.sensor.excluded {
+  border-color: var(--muted);
+  background: var(--line);
 }
 .matrix {
   display: grid;
@@ -787,7 +830,6 @@ body:has(dialog[open]) {
 }
 [data-sonner-toast] {
   box-shadow: none !important;
-  transition-duration: 160ms !important;
   animation: none !important;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -937,6 +979,14 @@ body:has(dialog[open]) {
     padding-inline: 24px;
   }
 }
+@media (width < 1200px) {
+  .area-panel {
+    order: -1;
+  }
+  .area-panel:not(:has(.zone, .problem, .empty)) {
+    min-height: 500px;
+  }
+}
 @media (min-width: 1200px) {
   body:has(.ops) {
     height: 100dvh;
@@ -967,6 +1017,17 @@ body:has(dialog[open]) {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  [data-sonner-toaster],
+  [data-sonner-toast],
+  [data-sonner-toast] > *,
+  [data-sonner-toast] button,
+  [data-sonner-toast] .sonner-loader {
+    transition-duration: 160ms !important;
+  }
+  [data-sonner-toast] [data-icon] > svg,
+  [data-sonner-toast] .sonner-loading-wrapper {
+    animation-duration: 160ms !important;
+  }
   .drawer[open]:not(:has(:focus-visible)) {
     transition: transform 160ms var(--ease);
     @starting-style {

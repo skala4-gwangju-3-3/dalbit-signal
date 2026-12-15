@@ -158,6 +158,15 @@ function Signal({ me }: { me: S["Me"] }) {
           {wi && <Button onClick={() => assume(undefined)}>가정 끄기</Button>}
           {q.error && <Wait q={q} />}
           {q.data ? <Board board={q.data} /> : !q.error && <Wait q={q} />}
+          {run === "daily_15" &&
+            !wi &&
+            date === day(me.server_time) &&
+            q.data?.cells.length === 0 && (
+              <div className="row between">
+                <p>오늘 15시 예보는 15:00에 만들어집니다.</p>
+                <Button onClick={() => change("live")}>실시간 신호 보기</Button>
+              </div>
+            )}
         </>
       )}
     </main>
@@ -256,7 +265,7 @@ function Board({ board: b }: { board: S["SignalBoard"] }) {
             </b>
             {cell.sensors_used.map((s) => (
               <small key={s.id}>
-                {s.id} · {s.distance_m}m · 평균 {s.avg_db}dB
+                소음 센서({s.id}) · {s.distance_m}m · 평균 {s.avg_db}dB
               </small>
             ))}
           </Card>

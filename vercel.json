@@ -12,6 +12,26 @@
       "framework": "nextjs"
     }
   },
+  "redirects": [
+    {
+      "source": "/m",
+      "missing": [{ "type": "cookie", "key": "dalbit_session" }],
+      "destination": "/login?next=%2Fm",
+      "permanent": false
+    },
+    {
+      "source": "/ops",
+      "missing": [{ "type": "cookie", "key": "dalbit_session" }],
+      "destination": "/login?next=%2Fops",
+      "permanent": false
+    },
+    {
+      "source": "/ops/:path(signal|system|print/qr)",
+      "missing": [{ "type": "cookie", "key": "dalbit_session" }],
+      "destination": "/login?next=%2Fops%2F:path",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": { "service": "api" } },
     { "source": "/(.*)", "destination": { "service": "web" } }

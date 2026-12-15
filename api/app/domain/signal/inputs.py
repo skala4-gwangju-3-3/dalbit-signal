@@ -1,11 +1,12 @@
 """신호 계산에 필요한 자료를 DB에서 읽는다(읽기 전용). 문장 수가 곧 지연이라 필요한 만큼만 묶어 읽는다."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from psycopg import AsyncConnection
 
+from app.domain.collect.freshness import CITYDATA_WEATHER_STALE_AFTER
 from app.domain.signal.engine import AreaInputs, SignalInputs, ZoneInfo
 
 _ZONES_SQL = """
@@ -39,6 +40,10 @@ select area_id,
  group by 1, 2, 3, 4
 """
 
+_KMA_SQL = """
+select fetched_at, base_time, nx, ny, rows from app.weather_forecasts order by base_time desc, fetched_at desc limit 1
+"""
+
 _STATE_SQL = "select area_id, last_fetched_at, fail_streak from app.collector_state where source = 'ppltn' and area_id = any(%(areas)s)"
 
 _NOISE_SQL = """
@@ -52,7 +57,10 @@ select sensor_id,
 """
 
 
-async def load_inputs(conn: AsyncConnection[Any], area_ids: list[str], cfg: dict[str, Any]) -> SignalInputs:
+async def load_inputs(
+    conn: AsyncConnection[Any], area_ids: list[str], cfg: dict[str, Any], now: datetime | None = None
+) -> SignalInputs:
+    now = now or datetime.now(UTC)
     p = {"areas": area_ids, "radius": int(cfg.get("sensor_radius_m", 300)), "hours": [int(h) for h in cfg["hours"]]}
     cur = await conn.execute(_ZONES_SQL, p)
     zrows = await cur.fetchall()
@@ -79,6 +87,14 @@ async def load_inputs(conn: AsyncConnection[Any], area_ids: list[str], cfg: dict
             a.latest = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "source": s["source"], "fcst": s["fcst"] or [], "lvl": s["congest_lvl"]}
         else:
             a.weather_snap = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "weather": s["weather"]}
+    # 서울시 실시간 날씨가 없거나 45분을 넘었으면 가장 최근 기상청 예보로 대체(S4). 어느 쪽을 쓸지는 engine.weather_axis가 고른다.
+    cur = await conn.execute(_KMA_SQL)
+    kma_row = await cur.fetchone()
+    kma = {"fetched_at": kma_row["fetched_at"], "base_time": kma_row["base_time"], "rows": kma_row["rows"] or []} if kma_row else None
+    for a in areas.values():
+        a.kma_forecast = kma
+        snap = a.weather_snap
+        a.weather_stale = snap is None or not snap["weather"] or now - snap["fetched_at"] > CITYDATA_WEATHER_STALE_AFTER
     cur = await conn.execute(_HISTORY_SQL, p)
     for h in await cur.fetchall():
         a = areas.get(h["area_id"])

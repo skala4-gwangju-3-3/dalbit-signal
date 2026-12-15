@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 STALE_AFTER = timedelta(minutes=10)
 STALE_FAIL_STREAK = 2
+CITYDATA_WEATHER_STALE_AFTER = timedelta(minutes=45)  # 운영 화면 STALE_MIN['citydata']와 같은 기준. 넘으면 신호 날씨는 기상청 예보로 대체(S4)
 
 
 def freshness(

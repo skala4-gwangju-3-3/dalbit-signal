@@ -331,6 +331,20 @@ create table app.collector_state (
   primary key (source, area_id)
 );
 
+-- 기상청 단기예보(getVilageFcst) 뽑은 값. 신호 계산이 서울시 실시간 날씨가 없거나 오래됐을 때 대체로 쓴다(S4)
+create table if not exists app.weather_forecasts (
+  id         bigint generated always as identity primary key,
+  fetched_at timestamptz not null default now(),
+  base_time  timestamptz not null,                 -- 기상청 발표 시각(02·05·08·11·14·17·20·23시 KST)
+  nx         integer not null,
+  ny         integer not null,
+  rows       jsonb not null default '[]',          -- [{"dt":"2026-12-16T21:00+09:00","temp":3.0,"pop":20,"pty":0,"sky":1}] 시각별
+  source     text not null default 'server' check (source in ('server','replay')),
+  unique (nx, ny, base_time)
+);
+create index if not exists weather_forecasts_recent on app.weather_forecasts (base_time desc, fetched_at desc);
+comment on table app.weather_forecasts is '기상청 단기예보(getVilageFcst) 뽑은 값. 신호 계산이 서울시 실시간 날씨가 없거나 오래됐을 때 대체로 쓴다(S4)';
+
 create table app.sdot_sensors (
   id              text primary key,                -- 모델 시리얼(V02Q1940744 등)
   address         text,
@@ -623,7 +637,10 @@ select r.id,
 -- 실시간 자료 수집 기간(/about/data)
 create or replace view app.v_data_coverage with (security_invoker = true) as
 select kind as source_id, min(fetched_at) as period_from, max(fetched_at) as period_to, count(*) as rows
-  from app.city_snapshots group by kind;
+  from app.city_snapshots group by kind
+union all
+select 'kma'::text, min(fetched_at), max(fetched_at), count(*)
+  from app.weather_forecasts having count(*) > 0;
 
 -- 구역 → 가장 가까운 유효 S-DoT 센서(300m 안)
 create or replace view app.v_zone_sensor with (security_invoker = true) as
@@ -703,7 +720,7 @@ begin
   foreach t in array array['settings','areas','zones','stores','permit_restaurants','area_coefficients','profiles',
     'duty_roster','reports','report_events','replies','notifications','team_devices','rate_limits','sandbox_sessions',
     'city_snapshots','collector_state','sdot_sensors','sdot_hourly','signals','actions','ai_calls','ai_cache',
-    'data_sources']
+    'data_sources','weather_forecasts']
   loop
     execute format('alter table app.%I enable row level security', t);
     execute format('revoke all on app.%I from public', t);
@@ -717,6 +734,7 @@ grant select, insert, update, delete on all tables in schema app to dalbit_api;
 revoke update, delete on app.report_events from dalbit_api;   -- 추가만
 revoke update, delete on app.ai_calls      from dalbit_api;   -- 추가만
 revoke delete on app.signals from dalbit_api;
+revoke update, delete on app.weather_forecasts from dalbit_api;   -- 기상청 예보는 넣고 읽기만
 grant usage, select on all sequences in schema app to dalbit_api;
 grant execute on all functions in schema app to dalbit_api;
 grant select on app.v_report_state, app.v_data_coverage, app.v_zone_sensor, app.v_zone_restaurants to dalbit_api;
@@ -838,6 +856,6 @@ insert into app.data_sources (id, name, provider, dataset_id, url, use, kind, pe
  ('living_pop', '[내국인] 행정동별 서울 생활인구(250m)', '서울 열린데이터광장', 'OA-23016', 'https://data.seoul.go.kr/dataList/OA-23016/F/1/datasetView.do', '주거 축 계수(새벽 4시 ÷ 밤 23시)', 'file', '2026-11-01 00:00+09', '2026-11-30 23:00+09', null, '서울특별시·KT, 서울시 통신데이터', 40),
  ('permits', '성동구·광진구 일반음식점 인허가 정보', '서울 열린데이터광장', 'OA-18655, OA-18656', 'https://data.seoul.go.kr/dataList/OA-18655/S/1/datasetView.do', '구역의 영업 중 음식점 수, 시연 가게 위치·업태(상호는 가상)', 'file', '2026-12-16 00:00+09', '2026-12-16 00:00+09', 33633, null, 50),
  ('places', '서울시 주요 121장소 영역', '서울 열린데이터광장', 'OA-21285', 'https://data.seoul.go.kr/dataList/OA-21285/F/1/datasetView.do', '성수카페거리·건대입구역 경계', 'file', '2026-12-15 14:32+09', '2026-12-15 14:32+09', 121, null, 60),
- ('kma', '기상청 단기예보 조회서비스', '공공데이터포털(기상청)', '15084084', 'https://www.data.go.kr/data/15084084/openapi.do', '날씨 대조·대체(S4)', 'api_on_demand', null, null, null, '기상청', 70),
+ ('kma', '기상청 단기예보 조회서비스', '공공데이터포털(기상청)', '15084084', 'https://www.data.go.kr/data/15084084/openapi.do', '날씨 대조·대체(S4)', 'realtime_collected', null, null, null, '기상청', 70),
  ('kakao', '카카오맵', '카카오', null, 'https://apis.map.kakao.com/', '운영 화면 지도', 'external_service', null, null, null, null, 80)
 on conflict (id) do nothing;

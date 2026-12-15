@@ -12,6 +12,7 @@ from app.domain.demo import synthetic
 from app.domain.reports.view import deadline, tab_sql
 from app.routers.ops import freshness
 from app.routers.public import scale_poll
+from app.routers.staff_reports import poll_after_ms
 from tests.contract import validate_schema
 
 
@@ -75,6 +76,14 @@ def test_freshness_rules():
 def test_poll_scale_applies_multiplier():
     poll = {"reporter_ms": 3000, "reporter_slow_ms": 15000, "staff_ms": 3000, "ops_ms": 5000, "signal_ms": 60000}
     assert scale_poll(poll, 2)["reporter_ms"] == 6000 and scale_poll(poll, 0.5)["reporter_ms"] == 3000
+
+
+def test_staff_poll_interval_by_role():
+    poll = {"staff_ms": 3000, "ops_ms": 5000}
+    assert [poll_after_ms(poll, r) for r in ("merchant", "duty", "ops", "gu")] == [3000, 3000, 5000, 5000]
+    assert poll_after_ms({"staff_ms": 3000, "ops_ms": 5000, "scale": 2}, "ops") == 10000
+    assert poll_after_ms({"staff_ms": 3000, "ops_ms": 5000, "scale": 0.5}, "duty") == 3000  # 1 미만 배율은 무시
+    assert poll_after_ms({}, "gu") == 5000 and poll_after_ms({}, "merchant") == 3000  # 설정이 비어도 SPEC 기본값
 
 
 class Body(BaseModel):

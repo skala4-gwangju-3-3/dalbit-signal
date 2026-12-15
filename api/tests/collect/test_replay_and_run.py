@@ -180,3 +180,56 @@ async def test_kma_at_most_every_three_hours_and_failure_isolated(tx_patch, monk
         assert (res["ok"], res["failed"]) == (0, 1)  # 실패해도 예외 없이 결과로
         st = await _state(conn, "kma", "-")
         assert st["fail_streak"] == 1 and st["last_error_code"] == "timeout"
+
+
+@needs_db
+@pytest.mark.asyncio
+async def test_kma_forecast_saved_once_per_base_time_and_visible_in_coverage(tx_patch, monkeypatch):
+    """KMA 성공 → app.weather_forecasts에 저장(발표 시각당 한 줄), force_kma만 3시간 가드를 넘는다, 수집 기간 뷰에 kma가 나온다."""
+    calls: list[int] = []
+
+    async def fake_forecast(nx, ny, now, client=None):  # noqa: ANN001, ANN202
+        calls.append(1)
+        t = datetime(2031, 1, 2, 21, 0, tzinfo=KST)
+        return [{"dt": t, "temp": 3.0, "pop": 20, "pty": 0, "sky": 1}, {"dt": t + timedelta(hours=1), "temp": 2.0, "pop": 70, "pty": 1}]
+
+    monkeypatch.setattr(kma, "service_key", lambda: "k")
+    monkeypatch.setattr(kma, "fetch_forecast", fake_forecast)
+    async with rollback_conn() as conn:
+        tx_patch["conn"] = conn
+        await conn.execute("delete from app.collector_state")
+        res = await service.run(["kma"], now=FAR, mode="live")
+        assert (res["ok"], res["failed"]) == (1, 0)
+        cur = await conn.execute("select * from app.weather_forecasts where fetched_at = %s", (FAR,))
+        saved = await cur.fetchall()
+        assert len(saved) == 1
+        row = saved[0]
+        assert (row["nx"], row["ny"], row["source"]) == (61, 126, "server")
+        assert row["base_time"] == datetime(2031, 1, 2, 2, 0, tzinfo=KST)  # FAR 03:30 → 02시 발표분
+        assert row["rows"] == [
+            {"dt": "2031-01-02T21:00+09:00", "temp": 3.0, "pop": 20, "pty": 0, "sky": 1},
+            {"dt": "2031-01-02T22:00+09:00", "temp": 2.0, "pop": 70, "pty": 1},
+        ]
+        # 3시간 안에는 건너뛴다(저장도 없음). force_kma면 호출하지만 같은 발표분이라 줄이 늘지 않는다.
+        res = await service.run(["kma"], now=FAR + timedelta(minutes=30), mode="live")
+        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == 1
+        res = await service.run(["kma"], now=FAR + timedelta(minutes=30), mode="live", force_kma=True)
+        assert res["ok"] == 1 and len(calls) == 2
+        cur = await conn.execute("select count(*)::int as n from app.weather_forecasts where base_time = %s", (row["base_time"],))
+        assert (await cur.fetchone())["n"] == 1
+        cur = await conn.execute("select period_to, rows from app.v_data_coverage where source_id = 'kma'")
+        cov = await cur.fetchone()
+        assert cov is not None and cov["period_to"] >= FAR and cov["rows"] >= 1
+
+
+@needs_db
+@pytest.mark.asyncio
+async def test_weather_forecasts_is_insert_select_only_for_api_role():
+    async with rollback_conn() as conn:
+        cur = await conn.execute(
+            "select has_table_privilege('dalbit_api','app.weather_forecasts','select') s, has_table_privilege('dalbit_api','app.weather_forecasts','insert') i,"
+            " has_table_privilege('dalbit_api','app.weather_forecasts','update') u, has_table_privilege('dalbit_api','app.weather_forecasts','delete') d,"
+            " has_table_privilege('anon','app.weather_forecasts','select') a, has_table_privilege('authenticated','app.weather_forecasts','select') au,"
+            " (select relrowsecurity from pg_class where oid = 'app.weather_forecasts'::regclass) rls"
+        )
+        assert dict(await cur.fetchone()) == {"s": True, "i": True, "u": False, "d": False, "a": False, "au": False, "rls": True}

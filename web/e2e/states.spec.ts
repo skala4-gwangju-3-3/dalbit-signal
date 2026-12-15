@@ -63,6 +63,28 @@ test("기본 문안·회신 거절·직접 가리기·진행 안내", async ({ p
   await progress();
   await expect(p.locator(".reply")).toHaveText(text);
 });
+test("오늘 예보가 비었을 때만 실시간 신호로 안내", async ({ page: p }) => {
+  await p.goto("/ops/signal?mock=empty");
+  const live = p.getByRole("button", { name: "실시간 신호 보기" });
+  const date = p.getByLabel("날짜");
+  await expect(p.getByText("신호 자료가 없습니다")).toBeVisible();
+  await expect(p.getByText(/오늘 15시 예보는 15:00/)).toBeVisible();
+  const today = await date.inputValue();
+  await date.fill("2026-12-17");
+  await expect(p.getByText("신호 자료가 없습니다")).toBeVisible();
+  await expect(live).toHaveCount(0);
+  await date.fill(today);
+  await expect(live).toBeVisible();
+  await p.evaluate(() => history.replaceState(null, "", "?mock=default"));
+  await live.click();
+  await expect(
+    p.getByRole("button", { name: "지금", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(p.locator(".basis")).toContainText(
+    /소음 센서\(.+\) · \d+m · 평균/,
+  );
+  await expect(live).toHaveCount(0);
+});
 test("신호 지연, 재생, 예보 비교", async ({ page: p }) => {
   await p.goto("/ops/signal?mock=stale");
   await expect(p.getByText(/최신 아님/)).toBeVisible();

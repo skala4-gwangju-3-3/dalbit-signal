@@ -28,7 +28,7 @@ CITYDATA_EVERY = timedelta(minutes=25)  # 30분 주기, 5분 호출 간격 여�
 KMA_EVERY = timedelta(hours=3)  # 하루 8회
 MAX_KMA_CALLS_PER_DAY = 8
 
-# 가장 최근 기상청 예보(프로세스 안 메모리). 저장 표가 없어 신호 계산이 대체로 쓸 때만 본다.
+# 가장 최근 기상청 예보(프로세스 안 메모리). 서버리스라 곧 사라지므로 기준은 DB의 app.weather_forecasts(0007)다.
 kma_cache: dict[str, Any] = {"fetched_at": None, "nx": None, "ny": None, "rows": []}
 
 
@@ -67,6 +67,30 @@ async def _guard(coro: Any) -> tuple[Any, str | None]:
         return None, f"err_{type(e).__name__}"
 
 
+def forecast_rows_json(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """시각별 예보를 JSON 저장형으로: dt는 KST ISO 문자열, 없는 값은 뺀다."""
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        item: dict[str, Any] = {"dt": r["dt"].astimezone(seoul.KST).isoformat(timespec="minutes")}
+        item.update({k: r[k] for k in ("temp", "pop", "pty", "sky") if r.get(k) is not None})
+        out.append(item)
+    return out
+
+
+def forecast_base_time(now: datetime) -> datetime:
+    """기상청 발표 시각(KST). 같은 발표분은 (nx, ny, base_time)으로 한 줄만 남는다."""
+    d, t = kma.base_datetime(now)
+    return datetime.strptime(f"{d}{t}", "%Y%m%d%H%M").replace(tzinfo=seoul.KST)
+
+
+async def save_forecast(conn: Any, nx: int, ny: int, now: datetime, rows: list[dict[str, Any]], source: str = "server") -> None:
+    await conn.execute(
+        "insert into app.weather_forecasts (fetched_at, base_time, nx, ny, rows, source) values (%s,%s,%s,%s,%s,%s) "
+        "on conflict (nx, ny, base_time) do nothing",
+        (now, forecast_base_time(now), nx, ny, Jsonb(forecast_rows_json(rows)), source),
+    )
+
+
 async def _read_state() -> tuple[list[dict[str, Any]], dict[tuple[str, str], dict[str, Any]]]:
     async with db.tx() as conn:
         cur = await conn.execute(
@@ -86,8 +110,9 @@ async def run(
     mode: str | None = None,
     replay_path: Path | None = None,
     client: Any = None,
+    force_kma: bool = False,
 ) -> dict[str, int]:
-    """수집 한 번. 반환 {ok, failed, skipped, took_ms}."""
+    """수집 한 번. 반환 {ok, failed, skipped, took_ms}. force_kma=True면 기상청 3시간 가드를 이번 한 번만 건너뛴다(최초 채우기 도구용)."""
     t0 = time.perf_counter()
     now = now or datetime.now(seoul.KST)
     mode = mode or await data_mode()
@@ -134,7 +159,7 @@ async def run(
         st = states.get(("kma", "-"))
         if mode == "replay" or not kma.service_key():
             skipped += 1
-        elif st and st["last_fetched_at"] and now - st["last_fetched_at"] < KMA_EVERY:
+        elif not force_kma and st and st["last_fetched_at"] and now - st["last_fetched_at"] < KMA_EVERY:
             skipped += 1
         else:
             first = areas[0]  # 격자가 달라도 하루 8회를 지키려고 대표 상권(첫째) 한 곳만 부른다
@@ -163,6 +188,8 @@ async def run(
                 rows = list(res)  # kma는 시각별 목록
                 kma_cache.update({"fetched_at": now, "nx": kma_job[0] if kma_job else None, "ny": kma_job[1] if kma_job else None, "rows": rows})
                 data_time = rows[0]["dt"] if rows else None
+                if kma_job and rows:
+                    await save_forecast(conn, kma_job[0], kma_job[1], now, rows, src_tag)
             else:
                 data_time = res["data_time"]
                 await conn.execute(

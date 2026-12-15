@@ -28,6 +28,8 @@ class AreaInputs:
     area_name: str
     latest: dict[str, Any] | None = None  # 최신 ppltn 스냅샷: fetched_at, data_time, source, fcst
     weather_snap: dict[str, Any] | None = None  # 최신 citydata 스냅샷(weather 포함)
+    weather_stale: bool = False  # citydata 날씨가 신선도 기준(45분)을 넘었다 → 기상청 예보가 있으면 그쪽을 쓴다(S4)
+    kma_forecast: dict[str, Any] | None = None  # 가장 최근 기상청 단기예보: {fetched_at, base_time, rows:[{dt,temp,pop,pty,sky}]}
     # 관측 횟수: {(밤 날짜, 시, 혼잡 단계): 횟수}
     history: dict[tuple[date, int, str], int] = field(default_factory=dict)
     last_fetched_at: datetime | None = None
@@ -113,20 +115,56 @@ def population_axis(
 
 
 # ---- 날씨 -------------------------------------------------------------------------
+SRC_CITYDATA = "서울시 실시간"
+SRC_KMA = "기상청 단기예보"
+_KMA_PTY = {0: "없음", 1: "비", 2: "비/눈", 3: "눈", 4: "소나기"}
+_KMA_SKY = {1: "맑음", 3: "구름많음", 4: "흐림"}
+
+
+def _kma_hit(area: AreaInputs, tdt: datetime) -> dict[str, Any] | None:
+    """가장 최근 기상청 예보에서 그 시각 한 줄 → citydata 예보와 같은 모양(temp·precpt_type·rain_chance·sky)."""
+    for f in (area.kma_forecast or {}).get("rows") or []:
+        t = _parse_t(f.get("dt"))
+        if t is not None and t == tdt:
+            pty, sky = f.get("pty"), f.get("sky")
+            return {
+                "temp": f.get("temp"),
+                "precpt_type": _KMA_PTY.get(int(pty)) if pty is not None else None,
+                "rain_chance": f.get("pop"),
+                "sky": _KMA_SKY.get(int(sky)) if sky is not None else None,
+            }
+    return None
+
+
 def weather_axis(area: AreaInputs, target_date: date, hour: int, cfg: dict[str, Any], what_if: r.WhatIf) -> dict[str, Any]:
-    """{value, input, text}. 그 시각 예보(fcst24) → 없으면 최신 현재 날씨. 가정값은 입력만 덮어쓴다."""
+    """{value, input, text}. 순서: 신선한 citydata 그 시각 예보 → 기상청 그 시각 예보 → (오래된) citydata 예보 → citydata 현재 날씨.
+
+    어느 쪽을 썼는지는 input 끝에 '· 서울시 실시간' / '· 기상청 단기예보'로 남긴다. 가정값은 입력만 덮어쓴다.
+    """
     tdt = target_datetime(target_date, hour)
     temp: float | None = None
     ptype: str | None = None
     chance: float | None = None
     sky: str | None = None
     w = (area.weather_snap or {}).get("weather") or {}
-    hit = None
+    cd_hit = None
     for f in w.get("fcst24") or []:
         t = _parse_t(f.get("dt"))
         if t is not None and t == tdt:
-            hit = f
+            cd_hit = f
             break
+    kma_hit = _kma_hit(area, tdt)
+    source: str | None = None
+    if cd_hit is not None and not area.weather_stale:
+        hit, source = cd_hit, SRC_CITYDATA
+    elif kma_hit is not None:
+        hit, source = kma_hit, SRC_KMA
+    elif cd_hit is not None:
+        hit, source = cd_hit, SRC_CITYDATA
+    else:
+        hit = None
+        if w:
+            source = SRC_CITYDATA
     if hit is not None:
         temp, ptype, chance, sky = hit.get("temp"), hit.get("precpt_type"), hit.get("rain_chance"), hit.get("sky")
     elif w:
@@ -143,7 +181,9 @@ def weather_axis(area: AreaInputs, target_date: date, hour: int, cfg: dict[str, 
     text = " ".join(x for x in (ptype if r.has_precip(ptype) else sky, tmp_txt) if x)
     lead = " ".join(x for x in (ptype if r.has_precip(ptype) else sky, tmp_txt) if x) or "날씨 자료 없음"
     inp = f"{lead}({why}){'(가정값)' if assumed else ''}" if (temp is not None or r.has_precip(ptype)) else why
-    return {"value": val, "input": inp, "text": text}
+    if source is not None and not (what_if.temp_c is not None and what_if.precip is not None):
+        inp += f" · {source}"  # 둘 다 가정값이면 자료 출처는 의미가 없다
+    return {"value": val, "input": inp, "text": text, "source": source}
 
 
 # ---- 셀 ---------------------------------------------------------------------------
