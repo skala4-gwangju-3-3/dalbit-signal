@@ -1,0 +1,7 @@
+ts,label,path,concurrency,i,status,total_ms,ttfb_ms,app_ms,db_ms,bytes,vercel_region,vercel_cache,fresh_conn,err
+2026-12-16T05:29:21+0900,home-cold20.0m,health,1,0,200,1461.2,1461.0,2.3,85.4,174,icn1/icn1,MISS,1,
+2026-12-16T05:29:21+0900,home-after-cold20.0m,zone,1,0,200,105.9,105.9,2.5,26.7,134,icn1/icn1,MISS,1,
+2026-12-16T05:39:23+0900,home-cold10.0m,health,1,0,200,1519.9,1519.9,2.2,102.3,174,icn1/icn1,MISS,1,
+2026-12-16T05:39:23+0900,home-after-cold10.0m,zone,1,0,200,131.8,131.7,2.5,43.9,134,icn1/icn1,MISS,1,
+2026-12-16T05:49:25+0900,home-cold10.0m,health,1,1,200,1494.5,1494.5,2.3,128.6,174,icn1/icn1,MISS,1,
+2026-12-16T05:49:25+0900,home-after-cold10.0m,zone,1,1,200,108.1,108.1,2.4,23.1,134,icn1/icn1,MISS,1,

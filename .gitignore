@@ -30,7 +30,9 @@ data/raw/
 *.jsonl.gz
 loadtest/results/**/*.csv
 !loadtest/results/.gitkeep
+!loadtest/results/2026-12-16/*.csv
 
 # 기타
 .DS_Store
 *.log
+supabase/.temp/

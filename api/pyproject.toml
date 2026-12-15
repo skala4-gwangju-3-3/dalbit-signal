@@ -1,0 +1,30 @@
+[project]
+name = "dalbit-api"
+version = "0.0.1"
+description = "달빛신호등 FastAPI (0단계 뼈대)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi==0.168.1",
+  "pydantic==2.14.4",
+  "psycopg[binary]==3.3.10",
+  "psycopg-pool==3.3.4",
+]
+
+[dependency-groups]
+dev = [
+  "uvicorn[standard]",
+  "httpx==0.29.0",
+  "pytest==9.2.0",
+  "ruff==0.17.7",
+]
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

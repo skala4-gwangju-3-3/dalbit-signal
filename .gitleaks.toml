@@ -4,4 +4,4 @@ useDefault = true
 
 [allowlist]
 description = "contracts/mock 의 가짜 토큰(화면 시험용, 실제 비밀 아님)"
-paths = ['''contracts/mock/[^/]+\.json''', '''\.venv/''']
+paths = ['''contracts/mock/[^/]+\.json''', '''\.venv/''', '''(^|/)\.next/''', '''(^|/)node_modules/''']
