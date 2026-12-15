@@ -1,0 +1,12 @@
+{
+  "status": "ok",
+  "checks": {
+    "db": "ok",
+    "ai": "ok",
+    "collector": "ok",
+    "cron": "ok"
+  },
+  "version": "a1b2c3d",
+  "region": "icn1",
+  "server_time": "2026-12-18T21:40:00+09:00"
+}

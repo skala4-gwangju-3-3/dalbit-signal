@@ -1,0 +1,24 @@
+{
+  "items": [
+    {
+      "id": 501,
+      "kind": "new_report",
+      "report_id": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e01",
+      "public_code": "SS2-K7QM",
+      "zone_name": "성수카페거리 2구역",
+      "created_at": "2026-12-18T21:40:00+09:00",
+      "read_at": null
+    },
+    {
+      "id": 498,
+      "kind": "ack_overdue",
+      "report_id": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e02",
+      "public_code": "SS2-W2HB",
+      "zone_name": "성수카페거리 2구역",
+      "created_at": "2026-12-18T21:41:00+09:00",
+      "read_at": null
+    }
+  ],
+  "unread": 2,
+  "server_time": "2026-12-18T21:40:00+09:00"
+}

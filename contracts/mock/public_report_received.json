@@ -1,0 +1,39 @@
+{
+  "public_code": "SS2-K7QM",
+  "zone_name": "성수카페거리 2구역",
+  "status": "assigned",
+  "step": "received",
+  "steps": [
+    {
+      "key": "received",
+      "done_at": "2026-12-18T21:40:00+09:00"
+    },
+    {
+      "key": "acked",
+      "done_at": null
+    },
+    {
+      "key": "resolved",
+      "done_at": null
+    },
+    {
+      "key": "replied",
+      "done_at": null
+    }
+  ],
+  "timeline": [
+    {
+      "at": "2026-12-18T21:40:00+09:00",
+      "kind": "received"
+    }
+  ],
+  "reply": null,
+  "reply_due_at": "2026-12-19T21:40:00+09:00",
+  "emergency_notice": false,
+  "feedback_allowed": false,
+  "feedback_score": null,
+  "is_demo_case": false,
+  "demo_shift_min": 0,
+  "poll_after_ms": 3000,
+  "server_time": "2026-12-18T21:40:00+09:00"
+}

@@ -1,0 +1,71 @@
+{
+  "sid": "5b0c2a0e-6f1d-4c1e-9a77-1f3c2b8d9e01",
+  "sandbox_token": "sbx_9f1c2e7a4b6d8e0f1a2b3c4d5e6f7a8b",
+  "expires_at": "2026-12-18T22:10:00+09:00",
+  "step": "replied",
+  "report": {
+    "public_code": "SS2-K7QM",
+    "zone_name": "성수카페거리 2구역",
+    "status": "replied",
+    "step": "replied",
+    "steps": [
+      {
+        "key": "received",
+        "done_at": "2026-12-18T21:40:00+09:00"
+      },
+      {
+        "key": "acked",
+        "done_at": "2026-12-18T21:41:00+09:00"
+      },
+      {
+        "key": "resolved",
+        "done_at": "2026-12-18T21:42:00+09:00"
+      },
+      {
+        "key": "replied",
+        "done_at": "2026-12-18T21:43:00+09:00"
+      }
+    ],
+    "timeline": [
+      {
+        "at": "2026-12-18T21:40:00+09:00",
+        "kind": "received"
+      },
+      {
+        "at": "2026-12-18T21:41:00+09:00",
+        "kind": "acked"
+      },
+      {
+        "at": "2026-12-18T21:42:00+09:00",
+        "kind": "resolved"
+      },
+      {
+        "at": "2026-12-18T21:43:00+09:00",
+        "kind": "replied"
+      }
+    ],
+    "reply": {
+      "text": "신고해 주셔서 고맙습니다. 해당 가게에 소음을 줄여 달라고 안내했고, 가게가 바로 음악 소리를 줄였습니다. 같은 일이 다시 있으면 이 화면에서 다시 알려 주세요.",
+      "lang": "ko",
+      "text_ko": null,
+      "approved_at": "2026-12-18T21:43:00+09:00",
+      "kind": "final"
+    },
+    "reply_due_at": "2026-12-19T21:40:00+09:00",
+    "emergency_notice": false,
+    "feedback_allowed": true,
+    "feedback_score": null,
+    "is_demo_case": false,
+    "demo_shift_min": 0,
+    "poll_after_ms": 0,
+    "server_time": "2026-12-18T21:43:00+09:00"
+  },
+  "draft": {
+    "text": "신고해 주셔서 고맙습니다. 해당 가게에 상황을 알리고 조치를 마쳤습니다. 같은 일이 다시 있으면 이 화면에서 알려 주세요.",
+    "lang": "ko",
+    "text_ko": null,
+    "source": "template",
+    "created_at": "2026-12-18T21:42:00+09:00",
+    "latency_ms": null
+  }
+}

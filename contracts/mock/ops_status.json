@@ -1,0 +1,55 @@
+{
+  "collector": [
+    {
+      "source": "ppltn",
+      "area_id": "seongsu-cafe",
+      "last_fetched_at": "2026-12-18T21:35:00+09:00",
+      "last_data_time": "2026-12-18T21:10:00+09:00",
+      "freshness": "fresh",
+      "fail_streak": 0
+    },
+    {
+      "source": "citydata",
+      "area_id": "seongsu-cafe",
+      "last_fetched_at": "2026-12-18T21:30:00+09:00",
+      "last_data_time": "2026-12-18T21:10:00+09:00",
+      "freshness": "fresh",
+      "fail_streak": 0
+    },
+    {
+      "source": "sdot",
+      "area_id": null,
+      "last_fetched_at": null,
+      "last_data_time": "2026-12-06T23:00:00+09:00",
+      "freshness": "stale",
+      "fail_streak": 0
+    }
+  ],
+  "cron": [
+    {
+      "job": "dalbit-deadlines",
+      "last_run_at": "2026-12-18T21:40:00+09:00",
+      "last_status": "succeeded"
+    },
+    {
+      "job": "dalbit-collect",
+      "last_run_at": "2026-12-18T21:35:00+09:00",
+      "last_status": "succeeded"
+    }
+  ],
+  "ai": {
+    "mode": "live",
+    "today_calls": 37,
+    "today_cost_usd": 0.0071,
+    "cap_usd": 3.0,
+    "cache_hits_today": 9,
+    "fallback_today": 1
+  },
+  "rate_limit": {
+    "profile": "demo",
+    "blocked_10m": 0
+  },
+  "demo_mode": true,
+  "poll_scale": 1,
+  "server_time": "2026-12-18T21:40:00+09:00"
+}

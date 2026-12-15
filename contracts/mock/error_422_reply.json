@@ -1,0 +1,11 @@
+{
+  "code": "REPLY_REJECTED",
+  "message": "회신에 전화번호가 들어 있어 보낼 수 없습니다.",
+  "request_id": "req_01HZX7Q3M4",
+  "fields": [
+    {
+      "field": "text",
+      "reason": "contains_phone"
+    }
+  ]
+}

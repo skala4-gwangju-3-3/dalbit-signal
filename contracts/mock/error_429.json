@@ -1,0 +1,6 @@
+{
+  "code": "RATE_LIMITED",
+  "message": "잠시 뒤에 다시 보내 주세요(2분 뒤).",
+  "request_id": "req_01HZX7Q3M4",
+  "retry_after_s": 120
+}

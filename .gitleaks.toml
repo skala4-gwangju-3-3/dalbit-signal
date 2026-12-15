@@ -1,0 +1,7 @@
+# gitleaks 설정: 기본 규칙 + 목 응답의 가짜 토큰(status_token·qr_token·sandbox_token) 예외
+[extend]
+useDefault = true
+
+[allowlist]
+description = "contracts/mock 의 가짜 토큰(화면 시험용, 실제 비밀 아님)"
+paths = ['''contracts/mock/[^/]+\.json''', '''\.venv/''']

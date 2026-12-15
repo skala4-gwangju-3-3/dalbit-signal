@@ -1,0 +1,137 @@
+{
+  "id": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e01",
+  "public_code": "SS2-K7QM",
+  "zone_id": "SS-2",
+  "zone_name": "성수카페거리 2구역",
+  "area_id": "seongsu-cafe",
+  "status": "assigned",
+  "category": "noise",
+  "urgency": "normal",
+  "summary_ko": "가게 앞에서 30분째 고성이 이어진다는 신고",
+  "ai_source": "ai",
+  "ai_confidence": 0.98,
+  "needs_review": false,
+  "review_reasons": [],
+  "is_flagged": false,
+  "emergency_notice": false,
+  "created_at": "2026-12-18T21:40:00+09:00",
+  "updated_at": "2026-12-18T21:40:00+09:00",
+  "deadlines": {
+    "ack": {
+      "due_at": "2026-12-18T22:10:00+09:00",
+      "done_at": null,
+      "remaining_s": 1800,
+      "state": "ok"
+    },
+    "action": {
+      "due_at": "2026-12-18T23:40:00+09:00",
+      "done_at": null,
+      "remaining_s": 7200,
+      "state": "ok"
+    },
+    "reply": {
+      "due_at": "2026-12-19T21:40:00+09:00",
+      "done_at": null,
+      "remaining_s": 86400,
+      "state": "ok"
+    }
+  },
+  "store_count": 3,
+  "group_id": null,
+  "group_size": 1,
+  "is_demo_case": false,
+  "demo_shift_min": 0,
+  "demo_status_path": null,
+  "is_synthetic": false,
+  "lang": "ko",
+  "text_masked": "○○ 앞에서 30분째 고성이에요. 제 번호는 [전화번호]입니다.",
+  "ai": {
+    "model": "jev-1.14.0",
+    "category_p": 0.98,
+    "urgency_p": 0.93,
+    "flags": {
+      "manipulation": 0.01,
+      "abuse": 0.02,
+      "pii": 0.71,
+      "spam": 0.01
+    },
+    "attempted_at": "2026-12-18T21:40:00+09:00",
+    "classified_at": "2026-12-18T21:40:00+09:00",
+    "latency_ms": 212,
+    "summary_source": "luna"
+  },
+  "stores": [
+    {
+      "id": "5b2f8c1d-3e4a-4f6b-8c9d-0e1f2a3b4c54",
+      "display_name": "시연 가게 4",
+      "category": "호프/통닭",
+      "is_synthetic": true,
+      "distance_m": 18
+    },
+    {
+      "id": "5b2f8c1d-3e4a-4f6b-8c9d-0e1f2a3b4c55",
+      "display_name": "시연 가게 5",
+      "category": "한식",
+      "is_synthetic": true,
+      "distance_m": 42
+    },
+    {
+      "id": "5b2f8c1d-3e4a-4f6b-8c9d-0e1f2a3b4c56",
+      "display_name": "시연 가게 6",
+      "category": "경양식",
+      "is_synthetic": true,
+      "distance_m": 77
+    }
+  ],
+  "events": [
+    {
+      "id": 1001,
+      "at": "2026-12-18T21:40:00+09:00",
+      "type": "received",
+      "actor_role": "resident",
+      "actor_name": null,
+      "detail": {}
+    },
+    {
+      "id": 1002,
+      "at": "2026-12-18T21:40:00+09:00",
+      "type": "rule_classified",
+      "actor_role": "system",
+      "actor_name": null,
+      "detail": {
+        "category": "noise",
+        "urgency": "normal"
+      }
+    },
+    {
+      "id": 1003,
+      "at": "2026-12-18T21:40:00+09:00",
+      "type": "assigned",
+      "actor_role": "system",
+      "actor_name": null,
+      "detail": {
+        "stores": 3
+      }
+    },
+    {
+      "id": 1004,
+      "at": "2026-12-18T21:40:00+09:00",
+      "type": "ai_classified",
+      "actor_role": "system",
+      "actor_name": null,
+      "detail": {
+        "category": "noise",
+        "urgency": "normal",
+        "p": 0.98
+      }
+    }
+  ],
+  "replies": {
+    "draft": null,
+    "approved": []
+  },
+  "resolve_code": null,
+  "resolve_memo": null,
+  "feedback_score": null,
+  "undo_until": null
+}

@@ -1,0 +1,206 @@
+{
+  "items": [
+    {
+      "id": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e01",
+      "public_code": "SS2-K7QM",
+      "zone_id": "SS-2",
+      "zone_name": "성수카페거리 2구역",
+      "area_id": "seongsu-cafe",
+      "status": "assigned",
+      "category": "noise",
+      "urgency": "normal",
+      "summary_ko": "가게 앞에서 30분째 고성이 이어진다는 신고",
+      "ai_source": "ai",
+      "ai_confidence": 0.98,
+      "needs_review": false,
+      "review_reasons": [],
+      "is_flagged": false,
+      "emergency_notice": false,
+      "created_at": "2026-12-18T21:40:00+09:00",
+      "updated_at": "2026-12-18T21:40:00+09:00",
+      "deadlines": {
+        "ack": {
+          "due_at": "2026-12-18T22:10:00+09:00",
+          "done_at": null,
+          "remaining_s": 1800,
+          "state": "ok"
+        },
+        "action": {
+          "due_at": "2026-12-18T23:40:00+09:00",
+          "done_at": null,
+          "remaining_s": 7200,
+          "state": "ok"
+        },
+        "reply": {
+          "due_at": "2026-12-19T21:40:00+09:00",
+          "done_at": null,
+          "remaining_s": 86400,
+          "state": "ok"
+        }
+      },
+      "store_count": 3,
+      "group_id": null,
+      "group_size": 1,
+      "is_demo_case": false,
+      "demo_shift_min": 0,
+      "demo_status_path": null,
+      "is_synthetic": false,
+      "lang": "ko"
+    },
+    {
+      "id": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e02",
+      "public_code": "SS2-W2HB",
+      "zone_id": "SS-2",
+      "zone_name": "성수카페거리 2구역",
+      "area_id": "seongsu-cafe",
+      "status": "assigned",
+      "category": "passage",
+      "urgency": "urgent",
+      "summary_ko": "야장 테이블이 횡단보도 앞까지 나와 통행을 막는다는 신고",
+      "ai_source": "ai",
+      "ai_confidence": 0.61,
+      "needs_review": true,
+      "review_reasons": [
+        "urgent_without_safety_word",
+        "low_confidence"
+      ],
+      "is_flagged": false,
+      "emergency_notice": false,
+      "created_at": "2026-12-18T21:31:00+09:00",
+      "updated_at": "2026-12-18T21:31:00+09:00",
+      "deadlines": {
+        "ack": {
+          "due_at": "2026-12-18T21:41:00+09:00",
+          "done_at": null,
+          "remaining_s": 60,
+          "state": "warn"
+        },
+        "action": {
+          "due_at": "2026-12-18T22:01:00+09:00",
+          "done_at": null,
+          "remaining_s": 1260,
+          "state": "ok"
+        },
+        "reply": {
+          "due_at": "2026-12-19T21:31:00+09:00",
+          "done_at": null,
+          "remaining_s": 85860,
+          "state": "ok"
+        }
+      },
+      "store_count": 3,
+      "group_id": null,
+      "group_size": 1,
+      "is_demo_case": false,
+      "demo_shift_min": 0,
+      "demo_status_path": null,
+      "is_synthetic": false,
+      "lang": "ko"
+    },
+    {
+      "id": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e03",
+      "public_code": "SS2-D3M0",
+      "zone_id": "SS-2",
+      "zone_name": "성수카페거리 2구역",
+      "area_id": "seongsu-cafe",
+      "status": "escalated",
+      "category": "trash",
+      "urgency": "normal",
+      "summary_ko": "골목 쓰레기 봉투가 쌓여 있다는 신고",
+      "ai_source": "ai",
+      "ai_confidence": 0.97,
+      "needs_review": false,
+      "review_reasons": [],
+      "is_flagged": false,
+      "emergency_notice": false,
+      "created_at": "2026-12-18T20:10:00+09:00",
+      "updated_at": "2026-12-18T21:45:00+09:00",
+      "deadlines": {
+        "ack": {
+          "due_at": "2026-12-18T20:40:00+09:00",
+          "done_at": "2026-12-18T20:15:00+09:00",
+          "remaining_s": 0,
+          "state": "done"
+        },
+        "action": {
+          "due_at": "2026-12-18T22:10:00+09:00",
+          "done_at": null,
+          "remaining_s": -84540,
+          "state": "overdue"
+        },
+        "reply": {
+          "due_at": "2026-12-19T20:10:00+09:00",
+          "done_at": null,
+          "remaining_s": -60,
+          "state": "overdue"
+        }
+      },
+      "store_count": 3,
+      "group_id": null,
+      "group_size": 1,
+      "is_demo_case": true,
+      "demo_shift_min": 1441,
+      "demo_status_path": "/s/SS2-D3M0?t=6b8d0f2a4c6e8a0c2e4a6c8e0a2c4e6f",
+      "is_synthetic": false,
+      "lang": "ko"
+    },
+    {
+      "id": "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e04",
+      "public_code": "KD3-9PQA",
+      "zone_id": "KD-3",
+      "zone_name": "건대입구역 3구역",
+      "area_id": "kondae",
+      "status": "replied",
+      "category": "smoking",
+      "urgency": "low",
+      "summary_ko": "가게 옆 골목 흡연이 잦다는 건의",
+      "ai_source": "rule",
+      "ai_confidence": null,
+      "needs_review": false,
+      "review_reasons": [],
+      "is_flagged": false,
+      "emergency_notice": false,
+      "created_at": "2026-12-15T22:05:00+09:00",
+      "updated_at": "2026-12-16T09:40:00+09:00",
+      "deadlines": {
+        "ack": {
+          "due_at": "2026-12-15T22:35:00+09:00",
+          "done_at": "2026-12-15T22:20:00+09:00",
+          "remaining_s": 0,
+          "state": "done"
+        },
+        "action": {
+          "due_at": "2026-12-16T00:05:00+09:00",
+          "done_at": "2026-12-15T23:10:00+09:00",
+          "remaining_s": 0,
+          "state": "done"
+        },
+        "reply": {
+          "due_at": "2026-12-16T22:05:00+09:00",
+          "done_at": "2026-12-16T09:40:00+09:00",
+          "remaining_s": 0,
+          "state": "done"
+        }
+      },
+      "store_count": 3,
+      "group_id": null,
+      "group_size": 1,
+      "is_demo_case": false,
+      "demo_shift_min": 0,
+      "demo_status_path": null,
+      "is_synthetic": true,
+      "lang": "ko"
+    }
+  ],
+  "removed_ids": [],
+  "counts": {
+    "review": 1,
+    "open": 2,
+    "awaiting_reply": 0,
+    "done": 1,
+    "all": 4
+  },
+  "zone_alerts": [],
+  "server_time": "2026-12-18T21:40:00+09:00",
+  "poll_after_ms": 5000
+}

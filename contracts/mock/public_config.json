@@ -1,0 +1,29 @@
+{
+  "features": {
+    "actions": true,
+    "compare": true,
+    "i18n": true,
+    "sandbox": false,
+    "photo": false,
+    "web_push": false,
+    "report_narrative": false,
+    "turnstile": false,
+    "what_if": true,
+    "map": true
+  },
+  "poll": {
+    "reporter_ms": 3000,
+    "reporter_slow_ms": 15000,
+    "staff_ms": 3000,
+    "ops_ms": 5000,
+    "signal_ms": 60000
+  },
+  "emergency_numbers": [
+    "112",
+    "119"
+  ],
+  "demo_banner": "시연 중입니다. 가상 신고 120건(합성데이터)이 섞여 있습니다.",
+  "text_max": 500,
+  "turnstile_site_key": null,
+  "server_time": "2026-12-18T21:40:00+09:00"
+}

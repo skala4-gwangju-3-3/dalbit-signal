@@ -1,0 +1,12 @@
+{
+  "zone_id": "SS-2",
+  "zone_name": "성수카페거리 2구역",
+  "area_id": "seongsu-cafe",
+  "area_name": "성수카페거리",
+  "accepting": true,
+  "example_texts": [
+    "가게 앞에서 30분째 큰 소리로 노래해요",
+    "골목에 쓰레기 봉투가 쌓여 있어요",
+    "입간판이 길을 막아 유모차가 못 지나가요"
+  ]
+}

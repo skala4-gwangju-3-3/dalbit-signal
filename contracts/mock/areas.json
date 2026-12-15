@@ -1,0 +1,281 @@
+{
+  "areas": [
+    {
+      "id": "seongsu-cafe",
+      "name": "성수카페거리",
+      "poi_code": "POI068",
+      "center": {
+        "lat": 37.542277,
+        "lng": 127.055602
+      },
+      "geom": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              127.049666,
+              37.544424
+            ],
+            [
+              127.050018,
+              37.545325
+            ],
+            [
+              127.05063,
+              37.546891
+            ],
+            [
+              127.064235,
+              37.542757
+            ],
+            [
+              127.063926,
+              37.542195
+            ],
+            [
+              127.062989,
+              37.540491
+            ],
+            [
+              127.062226,
+              37.539186
+            ],
+            [
+              127.061847,
+              37.539616
+            ],
+            [
+              127.057426,
+              37.540979
+            ],
+            [
+              127.057299,
+              37.540718
+            ],
+            [
+              127.055056,
+              37.539656
+            ],
+            [
+              127.054502,
+              37.54102
+            ],
+            [
+              127.053621,
+              37.542064
+            ],
+            [
+              127.051038,
+              37.542025
+            ],
+            [
+              127.051568,
+              37.542898
+            ],
+            [
+              127.049527,
+              37.544033
+            ],
+            [
+              127.049666,
+              37.544424
+            ]
+          ]
+        ]
+      },
+      "geom_source": "서울시 주요 121장소 영역(OA-21285)",
+      "zones": [
+        {
+          "id": "SS-1",
+          "name": "성수카페거리 1구역",
+          "geom": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [
+                  127.0495,
+                  37.5429
+                ],
+                [
+                  127.0569,
+                  37.5429
+                ],
+                [
+                  127.0569,
+                  37.5469
+                ],
+                [
+                  127.0495,
+                  37.5469
+                ],
+                [
+                  127.0495,
+                  37.5429
+                ]
+              ]
+            ]
+          },
+          "residential_adjacency": "adjacent",
+          "open_restaurants": 41,
+          "is_provisional": true,
+          "qr_token": "q7Xk2mPz9LwR4tVb"
+        },
+        {
+          "id": "SS-2",
+          "name": "성수카페거리 2구역",
+          "geom": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [
+                  127.0495,
+                  37.5429
+                ],
+                [
+                  127.0569,
+                  37.5429
+                ],
+                [
+                  127.0569,
+                  37.5469
+                ],
+                [
+                  127.0495,
+                  37.5469
+                ],
+                [
+                  127.0495,
+                  37.5429
+                ]
+              ]
+            ]
+          },
+          "residential_adjacency": "one_block",
+          "open_restaurants": 37,
+          "is_provisional": true,
+          "qr_token": "h3Nc8sYd1QeK6uWa"
+        },
+        {
+          "id": "SS-3",
+          "name": "성수카페거리 3구역",
+          "geom": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [
+                  127.0495,
+                  37.5429
+                ],
+                [
+                  127.0569,
+                  37.5429
+                ],
+                [
+                  127.0569,
+                  37.5469
+                ],
+                [
+                  127.0495,
+                  37.5469
+                ],
+                [
+                  127.0495,
+                  37.5429
+                ]
+              ]
+            ]
+          },
+          "residential_adjacency": "apart",
+          "open_restaurants": 52,
+          "is_provisional": true,
+          "qr_token": "Zp5Ty2Lm9VbR7xCe"
+        },
+        {
+          "id": "SS-4",
+          "name": "성수카페거리 4구역",
+          "geom": {
+            "type": "Polygon",
+            "coordinates": [
+              [
+                [
+                  127.0495,
+                  37.5429
+                ],
+                [
+                  127.0569,
+                  37.5429
+                ],
+                [
+                  127.0569,
+                  37.5469
+                ],
+                [
+                  127.0495,
+                  37.5469
+                ],
+                [
+                  127.0495,
+                  37.5429
+                ]
+              ]
+            ]
+          },
+          "residential_adjacency": "one_block",
+          "open_restaurants": 29,
+          "is_provisional": true,
+          "qr_token": "Gw4Jq8Hn3Ks6Df1M"
+        }
+      ],
+      "stores": [
+        {
+          "id": "5b2f8c1d-3e4a-4f6b-8c9d-0e1f2a3b4c54",
+          "display_name": "시연 가게 4",
+          "category": "호프/통닭",
+          "is_synthetic": true,
+          "distance_m": null,
+          "zone_id": "SS-2",
+          "position": {
+            "lat": 37.5441,
+            "lng": 127.0538
+          }
+        },
+        {
+          "id": "5b2f8c1d-3e4a-4f6b-8c9d-0e1f2a3b4c55",
+          "display_name": "시연 가게 5",
+          "category": "한식",
+          "is_synthetic": true,
+          "distance_m": null,
+          "zone_id": "SS-2",
+          "position": {
+            "lat": 37.5443,
+            "lng": 127.05409999999999
+          }
+        },
+        {
+          "id": "5b2f8c1d-3e4a-4f6b-8c9d-0e1f2a3b4c56",
+          "display_name": "시연 가게 6",
+          "category": "경양식",
+          "is_synthetic": true,
+          "distance_m": null,
+          "zone_id": "SS-2",
+          "position": {
+            "lat": 37.5445,
+            "lng": 127.0544
+          }
+        }
+      ],
+      "sensors": [
+        {
+          "id": "V02Q1940744",
+          "position": {
+            "lat": 37.544751429,
+            "lng": 127.053111792
+          },
+          "excluded": false,
+          "excluded_reason": null
+        }
+      ],
+      "open_restaurants": 159
+    }
+  ]
+}

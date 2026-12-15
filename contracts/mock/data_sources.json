@@ -1,0 +1,147 @@
+{
+  "sources": [
+    {
+      "id": "ppltn",
+      "name": "서울시 실시간 인구데이터",
+      "provider": "서울 열린데이터광장",
+      "dataset_id": "OA-21778",
+      "url": "https://data.seoul.go.kr/dataList/OA-21778/A/1/datasetView.do",
+      "use": "신호의 인구 축(혼잡도와 12시간 예측)",
+      "kind": "realtime_collected",
+      "period_from": "2026-12-16T01:28:58+09:00",
+      "period_to": "2026-12-18T21:35:00+09:00",
+      "rows": 2104,
+      "attribution": null
+    },
+    {
+      "id": "citydata",
+      "name": "서울시 실시간 도시데이터",
+      "provider": "서울 열린데이터광장",
+      "dataset_id": "OA-21285",
+      "url": "https://data.seoul.go.kr/dataList/OA-21285/A/1/datasetView.do",
+      "use": "날씨(기온·강수·24시간 예보)",
+      "kind": "realtime_collected",
+      "period_from": "2026-12-16T01:28:58+09:00",
+      "period_to": "2026-12-18T21:30:00+09:00",
+      "rows": 296,
+      "attribution": null
+    },
+    {
+      "id": "sdot",
+      "name": "스마트서울 도시데이터 센서(S-DoT) 환경정보",
+      "provider": "서울 열린데이터광장",
+      "dataset_id": "OA-22833",
+      "url": "https://data.seoul.go.kr/dataList/OA-22833/F/1/datasetView.do",
+      "use": "신호의 소음 축, 값이 멈춘 센서 제외",
+      "kind": "file",
+      "period_from": "2026-11-02T00:00:00+09:00",
+      "period_to": "2026-12-06T23:00:00+09:00",
+      "rows": null,
+      "attribution": null
+    },
+    {
+      "id": "living_pop",
+      "name": "[내국인] 행정동별 서울 생활인구(250m)",
+      "provider": "서울 열린데이터광장",
+      "dataset_id": "OA-23016",
+      "url": "https://data.seoul.go.kr/dataList/OA-23016/F/1/datasetView.do",
+      "use": "주거 축 계수(새벽 4시 ÷ 밤 23시)",
+      "kind": "file",
+      "period_from": "2026-11-01T00:00:00+09:00",
+      "period_to": "2026-11-30T23:00:00+09:00",
+      "rows": null,
+      "attribution": "서울특별시·KT, 서울시 통신데이터"
+    },
+    {
+      "id": "permits",
+      "name": "성동구·광진구 일반음식점 인허가 정보",
+      "provider": "서울 열린데이터광장",
+      "dataset_id": "OA-18655, OA-18656",
+      "url": "https://data.seoul.go.kr/dataList/OA-18655/S/1/datasetView.do",
+      "use": "구역의 영업 중 음식점 수, 시연 가게 위치·업태(상호는 가상)",
+      "kind": "file",
+      "period_from": "2026-12-16T00:00:00+09:00",
+      "period_to": "2026-12-16T00:00:00+09:00",
+      "rows": 33633,
+      "attribution": null
+    },
+    {
+      "id": "places",
+      "name": "서울시 주요 121장소 영역",
+      "provider": "서울 열린데이터광장",
+      "dataset_id": "OA-21285",
+      "url": "https://data.seoul.go.kr/dataList/OA-21285/F/1/datasetView.do",
+      "use": "성수카페거리·건대입구역 경계",
+      "kind": "file",
+      "period_from": "2026-12-15T14:32:53+09:00",
+      "period_to": "2026-12-15T14:32:53+09:00",
+      "rows": 121,
+      "attribution": null
+    },
+    {
+      "id": "kma",
+      "name": "기상청 단기예보 조회서비스",
+      "provider": "공공데이터포털(기상청)",
+      "dataset_id": "15084084",
+      "url": "https://www.data.go.kr/data/15084084/openapi.do",
+      "use": "날씨 대조·대체",
+      "kind": "api_on_demand",
+      "period_from": null,
+      "period_to": null,
+      "rows": null,
+      "attribution": "기상청"
+    },
+    {
+      "id": "kakao",
+      "name": "카카오맵",
+      "provider": "카카오",
+      "dataset_id": null,
+      "url": "https://apis.map.kakao.com/",
+      "use": "운영 화면 지도",
+      "kind": "external_service",
+      "period_from": null,
+      "period_to": null,
+      "rows": null,
+      "attribution": null
+    },
+    {
+      "id": "synthetic",
+      "name": "가상 신고(합성데이터)",
+      "provider": "달빛신호등 팀",
+      "dataset_id": null,
+      "url": null,
+      "use": "운영 화면 과거 지표 시연",
+      "kind": "generated",
+      "period_from": "2026-12-04T00:00:00+09:00",
+      "period_to": "2026-12-17T23:59:00+09:00",
+      "rows": 120,
+      "attribution": null
+    }
+  ],
+  "synthetic_report_count": 120,
+  "ai_services": [
+    {
+      "name": "Jev 1.14 (TypeSafe)",
+      "purpose": "신고 유형·긴급도·장난·욕설·개인정보 판정",
+      "sends": "전화번호 등 개인정보를 가린 신고 글"
+    },
+    {
+      "name": "OpenAI gpt-6-luna",
+      "purpose": "회신 초안, 외국어 신고 요약",
+      "sends": "가린 신고 글 요약과 처리 결과 코드. 회신은 사람이 승인한다"
+    }
+  ],
+  "stored": [
+    "가린 신고 글",
+    "유형·긴급도",
+    "처리 기록과 시각",
+    "구역"
+  ],
+  "not_stored": [
+    "신고 원문",
+    "이름·연락처",
+    "IP 원본",
+    "내 신고 열람 토큰"
+  ],
+  "generated_at": "2026-12-18T21:40:00+09:00"
+}

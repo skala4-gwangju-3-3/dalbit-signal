@@ -1,0 +1,441 @@
+{
+  "base_time": "2026-12-18T21:40:00+09:00",
+  "note": "MSW 핸들러가 이 표로 응답을 고른다. scenario는 ?mock= 값 또는 localStorage 'dalbit.mock'.",
+  "responses": [
+    {
+      "operationId": "getHealth",
+      "status": 200,
+      "file": "health.json",
+      "schema": "Health",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getPublicConfig",
+      "status": 200,
+      "file": "public_config.json",
+      "schema": "PublicConfig",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getPublicZone",
+      "status": 200,
+      "file": "public_zone.json",
+      "schema": "PublicZone",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getPublicZone",
+      "status": 404,
+      "file": "error_404_qr.json",
+      "schema": "Error",
+      "scenario": "invalid_qr"
+    },
+    {
+      "operationId": "createReport",
+      "status": 201,
+      "file": "create_report_201.json",
+      "schema": "CreateReportResponse",
+      "scenario": "default"
+    },
+    {
+      "operationId": "createReport",
+      "status": 201,
+      "file": "create_report_201_emergency.json",
+      "schema": "CreateReportResponse",
+      "scenario": "emergency"
+    },
+    {
+      "operationId": "createReport",
+      "status": 422,
+      "file": "error_422_text.json",
+      "schema": "Error",
+      "scenario": "too_long"
+    },
+    {
+      "operationId": "createReport",
+      "status": 429,
+      "file": "error_429.json",
+      "schema": "Error",
+      "scenario": "ratelimit"
+    },
+    {
+      "operationId": "getPublicReport",
+      "status": 200,
+      "file": "public_report_received.json",
+      "schema": "PublicReportStatus",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getPublicReport",
+      "status": 200,
+      "file": "public_report_replied.json",
+      "schema": "PublicReportStatus",
+      "scenario": "replied"
+    },
+    {
+      "operationId": "getPublicReport",
+      "status": 200,
+      "file": "public_report_escalated.json",
+      "schema": "PublicReportStatus",
+      "scenario": "escalated"
+    },
+    {
+      "operationId": "getPublicReport",
+      "status": 404,
+      "file": "error_404.json",
+      "schema": "Error",
+      "scenario": "not_found"
+    },
+    {
+      "operationId": "getPublicSignal",
+      "status": 200,
+      "file": "public_signal.json",
+      "schema": "PublicSignal",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getDataSources",
+      "status": 200,
+      "file": "data_sources.json",
+      "schema": "DataSourceList",
+      "scenario": "default"
+    },
+    {
+      "operationId": "login",
+      "status": 200,
+      "file": "me_duty.json",
+      "schema": "Me",
+      "scenario": "default"
+    },
+    {
+      "operationId": "login",
+      "status": 401,
+      "file": "error_401.json",
+      "schema": "Error",
+      "scenario": "wrong_password"
+    },
+    {
+      "operationId": "getMe",
+      "status": 200,
+      "file": "me_duty.json",
+      "schema": "Me",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getMe",
+      "status": 200,
+      "file": "me_merchant.json",
+      "schema": "Me",
+      "scenario": "merchant"
+    },
+    {
+      "operationId": "getMe",
+      "status": 200,
+      "file": "me_ops.json",
+      "schema": "Me",
+      "scenario": "ops"
+    },
+    {
+      "operationId": "getMe",
+      "status": 401,
+      "file": "error_401.json",
+      "schema": "Error",
+      "scenario": "logged_out"
+    },
+    {
+      "operationId": "listReports",
+      "status": 200,
+      "file": "reports_list.json",
+      "schema": "ReportList",
+      "scenario": "default"
+    },
+    {
+      "operationId": "listReports",
+      "status": 200,
+      "file": "reports_list_empty.json",
+      "schema": "ReportList",
+      "scenario": "empty"
+    },
+    {
+      "operationId": "getReport",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getReport",
+      "status": 403,
+      "file": "error_403.json",
+      "schema": "Error",
+      "scenario": "forbidden"
+    },
+    {
+      "operationId": "ackReport",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "ackReport",
+      "status": 409,
+      "file": "error_409.json",
+      "schema": "Error",
+      "scenario": "conflict"
+    },
+    {
+      "operationId": "createReplyDraft",
+      "status": 200,
+      "file": "reply_draft.json",
+      "schema": "ReplyDraft",
+      "scenario": "default"
+    },
+    {
+      "operationId": "createReplyDraft",
+      "status": 200,
+      "file": "reply_draft_template.json",
+      "schema": "ReplyDraft",
+      "scenario": "ai_fallback"
+    },
+    {
+      "operationId": "approveReply",
+      "status": 422,
+      "file": "error_422_reply.json",
+      "schema": "Error",
+      "scenario": "rejected"
+    },
+    {
+      "operationId": "listNotifications",
+      "status": 200,
+      "file": "notifications.json",
+      "schema": "NotificationList",
+      "scenario": "default"
+    },
+    {
+      "operationId": "listAreas",
+      "status": 200,
+      "file": "areas.json",
+      "schema": "AreaList",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getSignalBoard",
+      "status": 200,
+      "file": "signals_board.json",
+      "schema": "SignalBoard",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getSignalBoard",
+      "status": 200,
+      "file": "signals_whatif.json",
+      "schema": "SignalBoard",
+      "scenario": "what_if"
+    },
+    {
+      "operationId": "getSignalCompare",
+      "status": 200,
+      "file": "signals_compare.json",
+      "schema": "SignalCompare",
+      "scenario": "default"
+    },
+    {
+      "operationId": "listActions",
+      "status": 200,
+      "file": "actions_empty.json",
+      "schema": "ActionList",
+      "scenario": "default"
+    },
+    {
+      "operationId": "listActions",
+      "status": 200,
+      "file": "actions_preview.json",
+      "schema": "ActionList",
+      "scenario": "preview"
+    },
+    {
+      "operationId": "getMetricsSummary",
+      "status": 200,
+      "file": "metrics_summary.json",
+      "schema": "MetricsSummary",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getOpsStatus",
+      "status": 200,
+      "file": "ops_status.json",
+      "schema": "OpsStatus",
+      "scenario": "default"
+    },
+    {
+      "operationId": "demoReset",
+      "status": 200,
+      "file": "demo_reset.json",
+      "schema": "DemoResetResult",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getHealth",
+      "status": 503,
+      "file": "health.json",
+      "schema": "Health",
+      "scenario": "down_shape_only"
+    },
+    {
+      "operationId": "listReports",
+      "status": 500,
+      "file": "error_500.json",
+      "schema": "Error",
+      "scenario": "server_error"
+    },
+    {
+      "operationId": "resolveReport",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "undoReportAction",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "reassignReport",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "maskReportText",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "escalateReport",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "hideReport",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "approveReply",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "demoAgeReport",
+      "status": 200,
+      "file": "report_detail.json",
+      "schema": "ReportDetail",
+      "scenario": "default"
+    },
+    {
+      "operationId": "demoAgeReport",
+      "status": 404,
+      "file": "error_404.json",
+      "schema": "Error",
+      "scenario": "demo_off"
+    },
+    {
+      "operationId": "markActionDone",
+      "status": 200,
+      "file": "action_done.json",
+      "schema": "Action",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getMonthlyReport",
+      "status": 404,
+      "file": "error_404.json",
+      "schema": "Error",
+      "scenario": "default"
+    },
+    {
+      "operationId": "sandboxStart",
+      "status": 404,
+      "file": "error_404.json",
+      "schema": "Error",
+      "scenario": "default"
+    },
+    {
+      "operationId": "classifyReport",
+      "status": 204,
+      "file": null,
+      "schema": null,
+      "scenario": "default"
+    },
+    {
+      "operationId": "sendFeedback",
+      "status": 204,
+      "file": null,
+      "schema": null,
+      "scenario": "default"
+    },
+    {
+      "operationId": "logout",
+      "status": 204,
+      "file": null,
+      "schema": null,
+      "scenario": "default"
+    },
+    {
+      "operationId": "readNotification",
+      "status": 204,
+      "file": null,
+      "schema": null,
+      "scenario": "default"
+    },
+    {
+      "operationId": "demoRegisterDevice",
+      "status": 200,
+      "file": "demo_device.json",
+      "schema": "DemoDeviceResult",
+      "scenario": "default"
+    },
+    {
+      "operationId": "getMonthlyReport",
+      "status": 200,
+      "file": "period_report.json",
+      "schema": "PeriodReport",
+      "scenario": "enabled"
+    },
+    {
+      "operationId": "sandboxStart",
+      "status": 201,
+      "file": "sandbox_start.json",
+      "schema": "SandboxState",
+      "scenario": "enabled"
+    },
+    {
+      "operationId": "sandboxStep",
+      "status": 200,
+      "file": "sandbox_replied.json",
+      "schema": "SandboxState",
+      "scenario": "enabled"
+    },
+    {
+      "operationId": "sandboxStep",
+      "status": 404,
+      "file": "error_404.json",
+      "schema": "Error",
+      "scenario": "default"
+    }
+  ],
+  "mutation_note": "변경 API(ack·resolve·reply 등)는 MSW 안의 메모리 상태를 바꾼 뒤 report_detail.json 모양으로 돌려준다. 파일은 초기 상태다."
+}

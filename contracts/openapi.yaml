@@ -1,0 +1,2338 @@
+openapi: 3.1.0
+info:
+  title: 달빛신호등 API
+  version: 1.0.0
+  summary: QR 민원 접수 → 열람 → 조치 → 회신, 오늘 밤 신호, 운영 지표
+  description: |
+    계약 기준 파일. 프론트(Next.js)와 백엔드(FastAPI)는 이 파일만 보고 따로 만든다.
+    바꾸려면 SPEC.md 3-6 '계약 변경 절차'를 따른다.
+
+    공통 규칙
+    - 모든 경로는 같은 도메인의 `/api/*` 아래다(Vercel Services 또는 Next.js rewrites). CORS를 열지 않는다.
+    - 시각은 RFC 3339, 한국 시각 오프셋(`+09:00`)으로 보낸다.
+    - 모든 응답에 `X-Request-Id`, `Server-Timing`(app, db, ai 구간 ms) 헤더가 붙는다.
+    - 오류 본문은 언제나 `Error` 스키마다. `message`는 화면에 그대로 보여도 되는 한국어다.
+    - 화면 문구(상태·유형 이름)는 프론트의 `labels.ts`가 코드값으로 바꾼다. 서버는 코드값만 보낸다.
+    - 폴링: 응답의 `poll_after_ms`를 따른다(SPEC.md 3-4). 서버가 부하에 따라 늘릴 수 있다.
+
+    인증
+    - 주민: 로그인 없음. 내 신고 조회는 `public_code` + `t`(status_token)가 모두 맞아야 한다.
+    - 직원(merchant·duty·ops·gu): `POST /api/v1/auth/login`이 HttpOnly 쿠키 `dalbit_session`을 심는다.
+      쿠키로 부르는 변경 요청(POST)은 `X-Requested-With: dalbit-web` 헤더가 있어야 한다(CSRF 방어).
+      스크립트·시험은 `Authorization: Bearer <Supabase access token>`도 쓸 수 있다.
+    - 내부(`/api/internal/*`): `X-Internal-Secret` 헤더. 브라우저는 부르지 않는다.
+    - 시연(`/api/v1/demo/*`): ops 역할 + 서버 설정 `demo_mode=true`일 때만. 아니면 404(존재를 숨긴다).
+
+    역할(`x-roles`, 1.0.0 리드 고정)
+    - 모든 operation에 `x-roles`가 있다. 값: `public`(로그인 없음), `merchant`·`duty`·`ops`·`gu`(직원), `internal`(X-Internal-Secret).
+    - 로그인했지만 목록에 없는 역할 → 403 `FORBIDDEN`. 단 `/api/v1/demo/*`는 404(존재를 숨김).
+    - merchant는 배정된 가게(`store_ids`에 자기 `store_id`)가 있는 신고·알림·할 일만. 남의 신고 id → 403(M3 판정).
+    - gu는 읽기 전용(변경 경로가 x-roles에 없다). 서버 권한 검사가 유일한 방어선이다(DB는 dalbit_api 한 역할, SPEC 4-2).
+servers:
+  - url: http://localhost:3000
+    description: 로컬(Next.js가 /api/*를 FastAPI 8000으로 넘김)
+  - url: https://{host}
+    description: 배포(Vercel 운영 주소). 미리보기 주소는 카카오 지도 도메인이 아니라 지도가 안 뜬다
+    variables:
+      host:
+        default: dalbit-signal.vercel.app
+tags:
+  - name: public
+    description: 주민(로그인 없음)
+  - name: auth
+  - name: staff
+    description: 가게·당번·운영·자치구
+  - name: signals
+  - name: ops
+  - name: demo
+    description: 시연 설정이 켜졌을 때만
+  - name: internal
+    description: Supabase Cron이 부른다
+  - name: health
+
+paths:
+  /api/health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      x-roles: [public]
+      summary: 상태 확인(세부 값 숨김)
+      security: []
+      responses:
+        '200':
+          description: 정상 또는 일부 저하
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: DB에 닿지 못함
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+  /api/v1/public/config:
+    get:
+      tags: [public]
+      operationId: getPublicConfig
+      x-roles: [public]
+      summary: 주민 화면 설정(기능 스위치·폴링·긴급 번호)
+      security: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicShort'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicConfig' }
+
+  /api/v1/public/zones/{qr_token}:
+    get:
+      tags: [public]
+      operationId: getPublicZone
+      x-roles: [public]
+      summary: QR 토큰으로 구역 이름 받기
+      description: 처음 부를 때 기기 쿠키 `dalbit_did`(HttpOnly, 1년)를 심는다.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/QrToken'
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicShort'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicZone' }
+        '404':
+          $ref: '#/components/responses/InvalidQr'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/public/reports:
+    post:
+      tags: [public]
+      operationId: createReport
+      x-roles: [public]
+      summary: 신고 접수(AI를 기다리지 않는다)
+      description: |
+        순서: 입력 검사 → 속도 제한 → 같은 Idempotency-Key면 처음 응답 재전송 → 정규화·개인정보 가림·안전 낱말·규칙 분류
+        → 저장·배정(한 트랜잭션) → 응답. 원문은 어디에도 저장하지 않는다.
+        분류 결과는 응답에 넣지 않는다. 접수증 화면이 이어서 `classifyReport`를 부른다.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateReportRequest' }
+      responses:
+        '500': { $ref: '#/components/responses/ServerError' }
+        '201':
+          description: 접수됨
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateReportResponse' }
+        '200':
+          description: 같은 Idempotency-Key 재요청. 처음 응답과 같다
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateReportResponse' }
+        '404':
+          $ref: '#/components/responses/InvalidQr'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/public/reports/{public_code}/classify:
+    post:
+      tags: [public]
+      operationId: classifyReport
+      x-roles: [public]
+      summary: AI 분류 한 번 시도(접수증 화면이 바로 부른다)
+      description: |
+        한 건에 AI 시도는 한 번이다. 이미 시도했으면 아무것도 하지 않고 204.
+        AI가 실패해도 204(규칙 분류가 남는다). 결과는 돌려주지 않는다.
+        서버 제한 시간: Jev 1.5초. 실패 건은 classify-pending 작업이 챙긴다.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PublicCode'
+        - $ref: '#/components/parameters/StatusToken'
+      responses:
+        '204':
+          description: 처리함(또는 이미 처리됨)
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/public/reports/{public_code}:
+    get:
+      tags: [public]
+      operationId: getPublicReport
+      x-roles: [public]
+      summary: 내 신고 상태
+      description: |
+        토큰이 틀리거나 없는 번호면 똑같이 404. 신고 글은 돌려주지 않는다. 가게·직원 이름이 없다.
+        `If-None-Match`가 맞으면 304.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PublicCode'
+        - $ref: '#/components/parameters/StatusToken'
+        - in: header
+          name: If-None-Match
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicReportStatus' }
+        '304':
+          description: 바뀐 것 없음
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/public/reports/{public_code}/feedback:
+    post:
+      tags: [public]
+      operationId: sendFeedback
+      x-roles: [public]
+      summary: 만족도 1문항(회신 뒤 한 번)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/PublicCode'
+        - $ref: '#/components/parameters/StatusToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedbackRequest' }
+      responses:
+        '204':
+          description: 저장함
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/v1/public/signal:
+    get:
+      tags: [public, signals]
+      operationId: getPublicSignal
+      x-roles: [public]
+      summary: 오늘 밤 신호 요약(로그인 없음)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/AreaQuery'
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicShort'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublicSignal' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/public/data-sources:
+    get:
+      tags: [public]
+      operationId: getDataSources
+      x-roles: [public]
+      summary: 쓴 자료와 수집 기간(/about/data)
+      security: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicShort'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataSourceList' }
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      x-roles: [public]
+      summary: 직원 로그인(쿠키를 심는다)
+      description: |
+        서버가 Supabase Auth에 대신 로그인하고 HttpOnly·Secure·SameSite=Lax 쿠키 `dalbit_session`을 심는다.
+        브라우저 JS는 토큰을 보지 못한다. 실패 5회/10분이면 429.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: 로그인됨
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      x-roles: [merchant, duty, ops, gu]
+      summary: 로그아웃(쿠키 지움)
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: 지움
+
+  /api/v1/me:
+    get:
+      tags: [staff]
+      operationId: getMe
+      x-roles: [merchant, duty, ops, gu]
+      summary: 내 역할·소속·시연 설정·기능 스위치
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/v1/reports:
+    get:
+      tags: [staff]
+      operationId: listReports
+      x-roles: [merchant, duty, ops, gu]
+      summary: 신고 목록(역할 범위)
+      description: |
+        가게는 자기에게 배정된 건만, 당번·운영·자치구는 전체(자치구는 읽기만).
+        `since`가 있으면 그 뒤에 바뀐 건만 `items`에 담고, 없어진(숨김·보관) 건은 `removed_ids`에 담는다.
+        보관(archived)·체험(sandbox) 건은 빠진다. 남은 시간은 '지금 + 그 건의 demo_shift_min' 기준이다.
+      parameters:
+        - in: query
+          name: tab
+          schema: { $ref: '#/components/schemas/ReportTab' }
+        - in: query
+          name: status
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/ReportStatus' }
+          style: form
+          explode: false
+        - in: query
+          name: zone
+          schema: { type: string, examples: ['SS-2'] }
+        - in: query
+          name: since
+          description: 앞 응답의 `server_time`
+          schema: { type: string, format: date-time }
+        - in: query
+          name: include_synthetic
+          description: 합성 과거 신고 포함(운영 지표 화면용). 기본 false
+          schema: { type: boolean, default: false }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+      responses:
+        '500': { $ref: '#/components/responses/ServerError' }
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportList' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/reports/{id}:
+    get:
+      tags: [staff]
+      operationId: getReport
+      x-roles: [merchant, duty, ops, gu]
+      summary: 신고 상세
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportDetail' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/reports/{id}/ack:
+    post:
+      tags: [staff]
+      operationId: ackReport
+      x-roles: [merchant, duty, ops]
+      summary: 열람(가게·당번)
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/reports/{id}/resolve:
+    post:
+      tags: [staff]
+      operationId: resolveReport
+      x-roles: [merchant, duty, ops]
+      summary: 조치 완료(가게·당번)
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveRequest' }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/v1/reports/{id}/undo:
+    post:
+      tags: [staff]
+      operationId: undoReportAction
+      x-roles: [merchant, duty, ops]
+      summary: 방금 누른 열람·조치 되돌리기(같은 사람, 10초 안)
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UndoRequest' }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/reports/{id}/reassign:
+    post:
+      tags: [staff]
+      operationId: reassignReport
+      x-roles: [duty, ops]
+      summary: 유형·긴급도·가게·요약 고치기(당번)
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReassignRequest' }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/v1/reports/{id}/mask:
+    post:
+      tags: [staff]
+      operationId: maskReportText
+      x-roles: [duty, ops]
+      summary: 남은 개인정보를 손으로 가리기(당번)
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MaskRequest' }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/v1/reports/{id}/reply-draft:
+    post:
+      tags: [staff]
+      operationId: createReplyDraft
+      x-roles: [duty, ops]
+      summary: 회신 초안 만들기(당번)
+      description: |
+        gpt-6-luna가 2.5초 안에 답하지 않거나 검사에 걸리면 유형×조치 기본 문안(`source=template`)을 돌려준다.
+        초안은 신고자에게 절대 나가지 않는다.
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: 초안
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReplyDraft' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/reports/{id}/reply:
+    post:
+      tags: [staff]
+      operationId: approveReply
+      x-roles: [duty, ops]
+      summary: 회신 승인하고 보내기(당번)
+      description: |
+        서버 검사(전화번호·주소·금액·보상 약속·링크)에 걸리면 422와 `fields`에 이유.
+        묶인 신고(같은 group_id)에는 같은 회신이 달린다.
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReplyRequest' }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/v1/reports/{id}/escalate:
+    post:
+      tags: [staff]
+      operationId: escalateReport
+      x-roles: [duty, ops]
+      summary: 자치구로 넘기기(당번, 수동)
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/reports/{id}/hide:
+    post:
+      tags: [staff]
+      operationId: hideReport
+      x-roles: [duty, ops]
+      summary: 숨기기(당번. 스팸·욕설·중복·시험)
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HideRequest' }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/notifications:
+    get:
+      tags: [staff]
+      operationId: listNotifications
+      x-roles: [merchant, duty, ops, gu]
+      summary: 내 알림
+      parameters:
+        - in: query
+          name: since
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationList' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/v1/notifications/{nid}/read:
+    post:
+      tags: [staff]
+      operationId: readNotification
+      x-roles: [merchant, duty, ops, gu]
+      summary: 알림 읽음
+      parameters:
+        - in: path
+          name: nid
+          required: true
+          schema: { type: integer, format: int64 }
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: OK
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/areas:
+    get:
+      tags: [staff]
+      operationId: listAreas
+      x-roles: [merchant, duty, ops, gu]
+      summary: 상권·구역·가게·센서 위치(지도용)
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateShort'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AreaList' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/v1/signals:
+    get:
+      tags: [signals]
+      operationId: getSignalBoard
+      x-roles: [merchant, duty, ops, gu]
+      summary: 구역×시간대 신호, 근거, 입력값
+      description: |
+        `run=daily_15`는 그날 15:00(KST)에 고정 저장한 예보(덮어쓰지 않음), `run=live`는 최신 수집분으로 계산.
+        `wi_*` 가정값을 하나라도 주면 저장하지 않고 계산만 해 `assumed=true`로 돌려준다.
+      parameters:
+        - $ref: '#/components/parameters/AreaQuery'
+        - in: query
+          name: date
+          description: 대상 밤의 날짜(KST). 없으면 오늘
+          schema: { type: string, format: date }
+        - in: query
+          name: run
+          schema: { $ref: '#/components/schemas/SignalRun' }
+        - in: query
+          name: wi_congest
+          schema: { $ref: '#/components/schemas/CongestLevel' }
+        - in: query
+          name: wi_temp_c
+          schema: { type: number, minimum: -30, maximum: 45 }
+        - in: query
+          name: wi_precip
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateShort'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignalBoard' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/v1/signals/compare:
+    get:
+      tags: [signals]
+      operationId: getSignalCompare
+      x-roles: [merchant, duty, ops, gu]
+      summary: 15시 예보 대 실제(S2)
+      parameters:
+        - $ref: '#/components/parameters/AreaQuery'
+        - in: query
+          name: date
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignalCompare' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/actions:
+    get:
+      tags: [staff]
+      operationId: listActions
+      x-roles: [merchant, duty, ops]
+      summary: 오늘 할 일(S1, 가게)
+      parameters:
+        - in: query
+          name: date
+          schema: { type: string, format: date }
+        - in: query
+          name: preview
+          description: 시연 설정에서만. 가정 신호(노랑)로 만든 할 일을 저장 없이 미리 보기
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActionList' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/actions/{aid}/done:
+    post:
+      tags: [staff]
+      operationId: markActionDone
+      x-roles: [merchant, duty, ops]
+      summary: 할 일 이행 기록(한 번)
+      parameters:
+        - in: path
+          name: aid
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Action' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/metrics/summary:
+    get:
+      tags: [ops]
+      operationId: getMetricsSummary
+      x-roles: [duty, ops, gu]
+      summary: 처리율·24시간 안 회신 비율·분포·경보(duty·ops·gu)
+      parameters:
+        - in: query
+          name: from
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          schema: { type: string, format: date-time }
+        - in: query
+          name: include_synthetic
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MetricsSummary' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/metrics/report:
+    get:
+      tags: [ops]
+      operationId: getMonthlyReport
+      x-roles: [duty, ops, gu]
+      summary: 기간 리포트(C1). 숫자는 DB, 문장은 AI(숫자 대조 통과분만)
+      x-feature-flag: report_narrative
+      parameters:
+        - in: query
+          name: from
+          required: true
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodReport' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/ops/status:
+    get:
+      tags: [ops]
+      operationId: getOpsStatus
+      x-roles: [ops]
+      summary: 수집·예약 작업·AI 모드와 비용(운영)
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpsStatus' }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/demo/reset:
+    post:
+      tags: [demo]
+      operationId: demoReset
+      x-roles: [ops]
+      summary: 시연 자료 초기화(지우지 않고 보관 표시)
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DemoResetResult' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/demo/reports/{id}/age:
+    post:
+      tags: [demo]
+      operationId: demoAgeReport
+      x-roles: [ops]
+      summary: 시연 신고 한 건의 시간 앞당기기(0이면 되돌리기)
+      parameters:
+        - $ref: '#/components/parameters/ReportId'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DemoAgeRequest' }
+      responses:
+        '200':
+          $ref: '#/components/responses/ReportDetailOk'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/v1/demo/device:
+    post:
+      tags: [demo]
+      operationId: demoRegisterDevice
+      x-roles: [ops]
+      summary: 이 기기를 팀 기기로(속도 제한에서 뺀다)
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DemoDeviceRequest' }
+      responses:
+        '200':
+          description: 서명 쿠키 `dalbit_team`(HttpOnly, 7일)를 심었다
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DemoDeviceResult' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/demo/sandbox:
+    post:
+      tags: [demo]
+      operationId: sandboxStart
+      x-roles: [public]
+      summary: 셀프 체험 시작(S5). 로그인 없음, demo_mode일 때만
+      security: []
+      x-feature-flag: sandbox
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SandboxStartRequest' }
+      responses:
+        '201':
+          description: 체험 신고와 30분짜리 체험 토큰
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SandboxState' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/demo/sandbox/{sid}/step:
+    post:
+      tags: [demo]
+      operationId: sandboxStep
+      x-roles: [public]
+      summary: 체험 다음 단계(ack → resolve → draft → approve)
+      security: []
+      x-feature-flag: sandbox
+      parameters:
+        - in: path
+          name: sid
+          required: true
+          schema: { type: string, format: uuid }
+        - in: header
+          name: X-Sandbox-Token
+          required: true
+          schema: { type: string, minLength: 32, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SandboxStepRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SandboxState' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/internal/collect:
+    post:
+      tags: [internal]
+      operationId: internalCollect
+      x-roles: [internal]
+      summary: 외부 자료 1회 수집(5분마다)
+      security:
+        - internalSecret: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CollectRequest' }
+      responses:
+        '200':
+          description: 결과(일부 실패 포함)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CollectResult' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/internal/signals/recompute:
+    post:
+      tags: [internal]
+      operationId: internalRecomputeSignals
+      x-roles: [internal]
+      summary: 신호 다시 계산. run=daily_15면 그날 밤 예보를 고정 저장
+      security:
+        - internalSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecomputeRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecomputeResult' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/internal/reports/classify-pending:
+    post:
+      tags: [internal]
+      operationId: internalClassifyPending
+      x-roles: [internal]
+      summary: AI 분류가 안 된 신고 챙기기(1분마다, 최대 20건)
+      security:
+        - internalSecret: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClassifyPendingResult' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: dalbit_session
+      description: 로그인 API가 심는 HttpOnly 쿠키
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Supabase Auth access token(스크립트·시험용)
+    internalSecret:
+      type: apiKey
+      in: header
+      name: X-Internal-Secret
+
+  headers:
+    NoStore:
+      schema: { type: string, const: 'no-store' }
+    PrivateNoStore:
+      schema: { type: string, const: 'private, no-store' }
+    PrivateShort:
+      description: 직원용 느린 자료(지도·신호)
+      schema: { type: string, const: 'private, max-age=30' }
+    PublicShort:
+      description: 공개 자료. CDN이 60초 캐시
+      schema: { type: string, const: 'public, max-age=30, s-maxage=60, stale-while-revalidate=300' }
+
+  parameters:
+    QrToken:
+      in: path
+      name: qr_token
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{8,32}$' }
+    PublicCode:
+      in: path
+      name: public_code
+      required: true
+      schema: { $ref: '#/components/schemas/PublicCode' }
+    StatusToken:
+      in: query
+      name: t
+      required: true
+      schema: { $ref: '#/components/schemas/StatusToken' }
+    ReportId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+    AreaQuery:
+      in: query
+      name: area
+      required: true
+      schema: { $ref: '#/components/schemas/AreaId' }
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      description: 요청마다 새 UUID v4. 같은 글을 다시 보낼 때(통신 끊김)는 같은 값
+      schema: { type: string, format: uuid }
+    CsrfHeader:
+      in: header
+      name: X-Requested-With
+      required: true
+      description: 쿠키 인증 변경 요청에 필수. Bearer 인증이면 생략 가능
+      schema: { type: string, const: dalbit-web }
+
+  responses:
+    ReportDetailOk:
+      description: 바뀐 뒤의 상세
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ReportDetail' }
+    ValidationFailed:
+      description: 입력이 틀림
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InvalidQr:
+      description: QR 토큰이 없거나 바뀜(code=INVALID_QR)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: 없음(권한 없는 시연 기능·틀린 토큰도 같은 응답)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthenticated:
+      description: 로그인 필요
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: 역할·소속 밖
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: 허용되지 않는 상태 전이, 이미 처리됨, Idempotency-Key 내용 불일치
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: 속도 제한
+      headers:
+        Retry-After:
+          schema: { type: integer }
+        RateLimit-Limit:
+          schema: { type: integer }
+        RateLimit-Remaining:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServerError:
+      description: 서버 오류(code=INTERNAL). 화면은 글을 지우지 않고 '다시 시도'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    # ---------- 공통 값 ----------
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code, message, request_id]
+      properties:
+        code: { $ref: '#/components/schemas/ErrorCode' }
+        message:
+          type: string
+          description: 화면에 그대로 보여도 되는 한국어. 내부 경로·SQL·스택을 담지 않는다
+        request_id: { type: string }
+        retry_after_s:
+          type: [integer, 'null']
+          minimum: 0
+        fields:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, reason]
+            properties:
+              field: { type: string }
+              reason: { $ref: '#/components/schemas/FieldReason' }
+    ErrorCode:
+      type: string
+      enum: [VALIDATION_FAILED, INVALID_QR, NOT_FOUND, UNAUTHENTICATED, FORBIDDEN, CONFLICT_STATE,
+             ALREADY_DONE, IDEMPOTENCY_MISMATCH, RATE_LIMITED, REPLY_REJECTED, UPSTREAM_UNAVAILABLE, INTERNAL]
+    FieldReason:
+      type: string
+      enum: [required, too_long, too_short, empty, invalid_value, contains_phone, contains_address,
+             contains_money, contains_promise, contains_link, contains_pii]
+    AreaId:
+      type: string
+      enum: [seongsu-cafe, kondae]
+      description: seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015)
+    ZoneId:
+      type: string
+      pattern: '^(SS|KD)-[1-9]$'
+    PublicCode:
+      type: string
+      pattern: '^(SS|KD)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$'
+      description: 사람이 읽는 접수번호. 예 SS2-K7QM(Crockford base32, I L O U 없음)
+    StatusToken:
+      type: string
+      pattern: '^[0-9a-f]{32}$'
+      description: HMAC-SHA256(STATUS_TOKEN_SECRET, public_code) 앞 32자. DB에 저장하지 않는다
+    Lang:
+      type: string
+      enum: [ko, en, zh, ja]
+    Category:
+      type: string
+      enum: [noise, trash, passage, smoking, outdoor_area, safety, other]
+    Urgency:
+      type: string
+      enum: [urgent, normal, low]
+    ReportStatus:
+      type: string
+      enum: [received, assigned, acked, resolved, replied, escalated, hidden]
+      description: |
+        화면 단계 이름(고정): 접수(received·assigned) → 열람(acked) → 조치(resolved) → 회신(replied).
+        옆길: escalated=자치구 인계, hidden=숨김
+    PublicStep:
+      type: string
+      enum: [received, acked, resolved, replied]
+    ReportTab:
+      type: string
+      enum: [review, open, awaiting_reply, done, all]
+      description: review=확인 필요, open=진행 중, awaiting_reply=회신 대기, done=끝남
+    Role:
+      type: string
+      enum: [merchant, duty, ops, gu]
+    AiSource:
+      type: string
+      enum: [ai, cache, rule, human]
+      description: ai=Jev 판정, cache=같은 글 캐시, rule=규칙(AI 실패·한도·꺼짐), human=당번 수정
+    ReviewReason:
+      type: string
+      enum: [low_confidence, urgent_without_safety_word, manipulation_suspected, spam_suspected,
+             abuse_suspected, pii_suspected, ai_unavailable, foreign_language]
+    ResolveCode:
+      type: string
+      enum: [warned, cleaned, not_applicable, cannot_handle]
+      description: 주의를 줌 / 정리함 / 확인했으나 해당 없음 / 직접 하기 어려움
+    HideReason:
+      type: string
+      enum: [spam, abuse, duplicate, test]
+    SlaState:
+      type: string
+      enum: [ok, warn, overdue, done]
+      description: warn=남은 시간이 기한 길이의 20% 아래
+    SignalLevel:
+      type: string
+      enum: [green, yellow, red]
+    SignalRun:
+      type: string
+      enum: [daily_15, live]
+    CongestLevel:
+      type: string
+      enum: ['여유', '보통', '약간 붐빔', '붐빔']
+      description: 서울 실시간 도시데이터 AREA_CONGEST_LVL 원값
+    ForecastBasis:
+      type: string
+      enum: [forecast, typical_weekday, typical_all, none]
+      description: forecast=FCST_PPLTN 예측, typical_weekday=같은 요일·시각 수집 중앙값, typical_all=모은 모든 밤 같은 시각 중앙값
+    NoiseBasis:
+      type: string
+      enum: [live, weekly_file, none]
+    Freshness:
+      type: string
+      enum: [fresh, stale, replay, missing]
+      description: fresh=10분 안 수집, stale=그보다 오래됨(직전 수집분 표시), replay=시연 재생 모드
+    FeatureFlags:
+      type: object
+      additionalProperties: false
+      required: [actions, compare, i18n, sandbox, photo, web_push, report_narrative, turnstile, what_if, map]
+      properties:
+        actions: { type: boolean, description: S1 예방 조치 }
+        compare: { type: boolean, description: S2 예보 대 실제 }
+        i18n: { type: boolean, description: S3 다국어 }
+        sandbox: { type: boolean, description: S5 셀프 체험 }
+        photo: { type: boolean, description: C2 사진. 꺼져 있으면 업로드 길이 없다 }
+        web_push: { type: boolean, description: C 웹 푸시 }
+        report_narrative: { type: boolean, description: C1 리포트 문장 }
+        turnstile: { type: boolean, description: 신고 폼 봇 확인 }
+        what_if: { type: boolean, description: 가정 바꿔 보기 }
+        map: { type: boolean, description: 카카오맵. false면 구역 목록 }
+    PollHints:
+      type: object
+      additionalProperties: false
+      required: [reporter_ms, reporter_slow_ms, staff_ms, ops_ms, signal_ms]
+      properties:
+        reporter_ms: { type: integer, minimum: 1000, examples: [3000] }
+        reporter_slow_ms: { type: integer, minimum: 1000, examples: [15000] }
+        staff_ms: { type: integer, minimum: 1000, examples: [3000] }
+        ops_ms: { type: integer, minimum: 1000, examples: [5000] }
+        signal_ms: { type: integer, minimum: 10000, examples: [60000] }
+    LatLng:
+      type: object
+      additionalProperties: false
+      required: [lat, lng]
+      properties:
+        lat: { type: number, minimum: 33, maximum: 39 }
+        lng: { type: number, minimum: 124, maximum: 132 }
+    GeoJsonGeometry:
+      type: object
+      required: [type, coordinates]
+      properties:
+        type: { type: string, enum: [Point, Polygon, MultiPolygon] }
+        coordinates: { type: array }
+    Ratio:
+      type: object
+      additionalProperties: false
+      required: [num, den]
+      description: 비율은 분자·분모로 준다. 화면이 "12건 중 11건"으로 쓴다. den=0이면 '자료 없음'
+      properties:
+        num: { type: integer, minimum: 0 }
+        den: { type: integer, minimum: 0 }
+
+    # ---------- 공개 ----------
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, checks, version, region, server_time]
+      properties:
+        status: { type: string, enum: [ok, degraded, down] }
+        checks:
+          type: object
+          additionalProperties: false
+          required: [db, ai, collector, cron]
+          properties:
+            db: { type: string, enum: [ok, fail] }
+            ai: { type: string, enum: [ok, degraded, off, mock] }
+            collector: { type: string, enum: [ok, stale, fail, replay] }
+            cron: { type: string, enum: [ok, stale, unknown] }
+        version: { type: string, description: git 짧은 해시 }
+        region: { type: string, examples: [icn1] }
+        server_time: { type: string, format: date-time }
+    PublicConfig:
+      type: object
+      additionalProperties: false
+      required: [features, poll, emergency_numbers, demo_banner, text_max, server_time]
+      properties:
+        features: { $ref: '#/components/schemas/FeatureFlags' }
+        poll: { $ref: '#/components/schemas/PollHints' }
+        emergency_numbers:
+          type: array
+          items: { type: string }
+          examples: [['112', '119']]
+        demo_banner:
+          type: [string, 'null']
+          description: 시연 설정일 때 화면 위 띠 문구. 아니면 null
+        text_max: { type: integer, const: 500 }
+        turnstile_site_key: { type: [string, 'null'] }
+        server_time: { type: string, format: date-time }
+    PublicZone:
+      type: object
+      additionalProperties: false
+      required: [zone_id, zone_name, area_id, area_name, accepting]
+      properties:
+        zone_id: { $ref: '#/components/schemas/ZoneId' }
+        zone_name: { type: string, examples: ['성수카페거리 2구역'] }
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        area_name: { type: string }
+        accepting:
+          type: boolean
+          description: false면 "지금은 신고를 받지 않습니다"(점검 중)
+        example_texts:
+          type: array
+          maxItems: 3
+          items: { type: string, maxLength: 60 }
+    CreateReportRequest:
+      type: object
+      additionalProperties: false
+      required: [qr_token, text, lang]
+      properties:
+        qr_token: { type: string, pattern: '^[A-Za-z0-9_-]{8,32}$' }
+        text:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: 서버가 앞뒤 공백 제거·보이지 않는 문자 제거 뒤 다시 1~500자를 검사한다
+        lang: { $ref: '#/components/schemas/Lang' }
+        turnstile_token:
+          type: [string, 'null']
+          maxLength: 2048
+    CreateReportResponse:
+      type: object
+      additionalProperties: false
+      required: [public_code, status_token, status_path, reply_due_at, emergency_notice, created_at]
+      properties:
+        public_code: { $ref: '#/components/schemas/PublicCode' }
+        status_token: { $ref: '#/components/schemas/StatusToken' }
+        status_path:
+          type: string
+          description: '/s/{public_code}?t={status_token}'
+        reply_due_at: { type: string, format: date-time }
+        emergency_notice:
+          type: boolean
+          description: 안전 낱말이 있으면 true. 접수증에 112·119 안내를 크게
+        created_at: { type: string, format: date-time }
+    TimelineItem:
+      type: object
+      additionalProperties: false
+      required: [at, kind]
+      properties:
+        at: { type: string, format: date-time }
+        kind:
+          type: string
+          enum: [received, acked, resolved, replied, progress_note, escalated, hidden]
+    PublicReply:
+      type: object
+      additionalProperties: false
+      required: [text, lang, approved_at]
+      properties:
+        text: { type: string, maxLength: 600 }
+        lang: { $ref: '#/components/schemas/Lang' }
+        text_ko:
+          type: [string, 'null']
+          maxLength: 600
+          description: 신고 언어가 한국어가 아닐 때 함께 주는 한국어
+        approved_at: { type: string, format: date-time }
+        kind: { type: string, enum: [final, progress] }
+    PublicReportStatus:
+      type: object
+      additionalProperties: false
+      required: [public_code, zone_name, status, step, steps, timeline, reply, reply_due_at, feedback_allowed,
+                 feedback_score, poll_after_ms, server_time]
+      properties:
+        public_code: { $ref: '#/components/schemas/PublicCode' }
+        zone_name: { type: string }
+        status: { $ref: '#/components/schemas/ReportStatus' }
+        step: { $ref: '#/components/schemas/PublicStep' }
+        steps:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, done_at]
+            properties:
+              key: { $ref: '#/components/schemas/PublicStep' }
+              done_at: { type: [string, 'null'], format: date-time }
+        timeline:
+          type: array
+          items: { $ref: '#/components/schemas/TimelineItem' }
+        reply:
+          oneOf:
+            - $ref: '#/components/schemas/PublicReply'
+            - type: 'null'
+        reply_due_at: { type: string, format: date-time }
+        emergency_notice: { type: boolean }
+        feedback_allowed: { type: boolean }
+        feedback_score: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+        is_demo_case:
+          type: boolean
+          description: 시연용 시간 이동 건이면 true(화면에 '시연용' 표시)
+        demo_shift_min: { type: integer, minimum: 0 }
+        poll_after_ms:
+          type: integer
+          minimum: 0
+          description: 0이면 폴링을 멈춘다(회신 완료·자치구 인계·숨김)
+        server_time: { type: string, format: date-time }
+    FeedbackRequest:
+      type: object
+      additionalProperties: false
+      required: [score]
+      properties:
+        score: { type: integer, minimum: 1, maximum: 5 }
+    PublicSignal:
+      type: object
+      additionalProperties: false
+      required: [area_id, area_name, date, run, level_now, freshness, fetched_at, data_time, rule_version, hours]
+      properties:
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        area_name: { type: string }
+        date: { type: string, format: date }
+        run: { $ref: '#/components/schemas/SignalRun' }
+        level_now: { $ref: '#/components/schemas/SignalLevel' }
+        freshness: { $ref: '#/components/schemas/Freshness' }
+        fetched_at:
+          type: [string, 'null']
+          format: date-time
+          description: 우리 서버가 받은 시각
+        data_time:
+          type: [string, 'null']
+          format: date-time
+          description: 서울시 자료 기준 시각(PPLTN_TIME). 보통 수집보다 15~30분 이르다
+        rule_version: { type: string, examples: ['v1'] }
+        reason: { type: string, maxLength: 160 }
+        hours:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [hour, level, score]
+            properties:
+              hour: { type: integer, minimum: 0, maximum: 23 }
+              level: { $ref: '#/components/schemas/SignalLevel' }
+              score: { type: number, minimum: 0, maximum: 100 }
+    DataSource:
+      type: object
+      additionalProperties: false
+      required: [id, name, provider, dataset_id, use, kind, period_from, period_to]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        provider: { type: string }
+        dataset_id: { type: [string, 'null'], examples: [OA-21778] }
+        url: { type: [string, 'null'], format: uri }
+        use: { type: string, description: 무엇에 쓰는지 한 줄 }
+        kind: { type: string, enum: [realtime_collected, file, api_on_demand, generated, external_service] }
+        period_from: { type: [string, 'null'], format: date-time }
+        period_to: { type: [string, 'null'], format: date-time }
+        rows: { type: [integer, 'null'] }
+        attribution: { type: [string, 'null'], description: 그대로 적어야 하는 출처 문구 }
+    DataSourceList:
+      type: object
+      additionalProperties: false
+      required: [sources, synthetic_report_count, ai_services, stored, not_stored, generated_at]
+      properties:
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/DataSource' }
+        synthetic_report_count: { type: integer, minimum: 0 }
+        ai_services:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, purpose, sends]
+            properties:
+              name: { type: string }
+              purpose: { type: string }
+              sends: { type: string, description: 무엇을 보내는지 }
+        stored:
+          type: array
+          items: { type: string }
+        not_stored:
+          type: array
+          items: { type: string }
+        generated_at: { type: string, format: date-time }
+
+    # ---------- 직원 ----------
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 128 }
+    Me:
+      type: object
+      additionalProperties: false
+      required: [user_id, role, display_name, store_id, store_name, area_ids, demo_mode, features, poll, server_time]
+      properties:
+        user_id: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/Role' }
+        display_name: { type: string }
+        store_id: { type: [string, 'null'], format: uuid }
+        store_name: { type: [string, 'null'], description: 가상 상호(예 시연 가게 4) }
+        area_ids:
+          type: array
+          items: { $ref: '#/components/schemas/AreaId' }
+        demo_mode: { type: boolean }
+        night_rule_on: { type: boolean, description: 01~09시 확인·조치 기한을 09시부터 세는 규칙 }
+        features: { $ref: '#/components/schemas/FeatureFlags' }
+        poll: { $ref: '#/components/schemas/PollHints' }
+        server_time: { type: string, format: date-time }
+    Deadline:
+      type: object
+      additionalProperties: false
+      required: [due_at, done_at, remaining_s, state]
+      properties:
+        due_at: { type: string, format: date-time }
+        done_at: { type: [string, 'null'], format: date-time }
+        remaining_s:
+          type: integer
+          description: '(due_at) - (지금 + demo_shift_min). 음수면 지남'
+        state: { $ref: '#/components/schemas/SlaState' }
+    Deadlines:
+      type: object
+      additionalProperties: false
+      required: [ack, action, reply]
+      properties:
+        ack: { $ref: '#/components/schemas/Deadline' }
+        action: { $ref: '#/components/schemas/Deadline' }
+        reply: { $ref: '#/components/schemas/Deadline' }
+    StoreRef:
+      allOf:
+        - $ref: '#/components/schemas/StoreCore'
+      unevaluatedProperties: false
+    StoreCore:
+      type: object
+      required: [id, display_name, category, is_synthetic]
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        category: { type: string, description: 인허가 업태(한식 등) }
+        is_synthetic: { type: boolean, description: 상호가 가상이면 true }
+        distance_m: { type: [integer, 'null'] }
+    ReportListItem:
+      allOf:
+        - $ref: '#/components/schemas/ReportCore'
+      unevaluatedProperties: false
+    ReportCore:
+      type: object
+      required: [id, public_code, zone_id, zone_name, area_id, status, category, urgency, summary_ko, ai_source,
+                 needs_review, review_reasons, is_flagged, emergency_notice, created_at, updated_at, deadlines,
+                 store_count, group_id, group_size, is_demo_case, demo_shift_min, is_synthetic, lang]
+      properties:
+        id: { type: string, format: uuid }
+        public_code: { $ref: '#/components/schemas/PublicCode' }
+        zone_id: { $ref: '#/components/schemas/ZoneId' }
+        zone_name: { type: string }
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        status: { $ref: '#/components/schemas/ReportStatus' }
+        category: { $ref: '#/components/schemas/Category' }
+        urgency: { $ref: '#/components/schemas/Urgency' }
+        summary_ko:
+          type: [string, 'null']
+          maxLength: 120
+          description: is_flagged이고 역할이 merchant면 null(화면은 "당번이 확인 중입니다")
+        ai_source: { $ref: '#/components/schemas/AiSource' }
+        ai_confidence: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        needs_review: { type: boolean }
+        review_reasons:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewReason' }
+        is_flagged: { type: boolean, description: 욕설·조작 의심 }
+        emergency_notice: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        deadlines: { $ref: '#/components/schemas/Deadlines' }
+        store_count: { type: integer, minimum: 0 }
+        group_id: { type: [string, 'null'], format: uuid }
+        group_size: { type: integer, minimum: 1, description: '같은 신고 n건' }
+        is_demo_case: { type: boolean }
+        demo_shift_min: { type: integer, minimum: 0 }
+        demo_status_path:
+          type: [string, 'null']
+          description: is_demo_case이고 ops 역할일 때만. 신고자 화면 주소
+        is_synthetic: { type: boolean }
+        lang: { $ref: '#/components/schemas/Lang' }
+    ReportList:
+      type: object
+      additionalProperties: false
+      required: [items, removed_ids, counts, server_time, poll_after_ms, zone_alerts]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReportListItem' }
+        removed_ids:
+          type: array
+          items: { type: string, format: uuid }
+        counts:
+          type: object
+          additionalProperties: false
+          required: [review, open, awaiting_reply, done, all]
+          properties:
+            review: { type: integer }
+            open: { type: integer }
+            awaiting_reply: { type: integer }
+            done: { type: integer }
+            all: { type: integer }
+        zone_alerts:
+          type: array
+          description: 10분에 기준 건수를 넘은 구역(운영 화면 경보 띠)
+          items:
+            type: object
+            additionalProperties: false
+            required: [zone_id, zone_name, count_10m, threshold]
+            properties:
+              zone_id: { $ref: '#/components/schemas/ZoneId' }
+              zone_name: { type: string }
+              count_10m: { type: integer }
+              threshold: { type: integer }
+        server_time: { type: string, format: date-time }
+        poll_after_ms: { type: integer, minimum: 1000 }
+    ReportEvent:
+      type: object
+      additionalProperties: false
+      required: [id, at, type, actor_role]
+      properties:
+        id: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        type:
+          type: string
+          enum: [received, rule_classified, ai_classified, ai_failed, assigned, notified, acked, resolved, undone,
+                 reassigned, masked, draft_created, replied, progress_replied, escalated, auto_escalated, hidden,
+                 grouped, demo_aged, demo_reverted, feedback]
+        actor_role:
+          type: string
+          enum: [system, resident, merchant, duty, ops, gu]
+        actor_name: { type: [string, 'null'] }
+        detail:
+          type: object
+          description: 바뀌기 전·후 값 등. 개인정보 없음
+    ReportDetail:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/ReportCore'
+        - type: object
+          required: [text_masked, ai, stores, events, replies]
+          properties:
+            text_masked:
+              type: [string, 'null']
+              maxLength: 500
+              description: 가린 글. merchant이고 is_flagged면 null
+            ai:
+              type: object
+              additionalProperties: false
+              required: [model, category_p, urgency_p, flags, attempted_at, classified_at, latency_ms]
+              properties:
+                model: { type: [string, 'null'], examples: [jev-1.14.0] }
+                category_p: { type: [number, 'null'] }
+                urgency_p: { type: [number, 'null'] }
+                flags:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    manipulation: { type: [number, 'null'] }
+                    abuse: { type: [number, 'null'] }
+                    pii: { type: [number, 'null'] }
+                    spam: { type: [number, 'null'] }
+                attempted_at: { type: [string, 'null'], format: date-time }
+                classified_at: { type: [string, 'null'], format: date-time }
+                latency_ms: { type: [integer, 'null'] }
+                summary_source: { type: [string, 'null'], enum: [luna, template, null] }
+            stores:
+              type: array
+              items: { $ref: '#/components/schemas/StoreRef' }
+            events:
+              type: array
+              items: { $ref: '#/components/schemas/ReportEvent' }
+            replies:
+              type: object
+              additionalProperties: false
+              required: [draft, approved]
+              properties:
+                draft:
+                  description: 당번·운영에게만. 가게·자치구에게는 null
+                  oneOf:
+                    - $ref: '#/components/schemas/ReplyDraft'
+                    - type: 'null'
+                approved:
+                  type: array
+                  items: { $ref: '#/components/schemas/PublicReply' }
+            resolve_code: { oneOf: [ { $ref: '#/components/schemas/ResolveCode' }, { type: 'null' } ] }
+            resolve_memo: { type: [string, 'null'], maxLength: 200 }
+            feedback_score: { type: [integer, 'null'] }
+            undo_until:
+              type: [string, 'null']
+              format: date-time
+              description: 이 시각까지 '되돌리기' 단추를 보인다
+    ResolveRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { $ref: '#/components/schemas/ResolveCode' }
+        memo: { type: [string, 'null'], maxLength: 200 }
+    UndoRequest:
+      type: object
+      additionalProperties: false
+      required: [event_id]
+      properties:
+        event_id: { type: integer, format: int64 }
+    ReassignRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      minProperties: 2
+      properties:
+        category: { $ref: '#/components/schemas/Category' }
+        urgency: { $ref: '#/components/schemas/Urgency' }
+        store_ids:
+          type: array
+          maxItems: 5
+          items: { type: string, format: uuid }
+        summary_ko: { type: string, minLength: 1, maxLength: 120 }
+        reason: { type: string, minLength: 1, maxLength: 200 }
+    MaskRequest:
+      type: object
+      additionalProperties: false
+      required: [spans]
+      properties:
+        spans:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end]
+            properties:
+              start: { type: integer, minimum: 0 }
+              end: { type: integer, minimum: 1 }
+    ReplyDraft:
+      type: object
+      additionalProperties: false
+      required: [text, lang, source, created_at]
+      properties:
+        text: { type: string, maxLength: 600 }
+        lang: { $ref: '#/components/schemas/Lang' }
+        text_ko: { type: [string, 'null'], maxLength: 600 }
+        source: { type: string, enum: [luna, template] }
+        created_at: { type: string, format: date-time }
+        latency_ms: { type: [integer, 'null'] }
+    ReplyRequest:
+      type: object
+      additionalProperties: false
+      required: [text, kind]
+      properties:
+        text: { type: string, minLength: 5, maxLength: 600 }
+        text_ko: { type: [string, 'null'], maxLength: 600 }
+        kind:
+          type: string
+          enum: [final, progress]
+          description: progress=조치 전 진행 안내(상태는 그대로)
+    ReasonRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200 }
+    HideRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/HideReason' }
+        memo: { type: [string, 'null'], maxLength: 200 }
+    Notification:
+      type: object
+      additionalProperties: false
+      required: [id, kind, report_id, public_code, zone_name, created_at, read_at]
+      properties:
+        id: { type: integer, format: int64 }
+        kind:
+          type: string
+          enum: [new_report, ack_overdue, action_overdue, reply_due_4h, reply_due_1h, escalated, zone_alert, review_needed]
+        report_id: { type: [string, 'null'], format: uuid }
+        public_code: { type: [string, 'null'] }
+        zone_name: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        read_at: { type: [string, 'null'], format: date-time }
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required: [items, unread, server_time]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Notification' }
+        unread: { type: integer, minimum: 0 }
+        server_time: { type: string, format: date-time }
+    Area:
+      type: object
+      additionalProperties: false
+      required: [id, name, poi_code, center, geom, zones, stores, sensors, open_restaurants]
+      properties:
+        id: { $ref: '#/components/schemas/AreaId' }
+        name: { type: string }
+        poi_code: { type: string, examples: [POI068] }
+        center: { $ref: '#/components/schemas/LatLng' }
+        geom: { $ref: '#/components/schemas/GeoJsonGeometry' }
+        geom_source: { type: string, description: 'OA-21285 영역 파일 등' }
+        zones:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, geom, residential_adjacency, open_restaurants, is_provisional]
+            properties:
+              id: { $ref: '#/components/schemas/ZoneId' }
+              name: { type: string }
+              geom: { $ref: '#/components/schemas/GeoJsonGeometry' }
+              residential_adjacency: { type: string, enum: [adjacent, one_block, apart] }
+              open_restaurants: { type: integer, minimum: 0, description: 인허가 영업 중 일반음식점 수 }
+              is_provisional: { type: boolean, description: 손으로 그린 경계가 오기 전 임시 구역 }
+              qr_token:
+                type: [string, 'null']
+                description: ops 역할에게만(QR 인쇄 화면). 다른 역할은 null
+        stores:
+          type: array
+          items:
+            unevaluatedProperties: false
+            allOf:
+              - $ref: '#/components/schemas/StoreCore'
+              - type: object
+                required: [zone_id, position]
+                properties:
+                  zone_id: { $ref: '#/components/schemas/ZoneId' }
+                  position: { $ref: '#/components/schemas/LatLng' }
+        sensors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, position, excluded, excluded_reason]
+            properties:
+              id: { type: string, examples: [V02Q1940744] }
+              position: { $ref: '#/components/schemas/LatLng' }
+              excluded: { type: boolean }
+              excluded_reason: { type: [string, 'null'], enum: [flat_values, too_many_missing, no_recent_data, null] }
+        open_restaurants: { type: integer, minimum: 0 }
+    AreaList:
+      type: object
+      additionalProperties: false
+      required: [areas]
+      properties:
+        areas:
+          type: array
+          items: { $ref: '#/components/schemas/Area' }
+
+    # ---------- 신호 ----------
+    SignalComponent:
+      type: object
+      additionalProperties: false
+      required: [score, weight, input]
+      properties:
+        score: { type: [number, 'null'], minimum: 0, maximum: 100, description: null이면 축 제외 }
+        weight: { type: number, minimum: 0, maximum: 1, description: 축 제외 뒤 다시 나눈 가중치 }
+        input: { type: string, description: 사람이 읽는 입력값(예 '약간 붐빔' 예측) }
+    SignalCell:
+      type: object
+      additionalProperties: false
+      required: [zone_id, hour, level, score, components, weather_multiplier, reason, forecast_basis, noise_basis,
+                 sensors_used, sensors_excluded]
+      properties:
+        zone_id: { $ref: '#/components/schemas/ZoneId' }
+        hour: { type: integer, minimum: 0, maximum: 23 }
+        level: { $ref: '#/components/schemas/SignalLevel' }
+        score: { type: number, minimum: 0, maximum: 100 }
+        components:
+          type: object
+          additionalProperties: false
+          required: [population, residential, noise]
+          properties:
+            population: { $ref: '#/components/schemas/SignalComponent' }
+            residential: { $ref: '#/components/schemas/SignalComponent' }
+            noise: { $ref: '#/components/schemas/SignalComponent' }
+        weather_multiplier:
+          type: object
+          additionalProperties: false
+          required: [value, input]
+          properties:
+            value: { type: number, enum: [0.3, 0.5, 0.8, 1.0] }
+            input: { type: string }
+        reason:
+          type: string
+          maxLength: 160
+          description: 틀에 값을 넣어 만든 한 줄(AI 아님)
+        forecast_basis: { $ref: '#/components/schemas/ForecastBasis' }
+        typical_days: { type: [integer, 'null'], description: typical_* 일 때 모은 밤 수 }
+        noise_basis: { $ref: '#/components/schemas/NoiseBasis' }
+        sensors_used:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, distance_m, avg_db]
+            properties:
+              id: { type: string }
+              distance_m: { type: integer }
+              avg_db: { type: number }
+        sensors_excluded: { type: integer, minimum: 0 }
+    SignalBoard:
+      type: object
+      additionalProperties: false
+      required: [area_id, area_name, date, run, rule_version, weights, thresholds, computed_at, fetched_at,
+                 data_time, freshness, assumed, zones, hours, cells]
+      properties:
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        area_name: { type: string }
+        date: { type: string, format: date }
+        run: { $ref: '#/components/schemas/SignalRun' }
+        rule_version: { type: string }
+        weights:
+          type: object
+          additionalProperties: false
+          required: [population, residential, noise]
+          properties:
+            population: { type: number }
+            residential: { type: number }
+            noise: { type: number }
+        thresholds:
+          type: object
+          additionalProperties: false
+          required: [yellow, red]
+          properties:
+            yellow: { type: number, const: 40 }
+            red: { type: number, const: 70 }
+        computed_at: { type: string, format: date-time }
+        fetched_at: { type: [string, 'null'], format: date-time }
+        data_time: { type: [string, 'null'], format: date-time }
+        freshness: { $ref: '#/components/schemas/Freshness' }
+        assumed: { type: boolean, description: 가정값 계산이면 true. 화면에 '가정값' }
+        what_if:
+          type: [object, 'null']
+          additionalProperties: false
+          properties:
+            congest: { oneOf: [ { $ref: '#/components/schemas/CongestLevel' }, { type: 'null' } ] }
+            temp_c: { type: [number, 'null'] }
+            precip: { type: [boolean, 'null'] }
+        zones:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id: { $ref: '#/components/schemas/ZoneId' }
+              name: { type: string }
+        hours:
+          type: array
+          items: { type: integer, minimum: 0, maximum: 23 }
+          description: 보여 줄 시간대(기본 18~02시)
+        cells:
+          type: array
+          items: { $ref: '#/components/schemas/SignalCell' }
+    SignalCompare:
+      type: object
+      additionalProperties: false
+      required: [area_id, date, forecast_computed_at, rows, matched, total]
+      properties:
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        date: { type: string, format: date }
+        forecast_computed_at: { type: [string, 'null'], format: date-time }
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [hour, forecast_congest, actual_congest, match]
+            properties:
+              hour: { type: integer, minimum: 0, maximum: 23 }
+              forecast_congest: { oneOf: [ { $ref: '#/components/schemas/CongestLevel' }, { type: 'null' } ] }
+              actual_congest: { oneOf: [ { $ref: '#/components/schemas/CongestLevel' }, { type: 'null' } ] }
+              forecast_level: { oneOf: [ { $ref: '#/components/schemas/SignalLevel' }, { type: 'null' } ] }
+              match: { type: [boolean, 'null'], description: null=실제 자료 없음 }
+        matched: { type: integer, minimum: 0 }
+        total: { type: integer, minimum: 0 }
+
+    # ---------- 예방 조치·지표 ----------
+    Action:
+      type: object
+      additionalProperties: false
+      required: [id, zone_id, hour, level, text, due_time, done_at, assumed]
+      properties:
+        id: { type: [string, 'null'], format: uuid, description: preview면 null }
+        zone_id: { $ref: '#/components/schemas/ZoneId' }
+        hour: { type: integer }
+        level: { $ref: '#/components/schemas/SignalLevel' }
+        text: { type: string, maxLength: 60 }
+        due_time: { type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$' }
+        done_at: { type: [string, 'null'], format: date-time }
+        assumed: { type: boolean }
+    ActionList:
+      type: object
+      additionalProperties: false
+      required: [date, items, assumed]
+      properties:
+        date: { type: string, format: date }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Action' }
+        assumed: { type: boolean }
+    MetricsSummary:
+      type: object
+      additionalProperties: false
+      required: [from, to, include_synthetic, received, by_status, processed, ack_on_time, action_on_time,
+                 reply_within_24h, first_reply_min, escalated, by_category, by_hour, hotspots, zone_alerts,
+                 action_completion, synthetic_count, generated_at]
+      properties:
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        include_synthetic: { type: boolean }
+        received: { type: integer }
+        by_status:
+          type: object
+          additionalProperties: { type: integer }
+        processed: { $ref: '#/components/schemas/Ratio' }
+        ack_on_time: { $ref: '#/components/schemas/Ratio' }
+        action_on_time: { $ref: '#/components/schemas/Ratio' }
+        reply_within_24h:
+          $ref: '#/components/schemas/Ratio'
+          description: 사람이 승인한 첫 회신만 센다(자동 접수 확인 제외)
+        first_reply_min:
+          type: object
+          additionalProperties: false
+          required: [p50, p90, n]
+          properties:
+            p50: { type: [number, 'null'] }
+            p90: { type: [number, 'null'] }
+            n: { type: integer }
+        escalated: { type: integer }
+        by_category:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [category, count]
+            properties:
+              category: { $ref: '#/components/schemas/Category' }
+              count: { type: integer }
+        by_hour:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [hour, count]
+            properties:
+              hour: { type: integer, minimum: 0, maximum: 23 }
+              count: { type: integer }
+        hotspots:
+          type: array
+          description: 반복 지점(같은 구역·같은 유형 7일 안 3건 이상)
+          items:
+            type: object
+            additionalProperties: false
+            required: [zone_id, zone_name, category, count]
+            properties:
+              zone_id: { $ref: '#/components/schemas/ZoneId' }
+              zone_name: { type: string }
+              category: { $ref: '#/components/schemas/Category' }
+              count: { type: integer }
+        zone_alerts:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [zone_id, count_10m, threshold]
+            properties:
+              zone_id: { $ref: '#/components/schemas/ZoneId' }
+              count_10m: { type: integer }
+              threshold: { type: integer }
+        action_completion: { $ref: '#/components/schemas/Ratio' }
+        synthetic_count: { type: integer, minimum: 0 }
+        generated_at: { type: string, format: date-time }
+    PeriodReport:
+      type: object
+      additionalProperties: false
+      required: [metrics, narrative, narrative_checked, control_area]
+      properties:
+        metrics: { $ref: '#/components/schemas/MetricsSummary' }
+        narrative:
+          type: [string, 'null']
+          maxLength: 800
+          description: 문장 속 숫자가 metrics와 다르면 null(버린다)
+        narrative_checked: { type: boolean }
+        control_area:
+          type: [object, 'null']
+          description: C3 대조 상권 밤 매출(2025 분석 결과). 없으면 null
+          properties:
+            name: { type: string }
+            note: { type: string }
+    OpsStatus:
+      type: object
+      additionalProperties: false
+      required: [collector, cron, ai, rate_limit, demo_mode, poll_scale, server_time]
+      properties:
+        collector:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, area_id, last_fetched_at, last_data_time, freshness, fail_streak]
+            properties:
+              source: { type: string, enum: [ppltn, citydata, sdot, kma] }
+              area_id: { oneOf: [ { $ref: '#/components/schemas/AreaId' }, { type: 'null' } ] }
+              last_fetched_at: { type: [string, 'null'], format: date-time }
+              last_data_time: { type: [string, 'null'], format: date-time }
+              freshness: { $ref: '#/components/schemas/Freshness' }
+              fail_streak: { type: integer, minimum: 0 }
+        cron:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [job, last_run_at, last_status]
+            properties:
+              job: { type: string }
+              last_run_at: { type: [string, 'null'], format: date-time }
+              last_status: { type: [string, 'null'] }
+        ai:
+          type: object
+          additionalProperties: false
+          required: [mode, today_calls, today_cost_usd, cap_usd, cache_hits_today, fallback_today]
+          properties:
+            mode: { type: string, enum: [live, recorded, mock, fail, off] }
+            today_calls: { type: integer }
+            today_cost_usd: { type: number }
+            cap_usd: { type: number }
+            cache_hits_today: { type: integer }
+            fallback_today: { type: integer }
+        rate_limit:
+          type: object
+          additionalProperties: false
+          required: [profile, blocked_10m]
+          properties:
+            profile: { type: string, enum: [normal, demo] }
+            blocked_10m: { type: integer }
+        demo_mode: { type: boolean }
+        poll_scale: { type: number, minimum: 1, maximum: 5, description: 1이면 기본 폴링, 2면 두 배 느리게 }
+        server_time: { type: string, format: date-time }
+
+    # ---------- 시연 ----------
+    DemoAgeRequest:
+      type: object
+      additionalProperties: false
+      required: [minutes]
+      properties:
+        minutes:
+          type: integer
+          enum: [0, 1200, 1441]
+          description: 0=되돌리기, 1200=+20시간(경고), 1441=+24시간 1분(자치구 인계)
+    DemoResetResult:
+      type: object
+      additionalProperties: false
+      required: [archived, demo_case_ids, synthetic_count, rate_limits_cleared, took_ms]
+      properties:
+        archived: { type: integer }
+        demo_case_ids:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: string, format: uuid }
+        synthetic_count: { type: integer }
+        rate_limits_cleared: { type: integer }
+        took_ms: { type: integer }
+    DemoDeviceRequest:
+      type: object
+      additionalProperties: false
+      required: [label]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 30, examples: ['주용 아이폰'] }
+    DemoDeviceResult:
+      type: object
+      additionalProperties: false
+      required: [label, expires_at]
+      properties:
+        label: { type: string }
+        expires_at: { type: string, format: date-time }
+    SandboxStartRequest:
+      type: object
+      additionalProperties: false
+      required: [text, lang]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 500 }
+        lang: { $ref: '#/components/schemas/Lang' }
+    SandboxStepRequest:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: { type: string, enum: [ack, resolve, draft, approve] }
+        resolve_code: { $ref: '#/components/schemas/ResolveCode' }
+        reply_text: { type: [string, 'null'], maxLength: 600 }
+    SandboxState:
+      type: object
+      additionalProperties: false
+      required: [sid, sandbox_token, expires_at, step, report]
+      properties:
+        sid: { type: string, format: uuid }
+        sandbox_token: { type: string, minLength: 32, maxLength: 64 }
+        expires_at: { type: string, format: date-time }
+        step: { type: string, enum: [reported, acked, resolved, drafted, replied] }
+        report: { $ref: '#/components/schemas/PublicReportStatus' }
+        draft: { oneOf: [ { $ref: '#/components/schemas/ReplyDraft' }, { type: 'null' } ] }
+
+    # ---------- 내부 ----------
+    CollectRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        sources:
+          type: array
+          items: { type: string, enum: [ppltn, citydata, sdot, kma] }
+    CollectResult:
+      type: object
+      additionalProperties: false
+      required: [ok, failed, skipped, took_ms]
+      properties:
+        ok: { type: integer }
+        failed: { type: integer }
+        skipped: { type: integer, description: 주기가 아직 안 된 것 }
+        took_ms: { type: integer }
+    RecomputeRequest:
+      type: object
+      additionalProperties: false
+      required: [run]
+      properties:
+        run: { $ref: '#/components/schemas/SignalRun' }
+        date: { type: [string, 'null'], format: date }
+        areas:
+          type: array
+          items: { $ref: '#/components/schemas/AreaId' }
+    RecomputeResult:
+      type: object
+      additionalProperties: false
+      required: [run, cells_written, already_frozen, took_ms]
+      properties:
+        run: { $ref: '#/components/schemas/SignalRun' }
+        cells_written: { type: integer }
+        already_frozen: { type: boolean, description: daily_15가 이미 있으면 true(덮어쓰지 않음) }
+        took_ms: { type: integer }
+    ClassifyPendingResult:
+      type: object
+      additionalProperties: false
+      required: [picked, ai_ok, fallback_rule, took_ms]
+      properties:
+        picked: { type: integer }
+        ai_ok: { type: integer }
+        fallback_rule: { type: integer }
+        took_ms: { type: integer }
+
+security:
+  - cookieAuth: []
+  - bearerAuth: []

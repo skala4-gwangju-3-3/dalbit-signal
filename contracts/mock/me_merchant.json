@@ -1,0 +1,33 @@
+{
+  "area_ids": [
+    "seongsu-cafe",
+    "kondae"
+  ],
+  "demo_mode": true,
+  "night_rule_on": false,
+  "features": {
+    "actions": true,
+    "compare": true,
+    "i18n": true,
+    "sandbox": false,
+    "photo": false,
+    "web_push": false,
+    "report_narrative": false,
+    "turnstile": false,
+    "what_if": true,
+    "map": true
+  },
+  "poll": {
+    "reporter_ms": 3000,
+    "reporter_slow_ms": 15000,
+    "staff_ms": 3000,
+    "ops_ms": 5000,
+    "signal_ms": 60000
+  },
+  "server_time": "2026-12-18T21:40:00+09:00",
+  "user_id": "7d0b6a2e-1f3c-4b8e-9a5d-2c4e6f8a0b11",
+  "role": "merchant",
+  "display_name": "시연 가게 4 담당",
+  "store_id": "5b2f8c1d-3e4a-4f6b-8c9d-0e1f2a3b4c54",
+  "store_name": "시연 가게 4"
+}

@@ -1,0 +1,30 @@
+{
+  "area_id": "seongsu-cafe",
+  "date": "2026-12-18",
+  "forecast_computed_at": "2026-12-18T15:00:04+09:00",
+  "rows": [
+    {
+      "hour": 21,
+      "forecast_congest": "보통",
+      "actual_congest": "보통",
+      "forecast_level": "green",
+      "match": true
+    },
+    {
+      "hour": 22,
+      "forecast_congest": "보통",
+      "actual_congest": "여유",
+      "forecast_level": "green",
+      "match": false
+    },
+    {
+      "hour": 23,
+      "forecast_congest": "여유",
+      "actual_congest": "여유",
+      "forecast_level": "green",
+      "match": true
+    }
+  ],
+  "matched": 2,
+  "total": 3
+}

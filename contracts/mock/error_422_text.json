@@ -1,0 +1,11 @@
+{
+  "code": "VALIDATION_FAILED",
+  "message": "500자 안으로 써 주세요.",
+  "request_id": "req_01HZX7Q3M4",
+  "fields": [
+    {
+      "field": "text",
+      "reason": "too_long"
+    }
+  ]
+}

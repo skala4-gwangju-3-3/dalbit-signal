@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-18",
+  "assumed": true,
+  "items": [
+    {
+      "id": null,
+      "zone_id": "SS-2",
+      "hour": 22,
+      "level": "yellow",
+      "text": "야외석 22시 정리",
+      "due_time": "22:00",
+      "done_at": null,
+      "assumed": true
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "items": [],
+  "removed_ids": [],
+  "counts": {
+    "review": 0,
+    "open": 0,
+    "awaiting_reply": 0,
+    "done": 0,
+    "all": 0
+  },
+  "zone_alerts": [],
+  "server_time": "2026-12-18T21:40:00+09:00",
+  "poll_after_ms": 5000
+}

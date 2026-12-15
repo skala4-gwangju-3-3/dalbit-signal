@@ -1,0 +1,36 @@
+# 비밀값·로컬 설정 (값은 절대 커밋하지 않는다)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+generated.env
+
+# 파이썬
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 노드·Next
+node_modules/
+.next/
+out/
+web/test-results/
+web/playwright-report/
+*.tsbuildinfo
+
+# Vercel
+.vercel/
+
+# 원자료(재배포 금지·용량): 저장소에는 1일치 이하 재생 발췌만 둔다(collector/fixtures/replay/)
+data/raw/
+*.jsonl.gz
+loadtest/results/**/*.csv
+!loadtest/results/.gitkeep
+
+# 기타
+.DS_Store
+*.log

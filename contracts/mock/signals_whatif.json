@@ -1,0 +1,1353 @@
+{
+  "area_id": "seongsu-cafe",
+  "area_name": "성수카페거리",
+  "date": "2026-12-18",
+  "run": "live",
+  "rule_version": "v1",
+  "weights": {
+    "population": 0.5,
+    "residential": 0.3,
+    "noise": 0.2
+  },
+  "thresholds": {
+    "yellow": 40,
+    "red": 70
+  },
+  "computed_at": "2026-12-18T21:40:00+09:00",
+  "fetched_at": "2026-12-18T14:55:02+09:00",
+  "data_time": "2026-12-18T14:30:00+09:00",
+  "freshness": "fresh",
+  "assumed": true,
+  "what_if": {
+    "congest": "붐빔",
+    "temp_c": 18.0,
+    "precip": false
+  },
+  "zones": [
+    {
+      "id": "SS-1",
+      "name": "성수카페거리 1구역"
+    },
+    {
+      "id": "SS-2",
+      "name": "성수카페거리 2구역"
+    },
+    {
+      "id": "SS-3",
+      "name": "성수카페거리 3구역"
+    },
+    {
+      "id": "SS-4",
+      "name": "성수카페거리 4구역"
+    }
+  ],
+  "hours": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    0,
+    1,
+    2
+  ],
+  "cells": [
+    {
+      "zone_id": "SS-1",
+      "hour": 18,
+      "level": "red",
+      "score": 74.6,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 62.0,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 18시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-1",
+      "hour": 19,
+      "level": "red",
+      "score": 74.6,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 62.0,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 19시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-1",
+      "hour": 20,
+      "level": "red",
+      "score": 74.6,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 62.0,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 20시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-1",
+      "hour": 21,
+      "level": "red",
+      "score": 74.6,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 62.0,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 21시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-1",
+      "hour": 22,
+      "level": "red",
+      "score": 74.6,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 62.0,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 22시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-1",
+      "hour": 23,
+      "level": "red",
+      "score": 78.3,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 74.4,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 23시 빨강(78.3점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-1",
+      "hour": 0,
+      "level": "red",
+      "score": 78.3,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 74.4,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 0시 빨강(78.3점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-1",
+      "hour": 1,
+      "level": "red",
+      "score": 78.3,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 74.4,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 1시 빨강(78.3점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "typical_all",
+      "typical_days": 3,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-1",
+      "hour": 2,
+      "level": "red",
+      "score": 78.3,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 74.4,
+          "weight": 0.3,
+          "input": "주택가 맞닿음 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 2시 빨강(78.3점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "typical_all",
+      "typical_days": 3,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 120,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 18,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 18시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 19,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 19시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 20,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 20시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 21,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 21시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 22,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 22시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 23,
+      "level": "yellow",
+      "score": 69.4,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 44.6,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 23시 노랑(69.4점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 0,
+      "level": "yellow",
+      "score": 69.4,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 44.6,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 0시 노랑(69.4점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 1,
+      "level": "yellow",
+      "score": 69.4,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 44.6,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 1시 노랑(69.4점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "typical_all",
+      "typical_days": 3,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-2",
+      "hour": 2,
+      "level": "yellow",
+      "score": 69.4,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.5,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 44.6,
+          "weight": 0.3,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": 30.0,
+          "weight": 0.2,
+          "input": "센서 1대 평균 51dB"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 2시 노랑(69.4점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "typical_all",
+      "typical_days": 3,
+      "noise_basis": "weekly_file",
+      "sensors_used": [
+        {
+          "id": "V02Q1940744",
+          "distance_m": 260,
+          "avg_db": 51.0
+        }
+      ],
+      "sensors_excluded": 1
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 18,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 12.4,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 18시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 19,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 12.4,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 19시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 20,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 12.4,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 20시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 21,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 12.4,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 21시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 22,
+      "level": "yellow",
+      "score": 67.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 12.4,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 22시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 23,
+      "level": "yellow",
+      "score": 68.1,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 14.9,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 23시 노랑(68.1점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 0,
+      "level": "yellow",
+      "score": 68.1,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 14.9,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 0시 노랑(68.1점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 1,
+      "level": "yellow",
+      "score": 68.1,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 14.9,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 1시 노랑(68.1점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "typical_all",
+      "typical_days": 3,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-3",
+      "hour": 2,
+      "level": "yellow",
+      "score": 68.1,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 14.9,
+          "weight": 0.375,
+          "input": "주택가 떨어짐 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 2시 노랑(68.1점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "typical_all",
+      "typical_days": 3,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 18,
+      "level": "red",
+      "score": 76.5,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 18시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 19,
+      "level": "red",
+      "score": 76.5,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 19시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 20,
+      "level": "red",
+      "score": 76.5,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 20시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 21,
+      "level": "red",
+      "score": 76.5,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 21시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 22,
+      "level": "red",
+      "score": 76.5,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 37.2,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 22시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 23,
+      "level": "red",
+      "score": 79.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 44.6,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 23시 빨강(79.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 0,
+      "level": "red",
+      "score": 79.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 44.6,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 0시 빨강(79.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "forecast",
+      "typical_days": null,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 1,
+      "level": "red",
+      "score": 79.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 44.6,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 1시 빨강(79.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "typical_all",
+      "typical_days": 3,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    },
+    {
+      "zone_id": "SS-4",
+      "hour": 2,
+      "level": "red",
+      "score": 79.2,
+      "components": {
+        "population": {
+          "score": 100,
+          "weight": 0.625,
+          "input": "'붐빔'(가정값)"
+        },
+        "residential": {
+          "score": 44.6,
+          "weight": 0.375,
+          "input": "주택가 한 블록 · 주거 비율 0.62"
+        },
+        "noise": {
+          "score": null,
+          "weight": 0.0,
+          "input": "300m 안 유효 센서 없음(축 제외)"
+        }
+      },
+      "weather_multiplier": {
+        "value": 1.0,
+        "input": "맑음 18℃(가정값)"
+      },
+      "reason": "가정값 · 2시 빨강(79.2점) · 인구 붐빔 · 18℃",
+      "forecast_basis": "typical_all",
+      "typical_days": 3,
+      "noise_basis": "none",
+      "sensors_used": [],
+      "sensors_excluded": 0
+    }
+  ]
+}

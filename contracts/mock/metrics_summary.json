@@ -1,0 +1,120 @@
+{
+  "from": "2026-12-04T00:00:00+09:00",
+  "to": "2026-12-18T21:40:00+09:00",
+  "include_synthetic": true,
+  "received": 124,
+  "by_status": {
+    "received": 0,
+    "assigned": 2,
+    "acked": 0,
+    "resolved": 3,
+    "replied": 112,
+    "escalated": 5,
+    "hidden": 2
+  },
+  "processed": {
+    "num": 115,
+    "den": 122
+  },
+  "ack_on_time": {
+    "num": 109,
+    "den": 122
+  },
+  "action_on_time": {
+    "num": 101,
+    "den": 117
+  },
+  "reply_within_24h": {
+    "num": 110,
+    "den": 120
+  },
+  "first_reply_min": {
+    "p50": 46.0,
+    "p90": 610.0,
+    "n": 112
+  },
+  "escalated": 5,
+  "by_category": [
+    {
+      "category": "noise",
+      "count": 41
+    },
+    {
+      "category": "trash",
+      "count": 29
+    },
+    {
+      "category": "passage",
+      "count": 22
+    },
+    {
+      "category": "smoking",
+      "count": 14
+    },
+    {
+      "category": "outdoor_area",
+      "count": 9
+    },
+    {
+      "category": "safety",
+      "count": 3
+    },
+    {
+      "category": "other",
+      "count": 6
+    }
+  ],
+  "by_hour": [
+    {
+      "hour": 18,
+      "count": 6
+    },
+    {
+      "hour": 19,
+      "count": 11
+    },
+    {
+      "hour": 20,
+      "count": 17
+    },
+    {
+      "hour": 21,
+      "count": 24
+    },
+    {
+      "hour": 22,
+      "count": 27
+    },
+    {
+      "hour": 23,
+      "count": 19
+    },
+    {
+      "hour": 0,
+      "count": 12
+    },
+    {
+      "hour": 1,
+      "count": 5
+    },
+    {
+      "hour": 2,
+      "count": 3
+    }
+  ],
+  "hotspots": [
+    {
+      "zone_id": "SS-2",
+      "zone_name": "성수카페거리 2구역",
+      "category": "noise",
+      "count": 6
+    }
+  ],
+  "zone_alerts": [],
+  "action_completion": {
+    "num": 0,
+    "den": 0
+  },
+  "synthetic_count": 120,
+  "generated_at": "2026-12-18T21:40:00+09:00"
+}
