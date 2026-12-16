@@ -4,7 +4,8 @@ import { parse } from "yaml";
 import { setupServer } from "msw/node";
 import { handlers } from "../mocks/handlers";
 import * as labels from "./labels";
-import { clock, dateTime, draft, duration, remaining, interval, lastWeek } from "./time";
+import { clock, dateTime, draft, duration, remaining, interval, lastWeek, signalHour } from "./time";
+import { formatNumber, formatUnits } from "./number";
 const schemas = parse(readFileSync("../contracts/openapi.yaml", "utf8"))
   .components.schemas;
 test("모든 사용자 라벨이 계약에 맞는다", () => {
@@ -44,6 +45,19 @@ test("한국 시각", () => {
     from: "2026-12-26",
     to: "2027-01-01",
   });
+});
+test("신호는 자정부터 다음 날의 날짜와 요일을 쓴다", () => {
+  expect(signalHour("2026-12-16", 18)).toBe("12월 16일(수) 18시");
+  expect(signalHour("2026-12-31", 0)).toBe("1월 1일(금) 0시");
+});
+test("직원 화면의 수량만 천 단위로 나눈다", () => {
+  expect(formatNumber(999)).toBe("999");
+  expect(formatNumber(1000)).toBe("1,000");
+  expect(formatNumber(2311)).toBe("2,311");
+  expect(formatUnits("2026-12-16 · 12000건 중 2345건 · 센서 1234")).toBe(
+    "2026-12-16 · 12,000건 중 2,345건 · 센서 1234",
+  );
+  expect(duration(60000)).toBe("1,000시간 0분");
 });
 test("남은 시간과 지남", () => {
   expect(duration(438.5)).toBe("7시간 19분");

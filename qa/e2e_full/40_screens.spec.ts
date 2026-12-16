@@ -200,7 +200,7 @@ test("[D-01][X-06] 당번 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그
 test("[O-03][O-08][G-02] /ops 필터: '자치구 인계' 체크는 목록을 인계 건만으로, '가상 신고 포함'은 건수를 바꾼다", async ({ browser }) => {
   const { page } = await open(browser, "ops");
   await page.goto("/ops");
-  const count = page.getByRole("heading", { name: /^신고 \d+건$/ });
+  const count = page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ });
   await expect(page.locator(".panel article").first()).toBeVisible(); // 목록이 다 온 뒤 건수를 읽는다
   const n0 = Number((await count.innerText()).match(/\d+/)![0]);
   const gu = page.getByRole("checkbox", { name: /자치구 인계/ });

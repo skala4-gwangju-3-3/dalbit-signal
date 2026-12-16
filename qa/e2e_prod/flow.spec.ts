@@ -272,7 +272,7 @@ test("시연 초기화 30초 안(M12)", async ({ browser }) => {
   const confirm = p.getByRole("dialog");
   await expect(confirm).toContainText("시연 신고를 처음 상태로");
   await confirm.getByRole("button", { name: "확인", exact: true }).click();
-  const done = p.getByRole("status").filter({ hasText: /초기화 완료 · \d+ms/ });
+  const done = p.getByRole("status").filter({ hasText: /초기화 완료 · \d{1,3}(?:,\d{3})*ms/ });
   await expect(done).toBeVisible({ timeout: 30000 });
   const ms = Date.now() - t0;
   test.info().annotations.push({ type: "초기화 ms(클릭→완료)", description: String(ms) }, { type: "서버 took", description: await done.innerText() });

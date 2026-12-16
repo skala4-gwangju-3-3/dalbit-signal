@@ -49,7 +49,7 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
   const { page } = await open(browser, "ops", "운영");
   await page.goto("/ops");
   await selectArea(page, area);
-  const syn = page.getByRole("checkbox", { name: /가상 신고 \d+건/ });
+  const syn = page.getByRole("checkbox", { name: /가상 신고 \d{1,3}(?:,\d{3})*건/ });
   await expect(syn).toBeVisible({ timeout: 20000 });
   await expect(page.getByText("처리율", { exact: true }).first()).toBeVisible();
 
@@ -108,7 +108,7 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
 
   // 목록 줄 수: 화면 '신고 n건' = API 목록(같은 상권, 합성 포함)
   await settle(async () => {
-    const ui = Number((await page.getByRole("heading", { name: /^신고 \d+건$/ }).innerText()).match(/\d+/)![0]);
+    const ui = Number((await page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ }).innerText()).match(/\d+/)![0]);
     const list = await (await api.get("/api/v1/reports?limit=200&include_synthetic=true", { headers: H })).json();
     return [ui, list.items.filter((x: { area_id: string }) => x.area_id === area).length];
   }, "화면 '신고 n건' = API 목록(상권)");

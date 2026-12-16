@@ -1,3 +1,5 @@
+import { formatNumber } from "@/lib/number";
+
 export default function Bars({
   name,
   values,
@@ -33,14 +35,14 @@ export default function Bars({
                     fill="currentColor"
                   />
                 </svg>
-                <b>{n}</b>
+                <b>{formatNumber(n)}</b>
               </div>
             ))}
           </div>
         ) : (
           <div className="bars">
             {series.map(([label, n], i) => (
-              <div key={label} title={`${label}시 · ${n}건`}>
+              <div key={label} title={`${label}시 · ${formatNumber(n)}건`}>
                 <b
                   style={{ gridColumn: i + 1 }}
                   className={
@@ -51,7 +53,7 @@ export default function Bars({
                       : "sr-only"
                   }
                 >
-                  {n}
+                  {formatNumber(n)}
                 </b>
                 <svg
                   viewBox="0 0 10 50"

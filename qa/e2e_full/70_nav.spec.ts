@@ -97,7 +97,7 @@ test("[O-03][O-05] /ops 필터·서랍 상태에서 새로고침·뒤로", async
   await page.locator(".panel article .record").first().click();
   await expect(page.getByRole("dialog", { name: /신고 상세/ })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: /^신고 \d+건$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ })).toBeVisible();
   test.info().annotations.push({ type: "/ops 새로고침 뒤 서랍", description: (await page.getByRole("dialog").count()) ? "열린 채" : "닫힘" });
   await page.locator(".panel article .record").first().click();
   await expect(page.getByRole("dialog", { name: /신고 상세/ })).toBeVisible();

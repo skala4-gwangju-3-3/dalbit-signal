@@ -5,6 +5,7 @@ import type { MapProps, MapState } from "./map-loader";
 import { api, result } from "@/lib/api/client";
 import { type S, level } from "@/lib/labels";
 import { interval, clock } from "@/lib/time";
+import { formatNumber } from "@/lib/number";
 import { SignalLight, Wait, Button, Drawer } from "@/components/ui";
 import { placeLabels } from "./pins";
 const sensorName = (excluded: boolean) =>
@@ -209,7 +210,8 @@ export default function Zones({
         marker.color = color;
       }
       const light = color ? level[color] : "";
-      const label = `${z.name} ${light} 열린 신고 ${z.count}건`;
+      const count = `${formatNumber(z.count)}건`;
+      const label = `${z.name} ${light} 열린 신고 ${count}`;
       const pressed = String(zone === z.id);
       if (button.getAttribute("aria-pressed") !== pressed) {
         button.setAttribute("aria-pressed", pressed);
@@ -228,7 +230,7 @@ export default function Zones({
       const unit = document.createElement("span");
       unit.textContent = "구역";
       const dot = document.createElement("i");
-      button.replaceChildren(number, unit, dot, `${z.count}건`);
+      button.replaceChildren(number, unit, dot, count);
       button.className = "pin " + (color ?? "");
     }
   });
@@ -276,10 +278,10 @@ export default function Zones({
                 {z.name.match(/\d+구역$/)?.[0] ?? z.name}
               </strong>
               <span>
-                열린 신고 <b>{z.count}건</b>
+                열린 신고 <b>{formatNumber(z.count)}건</b>
               </span>
               <span>
-                음식점 <b>{z.open_restaurants}곳</b>
+                음식점 <b>{formatNumber(z.open_restaurants)}곳</b>
               </span>
             </Button>
           </div>

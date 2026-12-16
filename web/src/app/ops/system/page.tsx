@@ -1,25 +1,62 @@
 "use client";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
 import { clock, day, interval } from "@/lib/time";
-import { systems, areas, fresh } from "@/lib/labels";
+import { formatNumber } from "@/lib/number";
+import { type S, systems, areas } from "@/lib/labels";
 import { Staff } from "@/components/staff";
-import { Card, Table, Wait } from "@/components/ui";
+import { Button, Card, Dialog, Table, Wait } from "@/components/ui";
 export default function Page() {
   return (
     <Staff allow={["ops"]}>{(me) => <System ms={me.poll.signal_ms} />}</Staff>
   );
 }
+type Collection = S["OpsStatus"]["collector"][number];
+function collectionStatus(x: Collection) {
+  if (x.source === "sdot")
+    return <span className="health weekly">주간 자료</span>;
+  if (x.fail_streak || x.freshness === "missing")
+    return <span className="health failed">실패</span>;
+  if (x.freshness === "fresh") return <span className="health ok">최신</span>;
+  return (
+    <span className="health check">
+      {x.freshness === "replay" ? "재생 자료" : "지연"}
+    </span>
+  );
+}
+function FileDate({ iso }: { iso: string | null }) {
+  const [open, show] = useState(false);
+  if (iso) return day(iso).replaceAll("-", ".");
+  return (
+    <div className="file-date">
+      —
+      <Button
+        aria-label="파일 기준일 안내"
+        aria-haspopup="dialog"
+        onClick={() => show(true)}
+      >
+        ⓘ
+      </Button>
+      {open && (
+        <Dialog title="파일 기준일 안내" close={() => show(false)}>
+          <p>소음 센서는 주간 파일로 제공됩니다. 파일 기준일 정보가 없습니다.</p>
+        </Dialog>
+      )}
+    </div>
+  );
+}
 function System({ ms }: { ms: number }) {
+  const refresh = interval(ms);
   const q = useQuery({
     queryKey: ["system"],
     queryFn: () => result(api.GET("/api/v1/ops/status")),
-    refetchInterval: interval(ms),
+    refetchInterval: refresh,
   });
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => result(api.GET("/api/health")),
-    refetchInterval: interval(ms),
+    refetchInterval: refresh,
   });
   const d = q.data;
   function time(iso?: string | null) {
@@ -56,10 +93,17 @@ function System({ ms }: { ms: number }) {
               </p>
             </Card>
             <Card>
-              <h2>AI 오늘 · {systems[d.ai.mode] ?? "확인 중"}</h2>
+              <h2>AI 오늘</h2>
               <p>
-                호출 {d.ai.today_calls}회 · 캐시 {d.ai.cache_hits_today}회 ·
-                대체 {d.ai.fallback_today}회
+                <span className="sr-only">호출 </span>
+                {formatNumber(d.ai.today_calls)}회 ·{" "}
+                <span className="unit">
+                  캐시 {formatNumber(d.ai.cache_hits_today)}회
+                </span>{" "}
+                ·{" "}
+                <span className="unit">
+                  대체 {formatNumber(d.ai.fallback_today)}회
+                </span>
               </p>
             </Card>
             <Card>
@@ -69,8 +113,8 @@ function System({ ms }: { ms: number }) {
               </p>
             </Card>
             <Card>
-              <h2>속도 제한 · {systems[d.rate_limit.profile]}</h2>
-              <p>10분간 차단 {d.rate_limit.blocked_10m}건</p>
+              <h2>요청 제한 · 10분</h2>
+              <p>차단 {formatNumber(d.rate_limit.blocked_10m)}건</p>
             </Card>
           </div>
           <div className="system-tables">
@@ -81,10 +125,14 @@ function System({ ms }: { ms: number }) {
                 numeric={[1, 2, 4]}
                 rows={d.collector.map((x) => [
                   [x.area_id && areas[x.area_id], systems[x.source]].join(" "),
-                  time(x.last_fetched_at),
-                  time(x.last_data_time),
-                  fresh[x.freshness],
-                  x.fail_streak,
+                  x.source === "sdot" ? "주간 파일" : time(x.last_fetched_at),
+                  x.source === "sdot" ? (
+                    <FileDate key="date" iso={x.last_data_time} />
+                  ) : (
+                    time(x.last_data_time)
+                  ),
+                  collectionStatus(x),
+                  formatNumber(x.fail_streak),
                 ])}
               />
             </Card>
@@ -101,7 +149,12 @@ function System({ ms }: { ms: number }) {
               />
             </Card>
           </div>
-          <small>새로 읽기 간격 {d.poll_scale}배 · 한국 시각 기준</small>
+          <small>
+            {refresh
+              ? `${formatNumber(refresh / 1000)}초마다 새로 고침`
+              : "자동 새로 고침 꺼짐"}{" "}
+            · 한국 시각
+          </small>
         </>
       )}
     </main>

@@ -102,6 +102,13 @@ export async function desktop(page, name, out, rows) {
         panels = [];
       const overflow = document.documentElement.scrollHeight - innerHeight;
       if (overflow > 0) issues.push({ type: "desktop-y", overflow });
+      const matrix = document.querySelector(".matrix"),
+        basis = document.querySelector(".basis");
+      const bottomDelta = matrix && basis
+        ? matrix.getBoundingClientRect().bottom - basis.getBoundingClientRect().bottom
+        : null;
+      if (bottomDelta !== null && Math.abs(bottomDelta) > 1)
+        issues.push({ type: "signal-bottom", bottomDelta });
       for (const chart of document.querySelectorAll(
         ".metrics .bars:not(.categories)",
       )) {
@@ -141,7 +148,7 @@ export async function desktop(page, name, out, rows) {
         }
       }
       for (const el of document.querySelectorAll(
-        ".panels > :first-child,.basis,.matrix,.compare,.system-tables .card,.table-scroll",
+        ".panels > :first-child,.report-scroll,.basis,.matrix,.compare,.system-tables .card,.table-scroll",
       )) {
         for (const [key, range] of [
           ["scrollTop", el.scrollHeight - el.clientHeight],
@@ -162,7 +169,7 @@ export async function desktop(page, name, out, rows) {
           el[key] = before;
         }
       }
-      return { issues, panels, overflow };
+      return { issues, panels, overflow, bottomDelta };
     });
     result.issues.push(...layout.issues);
     const file = `desktop-${name}-${width}x${height}.png`;

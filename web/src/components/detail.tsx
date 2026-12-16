@@ -15,6 +15,7 @@ import {
   type S,
 } from "@/lib/labels";
 import { dateTime, interval } from "@/lib/time";
+import { formatNumber } from "@/lib/number";
 import {
   Button,
   Badge,
@@ -265,12 +266,14 @@ export function Detail({
         <Labels r={r} />
         <div className="row">
           {merchant && <small>{source[r.ai_source]}</small>}
-          {r.group_size > 1 && <small>같은 신고 {r.group_size}건</small>}
+          {r.group_size > 1 && (
+            <small>같은 신고 {formatNumber(r.group_size)}건</small>
+          )}
           {r.is_synthetic && <small>가상 신고</small>}
           {r.is_demo_case && (
             <small className="shift">
               {r.demo_shift_min
-                ? `시연용 시간 이동 +${Math.floor(r.demo_shift_min / 60)}시간`
+                ? `시연용 시간 이동 +${formatNumber(Math.floor(r.demo_shift_min / 60))}시간`
                 : "시연용"}
             </small>
           )}

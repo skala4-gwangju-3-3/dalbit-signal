@@ -7,6 +7,7 @@ import MapPanel from "./map-loader";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
 import { type S, category, areas } from "@/lib/labels";
 import { interval, clock, duration, lastWeek } from "@/lib/time";
+import { formatNumber, formatUnits } from "@/lib/number";
 import { Staff, ReportCard, AreaSelect, useReports } from "@/components/staff";
 import { List } from "@/components/list";
 import { Detail } from "@/components/detail";
@@ -58,7 +59,7 @@ function Demo() {
         const d = await result(
           api.POST("/api/v1/demo/reset", { params: { header: csrf } }),
         );
-        say(`초기화 완료 · ${d.took_ms}ms`);
+        say(`초기화 완료 · ${formatNumber(d.took_ms)}ms`);
         await client.resetQueries({ queryKey: ["reports"] });
         await client.invalidateQueries({ queryKey: ["metrics"] });
       } else {
@@ -141,6 +142,52 @@ function Demo() {
   );
 }
 const filter = (zone: string) => updateView({ zone });
+function ReportList({ items, render }: React.ComponentProps<typeof List>) {
+  const [scroll, setScroll] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!scroll) return;
+    const frame = scroll.parentElement!;
+    const update = () => {
+      const { clientHeight, scrollHeight, scrollTop, offsetWidth, clientWidth } =
+        scroll;
+      const range = scrollHeight - clientHeight;
+      frame.toggleAttribute("data-more", range - scrollTop > 1);
+      // Overlay scrollbars take up no layout space and disappear when idle.
+      const overlay = range > 1 && offsetWidth === clientWidth;
+      frame.toggleAttribute("data-overlay", overlay);
+      if (overlay) {
+        const height = Math.max(24, clientHeight ** 2 / scrollHeight);
+        const progress = Math.min(1, Math.max(0, scrollTop / range));
+        frame.style.setProperty("--thumb-height", `${height}px`);
+        frame.style.setProperty(
+          "--thumb-top",
+          `${(clientHeight - height) * progress}px`,
+        );
+      }
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(scroll);
+    observer.observe(scroll.firstElementChild!);
+    scroll.addEventListener("scroll", update);
+    return () => {
+      scroll.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [scroll]);
+  return (
+    <div className="report-window">
+      <div className="report-scroll" ref={setScroll}>
+        <div>
+          <List
+            items={items}
+            render={render}
+            scrollParent={scroll ?? undefined}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
 function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   const { area, id, inspect, query } = useView(me);
   const gu = query.has("gu") ? query.get("gu") === "1" : me.role === "gu";
@@ -176,6 +223,9 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   const healthy =
     !h.error && !q.error && !metrics.error && h.data?.status === "ok";
   const updated = clock(q.data?.server_time ?? me.server_time);
+  const syntheticCount = metrics.data
+    ? formatNumber(metrics.data.synthetic_count)
+    : "—";
   return (
     <main className="ops">
       <div className="row between toolbar">
@@ -209,7 +259,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         <section className="panel">
           <div className="row between">
             <div className="row">
-              <h2 aria-live="polite">신고 {visible.length}건</h2>
+              <h2 aria-live="polite">신고 {formatNumber(visible.length)}건</h2>
             </div>
             <label>
               <input
@@ -229,12 +279,12 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           {zone && <Button onClick={() => filter("")}>구역 선택 해제</Button>}
           {alerts.map((x) => (
             <Banner tone="red" key={x.zone_id}>
-              {x.zone_name} 10분에 {x.count_10m}건
+              {x.zone_name} 10분에 {formatNumber(x.count_10m)}건
             </Banner>
           ))}
           {(!q.data || q.error) && <Wait q={q} />}
           {q.data && (
-            <List
+            <ReportList
               items={visible}
               render={(r) => <ReportCard r={r} select={inspect} demo={demo} />}
             />
@@ -270,7 +320,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                 <label>
                   <input
                     type="checkbox"
-                    aria-label={`가상 신고 ${metrics.data?.synthetic_count ?? "—"}건 포함`}
+                    aria-label={`가상 신고 ${syntheticCount}건 포함`}
                     checked={synthetic}
                     onChange={(e) =>
                       updateView({
@@ -283,7 +333,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                 <details className="help">
                   <summary aria-label="가상 신고 안내">ⓘ</summary>
                   <p>
-                    가상 신고 {metrics.data?.synthetic_count ?? "—"}건은 시험을
+                    가상 신고 {syntheticCount}건은 시험을
                     위해 만든 자료입니다. 선택을 풀면 신고 목록과 지표에서
                     빠집니다.
                   </p>
@@ -293,12 +343,13 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             {metrics.data && (
               <small className="scope">
                 최근{" "}
-                {Math.ceil(
-                  (Date.parse(metrics.data.to) -
-                    Date.parse(metrics.data.from)) /
-                    86400000,
+                {formatNumber(
+                  Math.ceil(
+                    (Date.parse(metrics.data.to) - Date.parse(metrics.data.from)) /
+                      86400000,
+                  ),
                 )}
-                일 · 전체 상권 {metrics.data.received}건
+                일 · 전체 상권 {formatNumber(metrics.data.received)}건
               </small>
             )}
             {(!metrics.data || metrics.error) && <Wait q={metrics} />}
@@ -321,7 +372,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   );
 }
 function ratioText(v: S["Ratio"]) {
-  return v.den ? `${v.den}건 중 ${v.num}건` : "—";
+  return v.den ? `${formatNumber(v.den)}건 중 ${formatNumber(v.num)}건` : "—";
 }
 function PeriodReport({ now }: { now: string }) {
   const [open, setOpen] = useState(false);
@@ -346,14 +397,14 @@ function PeriodReport({ now }: { now: string }) {
           </p>
           {metrics.include_synthetic && (
             <small>
-              가상 신고 {metrics.synthetic_count}건(합성데이터) 포함
+              가상 신고 {formatNumber(metrics.synthetic_count)}건(합성데이터) 포함
             </small>
           )}
           <Table
             head={["지표", "건수"]}
             numeric={[1]}
             rows={[
-              ["접수", `${metrics.received}건`],
+              ["접수", `${formatNumber(metrics.received)}건`],
               ["처리율", ratioText(metrics.processed)],
               ["24시간 안 회신", ratioText(metrics.reply_within_24h)],
             ]}
@@ -367,10 +418,10 @@ function PeriodReport({ now }: { now: string }) {
                   .map((part, i) =>
                     i % 2 ? (
                       <span className="unit" key={i}>
-                        {part}
+                        {formatUnits(part)}
                       </span>
                     ) : (
-                      part
+                      formatUnits(part)
                     ),
                   )}
               </p>
@@ -399,7 +450,7 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
       <span>
         {x.zone_name} · {category[x.category]}
       </span>
-      <b>{x.count}건</b>
+      <b>{formatNumber(x.count)}건</b>
     </div>
   ));
   return (

@@ -133,7 +133,7 @@ test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
   for (const sc of ["long", "many", "empty"]) {
     await ready(p, "/m?mock=" + sc, sc === "empty" ? ".empty" : ".record");
     if (sc === "many") {
-      await expect(p.getByText(/진행 중 1001/)).toBeVisible();
+      await expect(p.getByText(/진행 중 1,001/)).toBeVisible();
       expect(await p.locator("article").count()).toBeLessThan(200);
     }
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(

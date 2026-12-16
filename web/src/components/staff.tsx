@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
-import { type S, category, role, status, urgency, areas } from "@/lib/labels";
+import { type S, category, status, urgency, areas } from "@/lib/labels";
 import { clock, duration, interval } from "@/lib/time";
 import { Badge, Brand, Button, Countdown, Wait, ErrorState } from "./ui";
 export function Staff({
@@ -78,9 +78,7 @@ export function Staff({
               )}
             </nav>
             <div className="account">
-              <span className="user">
-                {role[me.role]} · {me.display_name}
-              </span>
+              <span className="user">{me.display_name}</span>
               <Button onClick={logout} busy={busy}>
                 로그아웃
               </Button>

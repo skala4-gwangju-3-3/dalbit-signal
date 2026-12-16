@@ -22,7 +22,7 @@ export default function About() {
             <>
               <p>
                 가상 신고 {d.synthetic_report_count}건(합성데이터)이 운영 화면에
-                섞여 있습니다. 시연 가게의 상호는 가상입니다.
+                섞여 있습니다. 가게 이름은 가상입니다.
               </p>
               <Table
                 head={["자료 이름", "제공처", "쓰임", "수집 기간"]}

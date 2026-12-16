@@ -553,9 +553,13 @@ body:has(.phone) > .banner {
 }
 summary { display:flex; align-items:center; gap:8px; font-size:14px; line-height:var(--sm); min-height:var(--sm); font-weight:650; list-style:none; }
 summary::-webkit-details-marker {display:none}
-details:not(.more,.help) > summary:before {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:4px}
-details[open]:not(.more,.help)>summary:before { transform:rotate(45deg) }
+details:not(.more,.help,.notifications) > summary:before {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:4px}
+details[open]:not(.more,.help,.notifications)>summary:before { transform:rotate(45deg) }
 details { padding:4px 12px; }
+.notifications {padding:0;border:0;background:none;}
+.tasks > .row:first-child {align-items:flex-start;}
+.notifications summary.btn {display:flex;width:fit-content;height:var(--sm);line-height:1.35;gap:6px;}
+.notifications[open] > button {display:flex;margin-top:12px;}
 details[open]:not(.more,.help) {padding-bottom:12px}
 details[open]:not(.more,.help)>summary {margin-bottom:8px}
 .help,.more {position:relative; padding:0; border:none; background:none}
@@ -834,9 +838,26 @@ body:has(dialog[open]) {
 .panel .record {
   padding-inline: 4px;
 }
+.report-window {position:relative;min-height:0;margin-right:-6px;}
+.report-scroll {overflow:auto;max-height:66dvh;padding-right:6px;scroll-padding-bottom:16px;scrollbar-width:thin;scrollbar-color:#899ab1 var(--surface);}
+.report-scroll .record:focus-visible {outline-offset:-2px;}
+.report-window[data-more]::after {
+  content:""; position:absolute; inset:auto 6px 0 0; height:16px;
+  background:linear-gradient(transparent,white); pointer-events:none;
+}
+.report-window[data-overlay]::before {
+  content:""; position:absolute; right:0; top:var(--thumb-top); height:var(--thumb-height);
+  width:4px; border-radius:4px; background:#899ab1; pointer-events:none;
+}
 .health.check:before {
   background: var(--yellow);
 }
+.health.failed:before {background:var(--red);}
+.health.weekly:before {background:#8892a3;}
+.system td .health {line-height:1.5;}
+.file-date {display:inline-flex;align-items:center;gap:4px;}
+.file-date button {padding:0;border:0;font-size:16px;color:var(--muted);}
+.file-date dialog {white-space:normal;text-align:left;font-size:16px;}
 .health:before {
   content: "";
   margin-right: 8px;
@@ -948,6 +969,17 @@ button.pin {background:white; padding:0 6px; font-size:13px; box-shadow:0 1px 4p
 .cell {width:100%;min-width:60px;height:44px;gap:3px;padding:0 2px;border-color:transparent;}
 .cell:focus-visible {outline-offset:-2px;}
 .basis,.system-tables,.stats,.compare {font-size:14px;}
+.basis {container-type:inline-size;}
+.basis-tools {margin-left:auto;}
+@container (width < 406px) {
+  /* The area is already in the toolbar. Keep the full heading for screen readers. */
+  .basis-area {display:inline-block;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:pre;}
+  .basis h2 {font-size:16px;}
+  .basis-tools button {padding-inline:8px;}
+}
+.basis-summary {display:grid;gap:4px;}
+.basis-summary strong {background:none;white-space:nowrap;}
+.basis-summary strong::before {content:"";display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:var(--lit);vertical-align:1px;}
 .basis-notes {display:grid; gap:4px;color:var(--muted);}
 .basis :is(td,th),.system :is(td,th),.compare :is(td,th) {height:38px;padding:0 8px;font-size:14px;}
 tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--line);}
@@ -1124,7 +1156,7 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
 
 }
 @media (min-width:1024px) {
-  .signals {grid-template-columns:1.42fr 1fr;}
+  .signals {grid-template-columns:1.42fr 1fr;align-items:stretch;}
 }
 @media (max-width:719px) {
   .signals.hatch {padding:4px;}
@@ -1139,15 +1171,18 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
   .panels {grid-template-columns:1.12fr 1fr 1fr;min-height:0;flex:1;}
   .panels > .panel:first-child,.basis,.compare,.system-tables .card,.matrix {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9caabe var(--surface);}
   .panels > .panel:first-child {
-    scrollbar-gutter:stable;
-    background:linear-gradient(white,white) bottom/100% 18px local no-repeat,
-      linear-gradient(transparent,#162a4b18) bottom/100% 14px scroll no-repeat, white;
+    display:flex;flex-direction:column;
   }
-  .panels > .panel:first-child > .row {position:sticky;top:-12px;background:white;z-index:2;padding:8px 0; margin:-8px 0 0; border-bottom:1px solid var(--line);}
+  .panels > .panel:first-child > .row {padding-bottom:8px;margin:0;border-bottom:1px solid var(--line);}
+  .panels > .panel:first-child > button {align-self:flex-start;}
+  .report-window {flex:1;}
+  .report-scroll {height:100%;max-height:none;overscroll-behavior:contain;}
   .basis,.matrix {max-height:100%;}
   .signals,.system-tables {grid-template-rows:minmax(0,1fr);min-height:0;}
-  .signals {flex:1;}
   .signals .table-scroll,.system .table-scroll,.compare .table-scroll {flex:none;}
+  .matrix .table-scroll {flex:1 0 auto;}
+  .matrix table {height:100%;}
+  .matrix thead th {height:36px;}
   .map {min-height:200px;flex:1;}
   .area-panel:has(.problem),.metrics:has(.problem) {overflow:auto;}
 }
@@ -1174,9 +1209,7 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
  .ops .toolbar .tools:not(:empty) {min-height:32px;}
  .area-panel:not(:has(.zone, .problem, .empty)) {min-height:312px;}
 }
-@media (width < 1200px) {
-  .panel:first-child .listing {max-height:66dvh;overflow:auto;}
-}
+
 @media (width < 768px) {
   .signal-page .toolbar {display:grid;grid-template-columns:1fr;}
   .signal-page .tabs,.filters {width:100%;}
@@ -1199,6 +1232,7 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
   .system-tables {grid-template-columns:1fr;}
 }
 @media (max-width:640px) {
+  .file-date button {min-width:var(--tap);}
   label > input[type="checkbox"] {position:relative;z-index:1;}
   .options [role=option] {height:var(--tap)}
   button:not(.record,.big,.cell),.handle .big,.btn:not(.big),summary,label:has(input[type=checkbox]),.local-date,.nav nav a {position:relative;}

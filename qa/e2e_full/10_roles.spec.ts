@@ -189,7 +189,7 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await page.goto("/ops");
   await expect(page.getByRole("heading", { name: "운영 현황" })).toBeVisible();
   await selectArea(page, area);
-  const count = page.getByRole("heading", { name: /^신고 \d+건$/ });
+  const count = page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ });
   await expect(count).toBeVisible();
   const r = row(page, c.code);
   await expect(r).toBeVisible({ timeout: 15000 });
@@ -214,7 +214,7 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
     await expect(r).toBeVisible();
   } else note("상권 선택지", opts.join(","));
   // 가상 신고 토글(숫자 대조는 30_data)
-  const syn = page.getByRole("checkbox", { name: /가상 신고 \d+건/ });
+  const syn = page.getByRole("checkbox", { name: /가상 신고 \d{1,3}(?:,\d{3})*건/ });
   await expect(syn).toBeChecked();
   await syn.uncheck();
   await expect(page.locator("article .record[data-synthetic]")).toHaveCount(0, { timeout: 15000 });

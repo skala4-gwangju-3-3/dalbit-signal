@@ -1,3 +1,5 @@
+import { formatNumber } from "./number";
+
 const seoul = (iso: string) => new Date(Date.parse(iso) + 9 * 3600000);
 export function clock(iso?: string | null) {
   return iso ? seoul(iso).toISOString().slice(11, 16) : "자료 없음";
@@ -8,6 +10,12 @@ export function dateTime(iso?: string | null) {
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${clock(iso)}`;
 }
 export const day = (iso: string) => seoul(iso).toISOString().slice(0, 10);
+export function signalHour(date: string, hour: number) {
+  // The night beginning on `date` includes the next morning until 06:00 KST.
+  const d = new Date(date + "T00:00:00Z");
+  if (hour < 6) d.setUTCDate(d.getUTCDate() + 1);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${hour}시`;
+}
 export function lastWeek(iso: string) {
   const start = seoul(iso);
   start.setUTCDate(start.getUTCDate() - 6);
@@ -15,7 +23,7 @@ export function lastWeek(iso: string) {
 }
 export function duration(minutes: number) {
   const min = Math.round(minutes);
-  return `${min >= 60 ? Math.floor(min / 60) + "시간 " : ""}${min % 60}분`;
+  return `${min >= 60 ? formatNumber(Math.floor(min / 60)) + "시간 " : ""}${min % 60}분`;
 }
 export function remaining(seconds: number) {
   return `${duration(Math.ceil(Math.abs(seconds) / 60))} ${seconds < 0 ? "지남" : "남음"}`;

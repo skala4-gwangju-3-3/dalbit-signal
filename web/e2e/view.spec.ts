@@ -30,6 +30,13 @@ test("상권, 구역, 인계 필터와 상세 복원 · 뒤로 가기로 닫기"
 
 test("신호 날짜 포커스, 탭·날짜·근거 복원과 가정 제출", async ({ page }) => {
   await page.goto("/ops/signal");
+  await expect(page.locator(".basis-summary p").first()).toHaveText(
+    "12월 18일(금) 18시 · 초록 22.3점",
+  );
+  await expect(page.locator(".basis-summary p").nth(1)).toHaveText(/^인구 /);
+  await expect(page.locator(".basis h2")).toHaveText("성수카페거리 1구역 · 18시", {
+    useInnerText: true,
+  });
   await page.getByRole("button", { name: "지금", exact: true }).click();
   await page.getByRole("combobox", { name: "상권" }).press("Tab");
   await expect(page.locator(".local-date")).toHaveCSS("outline-style", "solid");
@@ -72,11 +79,36 @@ test("당번 탭 새로고침과 열람 후 다음 단추 포커스", async ({ p
     "true",
   );
   await page.goto("/m?mock=merchant");
+  const alerts = page.locator(".notifications summary");
+  await expect(alerts).toHaveCSS("height", "32px");
+  await expect(alerts.locator("svg")).toBeVisible();
   const row = page.locator("article").first();
   await row.getByRole("button", { name: "열람", exact: true }).press("Enter");
   await expect(
     row.getByRole("button", { name: "조치 완료", exact: true }),
   ).toBeFocused();
+});
+
+test("신고 목록 끝에서 페이드 해제 · 일반 목록과 가상 스크롤", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const scenario of ["large", "many"]) {
+    await page.goto("/ops?mock=" + scenario);
+    const frame = page.locator(".report-window");
+    const list = frame.locator(".report-scroll");
+    await expect(list.locator("article").first()).toBeVisible();
+    await expect(frame).toHaveAttribute("data-more", "");
+    expect(
+      await frame.evaluate((el) => getComputedStyle(el, "::after").height),
+    ).toBe("16px");
+    await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(frame).not.toHaveAttribute("data-more", "");
+    await expect(list.locator("article").last()).toBeInViewport();
+    await list.evaluate((el) => (el.scrollTop = 0));
+    await expect(frame).toHaveAttribute("data-more", "");
+    await page.getByRole("checkbox", { name: "자치구 인계" }).check();
+    await expect(frame.locator(".empty")).toBeVisible();
+    await expect(frame).not.toHaveAttribute("data-more", "");
+  }
 });
 
 test("이전 청크를 못 불러오면 세션에서 한 번만 복구", async ({ page }) => {

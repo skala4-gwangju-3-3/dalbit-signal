@@ -7,10 +7,11 @@ const Large = dynamic(() => import("./virtual"));
 export type Rows = {
   items: S["ReportCore"][];
   render: (r: S["ReportCore"]) => ReactNode;
+  scrollParent?: HTMLElement;
 };
-export function List({ items, render }: Rows) {
+export function List({ items, render, scrollParent }: Rows) {
   return items.length > 200 ? (
-    <Large items={items} render={render} />
+    <Large items={items} render={render} scrollParent={scrollParent} />
   ) : items.length ? (
     <div className="listing">
       {items.map((r) => (

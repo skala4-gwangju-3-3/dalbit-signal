@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, csrf, result } from "@/lib/api/client";
 import { type S, tab, notice } from "@/lib/labels";
 import { interval, clock } from "@/lib/time";
+import { formatNumber } from "@/lib/number";
 import { Staff, ReportCard, useReports } from "@/components/staff";
 import { List } from "@/components/list";
 import { Detail, Handle } from "@/components/detail";
@@ -47,7 +48,7 @@ function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
   useEffect(() => {
     if (!q.data) return;
     document.title =
-      (q.data.unread ? `(${q.data.unread}) ` : "") + "달빛신호등";
+      (q.data.unread ? `(${formatNumber(q.data.unread)}) ` : "") + "달빛신호등";
     const newest = Math.max(
       0,
       ...q.data.items.filter((n) => n.kind === "new_report").map((n) => n.id),
@@ -70,7 +71,22 @@ function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
   if (!q.data) return <Wait q={q} />;
   return (
     <details className="notifications">
-      <summary aria-live="polite">알림 {q.data.unread}건</summary>
+      <summary className="btn" aria-live="polite">
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M10 2v1.5M5 9a5 5 0 0 1 10 0c0 3 1 4 2 5.5H3C4 13 5 12 5 9ZM8 17a2.5 2.5 0 0 0 4 0" />
+        </svg>
+        알림 {formatNumber(q.data.unread)}건
+      </summary>
       {!q.data.items.length && <small>새 알림이 없습니다</small>}
       {q.data.items.map((n) => (
         <Button
@@ -226,7 +242,7 @@ function ShopQueue({
       {past.length > 0 && (
         <details className="history">
           <summary>
-            지난 신고 {past.length}건
+            지난 신고 {formatNumber(past.length)}건
             {past.some((r) => r.is_synthetic) && <small>가상 신고 포함</small>}
           </summary>
           <List items={past} render={card} />
@@ -259,7 +275,9 @@ function Inbox({ me }: { me: S["Me"] }) {
       <div className="row between">
         <div>
           <h1>{shop ? "가게" : "당번"} · 신고 처리</h1>
-          {shop && me.store_name && <small>{me.store_name}</small>}
+          {shop && me.store_name && me.store_name !== me.display_name && (
+            <small>{me.store_name}</small>
+          )}
         </div>
         <Alerts me={me} select={select} />
       </div>
@@ -278,7 +296,7 @@ function Inbox({ me }: { me: S["Me"] }) {
               items={Object.fromEntries(
                 Object.entries(items).map(([k, v]) => [
                   k,
-                  v + " " + (counts?.[k as keyof typeof items] ?? 0),
+                  v + " " + formatNumber(counts?.[k as keyof typeof items] ?? 0),
                 ]),
               )}
             />

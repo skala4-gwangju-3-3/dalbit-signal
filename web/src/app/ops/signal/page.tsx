@@ -1,6 +1,11 @@
 "use client";
 import { useView, updateView } from "@/lib/view";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import {
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
 import {
@@ -12,7 +17,8 @@ import {
   noise,
   fresh,
 } from "@/lib/labels";
-import { clock, day, interval, dateTime } from "@/lib/time";
+import { clock, day, interval, dateTime, signalHour } from "@/lib/time";
+import { formatNumber, formatUnits } from "@/lib/number";
 import { Select } from "@/components/ui/select";
 import { Staff, AreaSelect } from "@/components/staff";
 import {
@@ -168,7 +174,7 @@ function Signal({ me }: { me: S["Me"] }) {
         d ? (
           <Card className="compare">
             <h2>
-              {d.total}칸 중 {d.matched}칸 맞음
+              {formatNumber(d.total)}칸 중 {formatNumber(d.matched)}칸 맞음
             </h2>
             <Table
               head={["시각", "15시 예보 혼잡", "실제 혼잡", "결과"]}
@@ -200,19 +206,7 @@ function Signal({ me }: { me: S["Me"] }) {
                 )}
               </small>
             )}
-            <div className="row">
-              {wi && (
-                <Button onClick={() => assume(undefined)}>가정 끄기</Button>
-              )}
-              {me.features.what_if && (
-                <Button onClick={() => show("가정 바꿔 보기")}>
-                  가정 바꿔 보기
-                </Button>
-              )}
-              {q.data && (
-                <Button onClick={() => show("계산식 보기")}>계산식 보기</Button>
-              )}
-            </div>
+            {wi && <Button onClick={() => assume(undefined)}>가정 끄기</Button>}
           </div>
           {modal && (
             <Dialog title={modal} close={() => show("")}>
@@ -270,7 +264,16 @@ function Signal({ me }: { me: S["Me"] }) {
           )}
           {q.error && <Wait q={q} />}
           {q.data ? (
-            <Board board={q.data} selected={query.get("cell")} run={run} />
+            <Board board={q.data} selected={query.get("cell")} run={run}>
+              <div className="row basis-tools">
+                {me.features.what_if && (
+                  <Button onClick={() => show("가정 바꿔 보기")}>
+                    가정 바꿔 보기
+                  </Button>
+                )}
+                <Button onClick={() => show("계산식 보기")}>계산식 보기</Button>
+              </div>
+            </Board>
           ) : (
             !q.error && <Wait q={q} />
           )}
@@ -303,10 +306,12 @@ function Board({
   board: b,
   selected,
   run,
+  children,
 }: {
   board: S["SignalBoard"];
   selected: string | null;
   run: S["SignalRun"];
+  children: ReactNode;
 }) {
   const vertical = useSyncExternalStore(
     watchWidth,
@@ -326,9 +331,23 @@ function Board({
       (c) => c.zone_id === b.zones[0]?.id && c.hour === b.hours[0],
     ) ??
     b.cells[0];
-  return !cell ? (
-    <EmptyState>신호 자료가 없습니다</EmptyState>
-  ) : (
+  if (!cell)
+    return (
+      <Card>
+        <div className="row between">
+          <EmptyState>신호 자료가 없습니다</EmptyState>
+          {children}
+        </div>
+      </Card>
+    );
+  const zoneIndex = b.zones.findIndex((z) => z.id === cell.zone_id);
+  const zone = zones[zoneIndex];
+  const areaPrefix = b.zones[zoneIndex]?.name.slice(0, -zone.length);
+  const explanation = cell.reason.replace(
+    /^(?:가정값 · )?(?:[일월화수목금토] )?\d+시 (?:초록|노랑|빨강)\(\d+(?:\.\d+)?점\)(?: · |$)/,
+    "",
+  );
+  return (
     <div className={b.assumed ? "signals hatch" : "signals"}>
       <Card className="matrix">
         <div className="row between">
@@ -389,16 +408,20 @@ function Board({
       <Card className="basis" aria-live="polite">
         <div className="row between">
           <h2>
-            {b.zones.find((z) => z.id === cell.zone_id)?.name} · {cell.hour}시
+            <span className="basis-area">{areaPrefix}</span>
+            {zone} · {cell.hour}시
           </h2>
-          <SignalLight small value={cell.level} score={cell.score} />
+          {children}
         </div>
-        <p>
-          {cell.reason.replace(
-            /(\d+(?:\.\d+)?)점/g,
-            (_, score) => Number(score).toFixed(1) + "점",
-          )}
-        </p>
+        <div className="basis-summary">
+          <p>
+            {signalHour(b.date, cell.hour)} ·{" "}
+            <strong className={cell.level}>
+              {level[cell.level]} {cell.score.toFixed(1)}점
+            </strong>
+          </p>
+          {explanation && <p>{formatUnits(explanation)}</p>}
+        </div>
         <Table
           head={["항목", "점수", "가중치", "입력값"]}
           numeric={[1, 2, 3]}
@@ -408,7 +431,7 @@ function Board({
               axes[k],
               x.score?.toFixed(1) ?? "제외",
               x.weight,
-              x.input.replace("주거 비율 ", "비율 "),
+              formatUnits(x.input.replace("주거 비율 ", "비율 ")),
             ];
           })}
           total={[
@@ -422,16 +445,18 @@ function Board({
           <p>날씨 · {cell.weather_multiplier.input}</p>
           <p>
             인구 · {forecast[cell.forecast_basis]}{" "}
-            {cell.typical_days != null && `(모은 밤 ${cell.typical_days}일)`}
+            {cell.typical_days != null &&
+              `(모은 밤 ${formatNumber(cell.typical_days)}일)`}
           </p>
           <p>소음 · {noise[cell.noise_basis]}</p>
           <p>
-            센서 {cell.sensors_used.length}대 사용 · {cell.sensors_excluded}대
-            제외
+            센서 {formatNumber(cell.sensors_used.length)}대 사용 ·{" "}
+            {formatNumber(cell.sensors_excluded)}대 제외
           </p>
           {cell.sensors_used.map((s) => (
             <small key={s.id}>
-              소음 센서({s.id}) · {s.distance_m}m · 평균 {s.avg_db}dB
+              소음 센서({s.id}) · {formatNumber(s.distance_m)}m · 평균{" "}
+              {s.avg_db}dB
             </small>
           ))}
         </div>

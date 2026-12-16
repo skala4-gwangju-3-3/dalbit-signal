@@ -90,6 +90,18 @@ async function take(name, selector) {
     if (await page.locator(".map").count()) await page.waitForTimeout(320);
     const result = await page.evaluate(measure);
     if (!result.elements) throw Error("빈 화면");
+    if (!modal && (await page.locator(".basis").count())) {
+      const heading = await page.locator(".basis h2").boundingBox();
+      for (const tool of await page.locator(".basis-tools button").all()) {
+        const box = await tool.boundingBox();
+        if (
+          box.height !== 32 ||
+          box.x < heading.x + heading.width ||
+          Math.abs(box.y - heading.y) > 1
+        )
+          result.issues.push({ type: "basis-tools", heading, box });
+      }
+    }
     const file = `${name}-${width}.png`;
     await page.screenshot({
       path: join(out, file),
@@ -219,6 +231,8 @@ async function staff() {
   await open("system", "/ops/system", "table", "ops");
   await take("system");
   await desktop(page, "system", out, rows);
+  if (await button("파일 기준일 안내").count())
+    await modal("파일 기준일 안내", "file-date");
   await open("print", "/ops/print/qr", 'canvas[width="900"]', "ops");
   await page.locator(".poster small").last().filter({ hasText: /./ }).waitFor();
   await take("print");
