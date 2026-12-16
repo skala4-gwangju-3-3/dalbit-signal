@@ -64,6 +64,8 @@ test("[O-05][X-06] 운영 상세 서랍: role=dialog '신고 상세'·Esc·닫�
 test("[O-10][O-12][X-06] 운영 '시연 초기화'·'이 기기를 팀 기기로' 확인 대화 상자: 열고 닫기만(확인 금지)", async ({ browser }) => {
   const { page } = await open(browser, "ops");
   await page.goto("/ops");
+  await page.locator(".panel").first().waitFor();
+  if (await page.locator(".more").count()) await page.locator(".more summary").click();
   const reset = page.getByRole("button", { name: /^시연 초기화$/ });
   if (!(await reset.count())) {
     test.info().annotations.push({ type: "시연 초기화", description: "단추 없음(시연 꺼짐)" });
@@ -84,6 +86,10 @@ test("[O-10][O-12][X-06] 운영 '시연 초기화'·'이 기기를 팀 기기로
   await expect(d2.getByRole("button", { name: /^확인$/ }), "기기 이름이 비면 확인 잠김").toBeDisabled();
   await page.keyboard.press("Escape");
   // 시간 이동 단추는 있는지·켜져 있는지만 본다(누르지 않음)
+  if (await page.locator(".record[data-demo]").count()) {
+    await page.locator(".record[data-demo]").first().click();
+    await page.locator(".time-tools summary").click();
+  }
   const age = page.getByRole("button", { name: /^\+20시간$/ });
   test.info().annotations.push({ type: "+20시간 단추", description: `${await age.count()}개, 첫 단추 enabled=${(await age.count()) ? await age.first().isEnabled() : "-"}` });
 });

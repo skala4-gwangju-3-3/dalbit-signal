@@ -28,7 +28,7 @@ export async function submitViaUi(page: Page, body: string): Promise<{ code: str
   await box.fill(text);
   const t0 = Date.now();
   await btn(page, /^보내기$/).click();
-  const heading = page.getByRole("heading", { name: CODE_RE });
+  const heading = page.locator(".receipt-code").filter({ hasText: CODE_RE });
   await expect(heading).toBeVisible({ timeout: 10000 });
   const ms = Date.now() - t0;
   const code = (await heading.innerText()).trim();
@@ -38,9 +38,12 @@ export async function submitViaUi(page: Page, body: string): Promise<{ code: str
 
 /** 운영·자치구 /ops 에서 상권 고르기를 QR 구역 상권으로 맞춘다 */
 export async function selectArea(page: Page, area: string) {
-  const sel = page.getByLabel("상권").first();
+  const sel = page.getByRole("combobox", { name: "상권" });
   await expect(sel).toBeVisible();
-  if ((await sel.inputValue()) !== area) await sel.selectOption(area);
+  if ((await sel.getAttribute("data-value")) !== area) {
+    await sel.click();
+    await page.locator(`[role=option][data-value="${area}"]`).click();
+  }
 }
 
 /** 이 신고가 배정된 가게 계정을 고른다(merchant1 → merchant2) */

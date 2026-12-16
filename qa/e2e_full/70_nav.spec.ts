@@ -31,7 +31,7 @@ test("[R-04][R-06] '보내기' 두 번 빠르게 눌러도 신고 하나(DB 대�
   await page.getByLabel(/신고 내용/).fill(`${QA_TAG} ${uniq} ${kstStamp()} 가게 앞 쓰레기`);
   const send = page.getByRole("button", { name: /^보내기$/ });
   await send.dblclick();
-  const h = page.getByRole("heading", { name: RECEIPT });
+  const h = page.locator(".receipt-code").filter({ hasText: RECEIPT });
   await expect(h).toBeVisible({ timeout: 5000 });
   const code = (await h.innerText()).trim();
   track(code);

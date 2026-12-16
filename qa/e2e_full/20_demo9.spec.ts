@@ -30,9 +30,11 @@ async function demo(browser: Browser, step9: boolean) {
   const rt1 = Date.now() - tReceipt;
   note("RT-01 접수→/ops 보이기 ms", rt1);
   expect.soft(rt1, "RT-01 10초 안").toBeLessThan(10000);
-  const firstLabel = (await r.innerText()).match(/AI 분류|규칙 분류/)?.[0] ?? "?";
+  await r.locator(".record").click();
+  const classification = op.locator("dialog.drawer h3").first();
+  const firstLabel = (await classification.innerText()).match(/AI 분류|규칙 분류/)?.[0] ?? "?";
   note("2 처음 표시 분류", firstLabel);
-  await expect(r).toContainText("AI 분류", { timeout: 20000 });
+  await expect(classification).toContainText("AI 분류", { timeout: 20000 });
   const rt2 = Date.now() - tReceipt;
   note("RT-02 접수→/ops 'AI 분류' 표시 ms", rt2);
   expect.soft(rt2, "RT-02 최대 10초").toBeLessThan(10000);
@@ -47,6 +49,7 @@ async function demo(browser: Browser, step9: boolean) {
     expect.soft(at(topCode), `맨 위 ${topCode} 가 ${code} 보다 새 신고`).toBeGreaterThanOrEqual(at(code));
   }
   await shot(op, "flow-demo-2-운영-AI분류");
+  await op.locator("dialog.drawer").getByRole("button", { name: "닫기" }).click();
 
   // 3. 가게 열람 → 조치 완료
   const { page: shop } = await open(browser, await merchantFor(code), "가게");
@@ -147,19 +150,28 @@ async function demo(browser: Browser, step9: boolean) {
 
   if (step9) {
     // 9. 시연 신고 +20시간 → +24시간(자치구 인계) → 되돌리기 → 시연 초기화 (@reset 전용)
-    const item = op.locator("article").filter({ has: btn(op, "+20시간") }).first();
+    const item = op.locator("article").filter({ has: op.locator(".record[data-demo]") }).first();
     await expect(item).toBeVisible();
     const demoCode = (await item.getByRole("button").first().innerText()).match(/[A-Z0-9]{2,4}-[A-Z0-9]{4}/)![0];
-    const mine = row(op, demoCode);
+    const record = row(op, demoCode);
+    await record.locator(".record").click();
+    const mine = op.locator("dialog.drawer").filter({ hasText: demoCode });
+    await mine.locator(".time-tools summary").click();
     await mine.getByRole("button", { name: /^\s*\+20시간\s*$/ }).click();
     await expect(mine).toContainText("시간 이동 +20시간", { timeout: 30000 });
     await mine.getByRole("button", { name: /^\s*\+24시간\s*$/ }).click();
+    await mine.locator(".shift").filter({ hasText: "+24시간" }).waitFor();
+    await mine.getByRole("button", { name: "닫기" }).click();
     await op.getByRole("checkbox", { name: /자치구 인계/ }).check();
+    await record.locator(".record").click();
+    await mine.locator(".time-tools summary").click();
     await expect(mine).toContainText("자치구 인계", { timeout: 30000 });
     await shot(op, "flow-demo-9-인계");
     await mine.getByRole("button", { name: /^\s*되돌리기\s*$/ }).click();
+    await expect(mine.locator(".shift")).not.toContainText("시간 이동", { timeout: 30000 });
+    await mine.getByRole("button", { name: "닫기" }).click();
     await op.getByRole("checkbox", { name: /자치구 인계/ }).uncheck();
-    await expect(mine).not.toContainText("시간 이동", { timeout: 30000 });
+    await op.locator(".more summary").click();
     const t9 = Date.now();
     await btn(op, "시연 초기화").click();
     const c = op.getByRole("dialog", { name: "시연 초기화" });

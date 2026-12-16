@@ -22,7 +22,7 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   expect(ms, "접수증 3초 안(R-04)").toBeLessThan(3000);
   await shot(me, "flow-roles-02-접수증");
   await me.getByRole("link", { name: /내 신고 보기/ }).click();
-  await expect(me.getByRole("heading", { name: code })).toBeVisible();
+  await expect(me.locator("main .unit").filter({ hasText: code })).toBeVisible();
   await expect(me.locator("[data-done]"), "4단계(R-10)").toHaveCount(4);
   await expect(me.locator("body"), "내 글은 안 보임").not.toContainText(text.slice(-20));
   await noHorizontalOverflow(me);
@@ -137,9 +137,10 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
     if (act === "fix") {
       await btn(page, /^고치기$/).click();
       const d = page.getByRole("dialog", { name: "고치기" });
-      const cat = d.getByLabel(/유형/);
-      const now = await cat.inputValue();
-      await cat.selectOption(now === "noise" ? "smoking" : "noise");
+      const cat = d.getByRole("combobox", { name: "유형" });
+      const now = await cat.getAttribute("data-value");
+      await cat.click();
+      await d.locator(`[role=option][data-value="${now === "noise" ? "smoking" : "noise"}"]`).click();
       await d.getByLabel("요약").fill(`QA 재분류 ${kstStamp()}`);
       await d.getByLabel("이유").fill("QA 시험 재분류");
       const save = d.getByRole("button", { name: /^\s*저장\s*$/ });
@@ -203,10 +204,11 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await esc.uncheck();
   await expect(count).toHaveText(new RegExp(`^신고 (${before}|${before + 1}|${before + 2})건$`));
   // 상권 바꾸기 → 다른 상권 목록, 다시 돌아오면 원래 줄
-  const opts = await page.getByLabel("상권").first().locator("option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  const opts = await page.locator('[role=listbox][aria-label="상권"] [role=option]').evaluateAll(os => os.map(o => o.getAttribute("data-value")!));
   const otherArea = opts.find((v) => v !== area);
   if (otherArea) {
-    await page.getByLabel("상권").first().selectOption(otherArea);
+    await page.getByRole("combobox", { name: "상권" }).click();
+    await page.locator(`[role=option][data-value="${otherArea}"]`).click();
     await expect(r).toHaveCount(0);
     await selectArea(page, area);
     await expect(r).toBeVisible();
@@ -215,7 +217,7 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   const syn = page.getByRole("checkbox", { name: /가상 신고 \d+건/ });
   await expect(syn).toBeChecked();
   await syn.uncheck();
-  await expect(page.locator("article").filter({ hasText: "가상 신고" })).toHaveCount(0, { timeout: 15000 });
+  await expect(page.locator("article .record[data-synthetic]")).toHaveCount(0, { timeout: 15000 });
   await syn.check();
   // 상세 서랍
   await r.getByRole("button", { name: new RegExp(c.code) }).click();
@@ -228,7 +230,8 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await shot(page, "flow-roles-09-운영-서랍");
   await drawer.getByRole("button", { name: /^\s*고치기\s*$/ }).click();
   const fix = page.getByRole("dialog", { name: "고치기" });
-  await fix.getByLabel(/긴급도/).selectOption({ index: 0 });
+  await fix.getByRole("combobox", { name: "긴급도" }).click();
+  await fix.getByRole("option").first().click();
   await fix.getByLabel("요약").fill(`QA 운영 재분류 ${kstStamp()}`);
   await fix.getByLabel("이유").fill("QA 시험 운영 재분류");
   await expect(fix.getByRole("button", { name: /^\s*저장\s*$/ })).toBeEnabled({ timeout: 15000 });
@@ -298,6 +301,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   await expect(page.getByText(/날씨 ×/)).toBeVisible();
   await page.getByText("계산식 보기").click();
   await expect(page.getByText(/점수 = \(/)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
   // 가정 바꿔 보기
   const wi = page.getByText("가정 바꿔 보기");
   if (await wi.count()) {
@@ -345,11 +349,15 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   await expect(dlg).toHaveCount(0);
   const me = await (await (await staffApi("ops")).get("/api/v1/me")).json();
   if (me.demo_mode) {
+    await page.locator(".more summary").click();
     await expect(btn(page, "시연 초기화")).toBeEnabled();
     // 시연 신고 줄(이 상권에 있을 때만): +20/+24/되돌리기 단추가 켜져 있는지만 본다(누르지 않음)
-    const n = await btn(page, "+20시간").count();
+    await page.locator(".more summary").click();
+    const n = await page.locator(".record[data-demo]").count();
     note("시연 신고 줄 수(첫 상권)", n);
     if (n) {
+      await page.locator(".record[data-demo]").first().click();
+      await page.locator(".time-tools summary").click();
       await expect(btn(page, "+20시간").first()).toBeEnabled();
       await expect(btn(page, "+24시간").first()).toBeEnabled();
     }

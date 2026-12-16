@@ -186,7 +186,7 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
   const cellRe = /\d+시.*\d+(\.\d)?점/;
   const cells = page.getByRole("button", { name: cellRe });
   await expect(cells.first()).toBeVisible({ timeout: 20000 });
-  const area = await page.getByLabel("상권").first().inputValue();
+  const area = await page.getByRole("combobox", { name: "상권" }).getAttribute("data-value");
   const board = await (await api.get(`/api/v1/signals?area=${area}&date=${kstDay()}&run=live`, { headers: H })).json();
   const n = await cells.count();
   const pick = [0, Math.floor(n / 2), n - 1];
@@ -203,7 +203,7 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
     expect.soft(Number(cellScore), `${head} 칸=카드`).toBe(Number(cardScore));
     expect.soft(Number(cardScore), `${head} 카드=API`).toBe(c.score);
     // 표 = API components
-    const rows = basis.getByRole("row");
+    const rows = basis.locator("thead tr, tbody tr");
     const tbl: string[][] = [];
     for (let j = 1; j < (await rows.count()); j++) tbl.push((await rows.nth(j).getByRole("cell").allInnerTexts()).map((s) => s.trim()));
     const comps = Object.values(c.components) as { score: number | null; weight: number }[];

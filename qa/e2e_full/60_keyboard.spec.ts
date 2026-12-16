@@ -14,7 +14,7 @@ test("[R-04][R-10][X-06] 키보드: 주민 QR → 글 → 보내기 → 접수�
   expect(await tabTo(page, (e) => /보내기/.test(e.text), 5), "Tab 으로 보내기 도달").toBe(true);
   await focusVisible(page, "보내기");
   await page.keyboard.press("Enter");
-  const h = page.getByRole("heading", { name: RECEIPT });
+  const h = page.locator(".receipt-code").filter({ hasText: RECEIPT });
   await expect(h).toBeVisible({ timeout: 5000 });
   const code = (await h.innerText()).trim();
   track(code);

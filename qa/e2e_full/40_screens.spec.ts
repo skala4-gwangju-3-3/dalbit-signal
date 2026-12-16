@@ -36,14 +36,16 @@ test("[R-01][R-15][X-05] 주민 QR /r/[token]: 구역 이름·입력 칸·언어
   const lang = page.getByRole("combobox", { name: /언어|language/i });
   if (await lang.count()) {
     const before = await page.locator("h1").innerText();
-    const values = await lang.locator("option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+    const values = await page.locator('[role=listbox][aria-label="언어"] [role=option]').evaluateAll(os => os.map(o => o.getAttribute("data-value")!));
     const other = values.find((v) => v !== "ko");
     expect(other, "언어 선택지가 둘 이상").toBeTruthy();
-    await lang.selectOption(other!);
+    await lang.click();
+    await page.locator(`[role=option][data-value="${other!}"]`).click();
     await expect(page.locator("h1"), "언어를 바꾸면 제목 글자가 바뀐다").not.toHaveText(before);
     await noHorizontalOverflow(page);
     await shot(page, "40-주민QR-언어" + other);
-    await lang.selectOption("ko");
+    await lang.click();
+    await page.locator('[role=option][data-value="ko"]').click();
     await expect(page.locator("h1")).toHaveText(before);
   } else test.info().annotations.push({ type: "언어 select", description: "없음(features.i18n 꺼짐)" });
 });
@@ -239,14 +241,16 @@ test("[O-14][O-16][O-18] /ops/signal: 탭 aria-pressed·상권 select·날짜가
   }
   await tabs.filter({ hasText: /지금/ }).click();
   const area = page.getByRole("combobox", { name: "상권" });
-  const opts = await area.locator("option").evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value));
+  const opts = await page.locator('[role=listbox][aria-label="상권"] [role=option]').evaluateAll(os => os.map(o => o.getAttribute("data-value")!));
   if (opts.length > 1) {
     await page.waitForLoadState("networkidle").catch(() => {});
     const before = await page.locator("main").innerText();
-    await area.selectOption(opts[1]);
+    await area.click();
+    await page.locator(`[role=option][data-value="${opts[1]}"]`).click();
     await expect.poll(() => page.locator("main").innerText(), { message: "상권을 바꾸면 자료가 바뀐다" }).not.toBe(before);
     await shot(page, "40-신호-상권2");
-    await area.selectOption(opts[0]);
+    await area.click();
+    await page.locator(`[role=option][data-value="${opts[0]}"]`).click();
   }
   const date = page.getByLabel("날짜");
   const y = new Date(Date.now() + 9 * 3600e3 - 86400e3).toISOString().slice(0, 10);
