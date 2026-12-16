@@ -51,7 +51,8 @@ async def get_ops_status(request: Request, p: Principal = require_roles("ops")):
         cur = await conn.execute(
             "select count(*)::int as calls, coalesce(sum(cost_usd), 0)::float as cost,"
             " count(*) filter (where cache_hit)::int as hits, count(*) filter (where not ok)::int as fallback"
-            " from app.ai_calls where created_at >= date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'"
+            " from app.ai_calls where env = 'prod'"  # 시험(ci·dev) 호출은 빼고 운영 호출만 센다(일일 상한도 prod 기준)
+            " and created_at >= date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'"
         )
         ai = await cur.fetchone() or {}
     collector: list[dict[str, Any]] = []

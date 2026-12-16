@@ -19,9 +19,9 @@ import psycopg
 
 SECRETS = Path(os.environ.get("DALBIT_SECRETS", "<local>/secrets"))
 ACCOUNTS = [
-    ("merchant1", "merchant", 0, "시연 가게 1 담당"),
-    ("merchant2", "merchant", 1, "시연 가게 2 담당"),
-    ("merchant3", "merchant", 2, "시연 가게 3 담당"),
+    ("merchant1", "merchant", 0, "성수 2구역 가게 A"),
+    ("merchant2", "merchant", 1, "성수 2구역 가게 B"),
+    ("merchant3", "merchant", 2, "성수 2구역 가게 C"),
     ("duty", "duty", None, "당번"),
     ("ops", "ops", None, "상인회 운영"),
     ("gu", "gu", None, "자치구 담당"),
