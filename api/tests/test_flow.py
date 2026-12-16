@@ -322,7 +322,68 @@ def test_report_rate_limit_429_with_retry_after(client, created_reports):
         created_reports.extend(codes)
         assert len(codes) == limit and status == 429
         assert r.json()["code"] == "RATE_LIMITED" and int(r.headers["retry-after"]) >= 1
+        assert r.headers["ratelimit-limit"] == str(limit) and r.headers["ratelimit-remaining"] == "0"  # SPEC 3-5
         validate_response("createReport", 429, r.json())
+    finally:
+        client.cookies.clear()
+
+
+def test_group_final_reply_is_progress_for_unresolved_members(client, duty, created_reports):
+    """묶음 회신: 조치가 끝난 건만 최종 회신, 아직 열린 묶음 구성원에는 같은 글이 '진행 안내'로 달린다(P7-QA-A)."""
+    codes = []
+    for t in ("시험 신고: 묶음 대표 골목 쓰레기", "시험 신고: 묶음 구성원 골목 쓰레기"):
+        r = post_report(client, "KD-2", t)
+        assert r.status_code == 201, r.text
+        codes.append((r.json()["public_code"], r.json()["status_token"]))
+        created_reports.append(r.json()["public_code"])
+    items = {i["public_code"]: i["id"] for i in duty.get("/api/v1/reports?limit=200").json()["items"]}
+    root, member = items[codes[0][0]], items[codes[1][0]]
+    with psycopg.connect(session_dsn()) as conn:
+        conn.execute("update app.reports set group_id = %s where id = %s", (root, member))
+    assert duty.post(f"/api/v1/reports/{root}/ack").status_code == 200
+    assert duty.post(f"/api/v1/reports/{root}/resolve", json={"code": "cleaned"}).status_code == 200
+    r = duty.post(f"/api/v1/reports/{root}/reply", json={"text": "신고해 주셔서 고맙습니다. 골목을 정리했습니다.", "kind": "final"})
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "replied"
+    m = duty.get(f"/api/v1/reports/{member}").json()
+    assert m["status"] in ("received", "assigned") and m["replies"]["approved"][-1]["kind"] == "progress"
+    assert [e["type"] for e in m["events"]][-1] == "progress_replied"
+    s = client.get(f"/api/v1/public/reports/{codes[1][0]}?t={codes[1][1]}").json()
+    assert s["reply"]["kind"] == "progress" and s["step"] != "replied" and s["feedback_allowed"] is False
+
+
+def test_new_device_gets_cookie_on_first_report(client, created_reports):
+    """구역 조회가 CDN 캐시 적중이면 Set-Cookie가 없다 → 쿠키 없이 온 첫 접수 201에 기기 쿠키를 심는다(P7-QA-A)."""
+    client.cookies.clear()
+    r = post_report(client, "KD-2", "시험 신고: 새 기기 쿠키")
+    assert r.status_code == 201, r.text
+    created_reports.append(r.json()["public_code"])
+    sc = r.headers.get("set-cookie", "").lower()
+    assert "dalbit_did=" in sc and "httponly" in sc and "samesite=lax" in sc
+    client.cookies.clear()
+
+
+def test_feedback_limit_is_db_backed_and_progress_is_not_final(client, duty, created_reports):
+    """진행 안내만 받은 신고: 4단계 '회신'·만족도는 아직(409). 만족도 POST 한도는 DB(기기 10분 10, SPEC 3-5)."""
+    r = post_report(client, "KD-2", "시험 신고: 진행 안내만 받은 신고")
+    assert r.status_code == 201, r.text
+    code, tok = r.json()["public_code"], r.json()["status_token"]
+    created_reports.append(code)
+    rid = duty.get("/api/v1/reports?limit=200").json()["items"]
+    rid = next(i["id"] for i in rid if i["public_code"] == code)
+    r = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "신고를 확인했고 가게에 안내하고 있습니다.", "kind": "progress"})
+    assert r.status_code == 200, r.text
+    s = client.get(f"/api/v1/public/reports/{code}?t={tok}").json()
+    validate_response("getPublicReport", 200, s)
+    assert s["reply"]["kind"] == "progress" and s["step"] == "received" and s["steps"][3]["done_at"] is None and s["feedback_allowed"] is False
+    did = "fb-test-" + uuid.uuid4().hex
+    client.cookies.set("dalbit_did", did)
+    try:
+        codes = [client.post(f"/api/v1/public/reports/{code}/feedback?t={tok}", json={"score": 4}).status_code for _ in range(11)]
+        assert codes[:10] == [409] * 10 and codes[10] == 429, codes
+        with psycopg.connect(session_dsn()) as conn:
+            n = conn.execute("select count(*) from app.rate_limits where key like 'feedback:%%' and count >= 10").fetchone()[0]  # type: ignore[index]
+        assert n >= 1, "만족도 한도가 DB(app.rate_limits)에 남지 않았다"
     finally:
         client.cookies.clear()
 

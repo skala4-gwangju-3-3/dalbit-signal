@@ -13,6 +13,7 @@ from app.core import appsettings, auth, db
 from app.core.auth import STAFF, Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import client_ip, iso, json_response, key_hash, no_content
+from app.core.ratelimit import rl_headers
 from app.routers.public import scale_poll
 
 router = APIRouter()
@@ -68,7 +69,7 @@ async def login(body: LoginRequest, request: Request):
         )
         r = await cur.fetchone()
     if r and r["c"] >= LOGIN_LIMIT:
-        raise ApiError(429, "RATE_LIMITED", retry_after_s=int(r["retry"]))
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=int(r["retry"]), headers=rl_headers(LOGIN_LIMIT))
     base = os.environ.get("SUPABASE_URL", "").rstrip("/")
     apikey = os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_ANON_KEY", "")
     if not base or not apikey:

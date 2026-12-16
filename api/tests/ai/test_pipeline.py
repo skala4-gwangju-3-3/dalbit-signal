@@ -208,6 +208,18 @@ async def test_grouping_same_zone_same_category(make_report):
     assert "grouped" in [e["type"] for e in await get_events(second)]
 
 
+async def test_demo_case_is_never_grouped(make_report):
+    """시연 신고(is_demo_case)는 같은 구역·유형 신고와 묶이지 않는다(P7-QA-A: 묶이면 회신이 시연 신고로 번졌다)."""
+    w = rand_word()
+    demo = await make_report(f"{w} 골목에 쓰레기가 쌓여서 냄새가 심해요", category="trash", minutes_ago=5)
+    async with db.tx() as conn:
+        await conn.execute("update app.reports set is_demo_case = true where id = %s", (demo,))
+    other = await make_report(f"{w} 골목 쓰레기 냄새가 나요", category="trash", minutes_ago=1)
+    await pipeline.refine_report(other)
+    assert (await get_report(other))["group_id"] != demo
+    assert (await get_report(demo))["group_id"] is None
+
+
 async def test_far_apart_reports_not_grouped(make_report):
     w = rand_word()
     first = await make_report(f"{w} 음악 소리가 너무 시끄러워요", minutes_ago=50)

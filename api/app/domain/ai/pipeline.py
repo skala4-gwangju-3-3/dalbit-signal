@@ -203,6 +203,8 @@ async def _group(conn: Any, row: dict[str, Any], new_category: str, window_min: 
         "select id, created_at, group_id from app.reports "
         "where zone_id = %s and category = %s::app.category and id <> %s and status in ('received','assigned','acked') "
         "and archived_at is null and not is_sandbox and is_test = %s and abs(extract(epoch from created_at - %s)) <= %s "
+        # 시연 신고·합성 신고와는 묶지 않는다: 묶이면 회신이 시연 신고에 번져 시연(+20h 경고·되돌리기)이 깨진다(P7-QA-A 운영 재현)
+        "and not is_demo_case and not is_synthetic "
         "order by created_at, id limit 20",
         (row["zone_id"], new_category, rid, row["is_test"], row["created_at"], window_min * 60),
     )

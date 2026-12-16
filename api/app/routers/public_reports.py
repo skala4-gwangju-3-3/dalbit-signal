@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core import appsettings, db
 from app.core.errors import ApiError
 from app.core.http import CROCKFORD, device_hash, iso, json_response, key_hash, no_content, status_token, token_ok
-from app.core.ratelimit import enforce_mem, report_limits
+from app.core.ratelimit import enforce_db, enforce_mem, report_limits, rl_headers
 from app.domain.ai.intake import detect_emergency, mask_pii_regex, normalize, rule_classify
 
 log = logging.getLogger("dalbit.reports")
@@ -110,10 +110,15 @@ async def create_report(
     rule = rule_classify(masked)
     body_hash = hashlib.sha256(f"{body.qr_token}|{body.lang}|{text}".encode()).digest()
     did = request.cookies.get("dalbit_did")
+    # 기기 쿠키가 없으면 여기서 만든다. 구역 조회(GET zones)는 CDN이 캐시하므로(public, s-maxage) 캐시 적중 응답에는
+    # Set-Cookie가 없다 → 새 기기가 쿠키 없이 접수까지 오면 기기 한도가 빠진다(P7-QA-A 운영 실측). 첫 접수부터 센다.
+    new_did = None if did else secrets.token_urlsafe(18)
+    did = did or new_did
     dh = device_hash(did) if did else None
-    limits, _profile = await report_limits(request)
+    limits, _profile = await report_limits(request, did)
 
     blocked_retry: int | None = None
+    blocked_limit = 0
     row: dict[str, Any] | None = None
     replay: dict[str, Any] | None = None
     for _attempt in range(3):
@@ -123,13 +128,14 @@ async def create_report(
                     ph = ",".join(["(%s,%s,%s)"] * len(limits))
                     params: list[Any] = [x for lim in limits for x in lim]
                     cur = await conn.execute(
-                        f"select r.allowed, r.retry_after_s from (values {ph}) as v(k, w, l), lateral app.rl_hit(v.k, v.w::int, v.l::int) as r",
+                        f"select v.l::int as lim, r.allowed, r.retry_after_s from (values {ph}) as v(k, w, l), lateral app.rl_hit(v.k, v.w::int, v.l::int) as r",
                         params,
                     )
                     rl_rows = await cur.fetchall()
                     bad = [x for x in rl_rows if not x["allowed"]]
                     if bad:
-                        blocked_retry = max(int(x["retry_after_s"]) for x in bad)
+                        worst = max(bad, key=lambda x: int(x["retry_after_s"]))
+                        blocked_retry, blocked_limit = int(worst["retry_after_s"]), int(worst["lim"])
                 if blocked_retry is None:
                     cur = await conn.execute(
                         "select public_code, created_at, reply_due_at, emergency_notice, idem_body_hash from app.reports where idempotency_key = %s",
@@ -153,11 +159,11 @@ async def create_report(
                 continue  # 다음 시도에서 재전송으로 처리
             continue  # public_code 충돌: 다른 접미사로 다시
     if blocked_retry is not None:
-        raise ApiError(429, "RATE_LIMITED", retry_after_s=blocked_retry)
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=blocked_retry, headers=rl_headers(blocked_limit))
     if replay is not None:
         if bytes(replay["idem_body_hash"] or b"") != body_hash:
             raise ApiError(409, "IDEMPOTENCY_MISMATCH")
-        return json_response(_create_body(replay["public_code"], replay["created_at"], replay["reply_due_at"], replay["emergency_notice"]), 200)
+        return _with_did(json_response(_create_body(replay["public_code"], replay["created_at"], replay["reply_due_at"], replay["emergency_notice"]), 200), request, new_did)
     if row is None:
         async with db.tx() as conn:
             cur = await conn.execute("select accepting from app.zones where qr_token = %s", (body.qr_token,))
@@ -167,7 +173,15 @@ async def create_report(
         if not z["accepting"]:
             raise ApiError(409, "CONFLICT_STATE", "지금은 신고를 받지 않는 구역이에요.")
         raise ApiError(500, "INTERNAL")
-    return json_response(_create_body(row["public_code"], row["created_at"], row["reply_due_at"], row["emergency_notice"]), 201)
+    return _with_did(json_response(_create_body(row["public_code"], row["created_at"], row["reply_due_at"], row["emergency_notice"]), 201), request, new_did)
+
+
+def _with_did(resp: Response, request: Request, new_did: str | None) -> Response:
+    """쿠키가 없던 기기에 기기 쿠키를 심는다(구역 조회와 같은 속성)."""
+    if new_did:
+        secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+        resp.set_cookie("dalbit_did", new_did, max_age=365 * 86400, httponly=True, secure=secure, samesite="lax", path="/")
+    return resp
 
 
 def _check_code_token(public_code: str, t: str | None) -> None:
@@ -204,7 +218,9 @@ select r.id, r.public_code, z.name as zone_name, r.status::text as status, v.eff
                                    from app.replies where report_id = r.id and approved_at is not null
                                   order by approved_at desc limit 1) x) as reply,
        (select coalesce(jsonb_agg(jsonb_build_object('at', y.approved_at, 'kind', y.approved_kind) order by y.approved_at), '[]'::jsonb)
-          from app.replies y where y.report_id = r.id and y.approved_at is not null and y.approved_kind = 'progress') as progress
+          from app.replies y where y.report_id = r.id and y.approved_at is not null and y.approved_kind = 'progress') as progress,
+       (select min(f.approved_at) from app.replies f
+         where f.report_id = r.id and f.approved_at is not null and coalesce(f.approved_kind, 'final') = 'final') as final_at
   from app.reports r join app.zones z on z.id = r.zone_id join app.v_report_state v on v.id = r.id
  where r.public_code = %s and r.archived_at is null and not r.is_sandbox
 """
@@ -217,15 +233,18 @@ def _t(v: Any) -> str | None:
 
 
 def build_public_status(r: dict[str, Any], poll: dict[str, Any], now: datetime) -> dict[str, Any]:
-    done = {"received": r["created_at"], "acked": r["acked_at"], "resolved": r["resolved_at"], "replied": r["replied_at"]}
+    # '회신' 단계는 최종 회신 시각이다. replied_at(첫 회신, 진행 안내 포함)은 기한 집계용이라 여기서 쓰지 않는다:
+    # 진행 안내만 받은 주민에게 4단계 완료·만족도 단추가 보이면 안 된다(openapi ReplyRequest.kind progress = 상태는 그대로).
+    final_at = r.get("final_at", r["replied_at"])
+    done = {"received": r["created_at"], "acked": r["acked_at"], "resolved": r["resolved_at"], "replied": final_at}
     step = "received"
     for s in STEPS:
         if done[s] is not None:
             step = s
     timeline = [{"at": iso(r["created_at"]), "kind": "received"}]
-    for kind, col in (("acked", "acked_at"), ("resolved", "resolved_at"), ("replied", "replied_at"), ("escalated", "escalated_at"), ("hidden", "hidden_at")):
-        if r[col] is not None:
-            timeline.append({"at": iso(r[col]), "kind": kind})
+    for kind, val in (("acked", r["acked_at"]), ("resolved", r["resolved_at"]), ("replied", final_at), ("escalated", r["escalated_at"]), ("hidden", r["hidden_at"])):
+        if val is not None:
+            timeline.append({"at": _t(val), "kind": kind})
     for p in r["progress"] or []:
         timeline.append({"at": _t(p["at"]), "kind": "progress_note"})
     timeline.sort(key=lambda x: str(x["at"]))
@@ -251,7 +270,7 @@ def build_public_status(r: dict[str, Any], poll: dict[str, Any], now: datetime) 
         "reply": reply,
         "reply_due_at": iso(r["reply_due_at"]),
         "emergency_notice": r["emergency_notice"],
-        "feedback_allowed": r["replied_at"] is not None and r["feedback_score"] is None,
+        "feedback_allowed": final_at is not None and r["feedback_score"] is None,
         "feedback_score": r["feedback_score"],
         "poll_after_ms": poll_after,
     }
@@ -284,16 +303,19 @@ async def get_public_report(public_code: str, request: Request, t: str | None = 
 
 @router.post("/api/v1/public/reports/{public_code}/feedback")
 async def send_feedback(public_code: str, body: FeedbackRequest, request: Request, t: str | None = None):
-    enforce_mem(request, "feedback", 10, 600, per="device", fallback=public_code)
+    await enforce_db(request, "feedback", 10, 600, per="device", fallback=public_code)  # POST 한도는 DB(SPEC 3-5)
     _check_code_token(public_code, t)
     async with db.tx() as conn:
         cur = await conn.execute(
             "with u as (update app.reports set feedback_score = %s, feedback_at = now() "
-            " where public_code = %s and replied_at is not null and feedback_score is null and archived_at is null "
+            " where public_code = %s and feedback_score is null and archived_at is null "
+            " and exists (select 1 from app.replies f where f.report_id = app.reports.id and f.approved_at is not null"
+            "             and coalesce(f.approved_kind, 'final') = 'final') "
             " returning id), e as (insert into app.report_events (report_id, type, actor_role, detail) "
             " select id, 'feedback', 'resident', jsonb_build_object('score', %s::int) from u returning 1) "
             "select (select count(*) from u) as updated, "
-            " (select replied_at is not null from app.reports where public_code = %s) as replied, "
+            " (select exists (select 1 from app.replies f where f.report_id = x.id and f.approved_at is not null"
+            "   and coalesce(f.approved_kind, 'final') = 'final') from app.reports x where x.public_code = %s) as replied, "
             " (select feedback_score is not null from app.reports where public_code = %s) as has_score",
             (body.score, public_code, body.score, public_code, public_code),
         )

@@ -1,0 +1,224 @@
+import { test, expect, type Page } from "@playwright/test";
+import { assertClean, open, shot, staffApi } from "./helpers";
+import { psql } from "./paths";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { btn, note, qrArea, selectArea, sleep, kstDay } from "./helpers_flow";
+// 데이터 정합성: 화면 숫자 = 같은 순간 API = DB 직접 집계. 다른 작업자가 신고를 만들어 어긋나면 한 번 다시 잰다.
+test.afterEach(() => assertClean());
+
+const H = { "X-Requested-With": "dalbit-web" };
+type Ratio = { num: number; den: number };
+const ratioText = (v: Ratio) => (v.den ? `${v.den}건 중 ${v.num}건` : "자료 없음");
+const CAT: Record<string, string> = {};
+/** 화면 이름표(읽기만): 문구가 바뀌어도 시험이 따라가게 프론트 labels.ts 에서 읽는다 */
+const labelsTs = () => readFileSync(join(__dirname, "..", "..", "web", "src", "lib", "labels.ts"), "utf8");
+/** '인구' → 'population' 같은 축 이름 표 */
+function axesByLabel(): Record<string, string> {
+  const body = labelsTs().match(/export const axes = \{([^}]*)\}/)![1];
+  return Object.fromEntries([...body.matchAll(/(\w+):\s*"([^"]+)"/g)].map((m) => [m[2], m[1]]));
+}
+
+/** 같은 순간 재기를 두 번까지: f() 가 [화면, 기대]를 돌려주면 같을 때까지 한 번 더 */
+async function settle<T>(f: () => Promise<[T, T]>, label: string) {
+  let [a, b] = await f();
+  if (JSON.stringify(a) !== JSON.stringify(b)) {
+    note(`${label} 1차 어긋남`, `${JSON.stringify(a)} vs ${JSON.stringify(b)}`);
+    await sleep(7000);
+    [a, b] = await f();
+  }
+  expect.soft(a, label).toEqual(b);
+}
+
+async function bars(p: Page, name: string): Promise<Record<string, number>> {
+  const sec = p.locator("section").filter({ has: p.getByRole("heading", { name, exact: true }) }).last();
+  const items = await sec.evaluate((el) =>
+    [...el.querySelectorAll("b")].map((b) => [b.parentElement?.querySelector("span")?.textContent ?? "", Number(b.textContent)] as [string, number]),
+  );
+  return Object.fromEntries(items);
+}
+async function ratioOnPage(p: Page, name: string) {
+  return (await p.getByText(name, { exact: true }).first().locator("..").innerText()).replace(name, "").trim();
+}
+
+test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 가상 신고 토글 차이 = 합성 수 = /about/data", async ({ browser }) => {
+  const api = await staffApi("ops");
+  const labels = labelsTs();
+  for (const m of labels.matchAll(/^\s+(noise|trash|passage|smoking|outdoor_area|safety|other): "([^"]+)"/gm)) CAT[m[1]] ??= m[2];
+  const area = await qrArea(api);
+  const { page } = await open(browser, "ops", "운영");
+  await page.goto("/ops");
+  await selectArea(page, area);
+  const syn = page.getByRole("checkbox", { name: /가상 신고 \d+건/ });
+  await expect(syn).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText("처리율", { exact: true }).first()).toBeVisible();
+
+  const metrics = async (inc: boolean) => (await (await api.get(`/api/v1/metrics/summary?include_synthetic=${inc}`, { headers: H })).json());
+  for (const inc of [true, false]) {
+    if (!inc) await syn.uncheck();
+    await sleep(1500);
+    await settle(async () => {
+      const ui = {
+        processed: await ratioOnPage(page, "처리율"),
+        reply24: await ratioOnPage(page, "24시간 안 회신"),
+        cats: await bars(page, "유형별 신고"),
+        hours: await bars(page, "시간대별 신고"),
+      };
+      const m = await metrics(inc);
+      const want = {
+        processed: ratioText(m.processed),
+        reply24: ratioText(m.reply_within_24h),
+        cats: Object.fromEntries(m.by_category.map((x: { category: string; count: number }) => [CAT[x.category] ?? x.category, x.count])),
+        hours: Object.fromEntries(m.by_hour.map((x: { hour: number; count: number }) => [String(x.hour), x.count])),
+      };
+      return [ui, want];
+    }, `화면 지표 = API (include_synthetic=${inc})`);
+    // API 안에서도 맞는지: 유형별 합 = 시간대별 합 = 받은 건수
+    const m = await metrics(inc);
+    const sum = (a: { count: number }[]) => a.reduce((s, x) => s + x.count, 0);
+    expect.soft(sum(m.by_category), "유형별 합 = received").toBe(m.received);
+    expect.soft(sum(m.by_hour), "시간대별 합 = received").toBe(m.received);
+    // DB 직접 집계(지표와 같은 조건, 최근 15일)
+    await settle(async () => {
+      const db = Number(
+        psql(
+          `select count(*) from app.reports r where r.archived_at is null and not r.is_sandbox and not r.is_test and r.status <> 'hidden' and r.created_at >= now() - interval '15 days' and (${inc} or not r.is_synthetic)`,
+        ),
+      );
+      return [(await metrics(inc)).received, db];
+    }, `received = DB (include_synthetic=${inc})`);
+    await shot(page, `flow-data-ops-synthetic-${inc}`);
+  }
+  await syn.check();
+  // 켬 − 끔 = 합성 수, 화면 체크박스 글자 = 합성 수, /about/data 합성 수
+  await settle(async () => {
+    const [on, off] = [await metrics(true), await metrics(false)];
+    return [on.received - off.received, on.synthetic_count];
+  }, "켬 − 끔 = synthetic_count(DATA-04)");
+  const on = await metrics(true);
+  await expect.soft(syn, "체크박스 글자 = synthetic_count").toHaveAccessibleName(new RegExp(`가상 신고 ${on.synthetic_count}건`));
+  const pub = await (await api.get("/api/v1/public/data-sources")).json();
+  const dbSyn = psql("select count(*) from app.reports where is_synthetic and archived_at is null");
+  const dbSyn15 = psql("select count(*) from app.reports where is_synthetic and archived_at is null and status <> 'hidden' and not is_test and not is_sandbox and created_at >= now() - interval '15 days'");
+  note("합성 수", `about/data=${pub.synthetic_report_count} · ops(15일)=${on.synthetic_count} · DB 전체=${dbSyn} · DB 15일=${dbSyn15}`);
+  const { page: about } = await open(browser, null, "공개");
+  await about.goto("/about/data");
+  await expect(about.locator("main")).toContainText(new RegExp(`가상 신고 ${pub.synthetic_report_count}건`));
+  expect.soft(pub.synthetic_report_count, "/about/data 합성 수 = 운영 화면 합성 수(DATA-04)").toBe(on.synthetic_count);
+
+  // 목록 줄 수: 화면 '신고 n건' = API 목록(같은 상권, 합성 포함)
+  await settle(async () => {
+    const ui = Number((await page.getByRole("heading", { name: /^신고 \d+건$/ }).innerText()).match(/\d+/)![0]);
+    const list = await (await api.get("/api/v1/reports?limit=200&include_synthetic=true", { headers: H })).json();
+    return [ui, list.items.filter((x: { area_id: string }) => x.area_id === area).length];
+  }, "화면 '신고 n건' = API 목록(상권)");
+  await api.dispose();
+});
+
+test("[DATA-05][D-01] 당번 탭 숫자 = counts = 탭별 목록 줄 수", async ({ browser }) => {
+  const api = await staffApi("duty");
+  const { page } = await open(browser, "duty", "당번");
+  await page.goto("/m");
+  await expect(btn(page, /^진행 중 \d+/)).toBeVisible({ timeout: 20000 });
+  await sleep(1500);
+  const tabs = { review: /^확인 필요 \d+/, open: /^진행 중 \d+/, awaiting_reply: /^회신 대기 \d+/, done: /^끝남 \d+/ } as const;
+  await settle(async () => {
+    // 같은 순간: 화면이 다음에 받는 목록 응답의 counts 와 그 응답이 그린 탭 숫자를 비교한다(다른 작업자가 계속 신고를 만들어도 경쟁 없음)
+    const resp = await page.waitForResponse((r) => /\/api\/v1\/reports\?/.test(r.url()) && r.request().method() === "GET" && r.ok(), { timeout: 15000 });
+    const c = (await resp.json()).counts;
+    await sleep(400);
+    const ui: Record<string, number> = {};
+    for (const [k, re] of Object.entries(tabs)) ui[k] = Number((await btn(page, re).innerText()).match(/\d+/)![0]);
+    return [ui, { review: c.review, open: c.open, awaiting_reply: c.awaiting_reply, done: c.done }];
+  }, "탭 숫자 = 화면이 받은 API counts");
+  // 그 counts 가 서버의 새 응답과도 맞는지(참고: 다른 작업자 신고로 ±몇 건 움직일 수 있음)
+  note("API counts(지금)", JSON.stringify((await (await api.get("/api/v1/reports?limit=1", { headers: H })).json()).counts));
+  for (const k of Object.keys(tabs)) {
+    const j = await (await api.get(`/api/v1/reports?tab=${k}&limit=200`, { headers: H })).json();
+    if (j.counts[k] <= 200) expect.soft(j.items.length, `탭 ${k} 줄 수 = counts`).toBe(j.counts[k]);
+    else note(`탭 ${k}`, `counts ${j.counts[k]} > 200(목록 한도) — 줄 수 대조 생략`);
+    await sleep(1100);
+  }
+  await api.dispose();
+});
+
+test("[DATA-02][O-09] 7일 리포트 화면 표 = /metrics/report = DB", async ({ browser }) => {
+  const api = await staffApi("ops");
+  const { page } = await open(browser, "ops", "운영");
+  await page.goto("/ops");
+  await btn(page, "최근 7일 리포트").click();
+  const dlg = page.getByRole("dialog", { name: "최근 7일 리포트" });
+  await expect(dlg.getByRole("table")).toBeVisible();
+  const [, from, to] = (await dlg.innerText()).match(/(\d{4}-\d\d-\d\d) ~ (\d{4}-\d\d-\d\d)/)!;
+  expect.soft(to, "기간 끝 = 오늘(한국)").toBe(kstDay());
+  const cells = async (name: string) => (await dlg.getByRole("row").filter({ hasText: name }).first().getByRole("cell").last().innerText()).trim();
+  const body = await (await api.get(`/api/v1/metrics/report?from=${from}&to=${to}`, { headers: H })).json();
+  const m = body.metrics;
+  expect.soft(await cells("접수"), "접수").toBe(`${m.received}건`);
+  expect.soft(await cells("처리율"), "처리율").toBe(ratioText(m.processed));
+  expect.soft(await cells("24시간 안 회신"), "24시간 안 회신").toBe(ratioText(m.reply_within_24h));
+  if (m.include_synthetic) await expect.soft(dlg).toContainText(`가상 신고 ${m.synthetic_count}건`);
+  const narrative = dlg.getByRole("heading", { name: /숫자 대조 통과/ });
+  if (await narrative.count()) {
+    const text = await dlg.locator("section").last().innerText();
+    for (const n of text.match(/\d+(?=건)/g) ?? []) expect.soft([m.received, m.processed.num, m.processed.den, m.reply_within_24h.num, m.reply_within_24h.den, m.synthetic_count, m.ack_on_time?.den, m.action_on_time?.den, m.escalated, ...[...(m.by_category ?? []), ...(m.by_hour ?? [])].map((x: { count: number }) => x.count)].map(String), `문장 속 숫자 ${n}건이 표·API에 있음`).toContain(n);
+  }
+  const db = Number(
+    psql(
+      `select count(*) from app.reports r where r.archived_at is null and not r.is_sandbox and not r.is_test and r.status <> 'hidden' and r.created_at >= ('${from}'::date::timestamp at time zone 'Asia/Seoul') and r.created_at < (('${to}'::date + 1)::timestamp at time zone 'Asia/Seoul') and (${!!m.include_synthetic} or not r.is_synthetic)`,
+    ),
+  );
+  note("7일 접수", `화면·API ${m.received} · DB ${db}`);
+  if (db !== m.received) {
+    await sleep(5000);
+    const again = (await (await api.get(`/api/v1/metrics/report?from=${from}&to=${to}`, { headers: H })).json()).metrics.received;
+    expect.soft(again, "7일 접수 = DB").toBe(Number(psql(`select count(*) from app.reports r where r.archived_at is null and not r.is_sandbox and not r.is_test and r.status <> 'hidden' and r.created_at >= ('${from}'::date::timestamp at time zone 'Asia/Seoul') and r.created_at < (('${to}'::date + 1)::timestamp at time zone 'Asia/Seoul') and (${!!m.include_synthetic} or not r.is_synthetic)`)));
+  }
+  await shot(page, "flow-data-7일리포트");
+  await api.dispose();
+});
+
+test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산해도 같음", async ({ browser }) => {
+  const api = await staffApi("ops");
+  const { page } = await open(browser, "ops", "운영");
+  await page.goto("/ops/signal");
+  await btn(page, "지금").click();
+  const cellRe = /\d+시.*\d+(\.\d)?점/;
+  const cells = page.getByRole("button", { name: cellRe });
+  await expect(cells.first()).toBeVisible({ timeout: 20000 });
+  const area = await page.getByLabel("상권").first().inputValue();
+  const board = await (await api.get(`/api/v1/signals?area=${area}&date=${kstDay()}&run=live`, { headers: H })).json();
+  const n = await cells.count();
+  const pick = [0, Math.floor(n / 2), n - 1];
+  for (const i of pick) {
+    await cells.nth(i).click();
+    const basis = page.locator(".basis"); // 근거 카드(이름 없는 section)
+    const head = (await basis.getByRole("heading", { level: 2 }).innerText()).trim();
+    const [, zname, hour] = head.match(/^(.+) · (\d+)시$/)!;
+    const zone = board.zones.find((z: { name: string }) => z.name === zname);
+    const c = board.cells.find((x: { zone_id: string; hour: number }) => x.zone_id === zone.id && x.hour === Number(hour));
+    // 칸 단추 점수 = 근거 카드 점수 = API
+    const cellScore = (await cells.nth(i).innerText()).match(/(\d+(\.\d)?)점/)![1];
+    const cardScore = (await basis.innerText()).match(/(\d+(\.\d)?)점/)![1];
+    expect.soft(Number(cellScore), `${head} 칸=카드`).toBe(Number(cardScore));
+    expect.soft(Number(cardScore), `${head} 카드=API`).toBe(c.score);
+    // 표 = API components
+    const rows = basis.getByRole("row");
+    const tbl: string[][] = [];
+    for (let j = 1; j < (await rows.count()); j++) tbl.push((await rows.nth(j).getByRole("cell").allInnerTexts()).map((s) => s.trim()));
+    const comps = Object.values(c.components) as { score: number | null; weight: number }[];
+    // 표 줄 이름(인구·주거·소음)으로 API 축을 찾아 비교(순서 무관)
+    const ax = axesByLabel();
+    expect.soft(Object.fromEntries(tbl.map((r) => [r[0], [r[1], r[2]]])), `${head} 표 점수·가중치 = API`).toEqual(
+      Object.fromEntries(tbl.map((r) => { const x = c.components[ax[r[0]]] ?? { score: "?", weight: "?" }; return [r[0], [x.score == null ? "제외" : String(x.score), String(x.weight)]]; })),
+    );
+    // 다시 계산: (가중치 × 축 점수 합) × 날씨 → 소수 첫째 자리
+    const raw = comps.reduce((s, x) => s + (x.score == null ? 0 : x.weight * x.score), 0) * c.weather_multiplier.value;
+    expect.soft(Math.abs(Math.round(raw * 10) / 10 - c.score), `${head} 다시 계산 ${raw.toFixed(2)} vs ${c.score}`).toBeLessThanOrEqual(0.11);
+    // 등 색 = 문턱
+    const want = c.score >= board.thresholds.red ? "red" : c.score >= board.thresholds.yellow ? "yellow" : "green";
+    expect.soft(c.level, `${head} 등 색`).toBe(want);
+  }
+  await shot(page, "flow-data-신호근거");
+  await api.dispose();
+});

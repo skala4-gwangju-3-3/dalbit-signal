@@ -120,3 +120,36 @@ def test_error_format_matches_contract_and_hides_internals():
     validate_schema("Error", r.json())
     r = c.get("/nope")
     assert r.status_code == 404 and r.json()["code"] == "NOT_FOUND"
+
+
+def _status_row(**kw):  # noqa: ANN003, ANN202
+    t0 = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+    row = {
+        "public_code": "SS2-K7QM", "zone_name": "성수 2", "status": "assigned", "eff_status": "assigned", "created_at": t0,
+        "acked_at": None, "resolved_at": None, "replied_at": None, "escalated_at": None, "hidden_at": None,
+        "reply_due_at": t0 + timedelta(hours=24), "emergency_notice": False, "feedback_score": None, "is_demo_case": False,
+        "demo_shift_min": 0, "reply": None, "progress": [], "final_at": None,
+    }
+    row.update(kw)
+    return row
+
+
+def test_public_status_progress_note_is_not_final_reply():
+    """진행 안내(progress)만 받은 신고: replied_at(첫 회신)은 있어도 '회신' 단계·만족도는 아직이다(P7-QA-A)."""
+    from app.routers.public_reports import build_public_status
+
+    t1 = datetime(2026, 12, 16, 12, 30, tzinfo=UTC)
+    r = _status_row(replied_at=t1, reply={"text": "확인하고 있어요", "lang": "ko", "approved_at": t1.isoformat(), "kind": "progress"},
+                    progress=[{"at": t1.isoformat(), "kind": "progress"}])
+    s = build_public_status(r, {}, t1)
+    assert s["step"] == "received" and s["steps"][3]["done_at"] is None and s["feedback_allowed"] is False
+    assert [x["kind"] for x in s["timeline"]] == ["received", "progress_note"]
+    validate_schema("PublicReportStatus", {**s, "server_time": http.iso(t1)})
+    t2 = t1 + timedelta(hours=1)
+    f = build_public_status({**r, "status": "replied", "eff_status": "replied", "acked_at": t1, "resolved_at": t1, "final_at": t2,
+                             "reply": {"text": "정리했습니다", "lang": "ko", "approved_at": t2.isoformat(), "kind": "final"}}, {}, t2)
+    assert f["step"] == "replied" and f["steps"][3]["done_at"] == http.iso(t2) and f["feedback_allowed"] is True
+
+
+def test_rate_limit_headers_on_429():
+    assert ratelimit.rl_headers(10) == {"RateLimit-Limit": "10", "RateLimit-Remaining": "0"}

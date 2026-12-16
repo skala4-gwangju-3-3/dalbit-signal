@@ -47,8 +47,33 @@ def blocked_mem_count() -> int:
     return _blocked_mem["count"]
 
 
-async def report_limits(request: Request) -> tuple[list[tuple[str, int, int]], str]:
-    """접수 속도 제한 목록 [(키, 창(초), 한도)]와 프로필 이름. 팀 기기는 제외(빈 목록)."""
+def rl_headers(limit: int) -> dict[str, str]:
+    """SPEC 3-5: 429에는 Retry-After(ApiError가 붙인다), RateLimit-Limit, RateLimit-Remaining."""
+    return {"RateLimit-Limit": str(limit), "RateLimit-Remaining": "0"}
+
+
+async def enforce_db(
+    request: Request, scope: str, limit: int, window_s: int, per: str = "ip", fallback: str | None = None, ident: str | None = None
+) -> None:
+    """POST 한도는 DB(app.rl_hit)로 센다(SPEC 3-5: 여러 함수 인스턴스에서 정확해야 한다). 넘으면 429.
+    per='device': 기기 쿠키(없으면 fallback), per='ip': 클라이언트 IP, ident를 주면 그 값(예: 사용자 id)."""
+    from app.core import db  # 순환 import 피함
+
+    if ident is None:
+        did = request.cookies.get("dalbit_did")
+        ident = (f"d:{did}" if did else f"f:{fallback or client_ip(request)}") if per == "device" else f"i:{client_ip(request)}"
+    async with db.tx() as conn:
+        key = f"{scope}:{key_hash(ident)}"
+        cur = await conn.execute("select allowed, retry_after_s from app.rl_hit(%s, %s, %s)", (key, window_s, limit))
+        r = await cur.fetchone()
+    if r is not None and not r["allowed"]:
+        _blocked_mem["count"] += 1
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=max(1, int(r["retry_after_s"])), headers=rl_headers(limit))
+
+
+async def report_limits(request: Request, did: str | None = None) -> tuple[list[tuple[str, int, int]], str]:
+    """접수 속도 제한 목록 [(키, 창(초), 한도)]와 프로필 이름. 팀 기기는 제외(빈 목록).
+    did: 이번 요청에서 새로 만든 기기 id(쿠키가 없던 기기). 없으면 요청 쿠키를 쓴다."""
     rl = await appsettings.get("rate_limit", {}) or {}
     profile = rl.get("profile", "normal")
     cfg = rl.get(profile) or rl.get("normal") or {"device_10m": 3, "device_day": 10, "ip_10m": 60}
@@ -56,7 +81,7 @@ async def report_limits(request: Request) -> tuple[list[tuple[str, int, int]], s
         return [], profile
     ip = key_hash(client_ip(request))
     lims = [(f"ip:{ip}", 600, int(cfg["ip_10m"]))]
-    did = request.cookies.get("dalbit_did")
+    did = did or request.cookies.get("dalbit_did")
     if did:
         h = key_hash(did)
         lims += [(f"dev:{h}", 600, int(cfg["device_10m"])), (f"devday:{h}", 86400, int(cfg["device_day"]))]

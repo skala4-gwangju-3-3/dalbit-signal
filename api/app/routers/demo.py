@@ -22,13 +22,12 @@ from app.core.http import (
     PRIVATE_NO_STORE,
     TEAM_COOKIE,
     TEAM_MAX_AGE,
-    client_ip,
     device_hash,
     iso,
     json_response,
     sign_team_cookie,
 )
-from app.core.ratelimit import mem_hit
+from app.core.ratelimit import enforce_db
 from app.domain.ai.intake import mask_pii_regex, normalize, rule_classify
 from app.domain.ai.templates import default_reply, validate_reply
 from app.domain.demo import synthetic
@@ -193,9 +192,7 @@ async def _sbx_state(conn: Any, sid: UUID, token: str, step: str, expires_at: da
 @router.post("/api/v1/demo/sandbox")
 async def sandbox_start(body: SandboxStartRequest, request: Request):
     await _sandbox_on()
-    ok, retry = mem_hit(f"sbx:{client_ip(request)}", 10, 600)
-    if not ok:
-        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry)
+    await enforce_db(request, "sbx", 10, 600, per="ip")  # POST 한도는 DB(SPEC 3-5). 인스턴스 메모리는 운영에서 인스턴스마다 따로 센다
     text = normalize(body.text)
     if not text:
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "text", "reason": "empty"}])

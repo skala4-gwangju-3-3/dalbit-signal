@@ -13,7 +13,7 @@ from app.core import appsettings, db
 from app.core.auth import DUTY_OPS, STAFF, Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
-from app.core.ratelimit import mem_hit
+from app.core.ratelimit import enforce_db, mem_hit, rl_headers
 from app.domain.reports import view
 
 log = logging.getLogger("dalbit.staff")
@@ -79,7 +79,7 @@ class HideRequest(BaseModel):
 def rate_staff(p: Principal) -> None:
     ok, retry = mem_hit(f"staff:{p.user_id}", 120, 60)
     if not ok:
-        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry)
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry, headers=rl_headers(120))
 
 
 # ---- 읽기 -----------------------------------------------------------------
@@ -402,9 +402,7 @@ async def mask_text(rid: RidPath, body: MaskRequest, request: Request, p: Princi
 
 @router.post("/api/v1/reports/{id}/reply-draft")
 async def create_reply_draft(rid: RidPath, request: Request, p: Principal = require_roles(*DUTY_OPS)):
-    ok, retry = mem_hit(f"draft:{p.user_id}", 10, 60)
-    if not ok:
-        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry)
+    await enforce_db(request, "draft", 10, 60, ident=f"u:{p.user_id}")  # 유료 AI를 부르는 POST → DB 한도(SPEC 0-6·3-5)
     async with db.tx() as conn:
         cur = await conn.execute("select status::text as status from app.reports where id = %s and archived_at is null", (rid,))
         r = await cur.fetchone()
@@ -441,22 +439,25 @@ async def approve_reply(rid: RidPath, body: ReplyRequest, request: Request, p: P
         if not any(m["id"] == rid for m in members):
             members.append({"id": rid, "status": r["status"], "lang": r["lang"]})
         for m in members:
+            # 묶음의 다른 신고는 조치가 끝났을 때(resolved·escalated)만 최종 회신이 된다. 아니면 같은 글을 '진행 안내'로 단다
+            # (같은 회신이 달리되 주민에게 '회신 완료'·만족도를 먼저 보여 주지 않는다. P7-QA-A 운영 재현).
+            kind = body.kind if (m["id"] == rid or m["status"] in ("resolved", "escalated")) else "progress"
             cur = await conn.execute(
                 "update app.replies set approved_text = %s, approved_text_ko = %s, approved_kind = %s, approved_by = %s, approved_at = now() "
                 " where id = (select id from app.replies where report_id = %s and approved_at is null order by id desc limit 1) returning id",
-                (body.text, body.text_ko, body.kind, p.user_id, m["id"]),
+                (body.text, body.text_ko, kind, p.user_id, m["id"]),
             )
             if await cur.fetchone() is None:
                 await conn.execute(
                     "insert into app.replies (report_id, lang, approved_text, approved_text_ko, approved_kind, approved_by, approved_at) values (%s,%s,%s,%s,%s,%s, now())",
-                    (m["id"], m["lang"], body.text, body.text_ko, body.kind, p.user_id),
+                    (m["id"], m["lang"], body.text, body.text_ko, kind, p.user_id),
                 )
-            new_status = "replied" if (body.kind == "final" and m["status"] in ("resolved", "escalated")) else m["status"]
+            new_status = "replied" if (kind == "final" and m["status"] in ("resolved", "escalated")) else m["status"]
             await conn.execute(
                 "update app.reports set status = %s::app.report_status, replied_at = coalesce(replied_at, now()), version = version + 1 where id = %s",
                 (new_status, m["id"]),
             )
-            await add_event(conn, m["id"], "replied" if body.kind == "final" else "progress_replied", p, {"kind": body.kind, "group": len(members) > 1})
+            await add_event(conn, m["id"], "replied" if kind == "final" else "progress_replied", p, {"kind": kind, "group": len(members) > 1})
         d = await load_detail(conn, rid, p)
     return json_response(d, cache=PRIVATE_NO_STORE)
 
