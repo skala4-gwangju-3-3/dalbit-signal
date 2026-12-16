@@ -263,7 +263,21 @@ export function Detail({
             {r.zone_name} · <span className="unit">{r.public_code}</span>
           </small>
         </h2>
-        <Labels r={r} />
+        <div className="row">
+          <Labels r={r} />
+          {!merchant && (
+            <small className="classification">
+              {source[r.ai_source]}
+              {(r.ai_source === "ai" || r.ai_source === "cache") &&
+                r.ai_confidence != null &&
+                ` · 확신도 ${Math.round(r.ai_confidence * 100)}%`}
+            </small>
+          )}
+        </div>
+        {!merchant &&
+          r.review_reasons.map((reason) => (
+            <span key={reason}>{review[reason]}</span>
+          ))}
         {(r.group_size > 1 || r.is_synthetic || r.is_demo_case) && (
           <div className="row">
             {(r.is_synthetic || r.is_demo_case) && (
@@ -283,16 +297,10 @@ export function Detail({
       {!merchant && (
         <>
           <Card>
-            <h3>
-              {source[r.ai_source]}
-              {(r.ai_source === "ai" || r.ai_source === "cache") &&
-                r.ai_confidence != null &&
-                ` · 확신도 ${Math.round(r.ai_confidence * 100)}%`}
-            </h3>
-            {r.review_reasons.map((reason) => (
-              <span key={reason}>{review[reason]}</span>
-            ))}
-            <p>배정 가게 · 가상 상호</p>
+            <div className="row">
+              <h3>배정 가게</h3>
+              <small>가상 상호</small>
+            </div>
             {r.stores.map((s) => (
               <small key={s.id}>
                 {s.display_name} · {s.category}

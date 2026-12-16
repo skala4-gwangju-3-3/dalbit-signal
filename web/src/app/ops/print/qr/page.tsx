@@ -69,7 +69,7 @@ function Code({ zone }: { zone: Zone }) {
         <wbr />
         {zone.qr_token}
       </a>
-      <p>위급하면 112·119로 먼저 신고하세요</p>
+      <p>위급하면 112·119로 먼저 신고하세요.</p>
       <small className="noPrint">{msg}</small>
       {error != null && (
         <ErrorState

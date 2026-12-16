@@ -58,6 +58,8 @@ export default function About() {
                         </>
                       )}
                     </div>
+                  ) : x.id === "kakao" ? (
+                    "해당 없음(지도 표시만)"
                   ) : x.kind === "api_on_demand" ? (
                     "요청할 때 호출"
                   ) : (

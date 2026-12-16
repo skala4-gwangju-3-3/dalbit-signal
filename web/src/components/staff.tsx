@@ -1,12 +1,17 @@
 "use client";
 import { Select } from "./ui/select";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import { type S, category, status, urgency, areas } from "@/lib/labels";
 import { interval, receivedAt } from "@/lib/time";
+import { loadReports, type ReportFilter } from "@/lib/reports";
 import { Badge, Brand, Button, Countdown, Wait, ErrorState } from "./ui";
 export function Staff({
   allow,
@@ -202,93 +207,23 @@ export function ReportCard({
     </Button>
   );
 }
-export function merge(
-  prev: S["ReportList"] | undefined,
-  fresh: S["ReportList"],
-) {
-  const elapsed = prev
-    ? Math.max(
-        0,
-        Math.round(
-          (Date.parse(fresh.server_time) - Date.parse(prev.server_time)) / 1000,
-        ),
-      )
-    : 0;
-  const map = new Map(prev?.items.map((x) => [x.id, x]));
-  // The delta API omits unchanged rows. Age only those deadlines using the server clock.
-  if (elapsed)
-    for (const [id, item] of map) {
-      const deadlines = { ...item.deadlines };
-      for (const key of ["ack", "action", "reply"] as const) {
-        const d = deadlines[key];
-        if (d.state === "done") continue;
-        const remaining_s = d.remaining_s - elapsed;
-        const warn =
-          (Date.parse(d.due_at) - Date.parse(item.created_at)) / 5000;
-        deadlines[key] = {
-          ...d,
-          remaining_s,
-          state:
-            remaining_s < 0 ? "overdue" : remaining_s < warn ? "warn" : "ok",
-        };
-      }
-      map.set(id, { ...item, deadlines });
-    }
-  fresh.items.forEach((x) => map.set(x.id, x));
-  fresh.removed_ids.forEach((id) => map.delete(id));
-  return {
-    ...fresh,
-    items: Array.from(map.values()).sort(
-      (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
-    ),
-  };
-}
-export function useReports(
-  me: S["Me"],
-  filter: {
-    tab?: S["ReportTab"];
-    zone?: string;
-    status?: S["ReportStatus"][];
-    include_synthetic?: boolean;
-  },
-  ops = false,
-) {
+export function useReports(me: S["Me"], filter: ReportFilter, ops = false) {
   const client = useQueryClient();
   const queryKey = ["reports", me.user_id, filter];
   return useQuery({
     queryKey,
-    queryFn: async ({ signal }) => {
+    placeholderData: ops ? undefined : keepPreviousData,
+    queryFn: ({ signal }) => {
       const prev = client.getQueryData<S["ReportList"]>(queryKey);
-      const data = await result(
-        api.GET("/api/v1/reports", {
-          signal,
-          params: {
-            query: {
-              ...filter,
-              tab: prev ? "all" : filter.tab,
-              since: prev?.server_time,
-              limit: 200,
-            },
-          },
-          querySerializer: { array: { style: "form", explode: false } },
-        }),
+      return loadReports(prev, filter, (query) =>
+        result(
+          api.GET("/api/v1/reports", {
+            signal,
+            params: { query },
+            querySerializer: { array: { style: "form", explode: false } },
+          }),
+        ),
       );
-      const merged = merge(prev, data);
-      if (filter.tab && filter.tab !== "all")
-        merged.items = merged.items.filter((row) => {
-          const open = ["received", "assigned", "acked"].includes(row.status);
-          switch (filter.tab) {
-            case "review":
-              return row.needs_review && (open || row.status === "resolved");
-            case "open":
-              return open;
-            case "awaiting_reply":
-              return row.status === "resolved";
-            case "done":
-              return ["replied", "escalated"].includes(row.status);
-          }
-        });
-      return merged;
     },
     refetchInterval: (q) =>
       interval(

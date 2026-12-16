@@ -20,7 +20,9 @@ import {
 } from "@/components/ui";
 export default function Page() {
   return (
-    <Staff allow={["merchant", "duty"]}>{(me) => <Inbox me={me} />}</Staff>
+    <Staff allow={["merchant", "duty"]}>
+      {(me) => <Inbox key={me.user_id} me={me} />}
+    </Staff>
   );
 }
 function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
@@ -322,8 +324,8 @@ function Inbox({ me }: { me: S["Me"] }) {
         {q.data?.items.length ? `최근 신고 ${q.data.items[0].public_code}` : ""}
       </span>
       <div className={"inbox " + (id ? "selected" : "")}>
-        <div className="stack">
-          {!shop && (
+        <div className="stack" aria-busy={q.isPlaceholderData}>
+          {!shop && counts && (
             <Tabs
               value={filter}
               onSelect={(k) => {
@@ -332,7 +334,7 @@ function Inbox({ me }: { me: S["Me"] }) {
               items={Object.fromEntries(
                 Object.entries(items).map(([k, v]) => [
                   k,
-                  v + " " + formatNumber(counts?.[k as keyof typeof items] ?? 0),
+                  v + " " + formatNumber(counts[k as keyof typeof items]),
                 ]),
               )}
             />
