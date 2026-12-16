@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 
-from conftest import Api, new_report, sql, validate_response
+from conftest import Api, fresh_window, new_report, sql, validate_response
 
 BAD_TOKEN = "0" * 32
 
@@ -241,6 +241,7 @@ def test_api07_feedback_device_429(qr):
     b = new_report(qr, "밤에 소음이 계속돼요")
     c = Api()
     c.get(f"/api/v1/public/zones/{qr}")
+    fresh_window(600, 30)  # 11번(약 7초)이 한 창 안에 들게
     codes = [c.post(f"/api/v1/public/reports/{b['public_code']}/feedback?t={b['status_token']}", json={"score": 4}).status_code for _ in range(11)]
     assert codes[:10] == [409] * 10 and codes[10] == 429, codes
 

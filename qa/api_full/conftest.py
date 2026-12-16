@@ -66,6 +66,26 @@ CREATED: list[str] = []
 TIMINGS: dict[str, list[float]] = {}
 
 
+def targets_prod() -> bool:
+    """운영을 가리키는가: 주소가 localhost가 아니거나, DB가 원격(운영 Supabase 하나뿐)이면 운영이다."""
+    local = ("localhost", "127.0.0.1", "[::1]")
+    db_host = os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_POOLER_HOST", "")
+    return not any(h in BASE for h in local) or (bool(db_host) and not any(h in db_host for h in local))
+
+
+ALLOW_PROD_RESET = os.environ.get("ALLOW_PROD_RESET") == "1"
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """P7-QA-B R2: reset(시연 초기화·시간 이동)·lockout(IP 잠금) 표식 시험은 운영이면 ALLOW_PROD_RESET=1 일 때만 돈다."""
+    if ALLOW_PROD_RESET or not targets_prod():
+        return
+    skip = pytest.mark.skip(reason="운영 시연판 보호: reset·lockout 시험은 ALLOW_PROD_RESET=1 일 때만(qa/README_QA.md)")
+    for item in items:
+        if item.get_closest_marker("reset") or item.get_closest_marker("lockout"):
+            item.add_marker(skip)
+
+
 def _label(method: str, path: str) -> str:
     """지연 집계 이름. QR 토큰·신고 번호·id 는 지운다(로그에 남기지 않는다)."""
     p = path.split("?")[0]
@@ -152,6 +172,14 @@ def new_report(qr_token: str, text: str, lang: str = "ko", client: Api | None = 
     return b
 
 
+def fresh_window(window_s: int, need_s: float) -> None:
+    """DB 한도(app.rl_hit)는 고정 창(10분 창은 :00·:10·…, 1분 창은 매분 0초)으로 센다. 연속 요청이 창 경계를 넘으면 수가 0부터
+    다시 세져 429가 안 난다(시험이 가끔 실패). 남은 시간이 need_s보다 짧으면 다음 창이 시작될 때까지 기다린다."""
+    left = window_s - time.time() % window_s
+    if left < need_s:
+        time.sleep(left + 1.5)
+
+
 def report_id(code: str) -> str:
     return str(sql("select id from app.reports where public_code = %s", (code,))[0]["id"])
 
@@ -176,4 +204,4 @@ def _cleanup() -> Iterator[None]:
         print("\n[지연 ms] " + "; ".join(f"{k} n={len(v)} p50={sorted(v)[len(v) // 2]:.0f} max={max(v):.0f}" for k, v in sorted(TIMINGS.items())))
 
 
-__all__ = ["CREATED", "QA_TAG", "Api", "new_report", "report_id", "sql", "validate_response", "validate_schema"]
+__all__ = ["CREATED", "QA_TAG", "Api", "fresh_window", "new_report", "report_id", "sql", "validate_response", "validate_schema"]

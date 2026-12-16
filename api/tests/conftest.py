@@ -32,6 +32,22 @@ HAVE_DB = bool(os.environ.get("SUPABASE_POOLER_HOST") and os.environ.get("SUPABA
 needs_db = pytest.mark.skipif(not HAVE_DB, reason="비밀 파일(.env)이 없어 실제 Supabase 통합 시험을 건너뜀(CI 대체: 단위 시험만)")
 
 
+def targets_prod_db() -> bool:
+    """시험이 운영 DB를 가리키는가. 이 프로젝트의 원격 DB는 운영 Supabase 하나뿐이다 → localhost가 아니면 모두 운영으로 본다."""
+    if not HAVE_DB and not os.environ.get("DATABASE_URL"):
+        return False
+    url = os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_POOLER_HOST", "")
+    return not any(h in url for h in ("localhost", "127.0.0.1", "[::1]"))
+
+
+ALLOW_PROD_RESET = os.environ.get("ALLOW_PROD_RESET") == "1"
+# 시연 초기화·시간 이동처럼 운영 시연판 전체를 바꾸는 시험(P7-QA-B R2). 운영 DB면 ALLOW_PROD_RESET=1 일 때만 돈다.
+prod_reset = pytest.mark.skipif(
+    targets_prod_db() and not ALLOW_PROD_RESET,
+    reason="운영 DB에서 시연 초기화를 하지 않음(시연판 보호). 돌리려면 ALLOW_PROD_RESET=1 (qa/README_QA.md)",
+)
+
+
 def session_dsn() -> str:
     return (
         f"postgresql://postgres.{os.environ['SUPABASE_PROJECT_REF']}:{quote(os.environ['SUPABASE_DB_PASSWORD'], safe='')}"

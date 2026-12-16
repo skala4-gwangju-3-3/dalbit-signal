@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import uuid
 
 import psycopg
@@ -10,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from tests.conftest import needs_db, session_dsn
+from tests.conftest import needs_db, prod_reset, session_dsn
 from tests.contract import validate_response
 
 pytestmark = needs_db
@@ -378,6 +379,9 @@ def test_feedback_limit_is_db_backed_and_progress_is_not_final(client, duty, cre
     assert s["reply"]["kind"] == "progress" and s["step"] == "received" and s["steps"][3]["done_at"] is None and s["feedback_allowed"] is False
     did = "fb-test-" + uuid.uuid4().hex
     client.cookies.set("dalbit_did", did)
+    left = 600 - time.time() % 600  # app.rl_hit 은 고정 10분 창(:00·:10·…) → 11번이 창 경계를 넘으면 수가 0부터 다시 센다
+    if left < 20:
+        time.sleep(left + 1)
     try:
         codes = [client.post(f"/api/v1/public/reports/{code}/feedback?t={tok}", json={"score": 4}).status_code for _ in range(11)]
         assert codes[:10] == [409] * 10 and codes[10] == 429, codes
@@ -388,6 +392,7 @@ def test_feedback_limit_is_db_backed_and_progress_is_not_final(client, duty, cre
         client.cookies.clear()
 
 
+@prod_reset
 def test_demo_reset_repeated_codes_unique(ops):
     """초기화를 연달아 눌러도 500이 나지 않는다(예전: 시각 기반 시연 번호가 보관 건과 겹쳐 UniqueViolation)."""
     codes: set[str] = set()
@@ -402,6 +407,7 @@ def test_demo_reset_repeated_codes_unique(ops):
             codes.add(code)
 
 
+@prod_reset
 def test_demo_reset_age_and_isolation(client, ops, created_reports):
     """시연 초기화(30초 안) → 시연 신고 2건 → 한 건만 +1441분 → 그 건만 자치구 인계 → 되돌리기."""
     r = ops.post("/api/v1/demo/reset")

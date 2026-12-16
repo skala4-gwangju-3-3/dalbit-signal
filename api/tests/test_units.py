@@ -153,3 +153,18 @@ def test_public_status_progress_note_is_not_final_reply():
 
 def test_rate_limit_headers_on_429():
     assert ratelimit.rl_headers(10) == {"RateLimit-Limit": "10", "RateLimit-Remaining": "0"}
+
+
+def test_prod_reset_guard_detects_remote_db(monkeypatch):
+    """P7-QA-B R2: 원격(운영) DB를 가리키면 시연 초기화 시험을 건너뛴다. localhost면 돈다."""
+    from tests import conftest as c
+
+    monkeypatch.setattr(c, "HAVE_DB", True)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres")
+    assert c.targets_prod_db() is True
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@127.0.0.1:54322/postgres")
+    assert c.targets_prod_db() is False
+    monkeypatch.delenv("DATABASE_URL")
+    monkeypatch.setenv("SUPABASE_POOLER_HOST", "aws-0-ap-northeast-2.pooler.supabase.com")
+    assert c.targets_prod_db() is True
+    assert "ALLOW_PROD_RESET=1" in c.prod_reset.kwargs["reason"]

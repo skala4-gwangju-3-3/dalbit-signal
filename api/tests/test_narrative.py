@@ -277,7 +277,8 @@ async def test_live_rejects_defect_sentence_with_labels_reason_and_logs_cost(mon
     m = _m2(48, 46, (33, 46), (36, 46), (36, 46), cats={"trash": 13, "noise": 11, "passage": 9}, hours={22: 12})
     spy = _Spy(monkeypatch, text=DEFECT)
     out = await nr.make(m, date(2026, 12, 10), date(2026, 12, 16))
-    assert out.text is None and out.checked is False and (out.reason or "").startswith("labels:")
+    t = nr.build_table(m, date(2026, 12, 10), date(2026, 12, 16))
+    assert out.source == "template" and out.text == nr.template_text(t) and out.checked is True and (out.reason or "").startswith("labels:")
     assert spy.rows[0][2:4] == (False, "validator") and (tmp_path / "l.jsonl").read_text(encoding="utf-8").count("\n") == 1
 
 
@@ -324,11 +325,45 @@ async def test_non_live_modes_use_template_checked(monkeypatch, mode):
     assert out.checked is True and out.source == "template" and out.text and "20건" in out.text
 
 
+class _Store:
+    """app.ai_cache 대신 쓰는 메모리 저장소(인스턴스 여럿이 나눠 쓰는 DB 한 줄을 흉내). now 로 시계를 움직인다."""
+
+    def __init__(self):
+        self.now = 1000.0
+        self.rows: dict[bytes, tuple[dict[str, Any], float]] = {}  # key → (result, created_at)
+        self.fail = False
+
+    async def get(self, key):
+        if self.fail:
+            raise RuntimeError("db down")
+        r = self.rows.get(key)
+        return None if r is None else (dict(r[0]), self.now - r[1])
+
+    async def claim(self, key, model, min_age_s):
+        if self.fail:
+            raise RuntimeError("db down")
+        r = self.rows.get(key)
+        if r is None:
+            self.rows[key] = ({"text": None, "table_hash": None}, self.now)
+            return True
+        if self.now - r[1] >= min_age_s:
+            self.rows[key] = (r[0], self.now)
+            return True
+        return False
+
+    async def put(self, key, table_hash_, text):
+        self.rows[key] = ({"text": text, "table_hash": table_hash_}, self.rows[key][1])
+
+
 class _Spy:
     def __init__(self, monkeypatch, text="12월 1일부터 12월 15일까지 접수된 신고는 20건이고 16건(80%)이 처리됐습니다.", cost_ok=True, exc=None, delay=0.0):
         self.calls: list[str] = []
         self.rows: list[tuple] = []
         self.text, self.exc, self.delay = text, exc, delay
+        self.store = _Store()
+        monkeypatch.setattr(nr, "_store_get", self.store.get)
+        monkeypatch.setattr(nr, "_store_claim", self.store.claim)
+        monkeypatch.setattr(nr, "_store_put", self.store.put)
 
         async def fake_narrate(table_json: str, timeout_s: float):
             self.calls.append(table_json)
@@ -346,7 +381,7 @@ class _Spy:
 
         monkeypatch.setenv("AI_MODE", "live")
         monkeypatch.setattr(openai, "narrate_period", fake_narrate)
-        monkeypatch.setattr(nr.budget, "ok", fake_ok)
+        monkeypatch.setattr(nr.budget, "ok_low_priority", fake_ok)
         monkeypatch.setattr(nr, "_record", fake_record)
 
 
@@ -377,7 +412,7 @@ async def test_live_rejects_wrong_number_and_still_logs_cost(monkeypatch, tmp_pa
     monkeypatch.setenv("AI_COST_LEDGER", str(tmp_path / "l.jsonl"))
     spy = _Spy(monkeypatch, text="접수된 신고는 25건이고 16건이 처리됐습니다.")
     out = await nr.make(_metrics(), FROM, TO)
-    assert out.text is None and out.checked is False and (out.reason or "").startswith("numbers:")
+    assert out.source == "template" and out.checked is True and (out.reason or "").startswith("numbers:")  # 대조 실패 → 규칙 문장
     assert spy.rows[0][2:4] == (False, "validator") and spy.rows[0][6] > 0
     assert (tmp_path / "l.jsonl").read_text(encoding="utf-8").count("\n") == 1  # 대조에서 버려도 돈은 나간 호출이므로 장부에 남는다
 
@@ -390,18 +425,91 @@ async def test_live_cache_same_numbers_calls_once(monkeypatch):
     assert a == b and len(spy.calls) == 1
     changed = _metrics()
     changed["escalated"] = 3
+    out = await nr.make(changed, FROM, TO)
+    assert len(spy.calls) == 1, "15분 안에는 숫자가 바뀌어도 다시 부르지 않는다(R1)"
+    assert out.text == spy.text and out.source == "ai"  # 예전 문장의 숫자(20건·16건·80%)가 새 표에도 있어 그대로 쓴다
+    spy.store.now += nr.REGEN_MIN_AGE_S
     await nr.make(changed, FROM, TO)
-    assert len(spy.calls) == 2  # 숫자가 달라지면 다시 만든다
+    assert len(spy.calls) == 2  # 15분이 지났고 숫자가 바뀌었으면 다시 만든다
 
 
 @pytest.mark.asyncio
-async def test_live_cache_expires_after_ttl(monkeypatch):
+async def test_live_memory_expiry_falls_back_to_db_cache(monkeypatch):
+    """메모리 캐시가 비어도(다른 인스턴스·10분 지남) 같은 숫자 표면 DB 캐시 문장을 쓴다."""
     spy = _Spy(monkeypatch)
     await nr.make(_metrics(), FROM, TO)
     for k, (_exp, v) in list(nr._cache.items()):
         nr._cache[k] = (0.0, v)
+    spy.store.now += 3600
+    out = await nr.make(_metrics(), FROM, TO)
+    assert len(spy.calls) == 1 and out.text == spy.text and out.source == "ai"
+
+
+@pytest.mark.asyncio
+async def test_live_changed_numbers_within_15min_use_template_when_old_text_no_longer_matches(monkeypatch):
+    spy = _Spy(monkeypatch)
     await nr.make(_metrics(), FROM, TO)
-    assert len(spy.calls) == 2
+    nr.reset_cache()  # 다른 인스턴스
+    changed = _metrics(21)  # 접수 21건 → 예전 문장의 '20건'은 이제 틀린 숫자
+    spy.store.now += 14 * 60
+    out = await nr.make(changed, FROM, TO)
+    t = nr.build_table(changed, FROM, TO)
+    assert len(spy.calls) == 1 and out.source == "template" and out.reason == "fresh" and out.text == nr.template_text(t)
+    assert nr.check_text(out.text, t) is None
+
+
+@pytest.mark.asyncio
+async def test_live_burst_of_new_reports_calls_ai_at_most_once_per_15min(monkeypatch):
+    """운영 관찰 O-3 재현: 37분 동안 신고 96건(매번 숫자 표가 바뀜), 인스턴스 3개 → 예전 96번, 이제 3번 이하."""
+    spy = _Spy(monkeypatch)
+    for i in range(96):
+        if i % 3 == 0:
+            nr.reset_cache()  # 요청이 다른 인스턴스로 간다
+        spy.store.now += 37 * 60 / 96
+        out = await nr.make(_metrics(20 + i), FROM, TO)
+        assert out.checked is True and out.text and nr.check_text(out.text, nr.build_table(_metrics(20 + i), FROM, TO)) is None
+    assert 1 <= len(spy.calls) <= 3, len(spy.calls)
+
+
+@pytest.mark.asyncio
+async def test_live_force_regenerates_but_only_once_per_minute(monkeypatch):
+    spy = _Spy(monkeypatch)
+    await nr.make(_metrics(), FROM, TO)
+    spy.store.now += 61
+    await nr.make(_metrics(), FROM, TO, force=True)
+    assert len(spy.calls) == 2  # 같은 숫자라도 '다시 만들기'는 다시 부른다
+    spy.store.now += 10
+    out = await nr.make(_metrics(), FROM, TO, force=True)
+    assert len(spy.calls) == 2 and out.checked is True  # 60초 안 연타는 부르지 않는다
+
+
+@pytest.mark.asyncio
+async def test_live_claimed_by_other_instance_does_not_call(monkeypatch):
+    spy = _Spy(monkeypatch)
+    key = nr.period_key(openai.writer_model(), FROM, TO)
+    spy.store.rows[key] = ({"text": None, "table_hash": None}, spy.store.now - nr.REGEN_MIN_AGE_S - 1)
+
+    async def lost(*a, **k):
+        return False
+
+    monkeypatch.setattr(nr, "_store_claim", lost)
+    out = await nr.make(_metrics(), FROM, TO)
+    assert spy.calls == [] and out.source == "template" and out.reason == "claimed_elsewhere"
+
+
+@pytest.mark.asyncio
+async def test_live_cache_db_error_uses_template_without_ai(monkeypatch):
+    spy = _Spy(monkeypatch)
+    spy.store.fail = True
+    out = await nr.make(_metrics(), FROM, TO)
+    assert spy.calls == [] and out.source == "template" and out.checked is True and out.reason == "cache_error"
+
+
+def test_period_key_depends_on_period_and_scope_not_numbers():
+    k = nr.period_key("gpt-6-luna", FROM, TO)
+    assert k == nr.period_key("gpt-6-luna", FROM, TO)
+    assert k != nr.period_key("gpt-6-luna", FROM, date(2026, 12, 16))
+    assert k != nr.period_key("gpt-6-luna", FROM, TO, scope="seongsu-cafe")
 
 
 @pytest.mark.asyncio
@@ -415,15 +523,16 @@ async def test_live_concurrent_requests_share_one_call(monkeypatch):
 async def test_live_budget_exceeded_skips_call(monkeypatch):
     spy = _Spy(monkeypatch, cost_ok=False)
     out = await nr.make(_metrics(), FROM, TO)
-    assert out.text is None and out.checked is False and spy.calls == [] and spy.rows[0][2:4] == (False, "budget")
+    assert out.source == "template" and out.checked is True and out.reason == "budget"  # 상한 → 규칙 문장
+    assert spy.calls == [] and spy.rows[0][2:4] == (False, "budget")
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("code", ["timeout", "http_429", "http_5xx", "schema", "no_key"])
-async def test_live_failure_returns_null(monkeypatch, code):
+async def test_live_failure_returns_template(monkeypatch, code):
     spy = _Spy(monkeypatch, exc=AiCallError(code))
     out = await nr.make(_metrics(), FROM, TO)
-    assert out.text is None and out.checked is False and spy.rows[0][3] == code
+    assert out.source == "template" and out.checked is True and out.reason == code and spy.rows[0][3] == code
 
 
 @pytest.mark.asyncio
@@ -431,7 +540,7 @@ async def test_live_hard_timeout_4s(monkeypatch):
     monkeypatch.setattr(nr, "TIMEOUT_S", 0.05)
     spy = _Spy(monkeypatch, delay=1.0)
     out = await nr.make(_metrics(), FROM, TO)
-    assert out.text is None and out.checked is False and spy.rows[0][3] == "timeout"
+    assert out.source == "template" and out.reason == "timeout" and spy.rows[0][3] == "timeout"
 
 
 def test_timeout_constant_is_four_seconds():
@@ -451,7 +560,7 @@ async def test_live_breaker_open_skips_call(monkeypatch):
     for _ in range(5):
         breaker.record_failure("luna")
     out = await nr.make(_metrics(), FROM, TO)
-    assert out.text is None and spy.calls == [] and spy.rows[0][3] == "breaker"
+    assert out.source == "template" and spy.calls == [] and spy.rows[0][3] == "breaker"
 
 
 # ---------------------------------------------------------------- 라우트
@@ -517,12 +626,13 @@ async def test_route_mock_mode_shape_matches_contract(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_route_live_rejected_sentence_gives_null_but_table_stays(monkeypatch):
+async def test_route_live_rejected_sentence_gives_template_and_table_stays(monkeypatch):
     _Spy(monkeypatch, text="접수된 신고는 99건입니다.")
     async with _client(monkeypatch, feature_on=True) as c:
         res = await c.get("/api/v1/metrics/report", params={"from": "2026-12-01", "to": "2026-12-15"})
     body = res.json()
-    assert res.status_code == 200 and body["narrative"] is None and body["narrative_checked"] is False and body["metrics"]["received"] == 20
+    assert res.status_code == 200 and body["metrics"]["received"] == 20
+    assert body["narrative"] == nr.template_text(nr.build_table(_metrics(), FROM, TO)) and body["narrative_checked"] is True
     assert _schema_errors("PeriodReport", body) == []
 
 
@@ -534,3 +644,55 @@ async def test_route_roles_and_bad_range(monkeypatch):
     async with _client(monkeypatch, feature_on=True) as c:
         res = await c.get("/api/v1/metrics/report", params={"from": "2026-12-15", "to": "2026-12-01"})
     assert res.status_code == 422
+
+
+# ---------------------------------------------------------------- 비용 우선순위(R1): 리포트 문장이 신고 분류보다 먼저 포기한다
+def test_low_priority_gives_up_before_classification():
+    from app.domain.ai import budget
+
+    cap, est = 0.50, 0.0004
+    # 오늘 $0.31 썼다: 분류(보통 상한 $0.50)는 되지만 리포트 문장(60% = $0.30)은 멈춘다
+    assert 0.31 + est <= cap
+    assert budget.low_priority_allows(0.31, 10, est, cap, 2000, 0.6) is False
+    assert budget.low_priority_allows(0.10, 10, est, cap, 2000, 0.6) is True
+    assert budget.low_priority_allows(0.10, 1200, est, cap, 2000, 0.6) is False  # 호출 수도 60%까지만
+    assert budget.low_priority_allows(1.0, 10**6, est, 5.0, None, 0.6) is True  # 개발 환경: 누적 $5의 60%, 호출 수 제한 없음
+
+
+def test_low_priority_share_env(monkeypatch):
+    from app.domain.ai import budget
+
+    monkeypatch.setenv("AI_LOW_PRIORITY_SHARE", "0.3")
+    assert budget.low_priority_share() == 0.3
+    monkeypatch.setenv("AI_LOW_PRIORITY_SHARE", "7")
+    assert budget.low_priority_share() == 1.0
+    monkeypatch.setenv("AI_LOW_PRIORITY_SHARE", "x")
+    assert budget.low_priority_share() == budget.LOW_PRIORITY_SHARE
+
+
+# ---------------------------------------------------------------- DB 캐시 SQL(실제 Supabase app.ai_cache, 시험 키 한 줄을 쓰고 지운다)
+@pytest.mark.asyncio
+async def test_store_sql_claim_get_put_on_real_db():
+    from tests.conftest import HAVE_DB
+
+    if not HAVE_DB:
+        pytest.skip("비밀 파일이 없어 DB 시험을 건너뜀")
+    from app.core import db
+
+    key = nr.period_key("qa-test-model", date(2000, 1, 1), date(2000, 1, 7), scope=f"pytest-{uuid4()}")
+    db._pool = None
+    await db.open_pool()
+    try:
+        assert await nr._store_get(key) is None
+        assert await nr._store_claim(key, "qa-test-model", nr.REGEN_MIN_AGE_S) is True  # 처음: 맡음
+        assert await nr._store_claim(key, "qa-test-model", nr.REGEN_MIN_AGE_S) is False  # 방금 맡았으니 다른 곳은 못 맡음
+        res, age = await nr._store_get(key) or ({}, -1.0)
+        assert res == {"text": None, "table_hash": None} and 0 <= age < 60
+        await nr._store_put(key, "h1", "문장")
+        assert (await nr._store_get(key) or ({}, 0))[0] == {"text": "문장", "table_hash": "h1"}
+        assert await nr._store_claim(key, "qa-test-model", 0.0) is True  # 0초 규칙이면 다시 맡음, 예전 문장은 남는다
+        assert (await nr._store_get(key) or ({}, 0))[0]["text"] == "문장"
+    finally:
+        async with db.tx() as conn:
+            await conn.execute("delete from app.ai_cache where key = %s", (key,))
+        await db.close_pool()

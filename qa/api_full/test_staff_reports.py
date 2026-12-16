@@ -8,7 +8,7 @@ import uuid
 
 import pytest
 
-from conftest import Api, new_report, report_id, sql, validate_response
+from conftest import Api, fresh_window, new_report, report_id, sql, validate_response
 
 NOPE = str(uuid.uuid4())
 
@@ -281,6 +281,7 @@ def test_api20_draft_429_per_user(api, qr):
     b = new_report(qr, "가게 앞 소음 시험")
     rid = report_id(b["public_code"])
     codes = []
+    fresh_window(60, 40)  # 1분 창: 초안 12번(약 25초)이 한 창 안에 들게
     for _ in range(12):
         r = api("ops").post(f"/api/v1/reports/{rid}/reply-draft")
         codes.append(r.status_code)

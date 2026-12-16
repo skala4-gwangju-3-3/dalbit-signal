@@ -2195,7 +2195,7 @@ components:
         narrative:
           type: [string, 'null']
           maxLength: 800
-          description: 문장 속 숫자가 metrics와 다르면 null(버린다)
+          description: AI 문장 속 숫자가 metrics와 다르거나 AI를 못 쓰면(상한·실패) 버리고 metrics 숫자를 그대로 넣은 규칙 문장으로 바꾼다(P7-QA-B). 그것도 못 만들 때만 null
         narrative_checked: { type: boolean }
         control_area:
           type: [object, 'null']

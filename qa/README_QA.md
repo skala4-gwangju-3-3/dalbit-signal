@@ -26,6 +26,14 @@
 - `reset`(pytest 마커) / `@reset`(Playwright 제목): 시연 초기화·시연 시간 이동(+20h/+24h/되돌리기). 다른 사람이 시연 중이면 돌리지 않는다.
 - `lockout` / `@lockout`: IP 전체를 잠그는 한도 시험(로그인 5회 실패 → 10분 잠금, 셀프 체험 IP 10회, 초안 1분 10회). 끝난 뒤 시연 초기화가 `app.rate_limits`를 비워 잠금을 푼다.
 
+### 운영 보호 스위치 `ALLOW_PROD_RESET=1` (P7-QA-B)
+
+시연 초기화는 합성 아닌 신고를 모두 보관하고 시연 신고를 새로 만든다. 시연 중에 돌면 시연판이 날아간다. 그래서:
+
+- `qa/api_full`의 `reset`·`lockout` 표식 시험과 `qa/e2e_full`의 `@reset`·`@lockout` 시험은 **운영(localhost가 아닌 주소 또는 원격 DB)을 가리키면 기본으로 건너뛴다.** `ALLOW_PROD_RESET=1`을 붙였을 때만 돈다.
+- 백엔드 단위·통합 시험 `api/tests` 전체 pytest도 같다. 운영 DB에서 시연 초기화를 하는 시험 2개(`test_flow.py::test_demo_reset_*`)는 `ALLOW_PROD_RESET=1`일 때만 돈다. 평소 `pytest -q`는 시연판을 건드리지 않는다(2개 skipped로 보임).
+- 시연 시간(본선 발표·리허설)에는 `ALLOW_PROD_RESET=1`을 쓰지 않는다.
+
 전체 실행 순서(이 순서를 지킨다):
 
 ```bash
@@ -38,17 +46,19 @@ S=<scratch>/qa
 # 2) 화면 보통 시험(두 폭 m390·d1440)
 (cd qa/e2e_full && QA_JSON=$S/e2e_normal.json ./node_modules/.bin/playwright test --grep-invert "@reset|@lockout")
 
-# 3) IP 잠금 시험 → 4) 시연 초기화·시간 이동(잠금도 풀린다)
-(cd qa/api_full && ../../api/.venv/bin/python -m pytest -c pytest.ini -m lockout --junitxml=$S/api_lockout.xml)
-(cd qa/api_full && ../../api/.venv/bin/python -m pytest -c pytest.ini -m reset --junitxml=$S/api_reset.xml)
+# 3) IP 잠금 시험 → 4) 시연 초기화·시간 이동(잠금도 풀린다) — 운영이면 ALLOW_PROD_RESET=1 필요
+(cd qa/api_full && ALLOW_PROD_RESET=1 ../../api/.venv/bin/python -m pytest -c pytest.ini -m lockout --junitxml=$S/api_lockout.xml)
+(cd qa/api_full && ALLOW_PROD_RESET=1 ../../api/.venv/bin/python -m pytest -c pytest.ini -m reset --junitxml=$S/api_reset.xml)
 
-# 5) 시연 9단계 전체(끝에 시연 초기화까지 한다)
-(cd qa/e2e_full && QA_JSON=$S/e2e_reset.json ./node_modules/.bin/playwright test --grep "@reset")
+# 5) 시연 9단계 전체(끝에 시연 초기화까지 한다) — 운영이면 ALLOW_PROD_RESET=1 필요
+(cd qa/e2e_full && ALLOW_PROD_RESET=1 QA_JSON=$S/e2e_reset.json ./node_modules/.bin/playwright test --grep "@reset")
 
 # 6) 추적표 칸 채우기
 api/.venv/bin/python qa/trace_coverage.py --table "../본선준비/QA/기능_추적표.md" \
   --junit $S/api_normal.xml $S/api_lockout.xml $S/api_reset.xml --pw $S/e2e_normal.json $S/e2e_reset.json --write
 ```
+
+백엔드 시험: `cd api && .venv/bin/ruff check . && .venv/bin/mypy app && .venv/bin/python -m pytest -q` (운영 초기화 없음). 초기화 시험까지: 앞에 `ALLOW_PROD_RESET=1`.
 
 한 파일만: `cd qa/e2e_full && ./node_modules/.bin/playwright test 10_roles.spec.ts --project d1440`
 다른 주소(예: 미리보기)는 `BASE_URL=...`로 바꾼다. 단, 카카오 지도는 운영 주소와 localhost:3000에서만 뜬다.

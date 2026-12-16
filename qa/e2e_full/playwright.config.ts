@@ -5,9 +5,13 @@ import { defineConfig } from "@playwright/test";
 // 로그인 상태·QR 토큰·만든 신고 번호는 저장소 밖(QA_STATE, 기본 스크래치)에 둔다.
 const base = process.env.BASE_URL ?? "https://dalbit-signal.vercel.app";
 const scratch = "<scratch>/qa";
+// P7-QA-B R2: 운영(localhost가 아닌 주소)에서는 @reset·@lockout 을 ALLOW_PROD_RESET=1 일 때만 돌린다(시연판 보호).
+const isLocal = /localhost|127\.0\.0\.1|\[::1\]/.test(base);
+const guardProd = !isLocal && process.env.ALLOW_PROD_RESET !== "1";
 export default defineConfig({
   testDir: ".",
   testMatch: /.*\.spec\.ts/,
+  grepInvert: guardProd ? /@reset|@lockout/ : undefined,
   globalSetup: "./global-setup.ts",
   globalTeardown: "./global-teardown.ts",
   timeout: 120000,

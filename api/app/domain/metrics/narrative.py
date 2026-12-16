@@ -1,9 +1,14 @@
 """기간 리포트 문장(C1). 숫자는 DB(compute_summary), 문장은 luna. 문장 속 숫자가 표와 하나라도 다르면 버린다.
 
 흐름: compute_summary 결과 → build_table(숫자 표, 신고 원문·개인정보 없음) → make()
-- live: 캐시(10분) → 비용 상한(budget.ok) → luna(4초) → verify_numbers 통과분만 `checked=True`, 아니면 문장 없음(`None`, `checked=False`).
+- live: 메모리 캐시(같은 숫자 표) → DB 캐시(app.ai_cache, 같은 기간·같은 범위 한 줄) → 낮은 우선순위 비용 상한 → luna(6초)
+  → check_text 통과분만 AI 문장.
+- 다시 만드는 조건(P7-QA-B R1): 그 기간 문장을 마지막으로 만든 지 15분이 지났고 숫자가 바뀌었을 때, 또는 force(직원 '다시 만들기', 60초에 1번).
+  15분 안에 숫자가 바뀌면 AI를 부르지 않는다: 예전 AI 문장이 새 표로도 대조를 통과하면 그대로, 아니면 규칙 문장.
+  인스턴스가 여럿이어도 DB 한 줄을 '맡기'(claim)한 한 곳만 부른다. 예전에는 신고 1건마다 인스턴스별로 다시 불렀다(37분에 96번).
+- 비용: 리포트 문장은 하루 상한의 일부(budget.ok_low_priority)만 쓴다 → 상한 가까이에서는 신고 분류보다 먼저 포기한다.
 - live가 아님(mock·recorded·fail·off) 또는 신고 0건: 표의 숫자를 그대로 넣은 규칙 문장(template). 같은 대조를 통과해야 내보낸다.
-- 실패(시간 초과·상한·차단기·형식 오류·대조 실패)는 모두 None. 표는 그대로 나간다.
+- AI 실패(시간 초과·상한·차단기·형식 오류·대조 실패)와 DB 캐시 오류는 규칙 문장으로 대체한다(reason에 이유). 표는 그대로 나간다.
 """
 from __future__ import annotations
 
@@ -19,6 +24,8 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from psycopg.types.json import Jsonb
+
 from app.adapters import openai
 from app.adapters.jev import AiCallError
 from app.core import db
@@ -28,8 +35,11 @@ from app.domain.ai import mode as ai_mode
 log = logging.getLogger("dalbit.ai")
 
 TIMEOUT_S = 6.0  # P5 운영 실측 luna 1.9~3.8초(4초 제한이면 절반 가까이 아슬아슬) → 6초
-CACHE_TTL_S = 600.0  # 같은 숫자 표는 10분 동안 다시 부르지 않는다(성공·대조 실패 모두)
-SHORT_TTL_S = 60.0  # 일시 실패(시간 초과·상한·차단기)는 짧게만 기억해 연타를 막는다
+CACHE_TTL_S = 600.0  # 메모리: 같은 숫자 표의 AI 문장은 10분 동안 DB도 보지 않는다
+REGEN_MIN_AGE_S = 900.0  # DB: 같은 기간 문장은 마지막 생성(시도) 뒤 15분이 지나야 다시 만든다
+FORCE_MIN_AGE_S = 60.0  # '다시 만들기'(force)도 60초에 1번까지
+PROMPT_VERSION = "narr-v1"
+SCOPE = "all"  # 리포트는 지금 전체 범위(control_area 없음). 상권별 리포트가 생기면 여기에 상권 id를 넣는다.
 CACHE_MAX = 64
 MAX_LEN = 500  # 계약 maxLength 800보다 훨씬 짧게
 CAT_KO = {"noise": "소음", "trash": "쓰레기·오물", "passage": "통행 방해", "smoking": "흡연", "outdoor_area": "야외 영업", "safety": "안전", "other": "기타"}
@@ -401,7 +411,7 @@ async def _ask_luna(table: dict[str, Any], env: str) -> Narrative:
     t0 = time.perf_counter()
     try:
         async with asyncio.timeout(TIMEOUT_S):
-            if not await budget.ok(env, openai.EST_COST_NARRATIVE):
+            if not await budget.ok_low_priority(env, openai.EST_COST_NARRATIVE):  # 리포트 문장은 분류·초안보다 먼저 포기
                 await _record(env, model, False, "budget")
                 return Narrative(None, False, "none", "budget")
             res = await openai.narrate_period(table_json(table), TIMEOUT_S)
@@ -423,37 +433,120 @@ async def _ask_luna(table: dict[str, Any], env: str) -> Narrative:
     return Narrative(text, True, "ai")
 
 
-def _from_template(table: dict[str, Any]) -> Narrative:
+def _from_template(table: dict[str, Any], reason: str | None = None) -> Narrative:
     text = template_text(table)
     why = check_text(text, table)  # 규칙 문장도 같은 대조를 통과해야 나간다
     if why is not None:
         log.error("narrative template failed own check: %s", why)
         return Narrative(None, False, "none", "template_" + why)
-    return Narrative(text, True, "template")
+    return Narrative(text, True, "template", reason)
 
 
-async def make(m: dict[str, Any], frm: date, to: date) -> Narrative:
-    """compute_summary 결과(m)와 기간(KST 날짜)으로 문장을 만든다. 예외를 밖으로 내지 않는다."""
+def _reuse_or_template(old_text: str | None, table: dict[str, Any], reason: str) -> Narrative:
+    """예전 AI 문장이 지금 표로도 대조를 통과하면 그대로(숫자가 모두 지금 표 안의 값), 아니면 규칙 문장."""
+    if old_text and check_text(old_text, table) is None:
+        return Narrative(old_text, True, "ai", reason)
+    return _from_template(table, reason)
+
+
+# ---------------------------------------------------------------- DB 캐시(app.ai_cache, 인스턴스끼리 나눠 쓴다)
+def period_key(model: str, frm: date, to: date, scope: str = SCOPE) -> bytes:
+    """같은 기간·같은 범위는 한 줄. 숫자 표의 해시는 result.table_hash에 따로 둔다."""
+    return hashlib.sha256(f"narrative|{model}|{PROMPT_VERSION}|{scope}|{frm.isoformat()}|{to.isoformat()}".encode()).digest()
+
+
+async def _store_get(key: bytes) -> tuple[dict[str, Any], float] | None:
+    """(result, 마지막 생성·맡기 뒤 지난 초). result = {"text": str|None, "table_hash": str|None}."""
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "select result, extract(epoch from (now() - created_at))::float8 as age from app.ai_cache where key = %s", (key,)
+        )
+        row = await cur.fetchone()
+    return None if row is None else (dict(row["result"]), float(row["age"]))
+
+
+async def _store_claim(key: bytes, model: str, min_age_s: float) -> bool:
+    """이 기간 문장을 지금 만들 권리를 얻는다. 줄이 없거나 min_age_s보다 오래됐을 때만 created_at=now()로 바꾸고 True.
+    다른 인스턴스가 방금 맡았으면 False(AI를 부르지 않는다). 예전 문장(result)은 그대로 둔다."""
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "insert into app.ai_cache (key, purpose, model, prompt_version, result) values (%s, 'narrative', %s, %s, %s) "
+            "on conflict (key) do update set created_at = now() "
+            "where app.ai_cache.created_at <= now() - make_interval(secs => %s) returning 1",
+            (key, model, PROMPT_VERSION, Jsonb({"text": None, "table_hash": None}), float(min_age_s)),
+        )
+        return await cur.fetchone() is not None
+
+
+async def _store_put(key: bytes, table_hash_: str, text: str) -> None:
+    async with db.tx() as conn:
+        await conn.execute("update app.ai_cache set result = %s where key = %s", (Jsonb({"text": text, "table_hash": table_hash_}), key))
+
+
+async def make(m: dict[str, Any], frm: date, to: date, *, force: bool = False) -> Narrative:
+    """compute_summary 결과(m)와 기간(KST 날짜)으로 문장을 만든다. 예외를 밖으로 내지 않는다.
+    force=True는 직원 '다시 만들기'(15분 규칙 대신 60초 규칙)."""
+    table: dict[str, Any] | None = None
     try:
         table = build_table(m, frm, to)
         mode = await ai_mode.get_mode()
         if mode != "live" or table["received"] == 0:
             return _from_template(table)
         env = ai_mode.get_env()
-        key = table_hash(table, openai.writer_model())
-        hit = _get(key)
-        if hit is not None:
-            return hit
-        lock = _locks.setdefault(key, asyncio.Lock())
-        async with lock:
-            hit = _get(key)  # 기다리는 동안 다른 요청이 채웠을 수 있다
+        model = openai.writer_model()
+        h = table_hash(table, model)
+        if not force:
+            hit = _get(h)
             if hit is not None:
                 return hit
-            out = await _ask_luna(table, env)
-            transient = out.text is None and (out.reason or "") in ("breaker", "budget", "timeout", "network", "http_429", "http_5xx")
-            _put(key, out, SHORT_TTL_S if transient else CACHE_TTL_S)
-        _locks.pop(key, None)
-        return out
+        pkey = period_key(model, frm, to)
+        lock = _locks.setdefault(pkey.hex(), asyncio.Lock())
+        async with lock:  # 같은 인스턴스 안의 동시 요청은 한 번만 DB·AI를 본다
+            return await _make_live(table, h, pkey, model, env, force)
     except Exception:  # noqa: BLE001
         log.exception("narrative failed")
+        if table is not None:
+            try:
+                return _from_template(table, "internal")
+            except Exception:  # noqa: BLE001
+                pass
         return Narrative(None, False, "none", "internal")
+
+
+async def _make_live(table: dict[str, Any], h: str, pkey: bytes, model: str, env: str, force: bool) -> Narrative:
+    if not force:
+        hit = _get(h)  # 기다리는 동안 다른 요청이 채웠을 수 있다
+        if hit is not None:
+            return hit
+    min_age = FORCE_MIN_AGE_S if force else REGEN_MIN_AGE_S
+    try:
+        row = await _store_get(pkey)
+    except Exception:  # noqa: BLE001  (캐시를 못 보면 돈이 새지 않게 AI를 부르지 않는다)
+        log.exception("narrative cache read failed")
+        return _from_template(table, "cache_error")
+    old_text: str | None = None
+    if row is not None:
+        res, age = row
+        old_text = res.get("text") or None
+        if old_text and res.get("table_hash") == h and not force:
+            out = Narrative(old_text, True, "ai")
+            _put(h, out, CACHE_TTL_S)
+            return out
+        if age < min_age:  # 15분 안: 숫자가 바뀌었어도 다시 부르지 않는다
+            return _reuse_or_template(old_text, table, "fresh")
+    try:
+        claimed = await _store_claim(pkey, model, min_age)
+    except Exception:  # noqa: BLE001
+        log.exception("narrative cache claim failed")
+        return _from_template(table, "cache_error")
+    if not claimed:  # 다른 인스턴스가 방금 맡았다
+        return _reuse_or_template(old_text, table, "claimed_elsewhere")
+    out = await _ask_luna(table, env)
+    if out.text is None:  # 상한·차단기·시간 초과·대조 실패 → 규칙 문장(다음 시도는 15분 뒤)
+        return _reuse_or_template(old_text, table, out.reason or "ai_failed")
+    try:
+        await _store_put(pkey, h, out.text)
+    except Exception:  # noqa: BLE001
+        log.exception("narrative cache write failed")
+    _put(h, out, CACHE_TTL_S)
+    return out
