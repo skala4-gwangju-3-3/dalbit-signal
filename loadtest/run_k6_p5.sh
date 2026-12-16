@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# P7 부하 시험(로컬 uvicorn 4워커 → 운영 Supabase). Vercel에는 걸지 않는다. AI_MODE=mock(유료 AI 호출 없음).
+#   사용: loadtest/run_k6_p5.sh <라벨> [VUS=150] [DUR_S=300]
+# 결과: loadtest/results/2026-12-16/p5/k6_<라벨>_summary.json, _out.txt, _pgstat.csv
+# 끝나면 이번 시험 신고([부하])를 is_test·보관 처리하고, 띄운 uvicorn을 끈다(자기 프로세스만).
+set -euo pipefail
+LABEL="${1:?라벨}"; VUS="${2:-150}"; DUR_S="${3:-300}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="$ROOT/loadtest/results/2026-12-16/p5"; mkdir -p "$OUT"
+SECRETS="<local>/secrets"
+set -a; source "$SECRETS/.env"; source "$SECRETS/generated.env"; set +a
+# 시연 계정 파일은 셸 확장 없이 그대로 읽는다(비밀번호의 특수 문자 보호, conftest._load 와 같은 규칙)
+while IFS= read -r line; do
+  [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
+  k="${line%%=*}"; v="${line#*=}"; v="${v%\"}"; v="${v#\"}"; v="${v%\'}"; v="${v#\'}"
+  export "$k=$v"
+done < "$SECRETS/demo_accounts.env"
+export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+PSQL=(psql "host=$SUPABASE_POOLER_HOST port=5432 dbname=postgres user=postgres.$SUPABASE_PROJECT_REF sslmode=require" -X -q -At -v ON_ERROR_STOP=1)
+START_TS="$("${PSQL[@]}" -c "select now()")"
+QRS="$("${PSQL[@]}" -c "select string_agg(qr_token, ',' order by id) from (select id, qr_token from app.zones where accepting order by id limit 4) z")"
+
+export APP_ENV=local AI_MODE=mock AI_ENV=ci
+( cd "$ROOT/api" && exec uv run uvicorn app.main:app --host 127.0.0.1 --port 8765 --workers 4 --log-level warning ) > "$OUT/k6_${LABEL}_uvicorn.log" 2>&1 &
+UV=$!
+trap 'kill $UV 2>/dev/null || true; wait $UV 2>/dev/null || true' EXIT
+for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8765/api/health >/dev/null 2>&1 && break; sleep 1; done
+# 예열(풀 연결)
+for i in $(seq 1 8); do curl -fsS -o /dev/null http://127.0.0.1:8765/api/health || true; done
+
+# DB 연결·잠금 대기 표본(15초마다)
+( echo "ts,total,active,idle,waiting_lock,dalbit_api"; while true; do
+    "${PSQL[@]}" -F, -c "select to_char(now(),'HH24:MI:SS'), count(*), count(*) filter (where state='active'), count(*) filter (where state='idle'), count(*) filter (where wait_event_type='Lock'), count(*) filter (where application_name='dalbit-api') from pg_stat_activity where datname='postgres'" || true
+    sleep 15; done ) > "$OUT/k6_${LABEL}_pgstat.csv" 2>/dev/null &
+PG=$!
+trap 'kill $PG 2>/dev/null || true; kill $UV 2>/dev/null || true; wait $UV 2>/dev/null || true' EXIT
+
+set +e
+BASE=http://127.0.0.1:8765 QRS="$QRS" VUS="$VUS" DUR_S="$DUR_S" k6 run --quiet \
+  --summary-export "$OUT/k6_${LABEL}_summary.json" "$ROOT/loadtest/k6_p5.js" > "$OUT/k6_${LABEL}_out.txt" 2>&1
+RC=$?
+set -e
+kill $PG 2>/dev/null || true
+
+# 정리 + 중복 생성 확인(같은 멱등 키로 2건 이상 = 0이어야 함)
+"${PSQL[@]}" -c "select 'created', count(*), 'dup_keys', (select count(*) from (select idempotency_key from app.reports where created_at >= '$START_TS' group by 1 having count(*) > 1) d) from app.reports where created_at >= '$START_TS' and text_masked like '[부하]%'" | tee "$OUT/k6_${LABEL}_db.txt"
+"${PSQL[@]}" -c "update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where created_at >= '$START_TS' and text_masked like '[부하]%')"
+"${PSQL[@]}" -c "update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where created_at >= '$START_TS' and text_masked like '[부하]%'"
+echo "k6 rc=$RC" | tee -a "$OUT/k6_${LABEL}_db.txt"
+tail -60 "$OUT/k6_${LABEL}_out.txt"

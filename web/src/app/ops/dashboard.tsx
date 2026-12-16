@@ -2,9 +2,10 @@
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import MapPanel from "./map-loader";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
 import { type S, category } from "@/lib/labels";
-import { interval, clock } from "@/lib/time";
+import { interval, clock, lastWeek } from "@/lib/time";
 import { Staff, Labels, AreaSelect, useReports } from "@/components/staff";
 import { List } from "@/components/list";
 import { Detail, useAction } from "@/components/detail";
@@ -14,16 +15,13 @@ import {
   Field,
   Dialog,
   Drawer,
+  Table,
   Wait,
   Countdown,
   ErrorState,
   EmptyState,
   Skeleton,
 } from "@/components/ui";
-const MapPanel = dynamic(() => import("./map"), {
-  ssr: false,
-  loading: () => <Skeleton />,
-});
 const Bars = dynamic(() => import("./bars"));
 export default function Dashboard({ nonce }: { nonce: string }) {
   return (
@@ -184,6 +182,9 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                 : "일부 저하"}{" "}
             · {clock(q.data?.server_time ?? me.server_time)}
           </small>
+          {me.features.report_narrative && (
+            <PeriodReport now={q.data?.server_time ?? me.server_time} />
+          )}
         </div>
         {demo && <Demo />}
       </div>
@@ -242,22 +243,22 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         </section>
         <section className="panel stack area-panel">
           <h2>구역별 현황</h2>
-          {!places.data ? (
-            <Wait q={places} />
-          ) : !a ? (
-            <EmptyState>구역 자료가 없습니다</EmptyState>
-          ) : q.data || q.error ? (
-            <MapPanel
-              area={a}
-              nonce={nonce}
-              me={me}
-              zone={zone}
-              filter={filter}
-              rows={rows}
-            />
-          ) : (
-            <Skeleton />
-          )}
+          <MapPanel
+            area={q.data || q.error ? a : undefined}
+            nonce={nonce}
+            me={me}
+            zone={zone}
+            filter={filter}
+            rows={rows}
+          >
+            {!places.data ? (
+              <Wait q={places} />
+            ) : !a ? (
+              <EmptyState>구역 자료가 없습니다</EmptyState>
+            ) : (
+              <Skeleton />
+            )}
+          </MapPanel>
         </section>
         {(q.data || q.error) && (
           <section className="panel stack">
@@ -286,11 +287,59 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
     </main>
   );
 }
+function ratioText(v: S["Ratio"]) {
+  return v.den ? `${v.den}건 중 ${v.num}건` : "자료 없음";
+}
+function PeriodReport({ now }: { now: string }) {
+  const [open, setOpen] = useState(false);
+  const query = lastWeek(now);
+  const { data, error } = useQuery({
+    queryKey: ["metrics", "report", query],
+    queryFn: ({ signal }) =>
+      result(api.GET("/api/v1/metrics/report", { params: { query }, signal })),
+    staleTime: 5 * 60_000,
+  });
+  if (!data || error) return null;
+  const { metrics, narrative, narrative_checked } = data;
+  return (
+    <>
+      <Button aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        최근 7일 리포트
+      </Button>
+      {open && (
+        <Dialog title="최근 7일 리포트" close={() => setOpen(false)}>
+          <p>
+            전체 상권 · {query.from} ~ {query.to} (한국 시각)
+          </p>
+          {metrics.include_synthetic && (
+            <small>
+              가상 신고 {metrics.synthetic_count}건(합성데이터) 포함
+            </small>
+          )}
+          <Table
+            head={["지표", "건수"]}
+            rows={[
+              ["접수", `${metrics.received}건`],
+              ["처리율", ratioText(metrics.processed)],
+              ["24시간 안 회신", ratioText(metrics.reply_within_24h)],
+            ]}
+          />
+          {narrative_checked === true && narrative?.trim() && (
+            <section>
+              <h3>자동 요약 · 숫자 대조 통과</h3>
+              <p>{narrative}</p>
+            </section>
+          )}
+        </Dialog>
+      )}
+    </>
+  );
+}
 function Ratio({ name, value: v }: { name: string; value: S["Ratio"] }) {
   return (
     <div className="ratio">
       <small>{name}</small>
-      <b>{v.den ? `${v.den}건 중 ${v.num}건` : "자료 없음"}</b>
+      <b>{ratioText(v)}</b>
     </div>
   );
 }

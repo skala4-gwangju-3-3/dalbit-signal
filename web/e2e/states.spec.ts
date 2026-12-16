@@ -1,5 +1,65 @@
 import { test, expect } from "@playwright/test";
 const report = "/r/h3Nc8sYd1QeK6uWa";
+test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", async ({
+  page: p,
+}) => {
+  const trigger = p.getByRole("button", { name: "최근 7일 리포트" });
+  const dialog = p.getByRole("dialog");
+  const path = "/api/v1/metrics/report";
+  const calls: URL[] = [];
+  p.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.pathname === path) calls.push(url);
+  });
+  await p.goto("/ops");
+  await expect(p.locator(".zone").first()).toBeVisible();
+  await expect(trigger).toHaveCount(0);
+  expect(calls).toHaveLength(0);
+  for (const [width, height, scenario] of [
+    [1440, 789, "enabled"],
+    [1280, 720, "unchecked"],
+  ] as const) {
+    await p.setViewportSize({ width, height });
+    await p.goto("/ops?mock=" + scenario);
+    await trigger.click();
+    expect(Object.fromEntries(calls.at(-1)!.searchParams)).toEqual({
+      from: "2026-12-12",
+      to: "2026-12-18",
+    });
+    const table = dialog.getByRole("table");
+    for (const value of ["124건", "122건 중 115건", "120건 중 110건"])
+      await expect(table).toContainText(value);
+    const checked = scenario === "enabled";
+    for (const text of [
+      "자동 요약 · 숫자 대조 통과",
+      "신고 124건을 접수했습니다.",
+    ])
+      await expect(dialog.getByText(text)).toHaveCount(checked ? 1 : 0);
+    expect(await p.evaluate(() => document.documentElement.scrollHeight)).toBe(
+      height,
+    );
+    await p.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    if (!checked)
+      await expect(
+        p.getByRole("checkbox", { name: "자치구 인계" }),
+      ).toBeChecked();
+    await p.evaluate(() =>
+      localStorage.setItem("dalbit.mock.role", JSON.stringify("gu")),
+    );
+  }
+  for (const status of [404, 500]) {
+    const response = p.waitForResponse(
+      (r) => new URL(r.url()).pathname === path,
+    );
+    await p.goto(
+      "/ops?mock=" + (status === 404 ? "report_404" : "report_error"),
+    );
+    expect((await response).status()).toBe(status);
+    await expect(p.locator(".zone").first()).toBeVisible();
+    await expect(trigger).toHaveCount(0);
+  }
+});
 test("권한과 꺼진 기능", async ({ page: p }) => {
   for (const path of [
     "/ops?mock=merchant",

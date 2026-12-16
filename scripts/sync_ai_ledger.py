@@ -40,7 +40,7 @@ def last_id(state: Path) -> int:
         return 0
 
 
-def sync(ledger: Path = LEDGER, state: Path = STATE, dry_run: bool = False) -> dict[str, float | int]:
+def sync(ledger: Path = LEDGER, state: Path = STATE, dry_run: bool = False, exclude: frozenset[int] = frozenset()) -> dict[str, float | int]:
     import psycopg
 
     url = (f"postgresql://postgres.{os.environ['SUPABASE_PROJECT_REF']}:{quote(os.environ['SUPABASE_DB_PASSWORD'], safe='')}"
@@ -53,6 +53,7 @@ def sync(ledger: Path = LEDGER, state: Path = STATE, dry_run: bool = False) -> d
             (since,),
         ).fetchall()
         max_seen = c.execute("select coalesce(max(id), 0) from app.ai_calls").fetchone()[0]  # type: ignore[index]
+    rows = [r for r in rows if int(r[0]) not in exclude]  # 이미 다른 단계가 장부에 직접 적은 호출(중복 방지)
     total = sum(float(r[5]) for r in rows)
     if not dry_run:
         ledger.parent.mkdir(parents=True, exist_ok=True)
@@ -73,6 +74,7 @@ def main() -> int:
     ap.add_argument("--state", default=str(STATE))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--load-env", action="store_true")
+    ap.add_argument("--exclude-ids", default="", help="장부에 이미 직접 적힌 ai_calls id(쉼표). 예: 850,851,852")
     a = ap.parse_args()
     if a.load_env:
         load_env()
@@ -80,7 +82,7 @@ def main() -> int:
     if missing:
         print("필요한 환경 변수 없음:", ", ".join(missing), file=sys.stderr)
         return 2
-    print(json.dumps(sync(Path(a.ledger), Path(a.state), a.dry_run), ensure_ascii=False))
+    print(json.dumps(sync(Path(a.ledger), Path(a.state), a.dry_run, frozenset(int(x) for x in a.exclude_ids.split(",") if x.strip())), ensure_ascii=False))
     return 0
 
 

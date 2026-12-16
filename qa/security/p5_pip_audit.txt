@@ -1,0 +1,2 @@
+Installed 28 packages in 47ms
+No known vulnerabilities found

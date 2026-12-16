@@ -12,7 +12,13 @@ const emergency = (
     <a href="tel:112">112</a>·<a href="tel:119">119</a>
   </>
 );
-export default function Report({ token }: { token: string }) {
+export default function Report({
+  token,
+  initial,
+}: {
+  token: string;
+  initial?: S["PublicConfig"];
+}) {
   const q = useResource(
     useCallback(
       () =>
@@ -25,7 +31,7 @@ export default function Report({ token }: { token: string }) {
     ),
   );
   return (
-    <Public>
+    <Public initial={initial}>
       {(cfg) =>
         q.error instanceof Problem && q.error.status === 404 ? (
           <ErrorState error={q.error} retry={() => q.refetch()}>

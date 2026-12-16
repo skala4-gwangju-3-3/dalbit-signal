@@ -1,0 +1,301 @@
+{
+ "base": "https://dalbit-signal.vercel.app",
+ "n_rounds": 40,
+ "measured_at": "2026-12-16 08:00:10+0900",
+ "where": "이 맥(서울, 집 유선), 연결 유지, 1건/초",
+ "regions": [
+  "icn1"
+ ],
+ "results": {
+  "login": {
+   "n": 1,
+   "errors": 0,
+   "p50": 921.4,
+   "p95": 921.4,
+   "p99": 921.4,
+   "max": 921.4,
+   "app_p50": 789.0,
+   "db_p50": 55.5,
+   "statuses": [
+    200
+   ]
+  },
+  "create_report": {
+   "n": 41,
+   "errors": 0,
+   "p50": 68.5,
+   "p95": 121.6,
+   "p99": 420.7,
+   "max": 420.7,
+   "app_p50": 1.2,
+   "db_p50": 28.9,
+   "statuses": [
+    201
+   ]
+  },
+  "zone": {
+   "n": 40,
+   "errors": 0,
+   "p50": 54.4,
+   "p95": 102.9,
+   "p99": 138.5,
+   "max": 138.5,
+   "app_p50": 0.7,
+   "db_p50": 15.3,
+   "statuses": [
+    200
+   ]
+  },
+  "public_config": {
+   "n": 40,
+   "errors": 0,
+   "p50": 23.6,
+   "p95": 47.8,
+   "p99": 108.4,
+   "max": 108.4,
+   "app_p50": 0.4,
+   "db_p50": 0.0,
+   "statuses": [
+    200
+   ]
+  },
+  "public_signal": {
+   "n": 40,
+   "errors": 0,
+   "p50": 24.0,
+   "p95": 51.0,
+   "p99": 70.2,
+   "max": 70.2,
+   "app_p50": 0.9,
+   "db_p50": 27.2,
+   "statuses": [
+    200
+   ]
+  },
+  "my_report": {
+   "n": 40,
+   "errors": 0,
+   "p50": 55.9,
+   "p95": 87.9,
+   "p99": 117.0,
+   "max": 117.0,
+   "app_p50": 0.8,
+   "db_p50": 16.55,
+   "statuses": [
+    200
+   ]
+  },
+  "classify": {
+   "n": 10,
+   "errors": 0,
+   "p50": 222.2,
+   "p95": 389.4,
+   "p99": 389.4,
+   "max": 389.4,
+   "app_p50": 82.7,
+   "db_p50": 96.2,
+   "statuses": [
+    204
+   ]
+  },
+  "reply_draft": {
+   "n": 10,
+   "errors": 0,
+   "p50": 1660.2,
+   "p95": 1951.6,
+   "p99": 1951.6,
+   "max": 1951.6,
+   "app_p50": 1538.7,
+   "db_p50": 85.44999999999999,
+   "statuses": [
+    200
+   ]
+  },
+  "staff_list": {
+   "n": 40,
+   "errors": 0,
+   "p50": 78.1,
+   "p95": 110.0,
+   "p99": 152.2,
+   "max": 152.2,
+   "app_p50": 3.9,
+   "db_p50": 29.9,
+   "statuses": [
+    200
+   ]
+  },
+  "staff_signals": {
+   "n": 40,
+   "errors": 0,
+   "p50": 68.9,
+   "p95": 115.7,
+   "p99": 185.5,
+   "max": 185.5,
+   "app_p50": 2.6,
+   "db_p50": 26.95,
+   "statuses": [
+    200
+   ]
+  },
+  "P3_intake_to_classified": {
+   "n": 10,
+   "classified": 10,
+   "ai_sources": [
+    "ai",
+    "cache"
+   ],
+   "p50": 1219.6,
+   "p95": 1375.8,
+   "max": 1375.8,
+   "rows": [
+    {
+     "code": "SS2-G892",
+     "ai_source": "cache",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 33,
+     "intake_to_class_ms": 1130.269
+    },
+    {
+     "code": "SS2-165E",
+     "ai_source": "cache",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 34,
+     "intake_to_class_ms": 1126.653
+    },
+    {
+     "code": "SS2-SGPY",
+     "ai_source": "cache",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 33,
+     "intake_to_class_ms": 1120.403
+    },
+    {
+     "code": "SS2-REGA",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 250,
+     "intake_to_class_ms": 1375.814
+    },
+    {
+     "code": "SS2-JBA2",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 214,
+     "intake_to_class_ms": 1312.242
+    },
+    {
+     "code": "SS2-SFPP",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 236,
+     "intake_to_class_ms": 1323.572
+    },
+    {
+     "code": "SS2-N40K",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 217,
+     "intake_to_class_ms": 1308.949
+    },
+    {
+     "code": "SS2-4D75",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 212,
+     "intake_to_class_ms": 1335.385
+    },
+    {
+     "code": "SS2-W275",
+     "ai_source": "cache",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 35,
+     "intake_to_class_ms": 1124.515
+    },
+    {
+     "code": "SS2-PB66",
+     "ai_source": "cache",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 33,
+     "intake_to_class_ms": 1126.889
+    }
+   ]
+  },
+  "P4_draft": {
+   "rows": [
+    {
+     "code": "SS2-REGA",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1878.0803745612502,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-JBA2",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1951.5772080048919,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-SFPP",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1833.6309175938368,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-N40K",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1640.3899593278766,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-4D75",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1545.4776249825954,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-W275",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1579.707833006978,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-PB66",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1726.2756247073412,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-G892",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1471.5395420789719,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-165E",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1678.756708279252,
+     "draft_source": null
+    },
+    {
+     "code": "SS2-SGPY",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1641.6896246373653,
+     "draft_source": null
+    }
+   ],
+   "sources": [
+    "None"
+   ]
+  }
+ }
+}

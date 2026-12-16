@@ -19,9 +19,11 @@ const poll = (p: S["PublicReportStatus"]) => p.poll_after_ms;
 export default function Status({
   code,
   token,
+  initial,
 }: {
   code: string;
   token: string;
+  initial?: S["PublicConfig"];
 }) {
   const last = useRef<{ tag: string; report: S["PublicReportStatus"] } | null>(
     null,
@@ -45,7 +47,7 @@ export default function Status({
     poll,
   );
   return (
-    <Public>
+    <Public initial={initial}>
       {(cfg) =>
         q.error instanceof Problem && q.error.status === 404 ? (
           <ErrorState error={q.error}>신고를 찾을 수 없습니다</ErrorState>

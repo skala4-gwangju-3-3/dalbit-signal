@@ -303,6 +303,16 @@ summary,
   align-items: center;
   gap: 8px;
 }
+/* Keep the first line stable without downloading multiple Korean font slices. */
+body:has(.phone) .brand,
+body:has(.phone) > .banner {
+  font-family:
+    Pretendard,
+    -apple-system,
+    "Apple SD Gothic Neo",
+    "Noto Sans KR",
+    sans-serif;
+}
 .brand i {
   gap: 4px;
 }

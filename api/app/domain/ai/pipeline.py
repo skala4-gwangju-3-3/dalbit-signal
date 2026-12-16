@@ -468,6 +468,9 @@ async def draft_reply(report_id: Any, actor_id: Any, kind: str = "final") -> dic
         text, text_ko = default_reply(cat, kind, lang, action)
     latency = int((time.perf_counter() - t0) * 1000)
     async with db.tx() as conn:
+        # 승인(approve_reply)과 같은 순서로 신고 행을 먼저 잠근다. 안 그러면 초안(replies 행 잠금 → 신고 KEY SHARE)과
+        # 승인(신고 FOR UPDATE → replies 행)이 서로 기다려 교착(P5 부하 시험에서 DeadlockDetected 500 재현).
+        await conn.execute("select 1 from app.reports where id = %s for update", (report_id,))
         cur = await conn.execute(
             "select id from app.replies where report_id = %s and approved_text is null order by draft_created_at desc nulls last limit 1", (report_id,)
         )

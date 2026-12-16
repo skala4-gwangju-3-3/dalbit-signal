@@ -1,6 +1,7 @@
 """통합 시험(실제 Supabase, 시험이 만든 신고는 끝에 is_test+보관 처리): 신고 접수 → 열람 → 조치 → 회신, 권한, 계약 일치."""
 from __future__ import annotations
 
+import json
 import os
 import uuid
 
@@ -376,12 +377,18 @@ def test_sandbox_flow_is_isolated_and_gated(client, duty, created_reports):
     """셀프 체험(S5): 스위치가 꺼져 있으면 404, 켜면 주민→가게→당번→회신이 한 토큰으로 돌고 본 목록·지표에는 안 섞인다."""
     from app.core import appsettings
 
-    assert client.post("/api/v1/demo/sandbox", json={"text": "체험", "lang": "ko"}).status_code == 404  # 기본 꺼짐
+    # 시험은 운영 DB를 쓴다. 운영에서 S5를 켜 두었을 수 있으므로 원래 값을 기억했다가 끝에 되돌린다(P5).
     with psycopg.connect(session_dsn()) as conn:
-        conn.execute("update app.settings set value = jsonb_set(value, '{sandbox}', 'true') where key = 'features'")
+        orig = conn.execute("select coalesce(value->'sandbox', 'false'::jsonb) from app.settings where key = 'features'").fetchone()[0]  # type: ignore[index]
+        conn.execute("update app.settings set value = jsonb_set(value, '{sandbox}', 'false') where key = 'features'")
         conn.commit()
     appsettings.invalidate()
     try:
+        assert client.post("/api/v1/demo/sandbox", json={"text": "체험", "lang": "ko"}).status_code == 404  # 꺼짐 → 404
+        with psycopg.connect(session_dsn()) as conn:
+            conn.execute("update app.settings set value = jsonb_set(value, '{sandbox}', 'true') where key = 'features'")
+            conn.commit()
+        appsettings.invalidate()
         before = duty.get("/api/v1/metrics/summary").json()["received"]
         r = client.post("/api/v1/demo/sandbox", json={"text": "체험: 골목에 쓰레기가 쌓여 있어요 010-1111-2222", "lang": "ko"})
         assert r.status_code == 201, r.text
@@ -408,6 +415,6 @@ def test_sandbox_flow_is_isolated_and_gated(client, duty, created_reports):
         assert all(i["public_code"] != code for i in duty.get("/api/v1/reports", params={"limit": 200}).json()["items"])
     finally:
         with psycopg.connect(session_dsn()) as conn:
-            conn.execute("update app.settings set value = jsonb_set(value, '{sandbox}', 'false') where key = 'features'")
+            conn.execute("update app.settings set value = jsonb_set(value, '{sandbox}', %s::jsonb) where key = 'features'", (json.dumps(orig),))
             conn.commit()
         appsettings.invalidate()

@@ -109,6 +109,20 @@ export const handlers = routes.map(({ path, method, id, roles }) =>
         return fail(403);
       if (q.has("wi_congest")) sc = "what_if";
       if (q.get("preview") === "true") sc = "preview";
+      const reportEnabled = [
+        "enabled",
+        "unchecked",
+        "report_404",
+        "report_error",
+      ].includes(sc);
+      if (id === "getMonthlyReport") {
+        if (!reportEnabled || sc === "report_404") return fail(404);
+        if (sc === "report_error") return fail(500);
+        const report = fixture<"PeriodReport">("period_report");
+        report.narrative = `신고 ${report.metrics.received}건을 접수했습니다.`;
+        report.narrative_checked = sc === "enabled";
+        return json(report);
+      }
       const choices = responses.filter((r) => r.operationId === id);
       const match =
         choices.find((r) => r.scenario === sc) ??
@@ -148,6 +162,7 @@ export const handlers = routes.map(({ path, method, id, roles }) =>
         if (id === "login") store("dalbit.mock.role", role);
         const me = fixture<"Me">("me_" + (role === "gu" ? "ops" : role));
         me.role = role;
+        me.features.report_narrative = reportEnabled;
         if (role === "gu") me.display_name = "자치구 담당";
         if (sc === "long") {
           me.display_name = "성수 뚝섬 서울숲 밤마실 카페 본점과 별관 담당";

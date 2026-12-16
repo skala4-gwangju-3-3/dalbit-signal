@@ -1,0 +1,300 @@
+{
+ "base": "https://dalbit-signal.vercel.app",
+ "n_rounds": 40,
+ "measured_at": "2026-12-16 08:26:46+0900",
+ "where": "이 맥(서울, 집 유선), 연결 유지, 1건/초",
+ "regions": [
+  "icn1"
+ ],
+ "results": {
+  "login": {
+   "n": 1,
+   "errors": 0,
+   "p50": 722.8,
+   "p95": 722.8,
+   "p99": 722.8,
+   "max": 722.8,
+   "app_p50": 602.7,
+   "db_p50": 39.1,
+   "statuses": [
+    200
+   ]
+  },
+  "create_report": {
+   "n": 41,
+   "errors": 0,
+   "p50": 66.7,
+   "p95": 160.1,
+   "p99": 442.9,
+   "max": 442.9,
+   "app_p50": 1.2,
+   "db_p50": 25.9,
+   "statuses": [
+    201
+   ]
+  },
+  "zone": {
+   "n": 40,
+   "errors": 0,
+   "p50": 52.7,
+   "p95": 112.8,
+   "p99": 263.7,
+   "max": 263.7,
+   "app_p50": 0.6,
+   "db_p50": 12.5,
+   "statuses": [
+    200
+   ]
+  },
+  "public_config": {
+   "n": 40,
+   "errors": 0,
+   "p50": 21.4,
+   "p95": 93.8,
+   "p99": 280.8,
+   "max": 280.8,
+   "app_p50": 0.4,
+   "db_p50": 0.0,
+   "statuses": [
+    200
+   ]
+  },
+  "public_signal": {
+   "n": 40,
+   "errors": 0,
+   "p50": 24.4,
+   "p95": 58.0,
+   "p99": 66.6,
+   "max": 66.6,
+   "app_p50": 0.9,
+   "db_p50": 23.9,
+   "statuses": [
+    200
+   ]
+  },
+  "my_report": {
+   "n": 40,
+   "errors": 0,
+   "p50": 56.3,
+   "p95": 94.3,
+   "p99": 109.6,
+   "max": 109.6,
+   "app_p50": 0.8,
+   "db_p50": 13.350000000000001,
+   "statuses": [
+    200
+   ]
+  },
+  "classify": {
+   "n": 10,
+   "errors": 0,
+   "p50": 311.9,
+   "p95": 395.9,
+   "p99": 395.9,
+   "max": 395.9,
+   "app_p50": 169.05,
+   "db_p50": 96.7,
+   "statuses": [
+    204
+   ]
+  },
+  "reply_draft": {
+   "n": 10,
+   "errors": 0,
+   "p50": 1624.3,
+   "p95": 2113.1,
+   "p99": 2113.1,
+   "max": 2113.1,
+   "app_p50": 1513.6999999999998,
+   "db_p50": 69.95,
+   "statuses": [
+    200
+   ]
+  },
+  "staff_list": {
+   "n": 40,
+   "errors": 0,
+   "p50": 81.8,
+   "p95": 284.8,
+   "p99": 454.7,
+   "max": 454.7,
+   "app_p50": 3.8499999999999996,
+   "db_p50": 31.95,
+   "statuses": [
+    200
+   ]
+  },
+  "staff_signals": {
+   "n": 40,
+   "errors": 0,
+   "p50": 68.3,
+   "p95": 102.9,
+   "p99": 259.1,
+   "max": 259.1,
+   "app_p50": 2.6,
+   "db_p50": 24.2,
+   "statuses": [
+    200
+   ]
+  },
+  "P3_intake_to_classified": {
+   "n": 10,
+   "classified": 10,
+   "ai_sources": [
+    "ai"
+   ],
+   "p50": 295.7,
+   "p95": 397.9,
+   "max": 397.9,
+   "rows": [
+    {
+     "code": "SS2-1SPA",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 207,
+     "intake_to_class_ms": 290.535
+    },
+    {
+     "code": "SS2-597N",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 206,
+     "intake_to_class_ms": 295.468
+    },
+    {
+     "code": "SS2-BD01",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 208,
+     "intake_to_class_ms": 298.479
+    },
+    {
+     "code": "SS2-CWAC",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 209,
+     "intake_to_class_ms": 296.014
+    },
+    {
+     "code": "SS2-G6DP",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 228,
+     "intake_to_class_ms": 397.911
+    },
+    {
+     "code": "SS2-GYN6",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 228,
+     "intake_to_class_ms": 303.363
+    },
+    {
+     "code": "SS2-GZW6",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 208,
+     "intake_to_class_ms": 320.763
+    },
+    {
+     "code": "SS2-PT3R",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 204,
+     "intake_to_class_ms": 280.122
+    },
+    {
+     "code": "SS2-XWYV",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 205,
+     "intake_to_class_ms": 278.971
+    },
+    {
+     "code": "SS2-ZH49",
+     "ai_source": "ai",
+     "ai_model": "jev-1.14.0",
+     "ai_latency_ms": 220,
+     "intake_to_class_ms": 293.646
+    }
+   ]
+  },
+  "P4_draft": {
+   "rows": [
+    {
+     "code": "SS2-GYN6",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 2113.0946669727564,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-CWAC",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1620.95916736871,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-PT3R",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1636.8856662884355,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-ZH49",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1799.5670828968287,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-597N",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1668.6492497101426,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-XWYV",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1452.6432082057,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-G6DP",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1548.5958755016327,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-GZW6",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1502.1332912147045,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-1SPA",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1627.6922915130854,
+     "draft_source": "luna"
+    },
+    {
+     "code": "SS2-BD01",
+     "classify_status": 204,
+     "draft_status": 200,
+     "draft_ms": 1603.5594586282969,
+     "draft_source": "luna"
+    }
+   ],
+   "sources": [
+    "luna"
+   ]
+  }
+ }
+}

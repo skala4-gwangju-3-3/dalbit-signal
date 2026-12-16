@@ -1,0 +1,121 @@
+{
+ "label": "before",
+ "pages": {
+  "r": "/r/<SS-2 QR>",
+  "s": "/s/<측정 신고>?t=<token>"
+ },
+ "r": {
+  "median": {
+   "perf": 99,
+   "a11y": 100,
+   "bp": 100,
+   "lcp_ms": 2271,
+   "fcp_ms": 911,
+   "tbt_ms": 2,
+   "cls": 0.0334,
+   "si_ms": 911,
+   "transfer_kb": 428
+  },
+  "runs": [
+   {
+    "perf": 97,
+    "a11y": 100,
+    "bp": 100,
+    "lcp_ms": 2276,
+    "fcp_ms": 1516,
+    "tbt_ms": 2,
+    "cls": 0,
+    "si_ms": 2827,
+    "transfer_kb": 428,
+    "lh_version": "12.8.2",
+    "failed_a11y": [],
+    "failed_bp": []
+   },
+   {
+    "perf": 99,
+    "a11y": 100,
+    "bp": 100,
+    "lcp_ms": 2271,
+    "fcp_ms": 911,
+    "tbt_ms": 8,
+    "cls": 0.0334,
+    "si_ms": 911,
+    "transfer_kb": 428,
+    "lh_version": "12.8.2",
+    "failed_a11y": [],
+    "failed_bp": []
+   },
+   {
+    "perf": 99,
+    "a11y": 100,
+    "bp": 100,
+    "lcp_ms": 2268,
+    "fcp_ms": 909,
+    "tbt_ms": 0,
+    "cls": 0.0334,
+    "si_ms": 909,
+    "transfer_kb": 428,
+    "lh_version": "12.8.2",
+    "failed_a11y": [],
+    "failed_bp": []
+   }
+  ]
+ },
+ "s": {
+  "median": {
+   "perf": 99,
+   "a11y": 100,
+   "bp": 100,
+   "lcp_ms": 2269,
+   "fcp_ms": 910,
+   "tbt_ms": 1,
+   "cls": 0.0334,
+   "si_ms": 910,
+   "transfer_kb": 414
+  },
+  "runs": [
+   {
+    "perf": 99,
+    "a11y": 100,
+    "bp": 100,
+    "lcp_ms": 2182,
+    "fcp_ms": 911,
+    "tbt_ms": 6,
+    "cls": 0.0334,
+    "si_ms": 936,
+    "transfer_kb": 414,
+    "lh_version": "12.8.2",
+    "failed_a11y": [],
+    "failed_bp": []
+   },
+   {
+    "perf": 99,
+    "a11y": 100,
+    "bp": 100,
+    "lcp_ms": 2269,
+    "fcp_ms": 909,
+    "tbt_ms": 1,
+    "cls": 0.0334,
+    "si_ms": 909,
+    "transfer_kb": 414,
+    "lh_version": "12.8.2",
+    "failed_a11y": [],
+    "failed_bp": []
+   },
+   {
+    "perf": 97,
+    "a11y": 100,
+    "bp": 100,
+    "lcp_ms": 2619,
+    "fcp_ms": 910,
+    "tbt_ms": 0,
+    "cls": 0.0334,
+    "si_ms": 910,
+    "transfer_kb": 414,
+    "lh_version": "12.8.2",
+    "failed_a11y": [],
+    "failed_bp": []
+   }
+  ]
+ }
+}

@@ -1,9 +1,15 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import { preinit } from "react-dom";
 let warned = false;
 export default function Providers({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState(false);
   useEffect(() => {
+    // The HTML shell uses local fonts. Keep the large unicode-range sheet cacheable.
+    preinit("/fonts/pretendardvariable-dynamic-subset.css", {
+      as: "style",
+      fetchPriority: "low",
+    });
     if (!warned) {
       console.log(
         "%c멈추세요!",

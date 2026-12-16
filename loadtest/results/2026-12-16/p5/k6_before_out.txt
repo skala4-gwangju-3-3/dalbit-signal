@@ -1,0 +1,57 @@
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{kind:read}
+    ✗ 'p(95)<300' p(95)=2.77s
+
+    http_req_duration{kind:staff_list}
+    ✗ 'p(95)<400' p(95)=2.5s
+
+    http_req_duration{kind:write}
+    ✗ 'p(95)<600' p(95)=6.91s
+
+    http_req_failed{scenario:A}
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{scenario:B}
+    ✓ 'rate<0.001' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 9699    31.023065/s
+    checks_succeeded...: 100.00% 9699 out of 9699
+    checks_failed......: 0.00%   0 out of 9699
+
+    ✓ list 200
+    ✓ zone 200
+    ✓ create 201
+    ✓ dup same code
+    ✓ status 200/304
+    ✓ duty flow ok
+
+    HTTP
+    http_req_duration..............: avg=1.2s     min=53ms    med=1.29s    p(90)=2.09s p(95)=2.87s p(99)=5.08s max=8.06s count=10657
+      { expected_response:true }...: avg=1.2s     min=53ms    med=1.29s    p(90)=2.09s p(95)=2.87s p(99)=5.08s max=8.06s count=10657
+      { kind:read }................: avg=1.28s    min=53ms    med=1.31s    p(90)=2.12s p(95)=2.77s p(99)=4.06s max=6.12s count=8820 
+      { kind:staff_list }..........: avg=538.58ms min=98.87ms med=117.39ms p(90)=1.47s p(95)=2.5s  p(99)=4.09s max=6.73s count=707  
+      { kind:write }...............: avg=2.28s    min=77.83ms med=1.2s     p(90)=6.63s p(95)=6.91s p(99)=7.58s max=8.06s count=315  
+    http_req_failed................: 0.00%  0 out of 10657
+      { scenario:A }...............: 0.00%  0 out of 9135
+      { scenario:B }...............: 0.00%  0 out of 1517
+    http_reqs......................: 10657  34.087308/s
+
+    EXECUTION
+    iteration_duration.............: avg=4m59s    min=4m58s   med=5m0s     p(90)=5m0s  p(95)=5m0s  p(99)=5m0s  max=5m0s  count=10   
+    iterations.....................: 10     0.031986/s
+    vus............................: 154    min=0          max=160
+    vus_max........................: 160    min=160        max=160
+
+    NETWORK
+    data_received..................: 16 MB  50 kB/s
+    data_sent......................: 4.1 MB 13 kB/s
+
+
+
+time="2026-12-16T08:06:35+09:00" level=error msg="thresholds on metrics 'http_req_duration{kind:read}, http_req_duration{kind:staff_list}, http_req_duration{kind:write}' have been crossed"

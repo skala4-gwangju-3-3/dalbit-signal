@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import { headers } from "next/headers";
 import Providers from "@/components/providers";
-import "../../public/fonts/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 export const metadata = {
   title: "달빛신호등",

@@ -10,6 +10,7 @@ from app.core import appsettings, db
 from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
+from app.domain.metrics import narrative
 
 router = APIRouter()
 CATEGORIES = ["noise", "trash", "passage", "smoking", "outdoor_area", "safety", "other"]
@@ -111,4 +112,6 @@ async def get_monthly_report(request: Request, from_: date = Query(alias="from")
     end = datetime.combine(to + timedelta(days=1), datetime.min.time(), tzinfo=UTC) - kst
     async with db.tx() as conn:
         m = await compute_summary(conn, frm, end, True)
-    return json_response({"metrics": m, "narrative": None, "narrative_checked": False}, cache=PRIVATE_NO_STORE)
+    # 문장은 DB 연결을 놓은 뒤에 만든다(AI를 기다리는 동안 연결을 잡고 있지 않는다). 실패하면 narrative는 null이고 표는 그대로 나간다.
+    nar = await narrative.make(m, from_, to)
+    return json_response({"metrics": m, "narrative": nar.text, "narrative_checked": nar.checked, "control_area": None}, cache=PRIVATE_NO_STORE)

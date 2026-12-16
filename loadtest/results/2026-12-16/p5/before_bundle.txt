@@ -1,0 +1,12 @@
+/ops 173580 gzip bytes OK
+/m 173075 gzip bytes OK
+/ops/signal 168909 gzip bytes OK
+/ops/print/qr 167730 gzip bytes OK
+/ops/system 167541 gzip bytes OK
+/about/data 156611 gzip bytes OK
+/r/[token] 146567 gzip bytes OK
+/s/[code] 146136 gzip bytes OK
+/try 145292 gzip bytes OK
+/login 144797 gzip bytes OK
+/ 137092 gzip bytes OK
+/_not-found 137092 gzip bytes OK

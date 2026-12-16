@@ -1,0 +1,59 @@
+time="2026-12-16T07:58:31+09:00" level=warning msg="Request Failed" error="Post \"http://127.0.0.1:8765/api/v1/reports/cf1cfa9f-4735-4ef7-aafc-65f1f0ce0bef/reply\": read tcp 127.0.0.1:50265->127.0.0.1:8765: read: connection reset by peer"
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{kind:read}
+    ✓ 'p(95)<300' p(95)=65.02ms
+
+    http_req_duration{kind:staff_list}
+    ✓ 'p(95)<400' p(95)=181.51ms
+
+    http_req_duration{kind:write}
+    ✓ 'p(95)<600' p(95)=406.05ms
+
+    http_req_failed{scenario:A}
+    ✓ 'rate<0.005' rate=0.00%
+
+    http_req_failed{scenario:B}
+    ✗ 'rate<0.001' rate=1.51%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 250    3.059285/s
+    checks_succeeded...: 99.60% 249 out of 250
+    checks_failed......: 0.40%  1 out of 250
+
+    ✓ list 200
+    ✓ zone 200
+    ✓ create 201
+    ✓ status 200/304
+    ✗ duty flow ok
+      ↳  75% — ✓ 3 / ✗ 1
+    ✓ dup same code
+
+    HTTP
+    http_req_duration..............: avg=118.62ms min=9.68ms   med=105.33ms p(90)=168.56ms p(95)=239.55ms p(99)=387.74ms max=1.21s    count=507
+      { expected_response:true }...: avg=116.88ms min=57.21ms  med=105.59ms p(90)=168.47ms p(95)=223.41ms p(99)=386.81ms max=1.14s    count=500
+      { kind:read }................: avg=61.06ms  min=57.21ms  med=60.96ms  p(90)=64.28ms  p(95)=65.02ms  p(99)=67.26ms  max=67.81ms  count=17 
+      { kind:staff_list }..........: avg=130.13ms min=101.32ms med=109.85ms p(90)=168.56ms p(95)=181.51ms p(99)=333.57ms max=365ms    count=217
+      { kind:write }...............: avg=230.8ms  min=74.3ms   med=171.76ms p(90)=387.7ms  p(95)=406.05ms p(99)=435.56ms max=443.15ms count=22 
+    http_req_failed................: 1.38%  7 out of 507
+      { scenario:A }...............: 0.00%  0 out of 39
+      { scenario:B }...............: 1.51%  7 out of 463
+    http_reqs......................: 507    6.20423/s
+
+    EXECUTION
+    iteration_duration.............: avg=1m9s     min=1m2s     med=1m10s    p(90)=1m10s    p(95)=1m10s    p(99)=1m10s    max=1m10s    count=11 
+    iterations.....................: 11     0.134609/s
+    vus............................: 11     min=0        max=20
+    vus_max........................: 20     min=20       max=20
+
+    NETWORK
+    data_received..................: 3.6 MB 44 kB/s
+    data_sent......................: 660 kB 8.1 kB/s
+
+
+
+time="2026-12-16T07:59:27+09:00" level=error msg="thresholds on metrics 'http_req_failed{scenario:B}' have been crossed"

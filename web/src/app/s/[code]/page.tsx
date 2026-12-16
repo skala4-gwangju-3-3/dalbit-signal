@@ -1,3 +1,4 @@
+import { publicConfig } from "@/lib/api/public-config";
 import Status from "./status";
 export default async function Page({
   params,
@@ -7,6 +8,10 @@ export default async function Page({
   searchParams: Promise<{ t?: string }>;
 }) {
   return (
-    <Status code={(await params).code} token={(await searchParams).t ?? ""} />
+    <Status
+      code={(await params).code}
+      token={(await searchParams).t ?? ""}
+      initial={await publicConfig()}
+    />
   );
 }

@@ -7,17 +7,20 @@ import type { ReactNode } from "react";
 export function Public({
   children,
   wide = false,
+  initial,
 }: {
   children: (cfg: S["PublicConfig"]) => ReactNode;
   wide?: boolean;
+  initial?: S["PublicConfig"];
 }) {
-  const q = useResource(config);
+  const q = useResource(initial ? undefined : config);
+  const cfg = initial ?? q.data;
   return (
     <>
       <Brand>{wide && <a href="/login">직원 로그인</a>}</Brand>
-      <Banner>{q.data?.demo_banner}</Banner>
+      <Banner>{cfg ? cfg.demo_banner : !q.error && <br />}</Banner>
       <main className={wide ? "wrap stack" : "phone stack"}>
-        {q.data ? children(q.data) : <Wait q={q} />}
+        {cfg ? children(cfg) : <Wait q={q} />}
       </main>
     </>
   );

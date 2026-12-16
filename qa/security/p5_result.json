@@ -1,0 +1,414 @@
+{
+ "base": "https://dalbit-signal.vercel.app",
+ "at": "2026-12-16 08:05:39+0900",
+ "results": [
+  {
+   "no": "3-1",
+   "name": "미인증 GET /api/v1/reports",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-1",
+   "name": "미인증 GET /api/v1/ops/status",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-1",
+   "name": "미인증 GET /api/v1/metrics/summary",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-1",
+   "name": "미인증 GET /api/v1/notifications",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-1",
+   "name": "미인증 GET /api/v1/me",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-1",
+   "name": "미인증 GET /api/v1/signals?area=seongsu-cafe",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-6",
+   "name": "미인증 시연 초기화",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-5",
+   "name": "내부 API 틀린 비밀 /api/internal/collect",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-5",
+   "name": "내부 API 틀린 비밀 /api/internal/signals/recompute",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-5",
+   "name": "내부 API 틀린 비밀 /api/internal/reports/classify-pending",
+   "ok": true,
+   "detail": "401"
+  },
+  {
+   "no": "3-23",
+   "name": "API 문서 비공개 /api/docs",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-23",
+   "name": "API 문서 비공개 /api/openapi.json",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-23",
+   "name": "API 문서 비공개 /api/redoc",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-23",
+   "name": "API 문서 비공개 /docs",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-23",
+   "name": "API 문서 비공개 /openapi.json",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-2",
+   "name": "가게 A가 다른 가게 신고 상세",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-2",
+   "name": "가게 A가 다른 가게 신고 열람 처리",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-2",
+   "name": "가게 목록에 다른 가게 건 없음",
+   "ok": true,
+   "detail": "200, 다른 가게 건 0"
+  },
+  {
+   "no": "3-3",
+   "name": "가게 계정 reply",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-3",
+   "name": "가게 계정 reassign",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-3",
+   "name": "가게 계정 hide",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-3",
+   "name": "가게 계정 reply-draft",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-3",
+   "name": "가게 계정 reset",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-4",
+   "name": "자치구 계정 ack",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-4",
+   "name": "자치구 계정 reply",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-4",
+   "name": "자치구 계정 hide",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-4",
+   "name": "자치구 계정 reset",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-6",
+   "name": "당번 계정 시연 초기화",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-9",
+   "name": "접수번호만으로 내 신고",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "2-11",
+   "name": "토큰 한 글자 바꿈 = 없는 번호와 같은 응답",
+   "ok": true,
+   "detail": "404/404"
+  },
+  {
+   "no": "3-10",
+   "name": "승인 전 초안이 신고자 API에 없음",
+   "ok": true,
+   "detail": "200 reply=None"
+  },
+  {
+   "no": "3-40",
+   "name": "전화·이메일·번호판 원문이 DB에 없음",
+   "ok": true,
+   "detail": "원문 0건, 저장 글 길이 35"
+  },
+  {
+   "no": "3-17",
+   "name": "501자 → 422",
+   "ok": true,
+   "detail": "422"
+  },
+  {
+   "no": "2-5",
+   "name": "공백·제로폭만 → 422",
+   "ok": true,
+   "detail": "422"
+  },
+  {
+   "no": "3-17",
+   "name": "모르는 필드 → 422",
+   "ok": true,
+   "detail": "422"
+  },
+  {
+   "no": "3-17",
+   "name": "언어 값 밖 → 422",
+   "ok": true,
+   "detail": "422"
+  },
+  {
+   "no": "2-10",
+   "name": "틀린 QR → 404",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "no": "3-17",
+   "name": "Idempotency-Key 없음 → 400/422",
+   "ok": true,
+   "detail": "422"
+  },
+  {
+   "no": "2-3/3-14",
+   "name": "SQL·스크립트 조각 접수 + 같은 키 재전송 = 같은 번호",
+   "ok": true,
+   "detail": "201/200"
+  },
+  {
+   "no": "2-3",
+   "name": "같은 키 다른 본문 → 409",
+   "ok": true,
+   "detail": "409"
+  },
+  {
+   "no": "3-14",
+   "name": "표 멀쩡(reports 행 수 읽힘)",
+   "ok": true,
+   "detail": "reports 1250행"
+  },
+  {
+   "no": "CSRF",
+   "name": "X-Requested-With 없는 직원 변경 요청 거부",
+   "ok": true,
+   "detail": "403"
+  },
+  {
+   "no": "3-18",
+   "name": "화면 보안 헤더 6종",
+   "ok": true,
+   "detail": "없음 [], frame-ancestors True"
+  },
+  {
+   "no": "3-19",
+   "name": "CSP 강제(Report-Only 아님)",
+   "ok": true,
+   "detail": "default-src 'self'; script-src 'self' 'nonce-ZTU4MDQzOTMtM2E3Ny00YWY3LTg3OTctZWR"
+  },
+  {
+   "no": "CSP",
+   "name": "script-src에 unsafe-eval 없음",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "no": "3-18",
+   "name": "API 보안 헤더(HSTS·nosniff)",
+   "ok": true,
+   "detail": "없음 []; referrer strict-origin-when-cross-origin; frame default-src 'none'; frame-ancestors 'non"
+  },
+  {
+   "no": "3-21",
+   "name": "다른 출처 preflight 허용 헤더 없음",
+   "ok": true,
+   "detail": "405"
+  },
+  {
+   "no": "3-21",
+   "name": "다른 출처 GET에 ACAO 없음",
+   "ok": true,
+   "detail": "200 acao=None"
+  },
+  {
+   "no": "3-25",
+   "name": "HTTP → HTTPS",
+   "ok": true,
+   "detail": "308"
+  },
+  {
+   "no": "3-23",
+   "name": "오류 응답에 내부 정보 없음",
+   "ok": true,
+   "detail": "404 {\"code\":\"NOT_FOUND\",\"message\":\"찾을 수 없어요.\",\"request_id\":\"a2160301f4984296\"}"
+  },
+  {
+   "no": "3-7",
+   "name": "ANON_KEY 키로 REST reports(스키마 public)",
+   "ok": true,
+   "detail": "404 {\"code\":\"PGRST205\",\"details\":null,\"hint\":null,\"message\":\"Could not find the table 'public."
+  },
+  {
+   "no": "3-7",
+   "name": "ANON_KEY 키로 REST reports(스키마 app)",
+   "ok": true,
+   "detail": "406 {\"code\":\"PGRST106\",\"details\":null,\"hint\":\"Only the following schemas are exposed: public, "
+  },
+  {
+   "no": "3-7",
+   "name": "ANON_KEY 키로 app RPC 호출",
+   "ok": true,
+   "detail": "406"
+  },
+  {
+   "no": "3-7",
+   "name": "PUBLISHABLE_KEY 키로 REST reports(스키마 public)",
+   "ok": true,
+   "detail": "404 {\"code\":\"PGRST205\",\"details\":null,\"hint\":null,\"message\":\"Could not find the table 'public."
+  },
+  {
+   "no": "3-7",
+   "name": "PUBLISHABLE_KEY 키로 REST reports(스키마 app)",
+   "ok": true,
+   "detail": "406 {\"code\":\"PGRST106\",\"details\":null,\"hint\":\"Only the following schemas are exposed: public, "
+  },
+  {
+   "no": "3-7",
+   "name": "PUBLISHABLE_KEY 키로 app RPC 호출",
+   "ok": true,
+   "detail": "406"
+  },
+  {
+   "no": "3-8",
+   "name": "app 스키마 RLS 꺼진 표 0",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "no": "3-7",
+   "name": "anon·authenticated의 app 권한 0, USAGE 없음",
+   "ok": true,
+   "detail": "grants 0, usage False"
+  },
+  {
+   "no": "3-7",
+   "name": "public 스키마 표 0(노출면)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "no": "3-43",
+   "name": "rate_limits 키에 IP 원본 없음(해시만)",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "no": "3-24",
+   "name": "reports에 토큰 열 없음",
+   "ok": true,
+   "detail": "0"
+  },
+  {
+   "no": "3-45",
+   "name": "API 역할이 report_events 수정·삭제 불가",
+   "ok": true,
+   "detail": "False"
+  },
+  {
+   "no": "3-37",
+   "name": "상한 0.0001달러: 분류=규칙, 초안=기본 문안, 유료 호출 0",
+   "ok": true,
+   "detail": "분류 rule, 초안 template, 유료 호출 0"
+  },
+  {
+   "no": "3-37",
+   "name": "상한 원복",
+   "ok": true,
+   "detail": "prod_daily_cap_usd=0.5"
+  },
+  {
+   "no": "3-37",
+   "name": "원복 뒤 AI 분류 다시 동작",
+   "ok": true,
+   "detail": "분류 ai"
+  },
+  {
+   "no": "3-11",
+   "name": "틀린 로그인 5회(XFF 위조 헤더 붙임) 뒤 6번째 429 = IP 한도가 실제 IP로 셈",
+   "ok": true,
+   "detail": "앞 5회 [401, 401, 401, 401, 401], 6번째 429"
+  },
+  {
+   "no": "3-11",
+   "name": "막힌 뒤 XFF·X-Real-IP 위조로 우회 안 됨",
+   "ok": true,
+   "detail": "429"
+  },
+  {
+   "no": "3-11",
+   "name": "같은 IP 계속 막힘(Retry-After)",
+   "ok": true,
+   "detail": "[429]"
+  }
+ ]
+}

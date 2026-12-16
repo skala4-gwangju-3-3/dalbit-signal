@@ -1,50 +1,12 @@
 /// <reference types="kakao.maps.d.ts" />
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Script from "next/script";
+import type { MapProps, MapState } from "./map-loader";
 import { api, result } from "@/lib/api/client";
 import { type S, level } from "@/lib/labels";
 import { interval, clock } from "@/lib/time";
 import { SignalLight, Wait, Button } from "@/components/ui";
 import { placeLabels } from "./pins";
-const appKey = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
-// A demo reset can unmount the panel while Next is still loading the script.
-// The SDK, not the panel, owns the guard and the five-second deadline.
-let sdk: ReturnType<typeof prepareSdk> | undefined;
-function prepareSdk() {
-  // Kakao 4.5.34 tries eval("document.namespaces") for legacy IE support.
-  const original = window.eval;
-  const denyEval = () => {
-    throw new EvalError("Dynamic code is disabled");
-  };
-  if (process.env.NODE_ENV === "production") window.eval = denyEval;
-  let phase: "script" | "maps" | "done" = "script";
-  let resolve!: (state: "ready" | "failed") => void;
-  const result = new Promise<"ready" | "failed">((done) => {
-    resolve = done;
-  });
-  const timer = setTimeout(onError, 5000);
-  function finish(state: "ready" | "failed") {
-    if (phase === "done") return;
-    phase = "done";
-    clearTimeout(timer);
-    if (window.eval === denyEval) window.eval = original;
-    resolve(state);
-  }
-  function onError() {
-    finish("failed");
-  }
-  function onLoad() {
-    if (phase !== "script") return;
-    phase = "maps";
-    try {
-      kakao.maps.load(() => finish("ready"));
-    } catch {
-      onError();
-    }
-  }
-  return { result, onLoad, onError };
-}
 const sensorName = (excluded: boolean) =>
   excluded ? "소음 센서 · 제외" : "소음 센서";
 const point = ({ lat, lng }: S["LatLng"]) => new kakao.maps.LatLng(lat, lng);
@@ -68,32 +30,16 @@ function zoneFill(el: HTMLElement, color?: S["SignalLevel"]) {
     .getPropertyValue("--" + (color ?? "line"))
     .trim();
 }
-type Props = {
-  me: S["Me"];
-  area: S["Area"];
-  zone: string;
-  filter: (id: string) => void;
-  rows: S["ReportCore"][];
-  nonce: string;
-};
-export default function MapPanel({
+export default function Zones({
   area: a,
   me,
   rows,
   zone,
   filter,
-  nonce,
-}: Props) {
-  const enabled =
-    me.features.map &&
-    appKey &&
-    ["http://localhost:3000", "https://dalbit-signal.vercel.app"].includes(
-      location.origin,
-    );
-  const [state, set] = useState<"waiting" | "failed" | "ready">(
-    enabled ? "waiting" : "failed",
-  );
-  const [loader, setLoader] = useState<typeof sdk>();
+  state: sdkState,
+}: MapProps & { area: S["Area"]; state: MapState }) {
+  const [failed, setFailed] = useState(false);
+  const state = failed ? "failed" : sdkState;
   const host = useRef<HTMLDivElement>(null);
   const markers = useRef(new Map<string, ZoneMarker>());
   const query = { area: a.id };
@@ -134,21 +80,6 @@ export default function MapPanel({
   });
   const initialZones = useEffectEvent(() => zones);
 
-  useEffect(() => {
-    if (state !== "waiting") return;
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      const load = (sdk ??= prepareSdk());
-      setLoader(load);
-      load.result.then((status) => {
-        if (active) set(status);
-      });
-    });
-    return () => {
-      active = false;
-    };
-  }, [state]);
   useEffect(() => {
     if (state !== "ready" || !host.current) return;
     const el = host.current;
@@ -253,7 +184,7 @@ export default function MapPanel({
       };
     } catch {
       pins.clear();
-      queueMicrotask(() => set("failed"));
+      queueMicrotask(() => setFailed(true));
     }
   }, [state, a, filter]);
   // Polling must not reset the operator's zoom, pan or keyboard focus.
@@ -285,15 +216,6 @@ export default function MapPanel({
   });
   return (
     <>
-      {enabled && loader && state === "waiting" && (
-        <Script
-          nonce={nonce}
-          strategy="afterInteractive"
-          src={`https://dapi.kakao.com/v2/maps/sdk.js?appkey=${appKey}&autoload=false`}
-          onLoad={loader.onLoad}
-          onError={loader.onError}
-        />
-      )}
       <div className="row between">
         <span>지금 상권 신호</span>
         {signal.data ? (

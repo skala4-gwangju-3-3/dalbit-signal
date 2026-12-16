@@ -8,6 +8,11 @@ export function dateTime(iso?: string | null) {
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${clock(iso)}`;
 }
 export const day = (iso: string) => seoul(iso).toISOString().slice(0, 10);
+export function lastWeek(iso: string) {
+  const start = seoul(iso);
+  start.setUTCDate(start.getUTCDate() - 6);
+  return { from: start.toISOString().slice(0, 10), to: day(iso) };
+}
 export function remaining(seconds: number) {
   const min = Math.ceil(Math.abs(seconds) / 60);
   return `${min >= 60 ? Math.floor(min / 60) + "시간 " : ""}${min % 60}분 ${seconds < 0 ? "지남" : "남음"}`;

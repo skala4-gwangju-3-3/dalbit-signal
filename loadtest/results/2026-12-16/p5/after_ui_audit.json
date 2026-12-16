@@ -1,0 +1,254 @@
+{
+ "cls": {
+  "r 390": {
+   "cls": 0,
+   "lcp_ms": 604,
+   "shifts": []
+  },
+  "ops 390": {
+   "cls": 0.02,
+   "lcp_ms": 3332,
+   "shifts": [
+    {
+     "v": 0.0001,
+     "src": [
+      "brand"
+     ]
+    },
+    {
+     "v": 0.0001,
+     "src": [
+      "#text"
+     ]
+    },
+    {
+     "v": 0.0001,
+     "src": [
+      "#text"
+     ]
+    },
+    {
+     "v": 0.0131,
+     "src": [
+      "panel"
+     ]
+    },
+    {
+     "v": 0.0066,
+     "src": [
+      "DIV",
+      "pin-anchor",
+      "pin green"
+     ]
+    }
+   ]
+  },
+  "ops 1440": {
+   "cls": 0.0011,
+   "lcp_ms": 3360,
+   "shifts": [
+    {
+     "v": 0,
+     "src": [
+      "brand"
+     ]
+    },
+    {
+     "v": 0,
+     "src": [
+      "#text"
+     ]
+    },
+    {
+     "v": 0,
+     "src": [
+      "#text"
+     ]
+    },
+    {
+     "v": 0.0011,
+     "src": [
+      "DIV",
+      "pin-anchor",
+      "pin green"
+     ]
+    },
+    {
+     "v": 0,
+     "src": [
+      "DIV",
+      "DIV"
+     ]
+    }
+   ]
+  },
+  "m duty 390": {
+   "cls": 0.0047,
+   "lcp_ms": 1500,
+   "shifts": [
+    {
+     "v": 0.0001,
+     "src": [
+      "brand"
+     ]
+    },
+    {
+     "v": 0.0046,
+     "src": [
+      "P",
+      "inbox ",
+      "H1"
+     ]
+    }
+   ]
+  },
+  "signal 1440": {
+   "cls": 0,
+   "lcp_ms": 1484,
+   "shifts": [
+    {
+     "v": 0,
+     "src": [
+      "brand"
+     ]
+    }
+   ]
+  },
+  "about 390": {
+   "cls": 0,
+   "lcp_ms": 1500,
+   "shifts": []
+  }
+ },
+ "mobile": {
+  "viewport": "width=device-width, initial-scale=1, viewport-fit=cover",
+  "theme": "#1E2A4A",
+  "input_font_min": 16,
+  "small_targets": [],
+  "body_overscroll": "auto",
+  "tap_highlight": "rgba(0, 0, 0, 0)"
+ },
+ "break_500": {
+  "sw": 390,
+  "cw": 390,
+  "counter": null
+ },
+ "break_longword": {
+  "sw": 390,
+  "cw": 390
+ },
+ "break_501_value_len": 501,
+ "ops_fit": {
+  "1280x720": {
+   "doc": [
+    720,
+    720
+   ],
+   "clipped": [
+    {
+     "el": "DIV.map",
+     "sh": 696,
+     "ch": 232
+    }
+   ],
+   "scrollers": [
+    {
+     "el": "SECTION.panel",
+     "sh": 8515,
+     "ch": 553
+    },
+    {
+     "el": "SECTION.panel stack area-panel",
+     "sh": 711,
+     "ch": 553
+    },
+    {
+     "el": "SECTION.panel stack",
+     "sh": 928,
+     "ch": 553
+    }
+   ],
+   "pins": 24,
+   "pin_overlaps": 0,
+   "pinTexts": [
+    "3구역 (임시)\n초록 0건",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "1구역 (임시)\n초록 0건",
+    "2구역 (임시)\n초록 2건"
+   ]
+  },
+  "1440x789": {
+   "doc": [
+    789,
+    789
+   ],
+   "clipped": [
+    {
+     "el": "DIV.map",
+     "sh": 696,
+     "ch": 232
+    }
+   ],
+   "scrollers": [
+    {
+     "el": "SECTION.panel",
+     "sh": 8515,
+     "ch": 622
+    },
+    {
+     "el": "SECTION.panel stack area-panel",
+     "sh": 711,
+     "ch": 622
+    },
+    {
+     "el": "SECTION.panel stack",
+     "sh": 928,
+     "ch": 622
+    }
+   ],
+   "pins": 24,
+   "pin_overlaps": 0,
+   "pinTexts": [
+    "3구역 (임시)\n초록 0건",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "1구역 (임시)\n초록 0건",
+    "2구역 (임시)\n초록 2건"
+   ]
+  }
+ },
+ "motion": {
+  "durations": [
+   "a:auto",
+   "t:0.16s",
+   "a:0.16s",
+   "t:0s",
+   "t:0.4s",
+   "t:0.4s, 0.4s, 0.4s, 0.2s",
+   "a:0.3s",
+   "t:0.4s, 0.2s",
+   "t:0.1s, 0.2s, 0.2s",
+   "t:0.5s, 0.2s",
+   "a:0.2s",
+   "a:1.2s",
+   "t:0.2s, 0.2s"
+  ],
+  "reduced_motion_blocks": 3,
+  "transition_all": 0
+ }
+}
