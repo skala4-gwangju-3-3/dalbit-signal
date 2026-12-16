@@ -7,12 +7,17 @@ import { load, store, draft } from "@/lib/time";
 import { useLanguage } from "@/components/language";
 import { Public } from "@/components/public";
 import { Button, ErrorState, Wait, TextArea, Card } from "@/components/ui";
-const emergency = (
-  <>
-    <a href="tel:112">112</a> <a href="tel:119">119</a>
-  </>
-);
-const safety = <p className="safety">위급하면 {emergency}에 먼저 전화하세요</p>;
+function safety(prefix = "위급하면", suffix = "에 먼저 전화하세요") {
+  return (
+    <p className="safety">
+      {prefix}{" "}
+      <span className="calls">
+        <a href="tel:112">112</a> <a href="tel:119">119</a>
+        {suffix}
+      </span>
+    </p>
+  );
+}
 export default function Report({
   token,
   initial,
@@ -32,10 +37,10 @@ export default function Report({
     ),
   );
   return (
-    <Public initial={initial} pending={safety}>
+    <Public initial={initial} pending={safety()}>
       {(cfg) => (
         <>
-          {!q.data?.accepting && safety}
+          {!q.data?.accepting && safety()}
           {q.error instanceof Problem && q.error.status === 404 ? (
             <ErrorState error={q.error} retry={() => q.refetch()}>
               QR을 다시 찍어 주세요
@@ -74,6 +79,10 @@ function Form({
   const lock = useRef(false);
   const [copied, copy] = useState("");
   const { selector, t, language, date } = useLanguage(cfg.features.i18n);
+  const notice =
+    language === "ko"
+      ? safety()
+      : safety(t("위급하면"), `\u00a0${t("먼저 신고하세요")}`);
   const invalid = !value.text.trim()
     ? "내용을 써 주세요"
     : Array.from(value.text).length > cfg.text_max
@@ -120,12 +129,12 @@ function Form({
   if (receipt)
     return (
       <>
-        {receipt.emergency_notice && (
+        {receipt.emergency_notice ? (
           <Card role="alert" className="red">
             <h2>{t("사람이 다쳤거나 위험하면 지금 112·119에 전화하세요")}</h2>
-            <div className="calls">{emergency}</div>
+            {notice}
           </Card>
-        )}
+        ) : notice}
         <Card className="ticket">
           <h1>
             {t("접수증")} · {zone.zone_name}
@@ -172,10 +181,7 @@ function Form({
         <strong>{zone.zone_name}</strong>
         {selector}
       </div>
-      <p className="safety">
-        {t("위급하면")} {emergency}
-        {language === "ko" ? "에 먼저 전화하세요" : ` ${t("먼저 신고하세요")}`}
-      </p>
+      {notice}
       <form
         className="stack"
         onSubmit={(e) => {

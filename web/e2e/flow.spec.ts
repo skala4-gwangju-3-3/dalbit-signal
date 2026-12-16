@@ -157,9 +157,12 @@ test("E06 한 건만 시연 시간 이동", async ({ page: p }) => {
 });
 test("E07 신호 근거 일치", async ({ page: p }) => {
   await p.goto("/ops/signal");
-  await expect(
-    p.getByText(/수집 14:55 · 서울시 자료 14:30 기준/),
-  ).toBeVisible();
+  const meta = p.locator(".signal-info .meta-list > div");
+  for (const [label, time] of [["수집", "14:55"], ["서울시 자료 기준", "14:30"]]) {
+    const pair = meta.filter({ has: p.getByText(label, { exact: true }) });
+    await expect(pair.locator("dt")).toBeVisible();
+    await expect(pair.getByText(time, { exact: true })).toBeVisible();
+  }
   const cell = p.locator(".cell").nth(4);
   await cell.click();
   const score = await cell.locator("strong").innerText();

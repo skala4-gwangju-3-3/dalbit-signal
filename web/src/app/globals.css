@@ -234,7 +234,7 @@ textarea[aria-invalid="true"] {
 .nav,
 .nav nav,
 .tabs,
-.calls {
+.safety {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -337,7 +337,6 @@ details {
 .nav a,
 .foot,
 .safety a,
-.calls a,
 summary,
 .age a {
   display: inline-flex;
@@ -434,20 +433,24 @@ body:has(.phone) > .banner {
   width: 70%;
 }
 .phone .safety {
-  color: var(--muted);
-  margin: -12px 0;
+  justify-content: center;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--danger, var(--red)) 9%, transparent);
+  color: var(--r-text);
 }
-.safety a,
-.calls a {
+.safety .calls {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.safety a {
   justify-content: center;
   min-width: var(--tap);
 }
-.calls a {
+.red .safety a {
   background: var(--r-text);
   color: white;
-  flex: 1;
-  font-size: 24px;
-  border-radius: 8px;
 }
 .foot {
   justify-content: center;

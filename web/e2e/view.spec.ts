@@ -30,9 +30,10 @@ test("상권, 구역, 인계 필터와 상세 복원 · 뒤로 가기로 닫기"
 
 test("신호 날짜 포커스, 탭·날짜·근거 복원과 가정 제출", async ({ page }) => {
   await page.goto("/ops/signal");
-  await expect(page.locator(".basis-summary p").first()).toHaveText(
-    "12월 18일(금) 18시 · 초록 22.3점",
+  await expect(page.locator(".basis h2")).toHaveAttribute(
+    "title", "12월 18일(금) 18시",
   );
+  await expect(page.locator(".basis p .light")).toHaveText("초록 22.3점");
   await expect(page.locator(".basis tbody tr").first().locator("td").first()).toHaveText("인구");
   await expect(page.locator(".basis h2")).toHaveText("성수카페거리 1구역 · 18시", {
     useInnerText: true,
@@ -41,7 +42,8 @@ test("신호 날짜 포커스, 탭·날짜·근거 복원과 가정 제출", asy
   await page.getByRole("combobox", { name: "상권" }).press("Tab");
   await expect(page.locator(".local-date")).toHaveCSS("outline-style", "solid");
   await page.getByLabel("날짜").fill("2026-12-16");
-  await expect(page.locator(".local-date")).toContainText("2026. 12. 16. (수)");
+  await expect(page.getByLabel("날짜")).toHaveValue("2026-12-16");
+  await expect(page.locator(".local-date span")).toHaveText("12월 16일(수)");
   await page.locator(".cell").last().click();
   await expect(page.locator(".cell").last()).toHaveAttribute(
     "aria-pressed",

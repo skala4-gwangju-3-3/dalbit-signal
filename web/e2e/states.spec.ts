@@ -242,11 +242,16 @@ test("오늘 예보가 비었을 때만 실시간 신호로 안내", async ({ pa
 });
 test("신호 지연, 재생, 예보 비교", async ({ page: p }) => {
   await p.goto("/ops/signal?mock=stale");
-  await expect(p.getByText(/최신 아님/)).toBeVisible();
+  await expect(p.getByText("직전 수집분 사용", { exact: true })).toBeVisible();
   await p.goto("/ops/signal?mock=replay");
   await expect(p.getByText("재생 자료")).toBeVisible();
   await p.getByText("예보 대 실제").click();
-  await expect(p.getByText("3칸 중 2칸 맞음")).toBeVisible();
+  const matched = p.locator(".compare .summary-strip > div").filter({
+    has: p.getByText("맞음", { exact: true }),
+  });
+  await expect(matched).toBeVisible();
+  await expect(matched.locator("dd")).toHaveText(/^2칸\s*3칸 중$/);
+  await expect(matched.getByText("3칸 중", { exact: true })).toBeVisible();
 });
 test("체험 흐름", async ({ page: p }) => {
   await p.goto("/try?mock=enabled");
