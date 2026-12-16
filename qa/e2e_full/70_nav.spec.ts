@@ -64,46 +64,100 @@ test("[M-03][M-06] '열람' 두 번 눌러도 오류 알림·500 없음", async 
   await expect(alerts(page), "오류 알림 없음").toHaveCount(0);
 });
 
+// P6c 주소 규칙: 탭·필터는 replaceState(기록 안 늘림), 상세를 처음 열 때만 pushState.
+// 그래서 휴대폰 뒤로 가기는 먼저 상세(서랍)를 닫고, 그다음 뒤로 가기가 이전 화면이다. 이전 화면까지 뒤로 가기가 두 번을 넘으면 앱 버그.
+const tabRe = (name: string) => new RegExp(`^${name} [\\d,]+$`);
+const reportParam = /[?&]report=/;
+
 test("[M-10][D-01] /m 새로고침: 탭·선택이 정상 기본값으로(깨짐 없음), 뒤로 가기", async ({ browser }) => {
+  // 기본 탭이 아닌 '끝남'을 고른다(기본은 회신 대기 또는 진행 중, P6c). 끝남은 줄이 있어야 상세·뒤로 가기 경로까지 본다.
+  const api = await staffApi("duty");
+  const counts = (await (await api.get("/api/v1/reports?limit=1")).json()).counts;
+  await api.dispose();
   const { page } = await open(browser, "duty");
   await page.goto("/ops/signal");
   await page.goto("/m");
-  const tabs = page.locator(".tabs").getByRole("button");
-  await tabs.filter({ hasText: /회신 대기/ }).click();
-  const first = page.locator(".listing article .record").first();
-  if (await first.count()) {
-    await first.click();
-    await expect(page.locator(".details").getByRole("heading", { level: 2 }).first()).toBeVisible();
+  const done = page.getByRole("button", { name: tabRe("끝남") });
+  await done.click();
+  await expect(done).toHaveAttribute("aria-pressed", "true");
+  await expect(page, "탭은 주소에 남는다(replaceState)").toHaveURL(/\/m\?(.*&)?tab=done/);
+  const card = page.getByRole("article").first().getByRole("button").first();
+  const opened = counts.done > 0;
+  const back = page.getByRole("button", { name: /^\s*목록으로\s*$/ });
+  if (opened) {
+    await expect(card).toBeVisible();
+    await card.click();
+    await expect(page, "상세를 열면 주소에 report").toHaveURL(reportParam);
+    await expect(back).toBeVisible();
   }
+  test.info().annotations.push({ type: "끝남 줄", description: opened ? `${counts.done}건 → 상세 열고 새로고침` : "없음 → 탭만 고르고 새로고침" });
   await page.reload();
-  await expect(page.locator('.tabs [aria-pressed="true"]')).toHaveCount(1);
-  const kept = await page.locator('.tabs [aria-pressed="true"]').innerText();
-  test.info().annotations.push({ type: "/m 새로고침 뒤 탭", description: kept + (/회신 대기/.test(kept) ? " (유지)" : " (기본으로 돌아감)") });
+  // 새로고침 뒤: 주소에 있는 탭이 그대로, 눌린 탭은 하나, 상세도 주소대로.
+  // 휴대폰 폭은 상세가 열리면 목록·탭을 숨긴다(M-10) → 탭은 상세를 닫은 뒤에 본다.
+  await expect(page, "새로고침 뒤 주소의 탭 유지").toHaveURL(/[?&]tab=done/);
+  const tabsShown = !opened || !test.info().project.use.isMobile;
+  if (tabsShown) {
+    await expect(done, "새로고침 뒤 탭 유지").toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^(확인 필요|진행 중|회신 대기|끝남) [\d,]+$/, pressed: true })).toHaveCount(1);
+  }
+  if (opened) await expect(back, "새로고침 뒤 상세 유지").toBeVisible();
   await noBadText(page);
+  let backs = 0;
+  if (opened) {
+    await page.goBack();
+    backs++;
+    await expect(page, "첫 뒤로 가기 = 상세 닫기(/m 에 머묾)").toHaveURL(/\/m(\?.*)?$/);
+    await expect(page).not.toHaveURL(reportParam);
+    await expect(back, "상세 닫힘").toHaveCount(0);
+    await expect(done, "상세를 닫아도 탭 유지").toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^(확인 필요|진행 중|회신 대기|끝남) [\d,]+$/, pressed: true }), "눌린 탭은 하나").toHaveCount(1);
+  }
   await page.goBack();
-  await expect(page).toHaveURL(/\/ops\/signal/);
+  backs++;
+  await expect(page, `뒤로 가기 ${backs}번에 이전 화면(/ops/signal)`).toHaveURL(/\/ops\/signal/);
+  test.info().annotations.push({ type: "/m → 이전 화면까지 뒤로 가기", description: `${backs}번` });
   await page.goForward();
-  await expect(page).toHaveURL(/\/m$/);
-  await expect(page.locator(".tabs")).toBeVisible();
+  await expect(page).toHaveURL(/\/m(\?.*)?$/);
+  await expect(page.getByRole("button", { name: tabRe("끝남") })).toBeVisible();
 });
 
 test("[O-03][O-05] /ops 필터·서랍 상태에서 새로고침·뒤로", async ({ browser }) => {
   const { page } = await open(browser, "ops");
   await page.goto("/ops/signal");
   await page.goto("/ops");
-  await expect(page.locator(".panel article").first()).toBeVisible();
-  await page.getByRole("checkbox", { name: /자치구 인계/ }).check();
-  await page.getByRole("checkbox", { name: /자치구 인계/ }).uncheck();
-  await page.locator(".panel article .record").first().click();
-  await expect(page.getByRole("dialog", { name: /신고 상세/ })).toBeVisible();
+  const list = page.locator("section").filter({ has: page.getByRole("heading", { name: /^신고 [\d,]+건$/ }) });
+  const card = list.getByRole("article").first().getByRole("button").first();
+  const drawer = page.getByRole("dialog", { name: /신고 상세/ });
+  await expect(card).toBeVisible();
+  const gu = page.getByRole("checkbox", { name: /자치구 인계/ });
+  await gu.check();
+  await expect(page, "필터는 주소에 남는다(replaceState)").toHaveURL(/[?&]gu=1/);
+  await gu.uncheck();
+  await expect(page).toHaveURL(/[?&]gu=0/);
+  await card.click();
+  await expect(drawer).toBeVisible();
+  await expect(page, "서랍을 열면 주소에 report").toHaveURL(reportParam);
   await page.reload();
-  await expect(page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ })).toBeVisible();
-  test.info().annotations.push({ type: "/ops 새로고침 뒤 서랍", description: (await page.getByRole("dialog").count()) ? "열린 채" : "닫힘" });
-  await page.locator(".panel article .record").first().click();
-  await expect(page.getByRole("dialog", { name: /신고 상세/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^신고 [\d,]+건$/ })).toBeVisible();
+  await expect(gu, "새로고침 뒤 필터 유지(해제)").not.toBeChecked();
+  await expect(drawer, "새로고침 뒤 서랍도 주소대로 열린 채").toBeVisible();
+  // 서랍 '닫기' = 상세 기록 하나 되돌리기 → /ops(report 없음)
+  await drawer.getByRole("button", { name: /^\s*닫기\s*$/ }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page).toHaveURL(/\/ops(\?.*)?$/);
+  await expect(page).not.toHaveURL(reportParam);
+  // 다시 열고 뒤로: 첫 뒤로 = 서랍 닫기, 다음 뒤로 = 이전 화면
+  await card.click();
+  await expect(drawer).toBeVisible();
   await page.goBack();
-  // 서랍이 히스토리를 쓰지 않으므로 뒤로 = 이전 화면
-  test.info().annotations.push({ type: "/ops 서랍 열고 뒤로", description: page.url() });
+  await expect(drawer, "첫 뒤로 가기 = 서랍 닫기").toHaveCount(0);
+  await expect(page).toHaveURL(/\/ops(\?.*)?$/);
+  await expect(page).not.toHaveURL(reportParam);
+  await page.goBack();
+  await expect(page, "뒤로 가기 2번에 이전 화면(/ops/signal)").toHaveURL(/\/ops\/signal/);
+  await page.goForward();
+  await expect(page).toHaveURL(/\/ops(\?.*)?$/);
+  await expect(drawer).toHaveCount(0);
   await expect(page.locator("main")).toBeVisible();
   await noBadText(page);
 });

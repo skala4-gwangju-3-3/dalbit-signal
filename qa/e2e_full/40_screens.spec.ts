@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { assertClean, createReport, noHorizontalOverflow, open, qrToken, shot } from "./helpers";
 import { alerts, checkLinks, noBadText } from "./helpers_ui";
 import type { Role } from "./paths";
+import { num } from "./helpers_flow";
 // 화면 11개 × 볼 수 있는 역할: 열기·콘솔/요청 0·가로 넘침·기계 값 글자·보이는 컨트롤 동작·스크린샷.
 test.afterEach(() => assertClean());
 
@@ -189,7 +190,7 @@ test("[D-01][X-06] 당번 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그
     await t.click();
     await expect(t).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('.tabs [aria-pressed="true"]')).toHaveCount(1);
-    const n = Number((await t.innerText()).match(/(\d+)\s*$/)?.[1] ?? -1);
+    const n = num(await t.innerText(), true); // 쉼표 있는 숫자도(P6c)
     // 탭 숫자 = 목록 줄 수(가상 목록 200 넘으면 제외)
     if (n >= 0 && n <= 200) await expect.poll(() => page.locator(".listing article").count(), { message: `탭 '${await t.innerText()}' 숫자와 줄 수` }).toBe(n);
   }
@@ -202,23 +203,23 @@ test("[O-03][O-08][G-02] /ops 필터: '자치구 인계' 체크는 목록을 인
   await page.goto("/ops");
   const count = page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ });
   await expect(page.locator(".panel article").first()).toBeVisible(); // 목록이 다 온 뒤 건수를 읽는다
-  const n0 = Number((await count.innerText()).match(/\d+/)![0]);
+  const n0 = num(await count.innerText());
   const gu = page.getByRole("checkbox", { name: /자치구 인계/ });
   await gu.check();
   await expect(gu).toBeChecked();
-  await expect.poll(async () => Number((await count.innerText()).match(/\d+/)![0])).toBeLessThanOrEqual(n0);
+  await expect.poll(async () => num(await count.innerText())).toBeLessThanOrEqual(n0);
   const rows = page.locator(".panel article");
   const k = await rows.count();
   for (let i = 0; i < Math.min(k, 10); i++) await expect(rows.nth(i)).toContainText(/인계/);
   await shot(page, "40-운영-인계필터");
   await gu.uncheck();
-  await expect.poll(async () => Number((await count.innerText()).match(/\d+/)![0])).toBe(n0);
+  await expect.poll(async () => num(await count.innerText())).toBe(n0);
   const syn = page.getByRole("checkbox", { name: /가상 신고/ });
   const was = await syn.isChecked();
   await syn.setChecked(!was);
-  await expect.poll(async () => Number((await count.innerText()).match(/\d+/)![0]), { message: "가상 신고 토글이 건수를 바꾼다" }).not.toBe(n0);
+  await expect.poll(async () => num(await count.innerText()), { message: "가상 신고 토글이 건수를 바꾼다" }).not.toBe(n0);
   await syn.setChecked(was);
-  await expect.poll(async () => Number((await count.innerText()).match(/\d+/)![0])).toBe(n0);
+  await expect.poll(async () => num(await count.innerText())).toBe(n0);
   await noBadText(page);
 });
 

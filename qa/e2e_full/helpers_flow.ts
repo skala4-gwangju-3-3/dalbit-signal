@@ -61,8 +61,22 @@ export async function merchantFor(code: string): Promise<Role> {
   throw Error(`${code} 가 merchant1·merchant2 어느 목록에도 없음`);
 }
 
-/** /ops 목록에서 번호가 든 줄(article) */
-export const row = (p: Page, code: string) => p.locator("article").filter({ hasText: code });
+/** 목록(/m·/ops)에서 번호가 든 줄: role=article 중 이름에 번호가 든 단추(신고 카드)를 가진 것.
+ *  P6c 카드 구조가 바뀌어도 '줄 = article, 카드 = 번호가 든 단추'만 지키면 버틴다. 접힌 <details> 안 줄은 보이지 않으므로 잡히지 않는다. */
+export const row = (p: Page, code: string) =>
+  p.getByRole("article").filter({ has: p.getByRole("button", { name: new RegExp(esc(code)) }) });
+
+const NUM_RE = /-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?/g;
+/** 화면 글자 속 숫자(천 단위 쉼표·소수 허용)를 숫자로. last=true 면 마지막 숫자. 숫자가 없으면 NaN */
+export function num(s: string, last = false): number {
+  const all = s.match(NUM_RE) ?? [];
+  const hit = last ? all[all.length - 1] : all[0];
+  return hit === undefined ? NaN : Number(hit.replace(/,/g, ""));
+}
+/** 화면과 같은 한국식 천 단위 쉼표(web/src/lib/number.ts 의 Intl.NumberFormat('ko-KR')) */
+export const fmt = (n: number) => new Intl.NumberFormat("ko-KR").format(n);
+/** 정규식 안에 넣을 숫자: 쉼표 있는 형식과 없는 형식 둘 다 허용(공개 화면은 쉼표를 안 쓸 수 있다) */
+export const numRe = (n: number) => (fmt(n) === String(n) ? String(n) : `(?:${esc(fmt(n))}|${n})`);
 
 /** 대화 상자·서랍이 움직임(200ms 이하)을 마친 뒤 화면 안에 다 들어오는지(오른쪽·아래 잘림 없음, 닫기 단추 보임) */
 export async function fitsViewport(p: Page, dlg: import("@playwright/test").Locator, label: string) {

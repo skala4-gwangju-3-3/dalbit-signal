@@ -213,11 +213,13 @@ def test_api33_ops_status_ok_and_denied(api):
 
 
 def test_api33_ops_status_ai_cost_matches_db(api):
-    """시스템 화면의 오늘 AI 호출 수·비용 = DB app.ai_calls 오늘(KST) 집계."""
+    """시스템 화면의 오늘 AI 호출 수·비용 = DB app.ai_calls 오늘(KST) 운영(env='prod') 집계.
+    45df382부터 시스템 화면은 시험(ci·dev) 호출을 빼고 운영 호출만 센다(api/app/routers/ops.py get_ops_status)."""
     j = api("ops").get("/api/v1/ops/status").json()["ai"]
     db = sql(
         "select count(*)::int as calls, coalesce(sum(cost_usd),0)::float as cost from app.ai_calls"
-        " where created_at >= date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'"
+        " where env = 'prod'"
+        " and created_at >= date_trunc('day', now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul'"
     )[0]
     assert abs(j["today_calls"] - db["calls"]) <= 3, (j, db)  # 그 사이 분류가 몇 건 더 돌 수 있다
     assert abs(j["today_cost_usd"] - db["cost"]) < 0.001

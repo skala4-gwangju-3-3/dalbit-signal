@@ -3,13 +3,14 @@ import { assertClean, open, shot, staffApi } from "./helpers";
 import { psql } from "./paths";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { btn, note, qrArea, selectArea, sleep, kstDay } from "./helpers_flow";
+import { btn, note, qrArea, selectArea, sleep, kstDay, num, fmt, numRe } from "./helpers_flow";
 // 데이터 정합성: 화면 숫자 = 같은 순간 API = DB 직접 집계. 다른 작업자가 신고를 만들어 어긋나면 한 번 다시 잰다.
 test.afterEach(() => assertClean());
 
 const H = { "X-Requested-With": "dalbit-web" };
 type Ratio = { num: number; den: number };
-const ratioText = (v: Ratio) => (v.den ? `${v.den}건 중 ${v.num}건` : "자료 없음");
+// 직원 화면은 1,000 이상에 천 단위 쉼표(P6c) → 기대 글자도 같은 형식으로 만든다
+const ratioText = (v: Ratio) => (v.den ? `${fmt(v.den)}건 중 ${fmt(v.num)}건` : "자료 없음");
 const CAT: Record<string, string> = {};
 /** 화면 이름표(읽기만): 문구가 바뀌어도 시험이 따라가게 프론트 labels.ts 에서 읽는다 */
 const labelsTs = () => readFileSync(join(__dirname, "..", "..", "web", "src", "lib", "labels.ts"), "utf8");
@@ -33,9 +34,10 @@ async function settle<T>(f: () => Promise<[T, T]>, label: string) {
 async function bars(p: Page, name: string): Promise<Record<string, number>> {
   const sec = p.locator("section").filter({ has: p.getByRole("heading", { name, exact: true }) }).last();
   const items = await sec.evaluate((el) =>
-    [...el.querySelectorAll("b")].map((b) => [b.parentElement?.querySelector("span")?.textContent ?? "", Number(b.textContent)] as [string, number]),
+    [...el.querySelectorAll("b")].map((b) => [b.parentElement?.querySelector("span")?.textContent ?? "", b.textContent ?? ""] as [string, string]),
   );
-  return Object.fromEntries(items);
+  // 막대 숫자도 쉼표가 붙을 수 있다 → 숫자로 바꿔 API count 와 비교
+  return Object.fromEntries(items.map(([k, v]) => [k, num(v)]));
 }
 async function ratioOnPage(p: Page, name: string) {
   return (await p.getByText(name, { exact: true }).first().locator("..").innerText()).replace(name, "").trim();
@@ -96,19 +98,19 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
     return [on.received - off.received, on.synthetic_count];
   }, "켬 − 끔 = synthetic_count(DATA-04)");
   const on = await metrics(true);
-  await expect.soft(syn, "체크박스 글자 = synthetic_count").toHaveAccessibleName(new RegExp(`가상 신고 ${on.synthetic_count}건`));
+  await expect.soft(syn, "체크박스 글자 = synthetic_count").toHaveAccessibleName(new RegExp(`가상 신고 ${fmt(on.synthetic_count)}건`));
   const pub = await (await api.get("/api/v1/public/data-sources")).json();
   const dbSyn = psql("select count(*) from app.reports where is_synthetic and archived_at is null");
   const dbSyn15 = psql("select count(*) from app.reports where is_synthetic and archived_at is null and status <> 'hidden' and not is_test and not is_sandbox and created_at >= now() - interval '15 days'");
   note("합성 수", `about/data=${pub.synthetic_report_count} · ops(15일)=${on.synthetic_count} · DB 전체=${dbSyn} · DB 15일=${dbSyn15}`);
   const { page: about } = await open(browser, null, "공개");
   await about.goto("/about/data");
-  await expect(about.locator("main")).toContainText(new RegExp(`가상 신고 ${pub.synthetic_report_count}건`));
+  await expect(about.locator("main")).toContainText(new RegExp(`가상 신고 ${numRe(pub.synthetic_report_count)}건`));
   expect.soft(pub.synthetic_report_count, "/about/data 합성 수 = 운영 화면 합성 수(DATA-04)").toBe(on.synthetic_count);
 
   // 목록 줄 수: 화면 '신고 n건' = API 목록(같은 상권, 합성 포함)
   await settle(async () => {
-    const ui = Number((await page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ }).innerText()).match(/\d+/)![0]);
+    const ui = num(await page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ }).innerText());
     const list = await (await api.get("/api/v1/reports?limit=200&include_synthetic=true", { headers: H })).json();
     return [ui, list.items.filter((x: { area_id: string }) => x.area_id === area).length];
   }, "화면 '신고 n건' = API 목록(상권)");
@@ -128,7 +130,7 @@ test("[DATA-05][D-01] 당번 탭 숫자 = counts = 탭별 목록 줄 수", async
     const c = (await resp.json()).counts;
     await sleep(400);
     const ui: Record<string, number> = {};
-    for (const [k, re] of Object.entries(tabs)) ui[k] = Number((await btn(page, re).innerText()).match(/\d+/)![0]);
+    for (const [k, re] of Object.entries(tabs)) ui[k] = num(await btn(page, re).innerText(), true);
     return [ui, { review: c.review, open: c.open, awaiting_reply: c.awaiting_reply, done: c.done }];
   }, "탭 숫자 = 화면이 받은 API counts");
   // 그 counts 가 서버의 새 응답과도 맞는지(참고: 다른 작업자 신고로 ±몇 건 움직일 수 있음)
@@ -154,14 +156,14 @@ test("[DATA-02][O-09] 7일 리포트 화면 표 = /metrics/report = DB", async (
   const cells = async (name: string) => (await dlg.getByRole("row").filter({ hasText: name }).first().getByRole("cell").last().innerText()).trim();
   const body = await (await api.get(`/api/v1/metrics/report?from=${from}&to=${to}`, { headers: H })).json();
   const m = body.metrics;
-  expect.soft(await cells("접수"), "접수").toBe(`${m.received}건`);
+  expect.soft(await cells("접수"), "접수").toBe(`${fmt(m.received)}건`);
   expect.soft(await cells("처리율"), "처리율").toBe(ratioText(m.processed));
   expect.soft(await cells("24시간 안 회신"), "24시간 안 회신").toBe(ratioText(m.reply_within_24h));
-  if (m.include_synthetic) await expect.soft(dlg).toContainText(`가상 신고 ${m.synthetic_count}건`);
+  if (m.include_synthetic) await expect.soft(dlg).toContainText(`가상 신고 ${fmt(m.synthetic_count)}건`);
   const narrative = dlg.getByRole("heading", { name: /숫자 대조 통과/ });
   if (await narrative.count()) {
     const text = await dlg.locator("section").last().innerText();
-    for (const n of text.match(/\d+(?=건)/g) ?? []) expect.soft([m.received, m.processed.num, m.processed.den, m.reply_within_24h.num, m.reply_within_24h.den, m.synthetic_count, m.ack_on_time?.den, m.action_on_time?.den, m.escalated, ...[...(m.by_category ?? []), ...(m.by_hour ?? [])].map((x: { count: number }) => x.count)].map(String), `문장 속 숫자 ${n}건이 표·API에 있음`).toContain(n);
+    for (const n of (text.match(/\d{1,3}(?:,\d{3})+(?=건)|\d+(?=건)/g) ?? []).map((x) => x.replace(/,/g, ""))) expect.soft([m.received, m.processed.num, m.processed.den, m.reply_within_24h.num, m.reply_within_24h.den, m.synthetic_count, m.ack_on_time?.den, m.action_on_time?.den, m.escalated, ...[...(m.by_category ?? []), ...(m.by_hour ?? [])].map((x: { count: number }) => x.count)].map(String), `문장 속 숫자 ${n}건이 표·API에 있음`).toContain(n);
   }
   const db = Number(
     psql(
@@ -202,6 +204,12 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
     const cardScore = (await basis.innerText()).match(/(\d+(\.\d)?)점/)![1];
     expect.soft(Number(cellScore), `${head} 칸=카드`).toBe(Number(cardScore));
     expect.soft(Number(cardScore), `${head} 카드=API`).toBe(c.score);
+    // 근거 첫 줄(P6c): '12월 16일(수) 18시 · 초록 16.0점' — 자정~6시는 다음 날 월일·요일, 신호 색 이름, 점수 소수 한 자리
+    const d = new Date(board.date + "T00:00:00Z");
+    if (Number(hour) < 6) d.setUTCDate(d.getUTCDate() + 1);
+    const lv = ({ green: "초록", yellow: "노랑", red: "빨강" } as Record<string, string>)[c.level];
+    const first = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${Number(hour)}시 · ${lv} ${c.score.toFixed(1)}점`;
+    await expect.soft(basis.getByText(first, { exact: true }), `${head} 근거 첫 줄 = '${first}'`).toBeVisible();
     // 표 = API components
     const rows = basis.locator("thead tr, tbody tr");
     const tbl: string[][] = [];
@@ -209,8 +217,10 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
     const comps = Object.values(c.components) as { score: number | null; weight: number }[];
     // 표 줄 이름(인구·주거·소음)으로 API 축을 찾아 비교(순서 무관)
     const ax = axesByLabel();
-    expect.soft(Object.fromEntries(tbl.map((r) => [r[0], [r[1], r[2]]])), `${head} 표 점수·가중치 = API`).toEqual(
-      Object.fromEntries(tbl.map((r) => { const x = c.components[ax[r[0]]] ?? { score: "?", weight: "?" }; return [r[0], [x.score == null ? "제외" : String(x.score), String(x.weight)]]; })),
+    // 화면은 점수를 소수 한 자리로 쓴다(16 → "16.0", P6c) → 글자가 아니라 숫자로 비교한다. API 점수는 소수 한 자리 이하라 반올림 차이 없음
+    const cellNum = (s: string) => (s === "제외" ? "제외" : num(s));
+    expect.soft(Object.fromEntries(tbl.map((r) => [r[0], [cellNum(r[1]), cellNum(r[2])]])), `${head} 표 점수·가중치 = API`).toEqual(
+      Object.fromEntries(tbl.map((r) => { const x = c.components[ax[r[0]]] ?? { score: NaN, weight: NaN }; return [r[0], [x.score == null ? "제외" : x.score, x.weight]]; })),
     );
     // 다시 계산: (가중치 × 축 점수 합) × 날씨 → 소수 첫째 자리
     const raw = comps.reduce((s, x) => s + (x.score == null ? 0 : x.weight * x.score), 0) * c.weather_multiplier.value;

@@ -1,6 +1,6 @@
 import { test, expect, request as pwRequest } from "@playwright/test";
 import { assertClean, open, shot, noHorizontalOverflow, createReport, staffApi, reportId, qrToken, kstStamp } from "./helpers";
-import { btn, row, note, qrArea, selectArea, submitViaUi, merchantFor, kstDay, fitsViewport } from "./helpers_flow";
+import { btn, row, note, qrArea, selectArea, submitViaUi, merchantFor, kstDay, fitsViewport, num, fmt } from "./helpers_flow";
 // P7-QA-A flow: 역할별 종단(운영 주소). 자기 QA 신고([QA시험])에만 열람·조치·회신·숨김을 한다.
 // 시연 초기화·+20/+24시간·되돌리기(시연)는 누르지 않는다. 셀프 체험(/try)은 여기서 쓰지 않는다.
 test.afterEach(() => assertClean());
@@ -85,10 +85,17 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
 
   // 당번: 탭 → 회신 대기 → 상세 → 초안 → 고침 → 승인
   const { page: duty } = await open(browser, "duty", "당번");
+  // D-01 기본 탭(P6c 규칙): 주소에 탭이 있으면 그 탭이 먼저다
+  await duty.goto("/m?tab=open");
+  await expect(btn(duty, /^진행 중 [\d,]+$/), "주소 tab=open → 진행 중").toHaveAttribute("aria-pressed", "true");
+  await expect(duty.getByRole("button", { pressed: true }), "눌린 탭은 하나").toHaveCount(1);
+  // 주소에 탭이 없으면: 회신 대기가 있으면 '회신 대기', 없으면 '진행 중'. 방금 가게가 조치를 끝낸 이 신고가 회신 대기에 있으므로 '회신 대기'여야 한다.
   await duty.goto("/m");
-  for (const t of [/^확인 필요 \d+/, /^진행 중 \d+/, /^회신 대기 \d+/, /^끝남 \d+/]) await expect(btn(duty, t), String(t)).toBeVisible();
-  await expect(btn(duty, /^진행 중 \d+/)).toHaveAttribute("aria-pressed", "true");
-  await btn(duty, /^회신 대기 \d+/).click();
+  for (const t of [/^확인 필요 [\d,]+$/, /^진행 중 [\d,]+$/, /^회신 대기 [\d,]+$/, /^끝남 [\d,]+$/]) await expect(btn(duty, t), String(t)).toBeVisible();
+  await expect(btn(duty, /^회신 대기 [1-9][\d,]*$/), "목록 응답이 와서 회신 대기 숫자 ≥ 1").toBeVisible({ timeout: 15000 });
+  await expect(btn(duty, /^회신 대기 [\d,]+$/), "기본 탭 = 회신 대기(회신 대기 ≥ 1)").toHaveAttribute("aria-pressed", "true");
+  await expect(duty.getByRole("button", { pressed: true }), "눌린 탭은 하나").toHaveCount(1);
+  await btn(duty, /^회신 대기 [\d,]+$/).click();
   const dr = row(duty, code);
   await expect(dr).toBeVisible({ timeout: 15000 });
   await dr.getByRole("button", { name: new RegExp(code) }).click();
@@ -129,6 +136,9 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
   const b = await createReport(`당번 숨기기 시험 ${kstStamp()} 장난 신고입니다.`);
   const { page } = await open(browser, "duty", "당번");
   await page.goto("/m");
+  // 기본 탭은 '회신 대기'일 수 있다(P6c) → 새 신고는 '진행 중' 탭을 직접 눌러 찾는다
+  await btn(page, /^진행 중 [\d,]+$/).click();
+  await expect(btn(page, /^진행 중 [\d,]+$/)).toHaveAttribute("aria-pressed", "true");
   for (const [c, act] of [[a.code, "fix"], [b.code, "hide"]] as const) {
     const r = row(page, c);
     await expect(r).toBeVisible({ timeout: 15000 });
@@ -195,14 +205,14 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await expect(r).toBeVisible({ timeout: 15000 });
   await expect(page.locator("body")).not.toContainText(/NaN|undefined|Infinity/);
   // 필터: 자치구 인계 체크 → 인계 건만, 풀면 원래대로
-  const before = Number((await count.innerText()).match(/\d+/)![0]);
+  const before = num(await count.innerText());
   const esc = page.getByRole("checkbox", { name: /자치구 인계/ });
   await esc.check();
   await expect(r).toHaveCount(0);
-  const arts = page.locator("article");
+  const arts = page.getByRole("article");
   for (let i = 0; i < Math.min(await arts.count(), 10); i++) await expect(arts.nth(i)).toContainText("자치구 인계");
   await esc.uncheck();
-  await expect(count).toHaveText(new RegExp(`^신고 (${before}|${before + 1}|${before + 2})건$`));
+  await expect(count).toHaveText(new RegExp(`^신고 (${[before, before + 1, before + 2].map(fmt).join("|")})건$`));
   // 상권 바꾸기 → 다른 상권 목록, 다시 돌아오면 원래 줄
   const opts = await page.locator('[role=listbox][aria-label="상권"] [role=option]').evaluateAll(os => os.map(o => o.getAttribute("data-value")!));
   const otherArea = opts.find((v) => v !== area);
