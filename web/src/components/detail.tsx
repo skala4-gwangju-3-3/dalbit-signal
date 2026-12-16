@@ -28,7 +28,7 @@ import {
   Field,
   TextArea,
 } from "./ui";
-import { Labels } from "./staff";
+import { Labels, ReportLocation } from "./staff";
 export function useAction(id: string) {
   const client = useQueryClient();
   const [busy, set] = useState(false);
@@ -264,9 +264,7 @@ export function Detail({
           {masked
             ? "당번이 확인 중입니다"
             : r.summary_ko || `${category[r.category]} 신고`}
-          <small>
-            {r.zone_name} <span className="unit">{r.public_code}</span>
-          </small>
+          <ReportLocation r={r} />
         </h2>
         <div className="row">
           <Labels r={r}>
@@ -304,8 +302,9 @@ export function Detail({
               <small>가상 상호</small>
             </div>
             {r.stores.map((s) => (
-              <small key={s.id}>
-                {s.display_name} ({s.category})
+              <small key={s.id} className="assigned-store">
+                <span>{s.display_name}</span>
+                {s.category?.trim() && <span>{s.category}</span>}
               </small>
             ))}
           </Card>

@@ -224,6 +224,10 @@ textarea[aria-invalid="true"] {
 .field small {
   font-weight: 400;
 }
+.hint-sentence {
+  display: inline-block;
+  max-width: 100%;
+}
 .field small:empty {
   display: none;
 }
@@ -1067,10 +1071,13 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
 .report-heading .shift {font-size:13px;font-weight:500;}
 .deadline.row {row-gap:2px;}
 .deadline .countdown {margin-left:auto;}
-.report-heading h2 small {display:block;font-weight:400;margin-top:6px;}
+.report-heading .report-location {font-weight:400;margin-top:6px;}
+.report-location, .assigned-store {display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;}
+.report-location .code {color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px;}
+.assigned-store {column-gap:8px;}
+.assigned-store span + span {color:var(--muted);font-size:13px;}
 .demo-clock {display:inline-block;vertical-align:-2px;width:15px;height:15px;margin-right:4px;}
 .record strong {font-size:16px;}
-.record .code {font-size:13px;}
 .meta {gap:4px;font-size:14px; color:var(--muted);}
 .countdown {background:none;}
 .countdown:is(.red,.yellow):before {content:"";display:inline-block;vertical-align:2px;background:var(--lit);width:6px;height:6px;border-radius:50%;margin-right:4px;}

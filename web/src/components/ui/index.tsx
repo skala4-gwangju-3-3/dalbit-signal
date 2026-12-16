@@ -173,7 +173,7 @@ export function TextArea({
 }: ComponentProps<"textarea"> & {
   label: string;
   value: string;
-  hint?: string;
+  hint?: ReactNode;
   issue?: ReactNode;
   suffix?: string;
 }) {

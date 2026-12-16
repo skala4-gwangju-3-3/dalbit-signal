@@ -203,9 +203,15 @@ function Form({
             store(key, next);
             fail(null);
           }}
-          hint={t(
-            "이름·전화번호는 쓰지 않아도 됩니다. 쓰면 가려서 저장합니다.",
-          )}
+          hint={
+            <>
+              <span className="hint-sentence">
+                {t("이름·전화번호는 쓰지 않아도 됩니다.")}
+              </span>
+              {(language === "ko" || language === "en") && " "}
+              <span className="hint-sentence">{t("쓰면 가려서 저장합니다.")}</span>
+            </>
+          }
           issue={
             error ? (
               typeof error === "string" ? (

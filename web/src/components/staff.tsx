@@ -152,6 +152,14 @@ export function Labels({
     </span>
   );
 }
+export function ReportLocation({ r }: { r: S["ReportCore"] }) {
+  return (
+    <small className="report-location">
+      <span>{r.zone_name}</span>{" "}
+      <span className="code">{r.public_code}</span>
+    </small>
+  );
+}
 export function ReportCard({
   r,
   select,
@@ -178,7 +186,7 @@ export function ReportCard({
     >
       <span className="row between">
         <Labels r={r} />
-        <small>{r.zone_name}</small>
+        <ReportLocation r={r} />
       </span>
       <strong>
         {merchant && r.is_flagged
@@ -202,7 +210,6 @@ export function ReportCard({
               <path d="M10 5v5l3 2" />
             </svg>
           )}
-          <span className="code">{r.public_code}</span> ·{" "}
           {receivedAt(r.created_at, now)} 접수
         </small>
         {step && r.deadlines[step].state !== "done" && (
