@@ -6,8 +6,10 @@ import { parse } from "yaml";
 const status = JSON.parse(
   readFileSync("../contracts/mock/create_report_201.json", "utf8"),
 ).status_path;
+const reportPath = "/r/h3Nc8sYd1QeK6uWa";
 const routes: [string, string, string][] = [
-  ["report", "/r/h3Nc8sYd1QeK6uWa", "textarea"],
+  ["home", "/", "main h1"],
+  ["report", reportPath, "textarea"],
   ["status", status, ".steps"],
   ["about", "/about/data", "table"],
   ["login", "/login", "input"],
@@ -56,6 +58,17 @@ for (const [name, path, selector] of routes)
         errors.push(m.text().split("?")[0].slice(0, 180));
     });
     await ready(p, path, selector);
+    if (name === "home") {
+      await expect(p).toHaveURL("/");
+      await expect(p.locator("h1")).toHaveText("달빛신호등");
+      await expect(p.locator("ol li")).toHaveCount(4);
+      for (const href of ["/try", "/login", "/about/data"])
+        await expect(p.locator(`a[href="${href}"]`)).toBeVisible();
+    }
+    if (name === "ops" || name === "gu") {
+      await expect(p.getByText(/현장 확인 전 임시 경계/)).toHaveCount(1);
+      await expect(p.locator(".zone").filter({ hasText: "(임시)" })).toHaveCount(0);
+    }
     mkdirSync("test-results/screens", { recursive: true });
     for (const width of [360, 390, 768, 1024, 1280, 1440]) {
       const height =
@@ -127,10 +140,25 @@ test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
       390,
     );
   }
-  await ready(p, routes[0][1], "textarea");
+  await ready(p, reportPath, "textarea");
   await p.locator("textarea").fill("야간 통행".repeat(100));
   await p.getByText("보내기", { exact: true }).click();
   await expect(p.locator(".ticket")).toBeVisible();
+});
+test("당번 목록 200건에서도 탭 높이 유지", async ({ page: p }) => {
+  await ready(p, "/m?mock=large", ".tabs button");
+  await expect(p.locator("article")).toHaveCount(200);
+  for (const width of [1024, 1440]) {
+    await p.setViewportSize({ width, height: 789 });
+    const clipped = await p.locator(".tabs").evaluate((tabs) => {
+      const box = tabs.getBoundingClientRect();
+      return [...tabs.children].some((tab) => {
+        const r = tab.getBoundingClientRect();
+        return r.top < box.top || r.bottom > box.bottom;
+      });
+    });
+    expect(clipped, `${width}px 당번 탭 잘림`).toBe(false);
+  }
 });
 test("운영 200건 선택 응답 시간", async ({ page: p }) => {
   await p.setViewportSize({ width: 1440, height: 789 });

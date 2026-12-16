@@ -201,34 +201,50 @@ export function TextArea({
     </div>
   );
 }
-export function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
+export function Table({
+  head,
+  rows,
+  numeric = [],
+  cards = false,
+}: {
+  head: string[];
+  rows: ReactNode[][];
+  numeric?: number[];
+  cards?: boolean;
+}) {
   return rows.length ? (
-    <table>
-      <thead>
-        <tr>
-          {head.map((h) => (
-            <th key={h} scope="col">
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row, i) => (
-          <tr key={i}>
-            {row.map((v, j) => (
-              <td
-                key={j}
-                className={typeof v === "number" ? "num" : ""}
-                data-label={head[j]}
+    <div className={cards ? "table-scroll sources" : "table-scroll"}>
+      <table>
+        <thead>
+          <tr>
+            {head.map((h, i) => (
+              <th
+                key={h}
+                scope="col"
+                className={numeric.includes(i) ? "num" : undefined}
               >
-                {v}
-              </td>
+                {h}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((v, j) => (
+                <td
+                  key={j}
+                  className={numeric.includes(j) ? "num" : undefined}
+                  data-label={head[j]}
+                >
+                  {v == null || v === "" || v === "자료 없음" ? "—" : v}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   ) : (
     <EmptyState>자료 없음</EmptyState>
   );

@@ -1,8 +1,10 @@
 export default function Bars({
   name,
   values,
+  categories = false,
 }: {
   name: string;
+  categories?: boolean;
   values: [string, number][];
 }) {
   const max = Math.max(1, ...values.map((x) => x[1]));
@@ -10,7 +12,7 @@ export default function Bars({
     <section>
       <h3>{name}</h3>
       {values.length ? (
-        <div className="bars">
+        <div className={categories ? "bars categories" : "bars"}>
           {values.map(([label, n]) => (
             <div key={label}>
               <b>{n}</b>

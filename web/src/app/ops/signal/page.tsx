@@ -32,27 +32,34 @@ type Assumptions = {
 function Signal({ me }: { me: S["Me"] }) {
   const [area, select] = useState(me.area_ids[0]);
   const [date, set] = useState(day(me.server_time));
-  const [run, change] = useState<S["SignalRun"] | "compare">("daily_15");
+  const [choice, change] = useState<S["SignalRun"] | "compare">();
   const [wi, assume] = useState<Assumptions>();
-  const compare = run === "compare";
-  const q = useQuery({
-    queryKey: ["board", area, date, run, wi],
-    queryFn: () =>
-      result(
-        api.GET("/api/v1/signals", {
-          params: {
-            query: {
-              area,
-              date,
-              run: run === "compare" ? undefined : run,
-              ...wi,
-            },
-          },
-        }),
-      ),
-    enabled: !!area && !compare,
-    refetchInterval: interval(me.poll.signal_ms),
+  const today = date === day(me.server_time);
+  const compare = choice === "compare";
+  const board = (run: S["SignalRun"]) =>
+    ({
+      queryKey: ["board", area, date, run, wi],
+      queryFn: () =>
+        result(
+          api.GET("/api/v1/signals", {
+            params: { query: { area, date, run, ...wi } },
+          }),
+        ),
+      refetchInterval: interval(me.poll.signal_ms),
+    }) as const;
+  const daily = useQuery({
+    ...board("daily_15"),
+    enabled: !!area && !compare && choice !== "live",
   });
+  // An empty forecast can change the default, never an explicit tab selection.
+  const run =
+    choice ??
+    (today && !wi && daily.data?.cells.length === 0 ? "live" : "daily_15");
+  const live = useQuery({
+    ...board("live"),
+    enabled: !!area && run === "live",
+  });
+  const q = run === "live" ? live : daily;
   const c = useQuery({
     queryKey: ["compare", area, date],
     queryFn: () =>
@@ -67,6 +74,7 @@ function Signal({ me }: { me: S["Me"] }) {
   function whatIf(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    change(run);
     assume({
       wi_congest: f.get("congest") as S["CongestLevel"],
       wi_temp_c: Number(f.get("temp")),
@@ -111,6 +119,7 @@ function Signal({ me }: { me: S["Me"] }) {
             </h2>
             <Table
               head={["시각", "15시 예보 혼잡", "실제 혼잡", "결과"]}
+              numeric={[0]}
               rows={d.rows.map((x) => [
                 x.hour + "시",
                 x.forecast_congest ?? "자료 없음",
@@ -127,8 +136,8 @@ function Signal({ me }: { me: S["Me"] }) {
           {me.features.what_if && (
             <details>
               <summary>가정 바꿔 보기</summary>
-              <form className="row" onSubmit={whatIf}>
-                <label>
+              <form className="row assumptions" onSubmit={whatIf}>
+                <label className="field">
                   혼잡{" "}
                   <select name="congest" defaultValue="붐빔">
                     {["여유", "보통", "약간 붐빔", "붐빔"].map((x) => (
@@ -158,15 +167,17 @@ function Signal({ me }: { me: S["Me"] }) {
           {wi && <Button onClick={() => assume(undefined)}>가정 끄기</Button>}
           {q.error && <Wait q={q} />}
           {q.data ? <Board board={q.data} /> : !q.error && <Wait q={q} />}
-          {run === "daily_15" &&
-            !wi &&
-            date === day(me.server_time) &&
-            q.data?.cells.length === 0 && (
-              <div className="row between">
-                <p>오늘 15시 예보는 15:00에 만들어집니다.</p>
-                <Button onClick={() => change("live")}>실시간 신호 보기</Button>
-              </div>
-            )}
+          {run === "daily_15" && !wi && today && q.data?.cells.length === 0 && (
+            <div className="row between">
+              <p>
+                {clock(me.server_time) < "15:00"
+                  ? "오늘 15시 예보는 15:00에 만들어집니다."
+                  : "오늘 15시 예보는 15:00 기준이며 아직 자료가 없습니다."}{" "}
+                현재 신호는 ‘지금’ 탭에서 확인하세요.
+              </p>
+              <Button onClick={() => change("live")}>실시간 신호 보기</Button>
+            </div>
+          )}
         </>
       )}
     </main>
@@ -245,6 +256,7 @@ function Board({ board: b }: { board: S["SignalBoard"] }) {
             <p>{cell.reason}</p>
             <Table
               head={["항목", "점수", "가중치", "입력값"]}
+              numeric={[1, 2, 3]}
               rows={keys(axes).map((k) => {
                 const x = cell.components[k];
                 return [axes[k], x.score ?? "제외", x.weight, x.input];

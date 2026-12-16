@@ -352,34 +352,39 @@ function Review({ r }: { r: S["ReportDetail"] }) {
               <form className="stack" onSubmit={submit}>
                 {mode === "고치기" && (
                   <>
+                    <div className="edit-kinds">
+                      <label>
+                        유형
+                        <select name="category" defaultValue={r.category}>
+                          {keys(category).map((k) => (
+                            <option key={k} value={k}>
+                              {category[k]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        긴급도
+                        <select name="urgency" defaultValue={r.urgency}>
+                          {keys(urgency).map((k) => (
+                            <option key={k} value={k}>
+                              {urgency[k]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
                     <label>
-                      유형{" "}
-                      <select name="category" defaultValue={r.category}>
-                        {keys(category).map((k) => (
-                          <option key={k} value={k}>
-                            {category[k]}
-                          </option>
-                        ))}
-                      </select>
+                      요약
+                      <textarea
+                        name="summary"
+                        rows={2}
+                        required
+                        maxLength={120}
+                        defaultValue={r.summary_ko ?? ""}
+                      />
                     </label>
-                    <label>
-                      긴급도{" "}
-                      <select name="urgency" defaultValue={r.urgency}>
-                        {keys(urgency).map((k) => (
-                          <option key={k} value={k}>
-                            {urgency[k]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <Field
-                      label="요약"
-                      name="summary"
-                      required
-                      maxLength={120}
-                      defaultValue={r.summary_ko ?? ""}
-                    />
-                    <fieldset>
+                    <fieldset className="store-options">
                       <legend>배정 가게 · 가상 상호 (최대 5곳)</legend>
                       {!areas.data ? (
                         <Wait q={areas} />

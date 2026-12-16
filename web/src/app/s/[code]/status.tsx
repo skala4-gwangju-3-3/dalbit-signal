@@ -124,8 +124,8 @@ function Receipt({
           <Card>
             <h2>{t("회신 기한")}</h2>
             <p>
-              {date(p.reply_due_at)}
-              {t("까지")} · {left}
+              <span className="unit">{date(p.reply_due_at)}{t("까지")}</span>{" "}
+              <span className="unit">· {left}</span>
             </p>
           </Card>
         )

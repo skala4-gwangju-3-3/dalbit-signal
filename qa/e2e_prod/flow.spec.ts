@@ -180,6 +180,9 @@ test("신호·예보: 수집 시각·자료 기준 시각, 근거, 지금/15시 
   await p.goto("/ops/signal");
   const stamp = p.getByText(/수집 \d\d:\d\d · 서울시 자료 \d\d:\d\d 기준|수집분\(최신 아님\)/).first();
   await expect(stamp).toBeVisible();
+  // 예보가 없는 날에도 첫 화면은 지금 신호를 보여 준다.
+  await expect(p.locator(".cell").first()).toBeVisible();
+  await button(p, "15시 예보").click();
   // 15시 예보: 그날 15시 전에는 아직 없다(덮어쓰지 않는 고정 예보). 있으면 칸, 없으면 빈 상태 안내
   await expect(p.locator(".cell").first().or(p.getByText("신호 자료가 없습니다"))).toBeVisible();
   await shot(p, "09-신호-15시예보");
@@ -233,7 +236,12 @@ test("나머지 화면 콘솔 오류 0: 로그인·시스템·QR 인쇄·체험�
     await noHorizontalOverflow(pub);
   }
   await pub.goto("/");
-  await expect(pub).toHaveURL(/\/about\/data/);
+  await expect(pub).toHaveURL(/\/$/);
+  await expect(pub.locator("h1")).toHaveText("달빛신호등");
+  for (const path of ["/try", "/login", "/about/data"]) {
+    await expect(pub.locator(`a[href="${path}"]`)).toBeVisible();
+  }
+  await noHorizontalOverflow(pub);
   await pub.goto("/ops");
   await expect(pub).toHaveURL(/\/login\?next=%2Fops/);
   const ops = await open(browser, "ops", "운영");

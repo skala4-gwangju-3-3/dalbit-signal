@@ -3,23 +3,67 @@ import { useState } from "react";
 import { api, result } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
 import { Public } from "@/components/public";
-import { Badge, Button, ErrorState, TextArea, StepBar } from "@/components/ui";
+import { Badge, Button, ErrorState, TextArea } from "@/components/ui";
+const stages = [
+  "주민 신고",
+  "가게 열람·조치",
+  "당번 회신 승인",
+  "주민이 회신 받음",
+];
+const sample = "가게 앞에서 음악 소리가 크게 들려요. 소리를 줄여 주세요.";
+
 export default function Sandbox() {
   const [s, set] = useState<S["SandboxState"]>();
   const [text, write] = useState("");
   const [error, fail] = useState<unknown>();
   const [busy, lock] = useState(false);
-  const [role, label, action] = s
+  const [role, label, action, stage, guide] = s
     ? (
         {
-          reported: ["가게", "열람", "ack"],
-          acked: ["가게", "조치 완료", "resolve"],
-          resolved: ["당번", "초안 만들기", "draft"],
-          drafted: ["당번", "승인", "approve"],
-          replied: ["주민", "다시 체험", null],
+          reported: [
+            "가게",
+            "열람",
+            "ack",
+            2,
+            "주민이 보낸 신고를 열어 보세요.",
+          ],
+          acked: [
+            "가게",
+            "조치 완료",
+            "resolve",
+            2,
+            "불편을 해결했다면 조치 완료를 눌러 보세요.",
+          ],
+          resolved: [
+            "당번",
+            "초안 만들기",
+            "draft",
+            3,
+            "주민에게 보낼 답변 초안을 만들어 보세요.",
+          ],
+          drafted: [
+            "당번",
+            "승인",
+            "approve",
+            3,
+            "답변을 확인하고 승인하세요.",
+          ],
+          replied: [
+            "주민",
+            "다시 체험",
+            null,
+            4,
+            "당번이 보낸 회신을 확인하세요.",
+          ],
         } as const
       )[s.step]
-    : (["주민", "보내기", null] as const);
+    : ([
+        "주민",
+        "보내기",
+        null,
+        1,
+        "불편한 점을 쓰거나 예시를 넣어 보세요.",
+      ] as const);
   async function next() {
     lock(true);
     fail(null);
@@ -60,19 +104,46 @@ export default function Sandbox() {
       {(cfg) =>
         cfg.features.sandbox ? (
           <>
-            <div>
+            <div className="row between">
               <Badge tone="yellow">체험용</Badge>
+              <small aria-live="polite">전체 4단계 중 {stage}단계</small>
             </div>
-            <h1>지금은 {role} 역할입니다</h1>
-            {s && <StepBar report={s.report} />}
+            <ol className="journey" aria-label="체험 순서">
+              {stages.map((name, i) => (
+                <li
+                  key={name}
+                  aria-current={stage === i + 1 ? "step" : undefined}
+                >
+                  <b>{i + 1}</b>
+                  {name}
+                </li>
+              ))}
+            </ol>
+            <div aria-live="polite">
+              <h1>지금은 {role} 역할입니다</h1>
+              <p className="guide">{guide}</p>
+            </div>
+            {!s && (
+              <div className="row between example">
+                <small>가상 신고 예시</small>
+                <Button
+                  disabled={busy || !!text.trim()}
+                  onClick={() => write(sample)}
+                >
+                  예시 문장 넣기
+                </Button>
+              </div>
+            )}
             {!s || action === "approve" ? (
               <TextArea
+                rows={3}
+                readOnly={busy}
                 label={s ? "회신 글" : "신고 내용"}
                 value={text}
                 onChange={(e) => write(e.target.value)}
               />
             ) : (
-              <p>{s.report.reply?.text ?? text}</p>
+              <p className="excerpt">{s.report.reply?.text ?? text}</p>
             )}
             {error != null && <ErrorState error={error} />}
             <Button

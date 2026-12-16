@@ -127,8 +127,12 @@ test("오늘 예보가 비었을 때만 실시간 신호로 안내", async ({ pa
   await p.goto("/ops/signal?mock=empty");
   const live = p.getByRole("button", { name: "실시간 신호 보기" });
   const date = p.getByLabel("날짜");
+  await expect(p.getByRole("button", { name: "지금", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(p.getByText("신호 자료가 없습니다")).toBeVisible();
+  await expect(live).toHaveCount(0);
+  await p.getByRole("button", { name: "15시 예보" }).click();
   await expect(p.getByText(/오늘 15시 예보는 15:00/)).toBeVisible();
+  await expect(p.getByText(/‘지금’ 탭/)).toBeVisible();
   const today = await date.inputValue();
   await date.fill("2026-12-17");
   await expect(p.getByText("신호 자료가 없습니다")).toBeVisible();
@@ -155,10 +159,14 @@ test("신호 지연, 재생, 예보 비교", async ({ page: p }) => {
 });
 test("체험 흐름", async ({ page: p }) => {
   await p.goto("/try?mock=enabled");
+  await expect(p.locator('[aria-current="step"]')).toContainText("주민 신고");
+  await p.getByRole("button", { name: "예시 문장 넣기" }).click();
+  await expect(p.locator("textarea")).not.toHaveValue("");
   await p.locator("textarea").fill("너무 시끄러워요");
   for (const name of ["보내기", "열람", "조치 완료", "초안 만들기", "승인"])
     await p.getByRole("button", { name, exact: true }).click();
   await expect(p.getByText("다시 체험")).toBeVisible();
+  await expect(p.locator('[aria-current="step"]')).toContainText("주민이 회신 받음");
 });
 test("주민 언어와 요청 lang", async ({ page: p }) => {
   await p.goto(report);

@@ -135,7 +135,7 @@ function Form({
             {receipt.public_code}
           </h1>
           <p>
-            {date(receipt.reply_due_at)}
+            <time dateTime={receipt.reply_due_at}>{date(receipt.reply_due_at)}</time>
             {t("까지 답을 드립니다")}
           </p>
           <a className="btn primary" href={receipt.status_path}>

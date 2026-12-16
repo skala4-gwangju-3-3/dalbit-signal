@@ -26,10 +26,17 @@ export default function About() {
               </p>
               <Table
                 head={["자료 이름", "제공처", "쓰임", "수집 기간"]}
+                numeric={[3]}
+                cards
                 rows={d.sources.map((x) => [
                   <div key={x.id}>
                     <b>{x.name}</b>
-                    {x.attribution && <p>{x.attribution}</p>}
+                    {x.attribution && (
+                      <>
+                        {" "}
+                        · <span>{x.attribution}</span>
+                      </>
+                    )}
                   </div>,
                   x.url?.startsWith("https://") ? (
                     <a key={x.id} href={x.url} target="_blank" rel="noreferrer">
@@ -39,14 +46,19 @@ export default function About() {
                     x.provider
                   ),
                   x.use,
-                  x.period_from
-                    ? dateTime(x.period_from) + " ~ " + dateTime(x.period_to)
-                    : x.kind === "api_on_demand"
-                      ? "요청할 때 호출"
-                      : "수집 전",
+                  x.period_from ? (
+                    <div key={x.id} className="period">
+                      <time>{dateTime(x.period_from)}</time> ~{" "}
+                      <time>{x.period_to ? dateTime(x.period_to) : "—"}</time>
+                    </div>
+                  ) : x.kind === "api_on_demand" ? (
+                    "요청할 때 호출"
+                  ) : (
+                    "수집 전"
+                  ),
                 ])}
               />
-              <div className="three">
+              <div className="three privacy">
                 {[d.stored, d.not_stored].map((a, i) => (
                   <Card key={i}>
                     <h2>{i ? "저장하지 않는 것" : "저장하는 것"}</h2>

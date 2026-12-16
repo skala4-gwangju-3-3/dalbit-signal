@@ -62,6 +62,7 @@ function System({ ms }: { ms: number }) {
           <h2>수집 자료</h2>
           <Table
             head={["자료", "마지막 수집", "자료 시각", "상태", "연속 실패"]}
+            numeric={[1, 2, 4]}
             rows={d.collector.map((x) => [
               [x.area_id && areas[x.area_id], systems[x.source]].join(" "),
               dateTime(x.last_fetched_at),
@@ -73,6 +74,7 @@ function System({ ms }: { ms: number }) {
           <h2>예약 작업</h2>
           <Table
             head={["작업", "마지막 실행", "결과"]}
+            numeric={[1]}
             rows={d.cron.map((x, i) => [
               systems[x.job] ?? `예약 작업 ${i + 1}`,
               dateTime(x.last_run_at),

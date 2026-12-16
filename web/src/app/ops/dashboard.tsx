@@ -66,7 +66,7 @@ function Demo() {
   }
   return (
     <div className="row">
-      <span role="status">{msg}</span>
+      {msg && <span role="status">{msg}</span>}
       {["시연 초기화", "이 기기를 팀 기기로"].map((v) => (
         <Button key={v} onClick={() => open(v)}>
           {v}
@@ -269,7 +269,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                 checked={synthetic}
                 onChange={(e) => toggle(e.target.checked)}
               />{" "}
-              가상 신고 {metrics.data?.synthetic_count ?? "–"}건(합성데이터)
+              가상 신고 {metrics.data?.synthetic_count ?? "—"}건(합성데이터)
               포함
             </label>
             {(!metrics.data || metrics.error) && <Wait q={metrics} />}
@@ -318,6 +318,7 @@ function PeriodReport({ now }: { now: string }) {
           )}
           <Table
             head={["지표", "건수"]}
+            numeric={[1]}
             rows={[
               ["접수", `${metrics.received}건`],
               ["처리율", ratioText(metrics.processed)],
@@ -327,7 +328,11 @@ function PeriodReport({ now }: { now: string }) {
           {narrative_checked === true && narrative?.trim() && (
             <section>
               <h3>자동 요약 · 숫자 대조 통과</h3>
-              <p>{narrative}</p>
+              <p>
+                {narrative.split(/(\d+건 중 \d+건|\d+월 \d+일|\d+시간 \d+분)/g).map((part, i) =>
+                  i % 2 ? <span className="unit" key={i}>{part}</span> : part,
+                )}
+              </p>
             </section>
           )}
         </Dialog>
@@ -360,6 +365,7 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
         )}
       </div>
       <Bars
+        categories
         name="유형별 신고"
         values={d.by_category.map((x) => [category[x.category], x.count])}
       />

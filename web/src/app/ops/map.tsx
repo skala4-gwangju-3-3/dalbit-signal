@@ -68,7 +68,6 @@ export default function Zones({
     );
     return {
       ...z,
-      title: z.name + (z.is_provisional ? " (임시)" : ""),
       count: rows.filter(
         (r) =>
           r.zone_id === z.id &&
@@ -201,15 +200,15 @@ export default function Zones({
         marker.color = color;
       }
       const light = color ? level[color] : "";
-      const name = z.title.startsWith(a.name + " ")
-        ? z.title.slice(a.name.length + 1)
-        : z.title;
-      const text = `${name}\n${light} ${z.count}건`;
+      const name = z.name.startsWith(a.name + " ")
+        ? z.name.slice(a.name.length + 1)
+        : z.name;
+      const text = [name, light, `${z.count}건`].filter(Boolean).join(" ");
       if (button.textContent === text) continue;
       button.textContent = text;
       button.setAttribute(
         "aria-label",
-        `${z.title} ${light} 열린 신고 ${z.count}건`,
+        `${z.name} ${light} 열린 신고 ${z.count}건`,
       );
       button.className = "pin " + (color ?? "");
     }
@@ -224,6 +223,9 @@ export default function Zones({
           <Wait q={signal} />
         )}
       </div>
+      {zones.some((z) => z.is_provisional) && (
+        <small>구역 경계는 현장 확인 전 임시 경계입니다.</small>
+      )}
       {state !== "failed" && (
         <div ref={host} className="map" aria-label="구역 지도" role="region" />
       )}
@@ -237,7 +239,7 @@ export default function Zones({
           aria-pressed={zone === z.id}
           onClick={() => filter(zone === z.id ? "" : z.id)}
         >
-          <strong>{z.title}</strong>
+          <strong>{z.name}</strong>
           <span className="row between">
             {z.cell ? (
               <SignalLight value={z.cell.level} score={z.cell.score} />

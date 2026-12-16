@@ -1,6 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import {
@@ -13,7 +14,7 @@ import {
   areas,
 } from "@/lib/labels";
 import { interval } from "@/lib/time";
-import { Badge, Banner, Brand, Button, Wait, ErrorState } from "./ui";
+import { Badge, Brand, Button, Wait, ErrorState } from "./ui";
 export function Staff({
   allow,
   children,
@@ -26,6 +27,7 @@ export function Staff({
     queryFn: () => result(api.GET("/api/v1/me")),
   });
   const me = q.data;
+  const path = usePathname();
   const [busy, set] = useState(false);
   async function logout() {
     set(true);
@@ -47,23 +49,49 @@ export function Staff({
           <>
             <nav aria-label="직원 메뉴">
               {["merchant", "duty"].includes(me.role) && (
-                <a href="/m">신고 처리</a>
+                <a href="/m" aria-current={path === "/m" ? "page" : undefined}>
+                  신고 처리
+                </a>
               )}
-              {me.role !== "merchant" && <a href="/ops">운영 현황</a>}
-              <a href="/ops/signal">오늘 밤 신호</a>
+              {me.role !== "merchant" && (
+                <a
+                  href="/ops"
+                  aria-current={path === "/ops" ? "page" : undefined}
+                >
+                  운영 현황
+                </a>
+              )}
+              <a
+                href="/ops/signal"
+                aria-current={path === "/ops/signal" ? "page" : undefined}
+              >
+                오늘 밤 신호
+              </a>
               {me.role === "ops" && (
                 <>
-                  <a href="/ops/system">시스템</a>
-                  <a href="/ops/print/qr">QR 인쇄</a>
+                  <a
+                    href="/ops/system"
+                    aria-current={path === "/ops/system" ? "page" : undefined}
+                  >
+                    시스템
+                  </a>
+                  <a
+                    href="/ops/print/qr"
+                    aria-current={path === "/ops/print/qr" ? "page" : undefined}
+                  >
+                    QR 인쇄
+                  </a>
                 </>
               )}
             </nav>
-            <span className="user">
-              {role[me.role]} · {me.display_name}
-            </span>
-            <Button onClick={logout} busy={busy}>
-              로그아웃
-            </Button>
+            <div className="account">
+              <span className="user">
+                {role[me.role]} · {me.display_name}
+              </span>
+              <Button onClick={logout} busy={busy}>
+                로그아웃
+              </Button>
+            </div>
           </>
         )}
       </Brand>
@@ -76,14 +104,7 @@ export function Staff({
           <ErrorState error={new Problem(403)} />
         </main>
       ) : (
-        <>
-          {me.demo_mode && (
-            <div className="noPrint">
-              <Banner>시연 중입니다. 가게 이름은 가상 상호입니다.</Banner>
-            </div>
-          )}
-          {children(me)}
-        </>
+        children(me)
       )}
     </>
   );
