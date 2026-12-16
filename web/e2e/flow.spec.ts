@@ -130,7 +130,7 @@ test("E06 한 건만 시연 시간 이동", async ({ page: p }) => {
   const item = p.locator("dialog.drawer");
   await item.locator(".time-tools summary").click();
   await button(p, "+20시간").click();
-  await expect(item).toContainText("시연용 시간 이동 +20시간");
+  await expect(item).toContainText("가상 신고 · 시간 이동 +20시간");
   await expect(item.locator(".deadline .yellow").last()).toContainText("남음");
   await button(p, "+24시간").click();
   await expect(item).toContainText("자치구 인계");

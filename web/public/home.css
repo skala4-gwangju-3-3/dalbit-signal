@@ -24,10 +24,10 @@ a:active { opacity: .8; }
 .intro { padding-block: clamp(36px, 7vh, 72px); gap: 28px; }
 h1 { font-size: clamp(40px, 6vw, 72px); line-height: 1.15; letter-spacing: -.045em; }
 .intro p { margin-top: 20px; color: #e4eaf6; font-size: 20px; line-height: 1.6; }
-figure { display: grid; grid-template-columns: 31% 1fr; align-items: center; gap: 3%; width: 55%; max-width: 582px; }
+figure { display: grid; grid-template-columns: 31% 1fr; align-items: start; column-gap: 3%; width: 55%; max-width: 582px; }
 figure img { display:block; width:100%; height:auto; border-radius: 10px; box-shadow:0 12px 30px #08132a40; }
 .phone { border:3px solid #bcc9e2; border-radius:16px; }
-figure small { display:block; text-align:center; color:#cedaf0; margin-top:12px; }
+figcaption { grid-column: 1 / -1; font-size:14px; text-align:center; color:#cedaf0; margin-top:12px; }
 .start { margin-top:24px; padding: 16px 24px; min-width: 216px; font-size: 18px; color: var(--brand); background: var(--y-bg); border-radius: var(--radius); text-decoration: none; }
 .start:focus-visible { outline-color: white; }
 @media (hover:hover) and (pointer:fine) { .start:hover { background: white; } }
@@ -60,7 +60,7 @@ footer { padding-block: 16px; flex-wrap: wrap; gap: 4px; }
   .intro p { margin-top: 12px; font-size: 16px; letter-spacing: -.02em; }
   .start { width: 100%; min-height:48px; margin-top:18px; padding: 10px 16px; }
   figure {width:100%;margin:auto;}
-  figure small {font-size:13px; margin-top:8px;}
+  figcaption {font-size:13px; margin-top:8px;}
   h2 { font-size: 18px; }
   section { padding-block: 20px; }
   ol { grid-template-columns: 1fr 1fr; gap: 12px 8px; margin: 12px 0; }

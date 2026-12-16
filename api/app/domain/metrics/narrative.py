@@ -21,7 +21,7 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 from psycopg.types.json import Jsonb
@@ -38,7 +38,7 @@ TIMEOUT_S = 6.0  # P5 운영 실측 luna 1.9~3.8초(4초 제한이면 절반 가
 CACHE_TTL_S = 600.0  # 메모리: 같은 숫자 표의 AI 문장은 10분 동안 DB도 보지 않는다
 REGEN_MIN_AGE_S = 900.0  # DB: 같은 기간 문장은 마지막 생성(시도) 뒤 15분이 지나야 다시 만든다
 FORCE_MIN_AGE_S = 60.0  # '다시 만들기'(force)도 60초에 1번까지
-PROMPT_VERSION = "narr-v1"
+PROMPT_VERSION = "narr-v2"  # v2(P7-D): 'b건 중 a건(p%)'·정수 %·'N시간 M분' 표기. 버전이 바뀌면 DB 캐시 키도 바뀌어 옛 문장을 다시 쓰지 않는다(행은 지우지 않는다).
 SCOPE = "all"  # 리포트는 지금 전체 범위(control_area 없음). 상권별 리포트가 생기면 여기에 상권 id를 넣는다.
 CACHE_MAX = 64
 MAX_LEN = 500  # 계약 maxLength 800보다 훨씬 짧게
@@ -51,6 +51,50 @@ class Narrative:
     checked: bool
     source: str  # template | ai | none
     reason: str | None = None  # 문장이 없을 때 이유(로그·시험용). 응답에는 싣지 않는다.
+
+
+# ---------------------------------------------------------------- 표기(화면 web/src/lib/time.ts duration·ops 카드 Math.round와 같은 규칙)
+def int_pct(num: int, den: int) -> int | None:
+    """정수 %(반올림, .5는 올림 = JS Math.round). 분모 0이면 None."""
+    if den <= 0:
+        return None
+    return (200 * num + den) // (2 * den)
+
+
+def _round_min(minutes: float | int) -> int:
+    return int(Decimal(repr(minutes)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def fmt_duration(minutes: float | int | None) -> str | None:
+    """분 → 사람이 읽는 시간. 반올림해 60분 이상이면 'N시간 M분'(464.5→'7시간 45분', 59.6→'1시간 0분'),
+    60분 미만이면 표의 값 그대로 'M분'(45.0→'45분', 12.5→'12.5분', 0→'0분'). None이면 None.
+    60분 미만을 반올림하지 않는 이유: 대조기가 표에 없는 반올림 값('12.5분'을 '13분'으로)을 막는다(기존 시험)."""
+    if minutes is None:
+        return None
+    m = _round_min(minutes)
+    if m >= 60:
+        return f"{m // 60:,}시간 {m % 60}분"
+    return f"{_fmt(minutes)}분"
+
+
+def fmt_ratio(num: int, den: int) -> str | None:
+    """'b건 중 a건(p%)', p는 정수. 분모 0이면 None(문장에서 뺀다)."""
+    p = int_pct(num, den)
+    return None if p is None else f"{den}건 중 {num}건({p}%)"
+
+
+def _display(table: dict[str, Any]) -> dict[str, str]:
+    """AI가 계산하지 않고 그대로 옮겨 쓰는 표기. 대조기는 이 값을 허용 숫자에 넣지 않고(_walk가 건너뜀) 형식별 규칙으로 따로 본다."""
+    out: dict[str, str] = {}
+    for k in RATE_LABELS:
+        s = fmt_ratio(table[k]["num"], table[k]["den"])
+        if s is not None:
+            out[k] = s
+    for q in ("p50", "p90"):
+        s = fmt_duration(table["first_reply_min"][q])
+        if s is not None:
+            out[f"first_reply_{q}"] = s
+    return out
 
 
 # ---------------------------------------------------------------- 숫자 표
@@ -67,7 +111,7 @@ def build_table(m: dict[str, Any], frm: date, to: date) -> dict[str, Any]:
     cats = sorted((c for c in m["by_category"] if c["count"] > 0), key=lambda c: (-c["count"], c["category"]))
     hours = sorted((h for h in m["by_hour"] if h["count"] > 0), key=lambda h: (-h["count"], h["hour"]))[:3]
     fr = m["first_reply_min"]
-    return {
+    table: dict[str, Any] = {
         "period": {"from": _md(frm), "to": _md(to), "days": (to - frm).days + 1},
         "labels": RATE_LABELS,  # 비율 항목 이름: 문장에서 이 이름으로 불러야 숫자-항목 짝 대조를 통과한다
         "received": m["received"],
@@ -86,6 +130,8 @@ def build_table(m: dict[str, Any], frm: date, to: date) -> dict[str, Any]:
             for i, h in enumerate(m["hotspots"][:3])
         ],
     }
+    table["display"] = _display(table)  # 문장에 쓸 표기(비율·시간). 숫자 대조의 허용 숫자에는 들어가지 않는다.
+    return table
 
 
 def table_json(table: dict[str, Any]) -> str:
@@ -102,6 +148,16 @@ _FRAC_RE = re.compile(rf"(?<![\d/.,])({_NUM})\s*/\s*({_NUM})(?!\d|\.\d)")
 _PCT_RE = re.compile(rf"(?<![\d.,])({_NUM})\s*(?:%|％|퍼센트|프로)")
 _NUM_RE = re.compile(rf"(?<![\d.,])({_NUM})")
 _DIGITS_RE = re.compile(r"\d+")
+_INT = r"\d{1,3}(?:,\d{3})+|\d+"
+_PCT_INT_TAIL = r"\s*\(\s*(?P<tp>\d+)\s*(?:%|퍼센트|프로)\s*\)"
+# 정수 %는 건수와 붙어 있을 때만 받는다(건수로 반올림을 다시 계산해 볼 수 있으니까). 맨 퍼센트('78%')는 표의 pct 그대로여야 한다.
+_INT_PCT_RES = (
+    re.compile(rf"(?<![\d.,/])(?P<den>{_NUM})\s*건\s*(?:중에서|중에|중|가운데)\s*(?P<num>{_NUM})\s*건{_PCT_INT_TAIL}"),  # b건 중 a건(p%)
+    re.compile(rf"(?<![\d.,/])(?P<num>{_NUM})\s*/\s*(?P<den>{_NUM})\s*건?{_PCT_INT_TAIL}"),  # a/b건(p%)
+    re.compile(rf"(?<![\d.,/])(?P<num>{_NUM})\s*건{_PCT_INT_TAIL}"),  # a건(p%)
+)
+_DUR_RE = re.compile(rf"(?<![\d.,])(?P<h>{_INT})\s*시간\s*(?P<m>\d{{1,2}})\s*분(?!위)")  # N시간 M분
+_HOURS_ONLY_RE = re.compile(rf"(?<![\d.,])(?P<h>{_NUM})\s*시간(?!\s*\d)")  # 분 없이 'N시간': 항목 이름('24시간 안 회신')이나 딱 떨어지는 시간만
 # 한글로 풀어 쓴 수·어림 표현은 대조할 수 없으니 막는다(프롬프트에도 쓰지 말라고 했다).
 _KO_NUM_RE = re.compile(
     r"(?<![가-힣])(?:한|두|세|네|석|넉|다섯|여섯|일곱|여덟|아홉|열|스물|스무|서른|마흔|쉰)\s?(?:건|번|곳|개|명|시간|차례|가지|군데|배|분)"
@@ -133,6 +189,8 @@ def _walk(o: Any, nums: set[Decimal], pcts: set[Decimal], pairs: set[tuple[Decim
         if "num" in o and "den" in o and isinstance(o["num"], int) and isinstance(o["den"], int):
             pairs.add((Decimal(o["num"]).normalize(), Decimal(o["den"]).normalize()))
         for k, v in o.items():
+            if k == "display":  # 표기 문자열(예: '7시간 45분'의 7·45)은 허용 숫자에 넣지 않는다 → verify_numbers가 형식별로 본다
+                continue
             for d in _DIGITS_RE.findall(str(k)):  # 키 이름 속 숫자(reply_within_24h → 24)
                 nums.add(Decimal(d).normalize())
             _walk(v, nums, pcts, pairs, str(k))
@@ -150,6 +208,34 @@ def allowed_numbers(table: dict[str, Any]) -> tuple[set[Decimal], set[Decimal], 
     return nums, pcts, pairs
 
 
+def allowed_durations(table: dict[str, Any]) -> set[tuple[int, int]]:
+    """'N시간 M분'으로 허용하는 (N, M): 표의 첫 회신 p50·p90을 반올림해 60분 이상인 것만. 다른 숫자 집합에는 넣지 않는다."""
+    fr = table.get("first_reply_min") or {}
+    out: set[tuple[int, int]] = set()
+    for q in ("p50", "p90"):
+        v = fr.get(q)
+        if isinstance(v, int | float) and not isinstance(v, bool):
+            m = _round_min(v)
+            if m >= 60:
+                out.add((m // 60, m % 60))
+    return out
+
+
+def _as_int(d: Decimal | None) -> int | None:
+    return int(d) if d is not None and d == d.to_integral_value() else None
+
+
+def _int_pct_ok(num: Decimal | None, den: Decimal | None, tp: Decimal | None, pairs: set[tuple[Decimal, Decimal]]) -> bool:
+    """정수 % tp가 표의 분수 쌍(num/den)을 반올림한 값과 같은가. den이 없으면('a건(p%)') num이 같은 쌍 가운데 하나라도 맞으면 된다."""
+    n, p = _as_int(num), _as_int(tp)
+    if n is None or p is None:
+        return False
+    if den is not None:
+        d = _as_int(den)
+        return d is not None and (num, den) in pairs and int_pct(n, d) == p
+    return any(a == num and int_pct(n, int(b)) == p for a, b in pairs if b == b.to_integral_value())
+
+
 def verify_numbers(text: str, table: dict[str, Any]) -> list[str]:
     """문장 속 숫자 중 표에 없는 것의 목록(비어 있으면 통과).
 
@@ -159,6 +245,7 @@ def verify_numbers(text: str, table: dict[str, Any]) -> list[str]:
     - 한글로 푼 수·'절반' 같은 어림 표현은 대조할 수 없어 거부한다.
     """
     nums, pcts, pairs = allowed_numbers(table)
+    durs = allowed_durations(table)
     t = unicodedata.normalize("NFKC", text)
     bad: list[str] = []
     for m in _KO_NUM_RE.finditer(t):
@@ -171,6 +258,15 @@ def verify_numbers(text: str, table: dict[str, Any]) -> list[str]:
             return " "
         return rx.sub(sub, s)
 
+    # 'N시간 M분'은 첫 회신 p50·p90을 화면 규칙으로 바꾼 값과 같아야 한다(틀리면 거부)
+    t = _take(_DUR_RE, t, lambda m: (int(m.group("h").replace(",", "")), int(m.group("m"))) in durs)
+    # 분 없는 'N시간'은 어림('7시간 45분'을 '7시간')일 수 있다 → 항목 이름 속 시간(24) 또는 'N시간 0분'인 값만
+    label_hours = {Decimal(d) for v in RATE_LABELS.values() for d in re.findall(r"(\d+)시간", v)}
+    t = _take(_HOURS_ONLY_RE, t, lambda m: _dec(m.group("h")) in label_hours or (_as_int(_dec(m.group("h"))), 0) in durs)
+    # 정수 %가 붙은 비율: 쌍과 반올림이 맞으면 통째로 통과. 안 맞으면 지우지 않고 아래 예전 대조에 맡긴다(예전에 통과하던 것만 통과).
+    for rx in _INT_PCT_RES:
+        t = rx.sub(lambda m: " " if _int_pct_ok(_dec(m["num"]), _dec(m["den"]) if m.groupdict().get("den") else None, _dec(m["tp"]), pairs)
+                   else m.group(0), t)
     t = _take(_FRAC_RE, t, lambda m: (_dec(m.group(1)), _dec(m.group(2))) in pairs)
     t = _take(_PCT_RE, t, lambda m: _dec(m.group(1)) in pcts)
     t = _take(_NUM_RE, t, lambda m: _dec(m.group(1)) in nums)
@@ -230,6 +326,14 @@ def _same(a: Decimal | None, b: Any) -> bool:
     return a is not None and b is not None and a == _dec(repr(b) if isinstance(b, float) else str(b))
 
 
+def _pct_same(p: Decimal | None, r: dict[str, Any]) -> bool:
+    """항목의 pct(소수 한 자리) 그대로이거나, 정수 %이면 그 항목 num/den을 화면 규칙으로 반올림한 값."""
+    if _same(p, r.get("pct")):
+        return True
+    n, den, pi = r.get("num"), r.get("den"), _as_int(p)
+    return pi is not None and isinstance(n, int) and isinstance(den, int) and int_pct(n, den) == pi
+
+
 def _eat_ratios(s: str) -> tuple[str, list[tuple[int, str, Decimal | None, Decimal | None, Decimal | None]]]:
     """절에서 비율 표현(분수·'b건 중 a건'·'a건(p%)'·'p%')을 (자리, 원문, num, den, pct)로 뽑고 그 자리는 비운다."""
     found: list[tuple[int, str, Decimal | None, Decimal | None, Decimal | None]] = []
@@ -282,7 +386,7 @@ def verify_labels(text: str, table: dict[str, Any]) -> list[str]:
                 bad.append(f"ratio-no-item:{snippet}")
                 continue
             r = rates[key]
-            ok = (num is None or _same(num, r.get("num"))) and (den is None or _same(den, r.get("den"))) and (pct is None or _same(pct, r.get("pct")))
+            ok = (num is None or _same(num, r.get("num"))) and (den is None or _same(den, r.get("den"))) and (pct is None or _pct_same(pct, r))
             if not ok:
                 bad.append(f"ratio-mismatch:{snippet}!={RATE_LABELS[key]}")
         # 2) 유형·시각·구역 건수: 건수는 그 앞에 붙은 같은 종류 항목들(연속)에 매긴다('22시와 23시로 각각 4건')
@@ -342,7 +446,7 @@ def template_text(table: dict[str, Any]) -> str:
     if table["received"] == 0:
         return f"{span} 접수된 신고가 없습니다."
     pr = table["processed"]
-    s1 = f"{span} 접수된 신고는 {table['received']}건이고, 이 가운데 {pr['num']}건({_fmt(pr['pct'])}%)이 처리됐습니다."
+    s1 = f"{span} 접수된 신고는 {table['received']}건이고, 이 가운데 {pr['num']}건({int_pct(pr['num'], pr['den'])}%)이 처리됐습니다."
     a = b = ""
     if table["top_categories"]:
         c = table["top_categories"][0]
@@ -354,10 +458,12 @@ def template_text(table: dict[str, Any]) -> str:
     rp = table["reply_within_24h"]
     fr = table["first_reply_min"]
     parts3: list[str] = []
-    if rp["den"] > 0:
-        parts3.append(f"24시간 안 회신은 {rp['num']}/{rp['den']}건({_fmt(rp['pct'])}%)")
-    if fr["p50"] is not None:
-        parts3.append(f"첫 회신 중앙값은 {_fmt(fr['p50'])}분")
+    ratio = fmt_ratio(rp["num"], rp["den"])  # 분모 0이면 None → 뺀다
+    if ratio is not None:
+        parts3.append(f"24시간 안 회신은 {ratio}")
+    dur = fmt_duration(fr["p50"])
+    if dur is not None:
+        parts3.append(f"첫 회신 중앙값은 {dur}")
     s3 = (", ".join(parts3) + "입니다.") if parts3 else ""
     return " ".join(s for s in (s1, s2, s3) if s)
 

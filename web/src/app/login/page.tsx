@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { api, result, Problem, csrf } from "@/lib/api/client";
-import { Button, Field, Brand, ErrorState, Card } from "@/components/ui";
+import { Button, Field, Brand, ErrorState } from "@/components/ui";
 export default function Login() {
   const [error, fail] = useState<unknown>();
   const [busy, set] = useState(false);
@@ -36,42 +36,40 @@ export default function Login() {
   return (
     <>
       <Brand />
-      <main className="phone">
-        <Card>
-          <h1>직원 로그인</h1>
-          <form className="stack" onSubmit={submit}>
-            <Field
-              label="이메일"
-              name="email"
-              type="email"
-              autoComplete="username"
-              required
-            />
-            <Field
-              label="비밀번호"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              minLength={8}
-              maxLength={128}
-            />
-            {error != null && (
-              <ErrorState error={error}>
-                {error instanceof Problem && error.status === 401
-                  ? "이메일이나 비밀번호가 맞지 않습니다"
-                  : undefined}
-              </ErrorState>
-            )}
-            <Button
-              type="submit"
-              className="primary big"
-              busy={busy && "로그인 중"}
-            >
-              로그인
-            </Button>
-          </form>
-        </Card>
+      <main className="phone stack">
+        <h1>직원 로그인</h1>
+        <form className="stack" onSubmit={submit}>
+          <Field
+            label="이메일"
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+          />
+          <Field
+            label="비밀번호"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            minLength={8}
+            maxLength={128}
+          />
+          {error != null && (
+            <ErrorState error={error}>
+              {error instanceof Problem && error.status === 401
+                ? "이메일이나 비밀번호가 맞지 않습니다"
+                : undefined}
+            </ErrorState>
+          )}
+          <Button
+            type="submit"
+            className="primary big"
+            busy={busy && "로그인 중"}
+          >
+            로그인
+          </Button>
+        </form>
       </main>
     </>
   );

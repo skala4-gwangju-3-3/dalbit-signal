@@ -150,10 +150,15 @@ def test_data02_week_report_equals_db(api):
         known |= {c["count"] for c in m["by_category"]} | {h["hour"] for h in m["by_hour"]} | {h["count"] for h in m["by_hour"]}
         for a in (m["processed"], m["ack_on_time"], m["action_on_time"], m["reply_within_24h"]):
             if a["den"]:
-                known |= {round(100 * a["num"] / a["den"]), int(100 * a["num"] / a["den"])}
+                # 문장의 정수 %는 화면과 같은 반올림(.5 올림) = (200a+b)//(2b)
+                known |= {round(100 * a["num"] / a["den"]), int(100 * a["num"] / a["den"]), (200 * a["num"] + a["den"]) // (2 * a["den"])}
         known |= {f.month, f.day, t.month, t.day, f.year, t.year}
         if m["first_reply_min"]["p50"] is not None:
             known |= {round(m["first_reply_min"]["p50"]), int(m["first_reply_min"]["p50"]), round(m["first_reply_min"]["p90"] or 0)}
+            for v in (m["first_reply_min"]["p50"], m["first_reply_min"]["p90"]):  # 'N시간 M분' 표기(분 반올림, .5 올림)
+                if v is not None:
+                    mins = int(Decimal(repr(v)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+                    known |= {mins // 60, mins % 60}
         unknown = nums - known
         assert not unknown, f"요약 문장에 표에 없는 숫자 {unknown}: {j['narrative']}"
 

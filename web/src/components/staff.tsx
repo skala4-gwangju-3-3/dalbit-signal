@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import { type S, category, status, urgency, areas } from "@/lib/labels";
-import { clock, duration, interval } from "@/lib/time";
+import { interval, receivedAt } from "@/lib/time";
 import { Badge, Brand, Button, Countdown, Wait, ErrorState } from "./ui";
 export function Staff({
   allow,
@@ -143,7 +143,7 @@ export function ReportCard({
   r: S["ReportCore"];
   select: (id: string) => void;
   selected?: boolean;
-  now?: string;
+  now: string;
   merchant?: boolean;
   demo?: boolean;
 }) {
@@ -155,12 +155,6 @@ export function ReportCard({
         : ["received", "assigned"].includes(r.status)
           ? "ack"
           : null;
-  const elapsed =
-    now &&
-    Math.max(
-      0,
-      Math.floor((Date.parse(now) - Date.parse(r.created_at)) / 60000),
-    );
   return (
     <Button
       className="record"
@@ -196,9 +190,7 @@ export function ReportCard({
             </svg>
           )}
           <span className="code">{r.public_code}</span> ·{" "}
-          {typeof elapsed === "number"
-            ? duration(elapsed) + " 전"
-            : clock(r.created_at) + " 접수"}
+          {receivedAt(r.created_at, now)} 접수
         </small>
         {step && r.deadlines[step].state !== "done" && (
           <span>

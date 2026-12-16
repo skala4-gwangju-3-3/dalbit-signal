@@ -6,7 +6,14 @@ import { api, result } from "@/lib/api/client";
 import { type S, level } from "@/lib/labels";
 import { interval, clock } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
-import { SignalLight, Wait, Button, Drawer } from "@/components/ui";
+import {
+  SignalLight,
+  Wait,
+  Button,
+  Drawer,
+  Table,
+  Badge,
+} from "@/components/ui";
 import { placeLabels } from "./pins";
 const sensorName = (excluded: boolean) =>
   excluded ? "소음 센서 · 제외" : "소음 센서";
@@ -291,23 +298,52 @@ export default function Zones({
       <Button onClick={() => show(true)}>가게·센서 목록</Button>
       {listing && (
         <Drawer title="가게·센서 목록" close={() => show(false)}>
-          {a.stores.map((s) => (
-            <p key={s.id}>
-              <span className="map-dot shop" aria-hidden="true" />{" "}
-              {s.display_name} · 가상 상호 · {s.category}
-            </p>
-          ))}
-          {a.sensors.map((s) => (
-            <p key={s.id}>
-              <span
-                className={
-                  s.excluded ? "map-dot sensor excluded" : "map-dot sensor"
-                }
-                aria-hidden="true"
-              />{" "}
-              {sensorName(s.excluded)} <small>({s.id})</small>
-            </p>
-          ))}
+          <h3 className="row between store-heading">
+            가게 <small>가상 상호</small>
+          </h3>
+          {a.stores.length ? (
+            <div className="table-scroll stores">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">구역</th>
+                    <th scope="col">가게</th>
+                    <th scope="col">업태</th>
+                  </tr>
+                </thead>
+                {a.zones.map((z) => {
+                  const stores = a.stores.filter((s) => s.zone_id === z.id);
+                  return stores.length ? (
+                    <tbody key={z.id}>
+                      {stores.map((s, i) => (
+                        <tr key={s.id}>
+                          {i === 0 && (
+                            <th scope="rowgroup" rowSpan={stores.length}>
+                              {z.name.match(/\d+구역$/)?.[0] ?? z.name}
+                            </th>
+                          )}
+                          <td>{s.display_name}</td>
+                          <td>{s.category}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  ) : null;
+                })}
+              </table>
+            </div>
+          ) : (
+            <small>가게 자료가 없습니다</small>
+          )}
+          <h3>소음 센서</h3>
+          <Table
+            head={["센서 번호", "상태"]}
+            rows={a.sensors.map((s) => [
+              s.id,
+              <Badge key={s.id} tone={s.excluded ? "" : "green"}>
+                {s.excluded ? "제외" : "사용 가능"}
+              </Badge>,
+            ])}
+          />
         </Drawer>
       )}
     </>

@@ -29,6 +29,24 @@ function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
     queryFn: () => result(api.GET("/api/v1/notifications")),
     refetchInterval: interval(me.poll.staff_ms),
   });
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function dismiss(event: Event) {
+      const el = panel.current;
+      if (
+        el?.open &&
+        event.target instanceof Node &&
+        !el.contains(event.target)
+      )
+        el.open = false;
+    }
+    document.addEventListener("click", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("click", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
   const audio = useRef<AudioContext | null>(null);
   const last = useRef<number | undefined>(undefined);
   const [error, fail] = useState<unknown>();
@@ -70,7 +88,16 @@ function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
   }, [q.data]);
   if (!q.data) return <Wait q={q} />;
   return (
-    <details className="notifications">
+    <details
+      ref={panel}
+      className="notifications"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && e.currentTarget.open) {
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector("summary")?.focus();
+        }
+      }}
+    >
       <summary className="btn" aria-live="polite">
         <svg
           aria-hidden="true"
@@ -87,28 +114,37 @@ function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
         </svg>
         알림 {formatNumber(q.data.unread)}건
       </summary>
-      {!q.data.items.length && <small>새 알림이 없습니다</small>}
-      {q.data.items.map((n) => (
-        <Button
-          key={n.id}
-          onClick={async () => {
-            if (n.report_id) select(n.report_id);
-            try {
-              await result(
-                api.POST("/api/v1/notifications/{nid}/read", {
-                  params: { path: { nid: n.id }, header: csrf },
-                }),
-              );
-              await q.refetch();
-            } catch (e) {
-              fail(e);
-            }
-          }}
-        >
-          {clock(n.created_at)} · {notice[n.kind]} {n.public_code}
-        </Button>
-      ))}
-      {error != null && <ErrorState error={error} />}
+      <div className="notice-panel">
+        {!q.data.items.length && <small>새 알림이 없습니다</small>}
+        {q.data.items.map((n) => (
+          <Button
+            key={n.id}
+            data-read={!!n.read_at}
+            onClick={async () => {
+              if (panel.current) {
+                panel.current.open = false;
+                panel.current.querySelector("summary")?.focus();
+              }
+              if (n.report_id) select(n.report_id);
+              try {
+                await result(
+                  api.POST("/api/v1/notifications/{nid}/read", {
+                    params: { path: { nid: n.id }, header: csrf },
+                  }),
+                );
+                await q.refetch();
+              } catch (e) {
+                fail(e);
+              }
+            }}
+          >
+            <time dateTime={n.created_at}>{clock(n.created_at)}</time>
+            <span>{notice[n.kind]}</span>
+            <small>{n.public_code}</small>
+          </Button>
+        ))}
+        {error != null && <ErrorState error={error} />}
+      </div>
     </details>
   );
 }

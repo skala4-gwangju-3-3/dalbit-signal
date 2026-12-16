@@ -4,10 +4,26 @@ import { parse } from "yaml";
 import { setupServer } from "msw/node";
 import { handlers } from "../mocks/handlers";
 import * as labels from "./labels";
-import { clock, dateTime, draft, duration, remaining, interval, lastWeek, signalHour } from "./time";
+import {
+  clock,
+  dateTime,
+  draft,
+  duration,
+  remaining,
+  interval,
+  receivedAt,
+  lastWeek,
+  signalHour,
+} from "./time";
 import { formatNumber, formatUnits } from "./number";
 const schemas = parse(readFileSync("../contracts/openapi.yaml", "utf8"))
   .components.schemas;
+test("접수 시각은 서버의 한국 날짜를 기준으로 연말 자정을 구분한다", () => {
+  const now = "2026-12-31T15:01:00Z";
+  expect(receivedAt("2026-12-31T15:00:00Z", now)).toBe("00:00");
+  expect(receivedAt("2026-12-31T14:50:00Z", now)).toBe("어제 23:50");
+  expect(receivedAt("2026-12-30T23:50:00+09:00", now)).toBe("12월 30일 23:50");
+});
 test("모든 사용자 라벨이 계약에 맞는다", () => {
   const sets = {
     Category: labels.category,

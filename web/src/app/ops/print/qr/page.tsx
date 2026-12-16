@@ -11,7 +11,8 @@ type Zone = { name: string; qr_token?: string | null };
 function Code({ zone }: { zone: Zone }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [msg, set] = useState("");
-  const url = location.origin + "/r/" + zone.qr_token;
+  const prefix = location.origin + "/r/";
+  const url = prefix + zone.qr_token;
   const [error, fail] = useState<unknown>();
   const [attempt, retry] = useState(0);
   useEffect(() => {
@@ -60,8 +61,14 @@ function Code({ zone }: { zone: Zone }) {
     <section className="poster">
       <b>달빛신호등</b>
       <h2>{zone.name}</h2>
+      <p>휴대폰 카메라로 찍어 불편을 알려 주세요.</p>
       <canvas ref={ref} aria-label={zone.name + " 신고 QR"} />
-      <a href={url}>{url}</a>
+      <p>이름과 전화번호는 쓰지 않아도 됩니다.</p>
+      <a href={url}>
+        {prefix}
+        <wbr />
+        {zone.qr_token}
+      </a>
       <p>위급하면 112·119로 먼저 신고하세요</p>
       <small className="noPrint">{msg}</small>
       {error != null && (
@@ -93,7 +100,7 @@ function Print() {
         <EmptyState>인쇄할 구역이 없습니다</EmptyState>
       ) : (
         <>
-          <h2 className="noPrint">구역별 안내판</h2>
+          <h2 className="noPrint print-subtitle">구역별 안내판</h2>
           {zones.map((z) => (
             <div className="sheet" key={z.id}>
               <Code zone={z} />

@@ -14,7 +14,7 @@ import {
   source,
   type S,
 } from "@/lib/labels";
-import { dateTime, interval } from "@/lib/time";
+import { clock, dateTime, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import {
   Button,
@@ -264,29 +264,30 @@ export function Detail({
           </small>
         </h2>
         <Labels r={r} />
-        <div className="row">
-          {merchant && <small>{source[r.ai_source]}</small>}
-          {r.group_size > 1 && (
-            <small>같은 신고 {formatNumber(r.group_size)}건</small>
-          )}
-          {r.is_synthetic && <small>가상 신고</small>}
-          {r.is_demo_case && (
-            <small className="shift">
-              {r.demo_shift_min
-                ? `시연용 시간 이동 +${formatNumber(Math.floor(r.demo_shift_min / 60))}시간`
-                : "시연용"}
-            </small>
-          )}
-        </div>
+        {(r.group_size > 1 || r.is_synthetic || r.is_demo_case) && (
+          <div className="row">
+            {(r.is_synthetic || r.is_demo_case) && (
+              <Badge tone="shift">
+                가상 신고
+                {r.is_demo_case &&
+                  r.demo_shift_min > 0 &&
+                  ` · 시간 이동 +${formatNumber(Math.floor(r.demo_shift_min / 60))}시간`}
+              </Badge>
+            )}
+            {r.group_size > 1 && (
+              <small>같은 신고 {formatNumber(r.group_size)}건</small>
+            )}
+          </div>
+        )}
       </div>
       {!merchant && (
         <>
           <Card>
             <h3>
-              <span>{source[r.ai_source]}</span> ·{" "}
-              {r.ai_confidence != null
-                ? `확신도 ${Math.round(r.ai_confidence * 100)}%`
-                : "확신도 없음"}
+              {source[r.ai_source]}
+              {(r.ai_source === "ai" || r.ai_source === "cache") &&
+                r.ai_confidence != null &&
+                ` · 확신도 ${Math.round(r.ai_confidence * 100)}%`}
             </h3>
             {r.review_reasons.map((reason) => (
               <span key={reason}>{review[reason]}</span>
@@ -299,15 +300,29 @@ export function Detail({
             ))}
           </Card>
           <div>
-            {(["ack", "action", "reply"] as const).map((k, i) => (
-              <div key={k} className="row between deadline">
-                <span>
-                  {["열람", "조치", "회신"][i]} ·{" "}
-                  {dateTime(r.deadlines[k].due_at)}
-                </span>
-                <Countdown deadline={r.deadlines[k]} />
-              </div>
-            ))}
+            {(["ack", "action", "reply"] as const).map((k, i) => {
+              const d = r.deadlines[k];
+              const label = ["열람", "조치", "회신"][i];
+              return (
+                <div key={k} className="row between deadline">
+                  {d.state === "done" ? (
+                    <span>
+                      {label} 완료
+                      {d.done_at && (
+                        <time dateTime={d.done_at}> {clock(d.done_at)}</time>
+                      )}
+                    </span>
+                  ) : (
+                    <>
+                      <span>
+                        {label} 기한 · {dateTime(d.due_at)}
+                      </span>
+                      <Countdown deadline={d} />
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </>
       )}
@@ -435,7 +450,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
       <div className="excerpt">{r.text_masked}</div>
       {!closed && (
         <>
-          <div className="row">
+          <div className="row review-actions">
             {["고치기", "가리기", "숨기기", "자치구로 넘기기"].map((m) => (
               <Button
                 key={m}
@@ -536,6 +551,17 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                       labels={hide}
                     />
                   </div>
+                ) : mode === "자치구로 넘기기" ? (
+                  <>
+                    <p>자치구 담당자에게 인계 알림이 갑니다.</p>
+                    <Field
+                      label="이유"
+                      name="reason"
+                      placeholder="반복 소음, 상인회 조치로 해결 안 됨"
+                      maxLength={200}
+                      required
+                    />
+                  </>
                 ) : (
                   <Field label="이유" name="reason" maxLength={200} required />
                 )}
@@ -546,7 +572,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                   disabled={mode === "고치기" && !areas.data}
                   className="primary"
                 >
-                  저장
+                  {mode === "자치구로 넘기기" ? mode : "저장"}
                 </Button>
               </form>
             </Dialog>

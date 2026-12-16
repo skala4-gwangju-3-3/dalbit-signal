@@ -142,7 +142,7 @@ def test_table_has_no_report_text_or_personal_fields(table):
     s = nr.table_json(table)
     assert set(table) == {
         "period", "labels", "received", "processed", "ack_on_time", "action_on_time", "reply_within_24h", "action_completion",
-        "first_reply_min", "escalated", "synthetic_count", "top_categories", "peak_hours", "hotspots",
+        "first_reply_min", "escalated", "synthetic_count", "top_categories", "peak_hours", "hotspots", "display",
     }
     assert "text" not in s and "phone" not in s and "email" not in s
     assert table["processed"] == {"num": 16, "den": 20, "pct": 80.0}
@@ -286,8 +286,153 @@ async def test_live_rejects_defect_sentence_with_labels_reason_and_logs_cost(mon
 def test_template_passes_same_check(table):
     text = nr.template_text(table)
     assert nr.check_text(text, table) is None
-    assert "20건" in text and "16건(80%)" in text and "7/9건(77.8%)" in text and "12.5분" in text and "소음 9건" in text and "23시" in text
+    assert "20건" in text and "16건(80%)" in text and "9건 중 7건(78%)" in text and "12.5분" in text and "소음 9건" in text and "23시" in text
     assert 2 <= text.count("다.") <= 3
+
+
+# ---------------------------------------------------------------- 표기(P7-D): 화면과 같은 'N시간 M분'·'b건 중 a건(p%)'·정수 %
+@pytest.mark.parametrize(("minutes", "want"), [
+    (464.5, "7시간 45분"),  # .5는 올림(화면 Math.round와 같다. 파이썬 round는 464)
+    (438.5, "7시간 19분"),  # 화면 시험(web/src/lib/check.test.ts)과 같은 값
+    (59.6, "1시간 0분"),  # 반올림해 60분이 되면 시간 꼴(화면 duration과 같다)
+    (60, "1시간 0분"),
+    (125.0, "2시간 5분"),
+    (60000, "1,000시간 0분"),
+    (45.0, "45분"),
+    (12.5, "12.5분"),  # 60분 미만은 표의 값 그대로(반올림 값 '13분'은 대조기가 막는다)
+    (0, "0분"),
+    (0.0, "0분"),
+    (None, None),
+])
+def test_fmt_duration(minutes, want):
+    assert nr.fmt_duration(minutes) == want
+
+
+@pytest.mark.parametrize(("num", "den", "want"), [
+    (36, 46, "46건 중 36건(78%)"), (46, 48, "48건 중 46건(96%)"), (33, 46, "46건 중 33건(72%)"),
+    (1, 8, "8건 중 1건(13%)"),  # 12.5 → 13(.5 올림, 화면 Math.round와 같다)
+    (0, 5, "5건 중 0건(0%)"), (5, 5, "5건 중 5건(100%)"),
+    (0, 0, None),  # 분모 0이면 문장에서 뺀다
+])
+def test_fmt_ratio_and_int_pct(num, den, want):
+    assert nr.fmt_ratio(num, den) == want
+    assert nr.int_pct(num, den) == (None if den == 0 else int(want.split("(")[1].rstrip("%)")))
+
+
+def _t4(p50: float | None = 464.5, p90: float | None = 900.0, reply=(36, 46)) -> dict[str, Any]:
+    m = _m2(48, 46, (33, 46), (36, 46), reply, cats={"trash": 13, "noise": 11}, hours={22: 12})
+    m["first_reply_min"] = {"p50": p50, "p90": p90, "n": 46}
+    return nr.build_table(m, date(2026, 12, 10), date(2026, 12, 16))
+
+
+def test_template_uses_screen_notation():
+    t = _t4()
+    text = nr.template_text(t)
+    assert text == (
+        "12월 10일부터 12월 16일까지 접수된 신고는 48건이고, 이 가운데 46건(96%)이 처리됐습니다. "
+        "가장 많은 유형은 쓰레기·오물 13건이고, 22시에 가장 많이(12건) 접수됐습니다. "
+        "24시간 안 회신은 46건 중 36건(78%), 첫 회신 중앙값은 7시간 45분입니다."
+    )
+    assert nr.check_text(text, t) is None
+    assert "/" not in text and "." not in text.replace("다.", "") and "464.5" not in text
+
+
+def test_template_edge_values_pass_check():
+    for p50 in (0, 0.0, 59.6, 59.4, 60, 12.5):
+        t = _t4(p50=p50)
+        text = nr.template_text(t)
+        assert nr.check_text(text, t) is None, (p50, text)
+        assert ("1시간 0분" in text) == (p50 in (59.6, 60))
+    t0 = _t4(p50=0)
+    assert "첫 회신 중앙값은 0분" in nr.template_text(t0)
+    tz = _t4(reply=(0, 0), p50=None, p90=None)  # 회신 분모 0·중앙값 없음 → 셋째 문장을 뺀다
+    text = nr.template_text(tz)
+    assert "회신" not in text and "분" not in text.replace("처리됐", "") and nr.check_text(text, tz) is None
+    assert "reply_within_24h" not in tz["display"] and "first_reply_p50" not in tz["display"]
+
+
+def test_display_is_in_table_but_not_in_allowed_numbers():
+    t = _t4()
+    assert t["display"]["reply_within_24h"] == "46건 중 36건(78%)" and t["display"]["first_reply_p50"] == "7시간 45분"
+    nums, pcts, _pairs = nr.allowed_numbers(t)
+    from decimal import Decimal
+    assert Decimal(45) not in nums and Decimal(78) not in nums and Decimal(78) not in pcts  # 표기 속 숫자가 허용 숫자로 새지 않는다
+    assert nr.allowed_durations(t) == {(7, 45), (15, 0)}
+
+
+NOTATION_OK = [
+    "24시간 안 회신은 46건 중 36건(78%)입니다.",
+    "24시간 안 회신은 46건 중에 36건(78퍼센트)입니다.",
+    "24시간 안 회신은 36/46건(78%)입니다.",  # 분수 꼴도 정수 %면 통과(쌍·반올림이 맞다)
+    "24시간 안 회신은 46건 중 36건(78.3%)입니다.",  # 예전 소수 % 문장(캐시에 남은 것)도 숫자가 맞으면 통과
+    "처리율은 48건 중 46건(96%)입니다.",
+    "신고 48건 중 46건(96%)이 처리됐습니다.",
+    "접수된 신고 48건 가운데 46건(96%)이 처리됐습니다.",
+    "이 가운데 46건(96%)이 처리됐습니다.",
+    "접수 확인 기한 준수는 46건 중 33건(72%), 조치 기한 준수는 46건 중 36건(78%)입니다.",
+    "조치 완료는 36건 중 20건(56%)입니다.",
+    "첫 회신 중앙값은 7시간 45분, 90번째 백분위는 15시간 0분입니다.",
+    "첫 회신 중앙값은 7시간45분입니다.",
+    "첫 회신 중앙값은 464.5분입니다.",  # 표의 값 그대로(예전 꼴)는 여전히 맞는 숫자
+    "90번째 백분위는 15시간입니다.",  # 딱 떨어지는 시간(15시간 0분)
+    "12월 10일부터 7일 동안 24시간 이내 회신은 46건 중 36건(78%)입니다.",
+    "12월 10일부터 12월 16일까지 신고 48건 중 46건(96%)이 처리됐고, 24시간 안 회신은 46건 중 36건(78%), 첫 회신 중앙값은 7시간 45분입니다.",
+]
+NOTATION_BAD = [
+    ("24시간 안 회신은 46건 중 36건(79%)입니다.", "numbers", "정수 % 틀림"),
+    ("24시간 안 회신은 46건 중 36건(77%)입니다.", "numbers", "내림 값(78.26 → 78이 맞다)"),
+    ("24시간 안 회신은 36/46건(79%)입니다.", "numbers", "분수 꼴 정수 % 틀림"),
+    ("24시간 안 회신은 47건 중 36건(78%)입니다.", "numbers", "분모가 표에 없다"),
+    ("24시간 안 회신은 36/47건(77%)입니다.", "numbers", "쌍이 표에 없다(반올림은 맞음)"),
+    ("이 가운데 46건(95%)이 처리됐습니다.", "numbers", "a건(p%) 정수 % 틀림"),
+    ("이 가운데 45건(96%)이 처리됐습니다.", "numbers", "a건(p%) 건수가 쌍에 없다"),
+    ("처리율은 96%입니다.", "numbers", "정수 %는 건수와 붙어야 대조된다(맨 %는 표의 pct 그대로)"),
+    ("회신은 78%입니다.", "numbers", "맨 정수 %"),
+    ("24시간 안 회신은 46건 중 33건(72%)입니다.", "labels", "접수 확인 값을 회신에(숫자는 맞다)"),
+    ("처리율은 46건 중 36건(78%)입니다.", "labels", "조치 기한 값을 처리율에"),
+    ("조치 완료는 48건 중 46건(96%)입니다.", "labels", "처리 값을 조치 완료에"),
+    ("첫 회신 중앙값은 7시간 44분입니다.", "numbers", "분 틀림(파이썬 round 꼴)"),
+    ("첫 회신 중앙값은 7시간 46분입니다.", "numbers", "분 틀림"),
+    ("첫 회신 중앙값은 8시간 45분입니다.", "numbers", "시간 틀림"),
+    ("첫 회신 중앙값은 15시간 45분입니다.", "numbers", "p90의 시간 + p50의 분"),
+    ("첫 회신 중앙값은 465분입니다.", "numbers", "반올림한 분(표에 없다)"),
+    ("첫 회신 중앙값은 7시간입니다.", "numbers", "분을 뺀 어림(7은 기간 일수로 표에 있지만 시간으로는 없다)"),
+    ("첫 회신 중앙값은 8시간입니다.", "numbers", "올림 어림"),
+    ("시연용 신고는 45건입니다.", "numbers", "표기 속 숫자(45)가 건수로 새지 않는다"),
+]
+
+
+@pytest.mark.parametrize("text", NOTATION_OK)
+def test_notation_accepted(text):
+    t = _t4()
+    assert nr.verify_numbers(text, t) == [], text
+    assert nr.verify_labels(text, t) == [], text
+    assert nr.check_text(text, t) is None
+
+
+@pytest.mark.parametrize(("text", "kind", "why"), NOTATION_BAD, ids=[b[2] for b in NOTATION_BAD])
+def test_notation_rejected(text, kind, why):
+    t = _t4()
+    assert (nr.check_text(text, t) or "").startswith(kind + ":"), why
+
+
+def test_duration_needs_value_and_does_not_widen_other_numbers():
+    t = _t4(p50=None, p90=None)
+    assert nr.verify_numbers("첫 회신 중앙값은 7시간 45분입니다.", t)  # 중앙값이 없으면 시간 표기도 없다
+    t2 = _t4(p50=45.0, p90=59.0)  # 60분 미만이면 시간 꼴은 없다
+    assert nr.verify_numbers("첫 회신 중앙값은 0시간 45분입니다.", t2)
+    assert nr.verify_numbers("첫 회신 중앙값은 45분입니다.", t2) == []
+
+
+def test_prompt_states_notation_rules():
+    r = openai.NARRATIVE_RULES
+    assert "b건 중 a건(p%)" in r and "정수" in r and "7시간 45분" in r and "display" in r
+    assert "분을 시간으로 바꾸기 금지" not in r
+
+
+def test_prompt_version_bumped_so_old_cached_sentences_are_not_reused():
+    assert nr.PROMPT_VERSION != "narr-v1"
+    assert nr.period_key("m", FROM, TO) != __import__("hashlib").sha256(f"narrative|m|narr-v1|all|{FROM.isoformat()}|{TO.isoformat()}".encode()).digest()
 
 
 def test_template_variants_pass_check():

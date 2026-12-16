@@ -26,16 +26,14 @@ export default function About() {
               </p>
               <Table
                 head={["자료 이름", "제공처", "쓰임", "수집 기간"]}
-                numeric={[3]}
                 cards
                 rows={d.sources.map((x) => [
                   <div key={x.id}>
                     <b>{x.name}</b>
                     {x.attribution && (
-                      <>
-                        {" "}
-                        · <span>{x.attribution}</span>
-                      </>
+                      <small>
+                        출처: <span>{x.attribution}</span>
+                      </small>
                     )}
                   </div>,
                   x.url?.startsWith("https://") ? (
@@ -45,11 +43,20 @@ export default function About() {
                   ) : (
                     x.provider
                   ),
-                  x.use,
+                  x.use.replace(/\s*\([SP]\d+\)/g, ""),
                   x.period_from ? (
                     <div key={x.id} className="period">
-                      <time>{dateTime(x.period_from)}</time> ~{" "}
-                      <time>{x.period_to ? dateTime(x.period_to) : "—"}</time>
+                      {x.period_to &&
+                      Date.parse(x.period_from) === Date.parse(x.period_to) ? (
+                        <time>{dateTime(x.period_from)} · 1회 수집</time>
+                      ) : (
+                        <>
+                          <time>{dateTime(x.period_from)} ~</time>
+                          <time>
+                            {x.period_to ? dateTime(x.period_to) : "—"}
+                          </time>
+                        </>
+                      )}
                     </div>
                   ) : x.kind === "api_on_demand" ? (
                     "요청할 때 호출"
@@ -63,18 +70,22 @@ export default function About() {
                   <Card key={i}>
                     <h2>{i ? "저장하지 않는 것" : "저장하는 것"}</h2>
                     {a.map((t) => (
-                      <p key={t}>{t}</p>
+                      <p key={t}>{t.replaceAll("·", ", ")}</p>
                     ))}
                   </Card>
                 ))}
                 <Card>
                   <h2>AI로 보내는 것</h2>
                   {d.ai_services.map((a) => (
-                    <p key={a.name}>
-                      <b>{a.name}</b> · {a.purpose}
-                      <br />
-                      {a.sends}
-                    </p>
+                    <div className="ai-service" key={a.name}>
+                      <b>{a.name}</b>
+                      <ul>
+                        {a.purpose.split(/,\s*/).map((item) => (
+                          <li key={item}>{item.replaceAll("·", ", ")}</li>
+                        ))}
+                      </ul>
+                      <small>전송 내용: {a.sends}</small>
+                    </div>
                   ))}
                 </Card>
               </div>

@@ -28,7 +28,7 @@ export const urgency = { urgent: "긴급", normal: "보통", low: "낮음" };
 export const source = {
   ai: "AI 분류",
   cache: "AI 분류",
-  rule: "규칙 분류",
+  rule: "규칙으로 분류",
   human: "당번 수정",
 };
 export const review = {
@@ -110,7 +110,7 @@ export const reason = {
 export const events = {
   ...status,
   assigned: "가게 배정",
-  rule_classified: "규칙 분류",
+  rule_classified: "규칙으로 분류",
   ai_classified: "AI 분류",
   ai_failed: "AI 응답 없음",
   notified: "알림 보냄",
@@ -122,7 +122,7 @@ export const events = {
   progress_note: "진행 안내",
   auto_escalated: "자치구 자동 인계",
   grouped: "같은 신고로 묶음",
-  demo_aged: "시연용 시간 이동",
+  demo_aged: "가상 신고 시간 이동",
   demo_reverted: "시간 되돌림",
   feedback: "평가 도착",
 };

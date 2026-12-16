@@ -32,7 +32,7 @@ async function demo(browser: Browser, step9: boolean) {
   expect.soft(rt1, "RT-01 10초 안").toBeLessThan(10000);
   await r.locator(".record").click();
   const classification = op.locator("dialog.drawer h3").first();
-  const firstLabel = (await classification.innerText()).match(/AI 분류|규칙 분류/)?.[0] ?? "?";
+  const firstLabel = (await classification.innerText()).match(/AI 분류|규칙으로 분류/)?.[0] ?? "?";
   note("2 처음 표시 분류", firstLabel);
   await expect(classification).toContainText("AI 분류", { timeout: 20000 });
   const rt2 = Date.now() - tReceipt;

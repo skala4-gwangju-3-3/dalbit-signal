@@ -178,12 +178,16 @@ function Signal({ me }: { me: S["Me"] }) {
             </h2>
             <Table
               head={["시각", "15시 예보 혼잡", "실제 혼잡", "결과"]}
-              numeric={[0]}
               rows={d.rows.map((x) => [
                 x.hour + "시",
                 x.forecast_congest ?? "자료 없음",
                 x.actual_congest ?? "자료 없음",
-                x.match == null ? "자료 없음" : x.match ? "맞음" : "틀림",
+                <Badge
+                  key="result"
+                  tone={x.match == null ? "" : x.match ? "green" : "red"}
+                >
+                  {x.match == null ? "—" : x.match ? "맞음" : "틀림"}
+                </Badge>,
               ])}
             />
           </Card>
@@ -340,6 +344,10 @@ function Board({
         </div>
       </Card>
     );
+  const peak = b.cells.reduce((best, x) => (x.score > best.score ? x : best));
+  const tied = b.cells.filter((x) => x.score === peak.score).length - 1;
+  const peakZone = zones[b.zones.findIndex((z) => z.id === peak.zone_id)];
+  const redCount = b.cells.filter((x) => x.level === "red").length;
   const zoneIndex = b.zones.findIndex((z) => z.id === cell.zone_id);
   const zone = zones[zoneIndex];
   const areaPrefix = b.zones[zoneIndex]?.name.slice(0, -zone.length);
@@ -404,6 +412,17 @@ function Board({
           </table>
         </div>
         <small>점수를 선택하면 계산 근거를 볼 수 있습니다.</small>
+        <div className="row between matrix-total">
+          <span>
+            최고 점수 <b>{peak.score.toFixed(1)}점</b>
+          </span>
+          <span>
+            {peakZone} {peak.hour}시{tied > 0 && ` 외 ${formatNumber(tied)}칸`}
+          </span>
+          <span>
+            빨강 <b>{formatNumber(redCount)}칸</b>
+          </span>
+        </div>
       </Card>
       <Card className="basis" aria-live="polite">
         <div className="row between">

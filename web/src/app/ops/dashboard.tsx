@@ -100,7 +100,7 @@ function Demo() {
           }
         }}
       >
-        <summary aria-label="더 보기">⋯</summary>
+        <summary className="btn">더 보기</summary>
         <div className="menu">
           {["이 기기를 팀 기기로", "시연 초기화"].map((v) => (
             <Button
@@ -286,7 +286,14 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           {q.data && (
             <ReportList
               items={visible}
-              render={(r) => <ReportCard r={r} select={inspect} demo={demo} />}
+              render={(r) => (
+                <ReportCard
+                  r={r}
+                  select={inspect}
+                  demo={demo}
+                  now={q.data.server_time}
+                />
+              )}
             />
           )}
         </section>
@@ -374,6 +381,14 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
 function ratioText(v: S["Ratio"]) {
   return v.den ? `${formatNumber(v.den)}건 중 ${formatNumber(v.num)}건` : "—";
 }
+function RatioValue({ value: v }: { value: S["Ratio"] }) {
+  return (
+    <div className="ratio-value">
+      <b>{v.den ? `${Math.round((100 * v.num) / v.den)}%` : "—"}</b>
+      <small>{v.den ? ratioText(v) : "집계 대상 없음"}</small>
+    </div>
+  );
+}
 function PeriodReport({ now }: { now: string }) {
   const [open, setOpen] = useState(false);
   const query = lastWeek(now);
@@ -401,12 +416,18 @@ function PeriodReport({ now }: { now: string }) {
             </small>
           )}
           <Table
-            head={["지표", "건수"]}
+            head={["지표", "값"]}
             numeric={[1]}
             rows={[
               ["접수", `${formatNumber(metrics.received)}건`],
-              ["처리율", ratioText(metrics.processed)],
-              ["24시간 안 회신", ratioText(metrics.reply_within_24h)],
+              [
+                "처리율",
+                <RatioValue key="processed" value={metrics.processed} />,
+              ],
+              [
+                "24시간 안 회신",
+                <RatioValue key="reply" value={metrics.reply_within_24h} />,
+              ],
             ]}
           />
           {narrative_checked === true && narrative?.trim() && (
@@ -445,10 +466,7 @@ function Ratio({
     <div className="ratio">
       <small>{name}</small>
       {percent || !v.den ? (
-        <div className="ratio-value">
-          <b>{v.den ? `${Math.round((100 * v.num) / v.den)}%` : "—"}</b>
-          <small>{v.den ? ratioText(v) : "집계 대상 없음"}</small>
-        </div>
+        <RatioValue value={v} />
       ) : (
         <b>{ratioText(v)}</b>
       )}

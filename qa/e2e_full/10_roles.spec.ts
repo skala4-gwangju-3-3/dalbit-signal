@@ -100,7 +100,7 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   await expect(dr).toBeVisible({ timeout: 15000 });
   await dr.getByRole("button", { name: new RegExp(code) }).click();
   await expect(duty.getByRole("heading", { name: new RegExp(code) })).toBeVisible();
-  await expect(duty.getByText(/확신도/).first(), "AI 칸(D-03)").toBeVisible();
+  await expect(duty.getByRole("heading", { name: /^(AI 분류 · 확신도 \d+%|규칙으로 분류)$/ }), "AI 칸(D-03)").toBeVisible();
   const t1 = Date.now();
   await btn(duty, /^초안 만들기$/).click();
   const box = duty.getByLabel("회신 글");
@@ -162,7 +162,7 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
       await btn(page, /^자치구로 넘기기$/).click();
       const e = page.getByRole("dialog", { name: "자치구로 넘기기" });
       await e.getByLabel("이유").fill("QA 시험 인계");
-      await e.getByRole("button", { name: /^\s*저장\s*$/ }).click();
+      await e.getByRole("button", { name: /^\s*자치구로 넘기기\s*$/ }).click();
       await expect(e).toHaveCount(0);
       await expect(page.getByText("자치구 인계").filter({ visible: true }).first(), "상태 '자치구 인계'(D-12)").toBeVisible();
       await expect(btn(page, /^승인$/), "인계 뒤에도 승인 단추").toBeVisible();
@@ -234,7 +234,7 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   const drawer = page.getByRole("dialog", { name: "신고 상세" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("heading", { name: new RegExp(c.code) })).toBeVisible();
-  await expect(drawer.getByText(/확신도/)).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: /^(AI 분류 · 확신도 \d+%|규칙으로 분류)$/ })).toBeVisible();
   await fitsViewport(page, drawer, "운영 서랍");
   await noHorizontalOverflow(page);
   await shot(page, "flow-roles-09-운영-서랍");
@@ -251,7 +251,7 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await drawer.getByRole("button", { name: /^\s*자치구로 넘기기\s*$/ }).click();
   const e = page.getByRole("dialog", { name: "자치구로 넘기기" });
   await e.getByLabel("이유").fill("QA 시험 운영 인계");
-  await e.getByRole("button", { name: /^\s*저장\s*$/ }).click();
+  await e.getByRole("button", { name: /^\s*자치구로 넘기기\s*$/ }).click();
   await expect(e).toHaveCount(0);
   await expect(drawer.getByText("자치구 인계").first()).toBeVisible();
   await page.keyboard.press("Escape");

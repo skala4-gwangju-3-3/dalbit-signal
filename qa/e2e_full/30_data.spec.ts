@@ -163,8 +163,12 @@ test("[DATA-02][O-09] 7일 리포트 화면 표 = /metrics/report = DB", async (
   const body = await (await api.get(`/api/v1/metrics/report?from=${from}&to=${to}`, { headers: H })).json();
   const m = body.metrics;
   expect.soft(await cells("접수"), "접수").toBe(`${fmt(m.received)}건`);
-  expect.soft(await cells("처리율"), "처리율").toBe(ratioText(m.processed));
-  expect.soft(await cells("24시간 안 회신"), "24시간 안 회신").toBe(ratioText(m.reply_within_24h));
+  for (const [name, ratio] of [["처리율", m.processed], ["24시간 안 회신", m.reply_within_24h]] as const) {
+    const cell = dlg.getByRole("row").filter({ hasText: name }).getByRole("cell").last();
+    const expected = cardRatio(ratio);
+    await expect.soft(cell.locator("b"), name).toHaveText(expected.pct);
+    await expect.soft(cell.locator("small"), `${name} 건수`).toHaveText(expected.detail);
+  }
   if (m.include_synthetic) await expect.soft(dlg).toContainText(`가상 신고 ${fmt(m.synthetic_count)}건`);
   const narrative = dlg.getByRole("heading", { name: /숫자 대조 통과/ });
   if (await narrative.count()) {

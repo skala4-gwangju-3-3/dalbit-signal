@@ -34,10 +34,8 @@ export function GET() {
           </div>
           <figure>
             <img class="phone" src="/report.webp" width="390" height="520" loading="lazy" alt="주민이 신고 내용을 적고 보내는 화면">
-            <div>
-              <img class="board" src="/signal.webp" width="712" height="337" loading="lazy" alt="4개 구역의 저녁 6시부터 새벽 2시까지 시간대별 신호 예시">
-              <small>화면 예시 · 주민 신고와 오늘 밤 신호</small>
-            </div>
+            <img class="board" src="/signal.webp" width="712" height="337" loading="lazy" alt="4개 구역의 저녁 6시부터 새벽 2시까지 시간대별 신호 예시">
+            <figcaption>화면 예시 · 주민 신고와 오늘 밤 신호</figcaption>
           </figure>
         </div>
       </div>

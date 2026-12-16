@@ -10,6 +10,18 @@ export function dateTime(iso?: string | null) {
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${clock(iso)}`;
 }
 export const day = (iso: string) => seoul(iso).toISOString().slice(0, 10);
+export function receivedAt(iso: string, now: string) {
+  const received = day(iso);
+  if (received === day(now)) return clock(iso);
+  const yesterday = seoul(now);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  const d = seoul(iso);
+  const label =
+    received === yesterday.toISOString().slice(0, 10)
+      ? "어제"
+      : `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+  return `${label} ${clock(iso)}`;
+}
 export function signalHour(date: string, hour: number) {
   // The night beginning on `date` includes the next morning until 06:00 KST.
   const d = new Date(date + "T00:00:00Z");

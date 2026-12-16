@@ -1,5 +1,41 @@
 import { test, expect } from "@playwright/test";
 const report = "/r/h3Nc8sYd1QeK6uWa";
+test("알림은 제목과 목록을 밀지 않고 키보드와 바깥 클릭으로 닫힌다", async ({
+  page,
+}) => {
+  for (const role of ["duty", "merchant"]) {
+    await page.goto(`/m?mock=${role}`);
+    const trigger = page.locator(".notifications summary");
+    const panel = page.locator(".notice-panel");
+    const heading = page.locator("h1");
+    const list = page.locator(".inbox");
+    await expect(list.locator("article").first()).toBeVisible();
+    await expect(trigger).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await Promise.all([
+      heading.boundingBox(),
+      list.boundingBox(),
+    ]);
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    expect(
+      await Promise.all([heading.boundingBox(), list.boundingBox()]),
+    ).toEqual(before);
+    const a = (await trigger.boundingBox())!;
+    const b = (await panel.boundingBox())!;
+    expect(b.y - a.y - a.height).toBe(6);
+    expect(b.x + b.width).toBe(a.x + a.width);
+    await page.keyboard.press("Tab");
+    await expect(panel.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    await expect(panel).toBeVisible();
+    await heading.click();
+    await expect(panel).toBeHidden();
+  }
+});
 test("운영 지표: 비율과 집계 건수, 유형별 막대와 숫자 열", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 720 });
   await page.goto("/ops");
@@ -67,6 +103,7 @@ test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", asy
       to: "2026-12-18",
     });
     const table = dialog.getByRole("table");
+    await expect(table.locator(".ratio-value b")).toHaveText(["94%", "92%"]);
     for (const value of ["124건", "122건 중 115건", "120건 중 110건"])
       await expect(table).toContainText(value);
     const checked = scenario === "enabled";
