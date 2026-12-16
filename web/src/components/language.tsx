@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./ui/select";
 import { useEffect, useState } from "react";
 import { lang, keys, type S } from "@/lib/labels";
 import { load, store, dateTime } from "@/lib/time";
@@ -27,20 +28,16 @@ export function useLanguage(enabled: boolean) {
   }, [language]);
   const t = (s: string) => (language === "ko" ? s : (words[s] ?? s));
   const selector = enabled && (
-    <select
-      aria-label="언어"
+    <Select
+      label="언어"
+      options={keys(lang)}
+      labels={lang}
       value={language}
-      onChange={(e) => {
-        set(e.target.value as S["Lang"]);
-        store("dalbit.language", e.target.value);
+      onChange={(v) => {
+        set(v);
+        store("dalbit.language", v);
       }}
-    >
-      {keys(lang).map((l) => (
-        <option key={l} value={l}>
-          {lang[l]}
-        </option>
-      ))}
-    </select>
+    />
   );
   const date = (iso: string) =>
     language === "ko"

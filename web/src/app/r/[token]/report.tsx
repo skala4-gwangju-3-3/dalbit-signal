@@ -123,17 +123,15 @@ function Form({
           </Card>
         )}
         <Card className="ticket">
-          <p>
-            {t("접수증")} · {zone.zone_name}
-          </p>
-          <h1
+          <h1>{t("접수증")} · {zone.zone_name}</h1>
+          <strong className="receipt-code"
             tabIndex={-1}
             ref={(el) => {
               el?.focus();
             }}
           >
             {receipt.public_code}
-          </h1>
+          </strong>
           <p>
             <time dateTime={receipt.reply_due_at}>{date(receipt.reply_due_at)}</time>
             {t("까지 답을 드립니다")}

@@ -256,7 +256,7 @@ export const handlers = routes.map(({ path, method, id, roles }) =>
               ? rows[0]
               : { ...rows[0], id: String(i), public_code: "SS2-" + i },
           );
-        if (sc === "long") items[0].summary_ko = "긴신고내용".repeat(100);
+        if (sc === "long" && items.length) items[0].summary_ko = "긴신고내용".repeat(100);
         list.items = items;
         list.counts = {
           review: 0,

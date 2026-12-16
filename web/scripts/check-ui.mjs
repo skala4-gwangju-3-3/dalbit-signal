@@ -1,3 +1,5 @@
+import { checkSelect, desktop } from "./check-controls.mjs";
+import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -81,6 +83,10 @@ async function take(name, selector) {
         requestAnimationFrame(() => requestAnimationFrame(done)),
       );
     });
+    if (name === "time-tools")
+      await page
+        .locator(".time-tools")
+        .evaluate((el) => el.scrollIntoView({ block: "end" }));
     if (await page.locator(".map").count()) await page.waitForTimeout(320);
     const result = await page.evaluate(measure);
     if (!result.elements) throw Error("빈 화면");
@@ -89,7 +95,9 @@ async function take(name, selector) {
       path: join(out, file),
       fullPage: !modal,
       animations: "disabled",
-      style: live ? ".poster canvas, .poster a { opacity: 0 !important; }" : undefined,
+      style: live
+        ? ".poster canvas, .poster a { opacity: 0 !important; }"
+        : undefined,
       mask: live ? [page.locator(".poster canvas,.poster a")] : [],
       maskColor: "#e3e6eb",
     });
@@ -104,6 +112,10 @@ async function take(name, selector) {
   );
   writeFileSync(join(out, "results.json"), JSON.stringify(rows, null, 2));
 }
+async function dropdown(label, name) {
+  stage = name;
+  await checkSelect(page, label, name, widths, out, rows);
+}
 async function modal(label, name) {
   await click(label);
   const content = { edit: "fieldset input[name=store]", week: "table" };
@@ -111,6 +123,11 @@ async function modal(label, name) {
     name,
     content[name] ? "dialog[open] " + content[name] : "dialog[open]",
   );
+  if (name === "edit") {
+    await dropdown("유형", "select-category");
+    await dropdown("긴급도", "select-urgency");
+  }
+  if (name === "hide") await dropdown("이유", "select-reason");
   await page.keyboard.press("Escape");
   await page.locator("dialog[open]").waitFor({ state: "detached" });
 }
@@ -123,18 +140,51 @@ async function staff() {
     await wait(".map button.pin");
   await wait(".zone .light");
   await take("ops");
-  await page.getByText("가게·센서 목록", { exact: true }).click();
-  await take("places");
-  await page.getByText("가게·센서 목록", { exact: true }).click();
+  await desktop(page, "ops", out, rows);
+  await dropdown("상권", "select-area");
+  const area = page.getByRole("combobox", { name: "상권" });
+  const codes = () => page.locator("article .code").allTextContents();
+  const prev = await codes();
+  const oldZones = await page.locator(".zones").elementHandle();
+  await area.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("combobox", { name: "상권" })
+    .filter({ hasText: "건대" })
+    .waitFor();
+  await page.waitForFunction((el) => !el.isConnected, oldZones);
+  assert.notDeepEqual(await codes(), prev);
+  if (live) {
+    await wait(".zone .light");
+    if (process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY)
+      await wait('.map button.pin[title*="건대"]');
+  } else await page.getByText("구역 자료가 없습니다").waitFor();
+  await area.click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Space");
+  await wait(".zone .light");
+  assert.deepEqual(await codes(), prev);
+  if (await button("전체 보기").count()) await modal("전체 보기", "hotspots");
+  await modal("가게·센서 목록", "places");
   await modal("최근 7일 리포트", "week");
+  if (!(await page.locator(".more[open]").count()))
+    await page.locator(".more summary").click();
+  await take("more");
   await modal("시연 초기화", "reset-dialog");
+  if (!(await page.locator(".more[open]").count()))
+    await page.locator(".more summary").click();
   await modal("이 기기를 팀 기기로", "device-dialog");
-  const status = await page
-    .locator('a[href^="/s/"]')
-    .first()
-    .getAttribute("href");
-  await page.locator("article .record").first().click();
+  await page.locator("article .record[data-demo]").first().click();
   await take("drawer", "dialog .timeline");
+  await page.locator(".time-tools summary").click();
+  await page
+    .locator(".time-tools")
+    .evaluate((e) => e.scrollIntoView({ block: "end" }));
+  await take("time-tools");
+  const status = live
+    ? await page.locator(".age a").first().getAttribute("href")
+    : null;
   await page.keyboard.press("Escape");
   if (live && /^\/s\//.test(status)) {
     await open("status", status, ".steps");
@@ -147,21 +197,28 @@ async function staff() {
   await take("gu", ".bars svg");
   await open("signal", "/ops/signal", ".basis,.empty", "ops");
   await take("signal");
+  await desktop(page, "signal", out, rows);
+  await dropdown("상권", "select-signal-area");
   await click("15시 예보");
   await take("forecast", ".basis,.empty");
   await click("지금");
   await take("live", ".basis");
-  await page.getByText("가정 바꿔 보기", { exact: true }).click();
-  await page.getByText("계산식 보기", { exact: true }).click();
+  await desktop(page, "live", out, rows);
+  await modal("계산식 보기", "formula");
+  await click("가정 바꿔 보기");
   await take("assumptions", "input[name=temp]");
-  if (!live) {
+  await dropdown("혼잡", "select-congest");
+  if (live) await page.keyboard.press("Escape");
+  else {
     await click("적용");
     await take("assumed", ".hatch .basis");
   }
   await click("예보 대 실제");
   await take("compare", "main table,main .empty");
+  await desktop(page, "compare", out, rows);
   await open("system", "/ops/system", "table", "ops");
   await take("system");
+  await desktop(page, "system", out, rows);
   await open("print", "/ops/print/qr", 'canvas[width="900"]', "ops");
   await page.locator(".poster small").last().filter({ hasText: /./ }).waitFor();
   await take("print");
@@ -179,8 +236,8 @@ async function staff() {
     }
     if (name === "duty") {
       for (const [index, tab] of [
-        [0, "review"],
-        [2, "pending"],
+        [2, "review"],
+        [0, "pending"],
         [3, "done"],
         [1, "open"],
       ]) {
@@ -189,7 +246,14 @@ async function staff() {
         if (index !== 1) await take(tab);
       }
     }
-    if (!(await page.locator("article .record").count())) continue;
+    if (
+      name === "merchant" &&
+      (await page.locator(".history summary").count())
+    ) {
+      await page.locator(".history summary").click();
+      await take("history");
+    }
+    await wait("article .record");
     await page.locator("article .record").first().click();
     await take(name + "-detail", ".details .timeline");
     if (name === "merchant") continue;
@@ -232,6 +296,7 @@ async function resident() {
     if (name === "home" && new URL(page.url()).pathname === "/about/data")
       await wait("table");
     await take(name);
+    if (name === "report") await dropdown("언어", "select-language");
   }
   if (live) return;
   const sample = "가게 앞 음악 소리가 너무 커요.";
@@ -249,13 +314,17 @@ async function resident() {
     await button(next).waitFor();
     await take(name);
   }
-  await open("language", qr, "select");
+  await open("language", qr, ".select");
   for (const [lang, title] of [
     ["en", "What happened?"],
     ["ja", "何がありましたか？"],
     ["zh", "发生了什么事？"],
   ]) {
-    await page.locator("select").selectOption(lang);
+    await page.locator(".select").click();
+    if (lang === "en") {
+      await page.keyboard.press("e");
+      await page.keyboard.press("Enter");
+    } else await page.locator(`[role=option][data-value=${lang}]`).click();
     await page.getByRole("heading", { name: title }).waitFor();
     await take("report-" + lang);
   }

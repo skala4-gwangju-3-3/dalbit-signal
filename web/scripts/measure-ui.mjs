@@ -177,8 +177,11 @@ export function measure() {
       !["scroll", "auto"].includes(css(parent).overflowX)
     )
       add("table-width", table);
-    const heads = [...table.querySelectorAll("th")];
-    for (const row of table.tBodies[0].rows) {
+    const heads = [...table.querySelectorAll("thead th")];
+    for (const row of [
+      ...table.tBodies[0].rows,
+      ...(table.tFoot?.rows ?? []),
+    ]) {
       const centers = [];
       for (const cell of row.cells) {
         const head = heads[cell.cellIndex];
@@ -208,7 +211,13 @@ export function measure() {
   for (const el of controls) {
     const s = css(el),
       r = rect(el);
-    if (el.matches("select")) {
+    if (el.matches("select")) add("native-select", el);
+    if (
+      !el.matches(".record:not(.zone), [data-sonner-toast] button") &&
+      ![32, 36, 44, 48].includes(r.height)
+    )
+      add("control-size", el, r.height);
+    if (el.matches(".select")) {
       styles.push(
         [
           s.height,
@@ -219,14 +228,16 @@ export function measure() {
           s.backgroundPosition,
         ].join("|"),
       );
-      if (parseFloat(s.fontSize) < 16) add("select-size", el);
+      if (parseFloat(s.fontSize) !== 14 || r.height !== 32)
+        add("select-size", el);
       const ctx = document.createElement("canvas").getContext("2d");
       ctx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
       if (
-        ctx.measureText(el.selectedOptions[0]?.text || "").width >
+        ctx.measureText(el.innerText).width >
         el.clientWidth -
           parseFloat(s.paddingLeft) -
-          parseFloat(s.paddingRight) +
+          parseFloat(s.paddingRight) -
+          24 +
           1
       )
         add("select-clip", el);
@@ -252,11 +263,42 @@ export function measure() {
         !/grid|flex/.test(css(group).display) ||
         css(group).flexDirection === "column" ||
         el.closest("article") !== peer.closest("article") ||
-        el.closest(".panel") !== peer.closest(".panel")
+        el.closest(".panel, .card") !== peer.closest(".panel, .card") ||
+        el.closest(".inbox > div") !== peer.closest(".inbox > div")
       )
         continue;
       if (Math.abs(r.height - b.height) > 1 || Math.abs(mid(r) - mid(b)) > 1)
         add("control", el, [path(peer), r.height - b.height, mid(r) - mid(b)]);
+    }
+  }
+  const sizes = [
+    ...new Set(
+      controls
+        .filter(
+          (e) => !e.matches(".record:not(.zone),[data-sonner-toast] button"),
+        )
+        .map((e) => rect(e).height),
+    ),
+  ];
+  for (const title of all(".row > h1,.row > h2,.row > h3")) {
+    const a = rect(title);
+    for (const control of title.parentElement.querySelectorAll(
+      "button,.health,label:has(input[type=checkbox]),.more summary,.local-date",
+    )) {
+      const b = rect(control);
+      if (
+        !visible(control) ||
+        control.closest("dialog") !== title.closest("dialog") ||
+        a.bottom <= b.top ||
+        a.top >= b.bottom
+      )
+        continue;
+      if (Math.abs(mid(a) - mid(b)) > 1 || Math.abs(a.height - b.height) > 1)
+        add("title-align", title, [
+          path(control),
+          a.height - b.height,
+          mid(a) - mid(b),
+        ]);
     }
   }
   const nav = root.querySelector('nav[aria-label="직원 메뉴"]');
@@ -292,6 +334,7 @@ export function measure() {
   }
   return {
     issues,
+    sizes,
     styles: [...new Set(styles)],
     offset,
     elements: glyphs.size,

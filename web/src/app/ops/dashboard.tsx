@@ -1,14 +1,15 @@
 "use client";
+import { useView, updateView } from "@/lib/view";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import MapPanel from "./map-loader";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
-import { type S, category } from "@/lib/labels";
-import { interval, clock, lastWeek } from "@/lib/time";
-import { Staff, Labels, AreaSelect, useReports } from "@/components/staff";
+import { type S, category, areas } from "@/lib/labels";
+import { interval, clock, duration, lastWeek } from "@/lib/time";
+import { Staff, ReportCard, AreaSelect, useReports } from "@/components/staff";
 import { List } from "@/components/list";
-import { Detail, useAction } from "@/components/detail";
+import { Detail } from "@/components/detail";
 import {
   Button,
   Banner,
@@ -17,7 +18,6 @@ import {
   Drawer,
   Table,
   Wait,
-  Countdown,
   ErrorState,
   EmptyState,
   Skeleton,
@@ -31,12 +31,25 @@ export default function Dashboard({ nonce }: { nonce: string }) {
   );
 }
 function Demo() {
+  const more = useRef<HTMLDetailsElement>(null);
   const [modal, open] = useState("");
   const [busy, set] = useState(false);
   const [name, label] = useState("");
   const [error, fail] = useState<unknown>();
   const [msg, say] = useState("");
   const client = useQueryClient();
+  useEffect(() => {
+    function dismiss(event: MouseEvent) {
+      if (
+        !modal &&
+        more.current &&
+        !more.current.contains(event.target as Node)
+      )
+        more.current.open = false;
+    }
+    document.addEventListener("click", dismiss, true);
+    return () => document.removeEventListener("click", dismiss, true);
+  }, [modal]);
   async function apply() {
     set(true);
     fail(null);
@@ -57,6 +70,7 @@ function Demo() {
         );
         say("팀 기기로 등록했습니다");
       }
+      if (more.current) more.current.open = false;
       open("");
     } catch (e) {
       fail(e);
@@ -67,11 +81,39 @@ function Demo() {
   return (
     <div className="row">
       {msg && <span role="status">{msg}</span>}
-      {["시연 초기화", "이 기기를 팀 기기로"].map((v) => (
-        <Button key={v} onClick={() => open(v)}>
-          {v}
-        </Button>
-      ))}
+      <details
+        ref={more}
+        className="more"
+        onBlur={(e) => {
+          if (
+            !modal &&
+            e.relatedTarget &&
+            !e.currentTarget.contains(e.relatedTarget)
+          )
+            e.currentTarget.open = false;
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !modal) {
+            e.currentTarget.open = false;
+            e.currentTarget.querySelector("summary")?.focus();
+          }
+        }}
+      >
+        <summary aria-label="더 보기">⋯</summary>
+        <div className="menu">
+          {["이 기기를 팀 기기로", "시연 초기화"].map((v) => (
+            <Button
+              key={v}
+              onClick={() => {
+                fail(null);
+                open(v);
+              }}
+            >
+              {v}
+            </Button>
+          ))}
+        </div>
+      </details>
       {modal && (
         <Dialog title={modal} close={() => open("")}>
           {modal === "시연 초기화" ? (
@@ -98,43 +140,11 @@ function Demo() {
     </div>
   );
 }
-function Age({ r }: { r: S["ReportCore"] }) {
-  const { params, act, busy, error } = useAction(r.id);
-  return (
-    <div className="row age">
-      {([1200, 1441, 0] as const).map((minutes, i) => (
-        <Button
-          busy={busy}
-          key={i}
-          onClick={() =>
-            act(() =>
-              result(
-                api.POST("/api/v1/demo/reports/{id}/age", {
-                  params,
-                  body: { minutes },
-                }),
-              ),
-            )
-          }
-        >
-          {["+20시간", "+24시간", "되돌리기"][i]}
-        </Button>
-      ))}
-      {r.demo_status_path?.startsWith("/s/") && (
-        <a target="_blank" rel="noreferrer" href={r.demo_status_path}>
-          신고자 화면 열기
-        </a>
-      )}
-      {error != null && <ErrorState error={error} />}
-    </div>
-  );
-}
+const filter = (zone: string) => updateView({ zone });
 function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
-  const [area, select] = useState(me.area_ids[0]);
-  const [zone, filter] = useState("");
-  const [gu, guOnly] = useState(me.role === "gu");
-  const [id, inspect] = useState("");
-  const [synthetic, toggle] = useState(true);
+  const { area, id, inspect, query } = useView(me);
+  const gu = query.has("gu") ? query.get("gu") === "1" : me.role === "gu";
+  const synthetic = query.get("synthetic") !== "0";
   const demo = me.role === "ops" && me.demo_mode;
   const q = useReports(me, { include_synthetic: synthetic }, true);
   const metrics = useQuery({
@@ -154,11 +164,18 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
     refetchInterval: interval(me.poll.signal_ms),
   });
   const a = places.data?.areas.find((a) => a.id === area);
+  const zone = a?.zones.find((z) => z.id === query.get("zone"))?.id ?? "";
   const rows = q.data?.items.filter((x) => x.area_id === area) ?? [];
   const visible = rows.filter(
     (x) => (!zone || x.zone_id === zone) && (!gu || x.status === "escalated"),
   );
-  const alerts = q.data?.zone_alerts ?? [];
+  const alerts =
+    q.data?.zone_alerts.filter((x) =>
+      a?.zones.some((z) => z.id === x.zone_id),
+    ) ?? [];
+  const healthy =
+    !h.error && !q.error && !metrics.error && h.data?.status === "ok";
+  const updated = clock(q.data?.server_time ?? me.server_time);
   return (
     <main className="ops">
       <div className="row between toolbar">
@@ -167,40 +184,48 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           <AreaSelect
             value={area}
             change={(v) => {
-              select(v);
-              filter("");
+              updateView({ area: v, zone: undefined });
             }}
             me={me}
           />
-          <small
-            className={"health " + (h.data?.status === "ok" ? "ok" : "check")}
-          >
-            {!h.data && !h.error
-              ? "확인 중"
-              : h.data?.status === "ok"
-                ? "정상"
-                : "일부 저하"}{" "}
-            · {clock(q.data?.server_time ?? me.server_time)}
+          <small className={"health " + (healthy ? "ok" : "check")}>
+            {h.isPending || q.isPending
+              ? "자료 확인 중"
+              : healthy
+                ? `자료 정상 · ${updated} 갱신`
+                : q.data
+                  ? `자료 지연 · 마지막 ${updated}`
+                  : "자료 연결 확인 필요"}
           </small>
+        </div>
+        <div className="row tools">
           {me.features.report_narrative && (
             <PeriodReport now={q.data?.server_time ?? me.server_time} />
           )}
+          {demo && <Demo />}
         </div>
-        {demo && <Demo />}
       </div>
       <div className="panels">
         <section className="panel">
           <div className="row between">
-            <h2 aria-live="polite">신고 {visible.length}건</h2>
+            <div className="row">
+              <h2 aria-live="polite">신고 {visible.length}건</h2>
+            </div>
             <label>
               <input
                 type="checkbox"
                 checked={gu}
-                onChange={(e) => guOnly(e.target.checked)}
+                onChange={(e) =>
+                  updateView({ gu: e.target.checked ? "1" : "0" })
+                }
               />{" "}
               자치구 인계
             </label>
           </div>
+          <small className="scope">
+            {areas[area]} · 보관 전 목록
+            {visible.some((r) => r.is_synthetic) && " · 가상 신고 포함"}
+          </small>
           {zone && <Button onClick={() => filter("")}>구역 선택 해제</Button>}
           {alerts.map((x) => (
             <Banner tone="red" key={x.zone_id}>
@@ -211,39 +236,13 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           {q.data && (
             <List
               items={visible}
-              render={(r) => {
-                const ack = r.deadlines.ack;
-                const deadline =
-                  ack.state !== "done" &&
-                  ack.remaining_s < r.deadlines.reply.remaining_s
-                    ? ack
-                    : r.deadlines.reply;
-                return (
-                  <>
-                    <Button className="record" onClick={() => inspect(r.id)}>
-                      <span className="row between">
-                        <b>{r.public_code}</b>
-                        <small>{r.zone_name}</small>
-                      </span>
-                      <Labels r={r} />
-                      <span className="row between">
-                        <small>{clock(r.created_at)} 접수</small>
-                        <span>
-                          {deadline === ack ? "열람" : "회신"}{" "}
-                          <Countdown deadline={deadline} />
-                        </span>
-                      </span>
-                    </Button>
-                    {demo && r.is_demo_case && <Age r={r} />}
-                  </>
-                );
-              }}
+              render={(r) => <ReportCard r={r} select={inspect} demo={demo} />}
             />
           )}
         </section>
         <section className="panel stack area-panel">
-          <h2>구역별 현황</h2>
           <MapPanel
+            key={area}
             area={q.data || q.error ? a : undefined}
             nonce={nonce}
             me={me}
@@ -252,7 +251,10 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             rows={rows}
           >
             {!places.data ? (
-              <Wait q={places} />
+              <>
+                <h2>구역별 현황</h2>
+                <Wait q={places} />
+              </>
             ) : !a ? (
               <EmptyState>구역 자료가 없습니다</EmptyState>
             ) : (
@@ -261,17 +263,44 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           </MapPanel>
         </section>
         {(q.data || q.error) && (
-          <section className="panel stack">
-            <h2>전체 상권 지표</h2>
-            <label>
-              <input
-                type="checkbox"
-                checked={synthetic}
-                onChange={(e) => toggle(e.target.checked)}
-              />{" "}
-              가상 신고 {metrics.data?.synthetic_count ?? "—"}건(합성데이터)
-              포함
-            </label>
+          <section className="panel stack metrics">
+            <div className="row between">
+              <h2>전체 상권 지표</h2>
+              <div className="row synthetic">
+                <label>
+                  <input
+                    type="checkbox"
+                    aria-label={`가상 신고 ${metrics.data?.synthetic_count ?? "—"}건 포함`}
+                    checked={synthetic}
+                    onChange={(e) =>
+                      updateView({
+                        synthetic: e.target.checked ? undefined : "0",
+                      })
+                    }
+                  />{" "}
+                  가상 신고 포함
+                </label>
+                <details className="help">
+                  <summary aria-label="가상 신고 안내">ⓘ</summary>
+                  <p>
+                    가상 신고 {metrics.data?.synthetic_count ?? "—"}건은 시험을
+                    위해 만든 자료입니다. 선택을 풀면 신고 목록과 지표에서
+                    빠집니다.
+                  </p>
+                </details>
+              </div>
+            </div>
+            {metrics.data && (
+              <small className="scope">
+                최근{" "}
+                {Math.ceil(
+                  (Date.parse(metrics.data.to) -
+                    Date.parse(metrics.data.from)) /
+                    86400000,
+                )}
+                일 · 전체 상권 {metrics.data.received}건
+              </small>
+            )}
             {(!metrics.data || metrics.error) && <Wait q={metrics} />}
             {metrics.data && (
               <Metrics d={metrics.data} actions={me.features.actions} />
@@ -281,14 +310,18 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
       </div>
       {id && (
         <Drawer title="신고 상세" close={() => inspect("")}>
-          <Detail me={me} id={id} />
+          <Detail
+            me={me}
+            id={id}
+            statusPath={rows.find((r) => r.id === id)?.demo_status_path}
+          />
         </Drawer>
       )}
     </main>
   );
 }
 function ratioText(v: S["Ratio"]) {
-  return v.den ? `${v.den}건 중 ${v.num}건` : "자료 없음";
+  return v.den ? `${v.den}건 중 ${v.num}건` : "—";
 }
 function PeriodReport({ now }: { now: string }) {
   const [open, setOpen] = useState(false);
@@ -329,9 +362,17 @@ function PeriodReport({ now }: { now: string }) {
             <section>
               <h3>자동 요약 · 숫자 대조 통과</h3>
               <p>
-                {narrative.split(/(\d+건 중 \d+건|\d+월 \d+일|\d+시간 \d+분)/g).map((part, i) =>
-                  i % 2 ? <span className="unit" key={i}>{part}</span> : part,
-                )}
+                {narrative
+                  .split(/(\d+건 중 \d+건|\d+월 \d+일|\d+시간 \d+분)/g)
+                  .map((part, i) =>
+                    i % 2 ? (
+                      <span className="unit" key={i}>
+                        {part}
+                      </span>
+                    ) : (
+                      part
+                    ),
+                  )}
               </p>
             </section>
           )}
@@ -344,11 +385,23 @@ function Ratio({ name, value: v }: { name: string; value: S["Ratio"] }) {
   return (
     <div className="ratio">
       <small>{name}</small>
-      <b>{ratioText(v)}</b>
+      <b>
+        {ratioText(v)}
+        {!v.den && <small>집계 대상 없음</small>}
+      </b>
     </div>
   );
 }
 function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
+  const [all, show] = useState(false);
+  const spots = d.hotspots.map((x, i) => (
+    <div className="row between spot" key={i}>
+      <span>
+        {x.zone_name} · {category[x.category]}
+      </span>
+      <b>{x.count}건</b>
+    </div>
+  ));
   return (
     <>
       <div className="ratios">
@@ -356,9 +409,13 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
         <Ratio name="24시간 안 회신" value={d.reply_within_24h} />
         <div className="ratio">
           <small>첫 회신 중앙값</small>
-          <b>
-            {d.first_reply_min.n ? d.first_reply_min.p50 + "분" : "자료 없음"}
-          </b>
+          {d.first_reply_min.n && d.first_reply_min.p50 != null ? (
+            <b>{duration(d.first_reply_min.p50)}</b>
+          ) : (
+            <b>
+              —<small>회신 기록 없음</small>
+            </b>
+          )}
         </div>
         {actions && (
           <Ratio name="예방 조치 이행률" value={d.action_completion} />
@@ -373,16 +430,24 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
         name="시간대별 신고"
         values={d.by_hour.map((x) => [String(x.hour), x.count])}
       />
-      <h3>반복 지점</h3>
-      {d.hotspots.length ? (
-        d.hotspots.map((x, i) => (
-          <small key={i}>
-            {x.zone_name} · {category[x.category]} {x.count}건
-          </small>
-        ))
-      ) : (
-        <small>자료 없음</small>
-      )}
+      <section className="hotspots">
+        <div className="row between">
+          <h3>반복 지점</h3>
+          {spots.length > 3 && (
+            <Button onClick={() => show(true)}>전체 보기</Button>
+          )}
+        </div>
+        {spots.length ? (
+          spots.slice(0, 3)
+        ) : (
+          <small>반복된 신고가 없습니다</small>
+        )}
+        {all && (
+          <Drawer title="반복 지점" close={() => show(false)}>
+            {spots}
+          </Drawer>
+        )}
+      </section>
     </>
   );
 }

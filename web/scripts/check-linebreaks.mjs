@@ -347,11 +347,13 @@ async function check() {
     await click("15시 예보");
     await scan("forecast-empty", ".empty");
     await open(null, "/ops/signal?mock=stale", ".basis");
-    await page.locator("summary").first().click();
+    await click("가정 바꿔 보기");
     await click("적용");
     await page.locator(".hatch .basis").waitFor();
-    await page.getByText("계산식 보기").click();
     await scan("assumed");
+    await click("계산식 보기");
+    await scan("formula", "dialog");
+    await close();
   }
   await open(live ? "gu" : null, live ? "/ops" : "/ops?mock=gu", ".zone");
   await scan("gu", ".ratios");
@@ -359,17 +361,20 @@ async function check() {
   await page.locator(".bars svg").first().waitFor();
   await button("최근 7일 리포트").waitFor();
   await scan("ops");
-  const status = await page.locator(".age a").first().getAttribute("href");
+
   await click("최근 7일 리포트");
   await scan("week", "dialog table");
   await close();
-  await page.locator("article .record").first().click();
+  await page.locator("article .record[data-demo]").first().click();
   await scan("drawer", "dialog .timeline");
+  await page.locator(".time-tools summary").click();
+  const status = live ? await page.locator(".age a").first().getAttribute("href") : null;
   await close();
   for (const [name, text] of [
     ["reset", "시연 초기화"],
     ["device", "이 기기를 팀 기기로"],
   ]) {
+    if(!await page.locator(".more[open]").count()) await page.locator(".more summary").click();
     await click(text);
     await scan(name, "dialog");
     await close();

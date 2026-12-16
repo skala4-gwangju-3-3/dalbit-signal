@@ -99,17 +99,14 @@ function Receipt({
   }
   return (
     <>
-      <Banner tone="yellow">
-        {p.is_demo_case &&
-          `시연용 시간 이동 +${Math.floor((p.demo_shift_min ?? 0) / 60)}시간`}
-      </Banner>
+      {p.is_demo_case && (
+        <small>{p.demo_shift_min ? `시연용 시간 이동 +${Math.floor(p.demo_shift_min / 60)}시간` : "시연용 신고"}</small>
+      )}
       <div className="row between">
-        <p>
-          {p.zone_name} · {t("내 신고")}
-        </p>
+        <h1>{t("내 신고")}</h1>
         {selector}
       </div>
-      <h1>{p.public_code}</h1>
+      <small>{p.zone_name} · <span className="unit">{p.public_code}</span></small>
       <StepBar report={p} t={t} />
       {p.status === "escalated" ? (
         <Banner tone="yellow">

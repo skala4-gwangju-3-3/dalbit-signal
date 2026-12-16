@@ -13,9 +13,12 @@ export function lastWeek(iso: string) {
   start.setUTCDate(start.getUTCDate() - 6);
   return { from: start.toISOString().slice(0, 10), to: day(iso) };
 }
+export function duration(minutes: number) {
+  const min = Math.round(minutes);
+  return `${min >= 60 ? Math.floor(min / 60) + "시간 " : ""}${min % 60}분`;
+}
 export function remaining(seconds: number) {
-  const min = Math.ceil(Math.abs(seconds) / 60);
-  return `${min >= 60 ? Math.floor(min / 60) + "시간 " : ""}${min % 60}분 ${seconds < 0 ? "지남" : "남음"}`;
+  return `${duration(Math.ceil(Math.abs(seconds) / 60))} ${seconds < 0 ? "지남" : "남음"}`;
 }
 export function interval(ms?: number, fallback = 3000) {
   return (ms ?? fallback) || false;

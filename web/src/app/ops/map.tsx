@@ -5,7 +5,7 @@ import type { MapProps, MapState } from "./map-loader";
 import { api, result } from "@/lib/api/client";
 import { type S, level } from "@/lib/labels";
 import { interval, clock } from "@/lib/time";
-import { SignalLight, Wait, Button } from "@/components/ui";
+import { SignalLight, Wait, Button, Drawer } from "@/components/ui";
 import { placeLabels } from "./pins";
 const sensorName = (excluded: boolean) =>
   excluded ? "소음 센서 · 제외" : "소음 센서";
@@ -38,6 +38,7 @@ export default function Zones({
   filter,
   state: sdkState,
 }: MapProps & { area: S["Area"]; state: MapState }) {
+  const [listing, show] = useState(false);
   const [failed, setFailed] = useState(false);
   const state = failed ? "failed" : sdkState;
   const host = useRef<HTMLDivElement>(null);
@@ -135,8 +136,13 @@ export default function Zones({
       function pin(position: kakao.maps.LatLng, node: HTMLElement) {
         const anchor = document.createElement("span");
         anchor.className = "pin-anchor";
-        anchor.append(node);
         const clickable = node instanceof HTMLButtonElement;
+        if (clickable) {
+          const hit = document.createElement("span");
+          hit.className = "pin-hit";
+          hit.append(node);
+          anchor.append(hit);
+        } else anchor.append(node);
         new k.CustomOverlay({
           position,
           content: anchor,
@@ -164,7 +170,10 @@ export default function Zones({
           s.excluded ? "sensor excluded" : "sensor",
         ),
       );
-      const layout = () => placeLabels(el);
+      const layout = () => {
+        el.dataset.zoom = map.getLevel() <= 3 ? "near" : "wide";
+        placeLabels(el);
+      };
       k.event.addListener(map, "idle", layout);
       const resize = new ResizeObserver(() => {
         map.relayout();
@@ -200,79 +209,105 @@ export default function Zones({
         marker.color = color;
       }
       const light = color ? level[color] : "";
-      const name = z.name.startsWith(a.name + " ")
-        ? z.name.slice(a.name.length + 1)
-        : z.name;
-      const text = [name, light, `${z.count}건`].filter(Boolean).join(" ");
-      if (button.textContent === text) continue;
-      button.textContent = text;
-      button.setAttribute(
-        "aria-label",
-        `${z.name} ${light} 열린 신고 ${z.count}건`,
-      );
+      const label = `${z.name} ${light} 열린 신고 ${z.count}건`;
+      const pressed = String(zone === z.id);
+      if (button.getAttribute("aria-pressed") !== pressed) {
+        button.setAttribute("aria-pressed", pressed);
+        shapes.forEach((shape) =>
+          shape.setOptions({
+            strokeWeight: zone === z.id ? 4 : 1,
+            fillOpacity: zone === z.id ? 0.6 : 0.35,
+          }),
+        );
+      }
+      if (button.title === label) continue;
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      const number =
+        z.name.match(/(\d+)구역/)?.[1] ?? String(zones.indexOf(z) + 1);
+      const unit = document.createElement("span");
+      unit.textContent = "구역";
+      const dot = document.createElement("i");
+      button.replaceChildren(number, unit, dot, `${z.count}건`);
       button.className = "pin " + (color ?? "");
     }
   });
   return (
     <>
       <div className="row between">
-        <span>지금 상권 신호</span>
-        {signal.data ? (
-          <SignalLight value={signal.data.level_now} />
-        ) : (
-          <Wait q={signal} />
-        )}
+        <h2>구역별 현황</h2>
+        <div className="row area-state">
+          지금 상권 신호
+          {signal.data ? (
+            <SignalLight small value={signal.data.level_now} />
+          ) : (
+            <small>{signal.error ? "확인 필요" : "확인 중"}</small>
+          )}
+          {zones.some((z) => z.is_provisional) && (
+            <details className="help">
+              <summary aria-label="구역 경계 안내">ⓘ</summary>
+              <p>구역 경계는 현장 확인 전 임시 경계입니다.</p>
+            </details>
+          )}
+        </div>
       </div>
-      {zones.some((z) => z.is_provisional) && (
-        <small>구역 경계는 현장 확인 전 임시 경계입니다.</small>
-      )}
       {state !== "failed" && (
         <div ref={host} className="map" aria-label="구역 지도" role="region" />
       )}
       {state === "failed" && (
         <small>지도 대신 구역 목록을 보여 드립니다.</small>
       )}
-      {zones.map((z) => (
-        <Button
-          key={z.id}
-          className="record zone"
-          aria-pressed={zone === z.id}
-          onClick={() => filter(zone === z.id ? "" : z.id)}
-        >
-          <strong>{z.name}</strong>
-          <span className="row between">
-            {z.cell ? (
-              <SignalLight value={z.cell.level} score={z.cell.score} />
-            ) : signal.data ? (
-              <SignalLight value={signal.data.level_now} />
-            ) : null}
-            <small>
-              열린 신고 {z.count}건 · 영업 중 음식점 {z.open_restaurants}곳
-            </small>
-          </span>
-        </Button>
-      ))}
+      <div className="zones">
+        {zones.map((z) => (
+          <div className="zone-hit" key={z.id}>
+            <Button
+              className="record zone"
+              aria-pressed={zone === z.id}
+              onClick={() => filter(zone === z.id ? "" : z.id)}
+            >
+              <strong>
+                {z.color && (
+                  <span
+                    className={"light " + z.color}
+                    aria-label={level[z.color]}
+                    role="img"
+                  />
+                )}
+                {z.name.match(/\d+구역$/)?.[0] ?? z.name}
+              </strong>
+              <span>
+                열린 신고 <b>{z.count}건</b>
+              </span>
+              <span>
+                음식점 <b>{z.open_restaurants}곳</b>
+              </span>
+            </Button>
+          </div>
+        ))}
+      </div>
       {board.error && <Wait q={board} />}
-      <details>
-        <summary>가게·센서 목록</summary>
-        {a.stores.map((s) => (
-          <p key={s.id}>
-            <span className="map-dot shop" aria-hidden="true" />{" "}
-            {s.display_name} · 가상 상호 · {s.category}
-          </p>
-        ))}
-        {a.sensors.map((s) => (
-          <p key={s.id}>
-            <span
-              className={
-                s.excluded ? "map-dot sensor excluded" : "map-dot sensor"
-              }
-              aria-hidden="true"
-            />{" "}
-            {sensorName(s.excluded)} <small>({s.id})</small>
-          </p>
-        ))}
-      </details>
+      <Button onClick={() => show(true)}>가게·센서 목록</Button>
+      {listing && (
+        <Drawer title="가게·센서 목록" close={() => show(false)}>
+          {a.stores.map((s) => (
+            <p key={s.id}>
+              <span className="map-dot shop" aria-hidden="true" />{" "}
+              {s.display_name} · 가상 상호 · {s.category}
+            </p>
+          ))}
+          {a.sensors.map((s) => (
+            <p key={s.id}>
+              <span
+                className={
+                  s.excluded ? "map-dot sensor excluded" : "map-dot sensor"
+                }
+                aria-hidden="true"
+              />{" "}
+              {sensorName(s.excluded)} <small>({s.id})</small>
+            </p>
+          ))}
+        </Drawer>
+      )}
     </>
   );
 }

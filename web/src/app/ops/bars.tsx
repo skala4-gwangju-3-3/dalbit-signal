@@ -8,30 +8,73 @@ export default function Bars({
   values: [string, number][];
 }) {
   const max = Math.max(1, ...values.map((x) => x[1]));
+  const counts = new Map(values);
+  const series = Array.from({ length: 24 }, (_, hour): [string, number] => [
+    String(hour),
+    counts.get(String(hour)) ?? 0,
+  ]);
   return (
     <section>
       <h3>{name}</h3>
       {values.length ? (
-        <div className={categories ? "bars categories" : "bars"}>
-          {values.map(([label, n]) => (
-            <div key={label}>
-              <b>{n}</b>
-              <svg
-                viewBox="0 0 10 50"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <rect
-                  width="10"
-                  height={(50 * n) / max}
-                  y={50 - (50 * n) / max}
-                  fill="currentColor"
-                />
-              </svg>
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
+        categories ? (
+          <div className="bars categories">
+            {values.map(([label, n]) => (
+              <div key={label}>
+                <span>{label}</span>
+                <svg
+                  viewBox="0 0 100 6"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    width={(100 * n) / max}
+                    height="6"
+                    fill="currentColor"
+                  />
+                </svg>
+                <b>{n}</b>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="bars">
+            {series.map(([label, n], i) => (
+              <div key={label} title={`${label}시 · ${n}건`}>
+                <b
+                  style={{ gridColumn: i + 1 }}
+                  className={
+                    n &&
+                    n === max &&
+                    i === series.findIndex((x) => x[1] === max)
+                      ? "peak"
+                      : "sr-only"
+                  }
+                >
+                  {n}
+                </b>
+                <svg
+                  viewBox="0 0 10 50"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    width="10"
+                    height={(50 * n) / max}
+                    y={50 - (50 * n) / max}
+                    fill="currentColor"
+                  />
+                </svg>
+                <span
+                  style={{ gridColumn: i + 1 }}
+                  className={i % 3 === 0 ? undefined : "sr-only"}
+                >
+                  {label}
+                </span>
+              </div>
+            ))}
+          </div>
+        )
       ) : (
         <small>자료 없음</small>
       )}

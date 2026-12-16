@@ -74,6 +74,7 @@ try {
       if (!policy.includes("unsafe-eval"))
         assert.equal(await read("window.mapSecurity().restored"), false);
       await read("window.firstGuard = window.eval");
+      await page.locator(".more summary").tap();
       await page.getByRole("button", { name: "시연 초기화" }).tap();
       await page
         .getByRole("dialog")

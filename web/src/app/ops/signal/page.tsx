@@ -1,14 +1,24 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useView, updateView } from "@/lib/view";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
-import { type S, axes, keys, forecast, noise, fresh } from "@/lib/labels";
+import {
+  type S,
+  level,
+  axes,
+  keys,
+  forecast,
+  noise,
+  fresh,
+} from "@/lib/labels";
 import { clock, day, interval, dateTime } from "@/lib/time";
+import { Select } from "@/components/ui/select";
 import { Staff, AreaSelect } from "@/components/staff";
 import {
   Button,
-  Banner,
-  Hatch,
+  Dialog,
+  Badge,
   Tabs,
   Card,
   SignalLight,
@@ -30,10 +40,26 @@ type Assumptions = {
   wi_precip: boolean;
 };
 function Signal({ me }: { me: S["Me"] }) {
-  const [area, select] = useState(me.area_ids[0]);
-  const [date, set] = useState(day(me.server_time));
-  const [choice, change] = useState<S["SignalRun"] | "compare">();
+  const { area, query } = useView(me);
+  const param = query.get("date") ?? "";
+  const date =
+    /^\d{4}-\d{2}-\d{2}$/.test(param) &&
+    Number.isFinite(Date.parse(param)) &&
+    day(param) === param
+      ? param
+      : day(me.server_time);
+  const tab = query.get("run");
+  const choice =
+    tab === "daily_15" ||
+    tab === "live" ||
+    (tab === "compare" && me.features.compare)
+      ? tab
+      : undefined;
+  function change(run: S["SignalRun"] | "compare") {
+    updateView({ run, cell: undefined });
+  }
   const [wi, assume] = useState<Assumptions>();
+  const [modal, show] = useState("");
   const today = date === day(me.server_time);
   const compare = choice === "compare";
   const board = (run: S["SignalRun"]) =>
@@ -74,6 +100,7 @@ function Signal({ me }: { me: S["Me"] }) {
   function whatIf(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    show("");
     change(run);
     assume({
       wi_congest: f.get("congest") as S["CongestLevel"],
@@ -82,38 +109,64 @@ function Signal({ me }: { me: S["Me"] }) {
     });
   }
   return (
-    <main className="wrap stack">
-      <div className="row between">
-        <h1>오늘 밤 신호</h1>
-        <div className="row">
-          <AreaSelect me={me} value={area} change={select} />
-          <input
-            aria-label="날짜"
-            type="date"
-            value={date}
-            onChange={(e) => {
-              if (e.target.value) set(e.target.value);
-            }}
+    <main className="ops signal-page">
+      <div className="row between toolbar">
+        <h1>오늘 밤 신호</h1>{" "}
+        <Tabs
+          items={{
+            daily_15: "15시 예보",
+            live: "지금",
+            ...(me.features.compare ? { compare: "예보 대 실제" } : {}),
+          }}
+          value={run}
+          onSelect={(v) => {
+            change(v as typeof run);
+            assume(undefined);
+          }}
+        />
+        <div className="row filters">
+          <AreaSelect
+            me={me}
+            value={area}
+            change={(area) => updateView({ area, cell: undefined })}
           />
+          <label className="local-date">
+            <span aria-hidden="true">
+              {date.replaceAll("-", ". ")}. (
+              {"일월화수목금토"[new Date(date + "T00:00:00Z").getUTCDay()]})
+            </span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              aria-hidden="true"
+            >
+              <rect x="2" y="4" width="16" height="14" rx="2" />
+              <path d="M6 2v4m8-4v4M2 9h16" />
+            </svg>
+            <input
+              aria-label="날짜"
+              type="date"
+              onClick={(e) => {
+                if (e.currentTarget.showPicker) e.currentTarget.showPicker();
+              }}
+              value={date}
+              onChange={(e) => {
+                if (e.target.value)
+                  updateView({ date: e.target.value, cell: undefined });
+              }}
+            />
+          </label>
         </div>
       </div>
-      <Tabs
-        items={{
-          daily_15: "15시 예보",
-          live: "지금",
-          ...(me.features.compare ? { compare: "예보 대 실제" } : {}),
-        }}
-        value={run}
-        onSelect={(v) => {
-          change(v as typeof run);
-          assume(undefined);
-        }}
-      />
       {!area ? (
         <EmptyState>배정된 상권이 없습니다</EmptyState>
-      ) : compare ? (
+      ) : run === "compare" ? (
         d ? (
-          <Card>
+          <Card className="compare">
             <h2>
               {d.total}칸 중 {d.matched}칸 맞음
             </h2>
@@ -133,40 +186,94 @@ function Signal({ me }: { me: S["Me"] }) {
         )
       ) : (
         <>
-          {me.features.what_if && (
-            <details>
-              <summary>가정 바꿔 보기</summary>
-              <form className="row assumptions" onSubmit={whatIf}>
-                <label className="field">
-                  혼잡{" "}
-                  <select name="congest" defaultValue="붐빔">
-                    {["여유", "보통", "약간 붐빔", "붐빔"].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
-                <Field
-                  label="기온(℃)"
-                  name="temp"
-                  type="number"
-                  required
-                  min={-30}
-                  max={45}
-                  step="0.1"
-                  defaultValue={20}
-                />
-                <label>
-                  <input type="checkbox" name="rain" /> 강수
-                </label>
-                <Button type="submit" className="primary">
-                  적용
+          <div className="row between signal-info">
+            {q.data && (
+              <small className="row">
+                {q.data.assumed && <Badge tone="yellow">가정값</Badge>}
+                <span>
+                  수집 {clock(q.data.fetched_at)} · 서울시 자료{" "}
+                  {clock(q.data.data_time)} 기준
+                </span>
+                <span>계산 {dateTime(q.data.computed_at)}</span>
+                {q.data.freshness !== "fresh" && (
+                  <Badge tone="yellow">{fresh[q.data.freshness]}</Badge>
+                )}
+              </small>
+            )}
+            <div className="row">
+              {wi && (
+                <Button onClick={() => assume(undefined)}>가정 끄기</Button>
+              )}
+              {me.features.what_if && (
+                <Button onClick={() => show("가정 바꿔 보기")}>
+                  가정 바꿔 보기
                 </Button>
-              </form>
-            </details>
+              )}
+              {q.data && (
+                <Button onClick={() => show("계산식 보기")}>계산식 보기</Button>
+              )}
+            </div>
+          </div>
+          {modal && (
+            <Dialog title={modal} close={() => show("")}>
+              {modal === "가정 바꿔 보기" ? (
+                <form className="stack assumptions" onSubmit={whatIf}>
+                  <div className="field">
+                    혼잡
+                    <Select
+                      label="혼잡"
+                      name="congest"
+                      defaultValue={wi?.wi_congest ?? "붐빔"}
+                      options={["여유", "보통", "약간 붐빔", "붐빔"]}
+                    />
+                  </div>
+                  <Field
+                    label="기온(℃)"
+                    name="temp"
+                    type="number"
+                    required
+                    min={-30}
+                    max={45}
+                    step="0.1"
+                    defaultValue={wi?.wi_temp_c ?? 20}
+                  />
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="rain"
+                      defaultChecked={wi?.wi_precip}
+                    />{" "}
+                    강수
+                  </label>
+                  <Button type="submit" className="primary">
+                    적용
+                  </Button>
+                </form>
+              ) : (
+                q.data && (
+                  <>
+                    <p>
+                      점수 = (
+                      {keys(axes)
+                        .map((k) => q.data.weights[k] + "·" + axes[k])
+                        .join(" + ")}
+                      ) × 날씨
+                    </p>
+                    <p>
+                      노랑 {q.data.thresholds.yellow.toFixed(1)}점부터 · 빨강{" "}
+                      {q.data.thresholds.red.toFixed(1)}점부터
+                    </p>
+                  </>
+                )
+              )}
+            </Dialog>
           )}
-          {wi && <Button onClick={() => assume(undefined)}>가정 끄기</Button>}
           {q.error && <Wait q={q} />}
-          {q.data ? <Board board={q.data} /> : !q.error && <Wait q={q} />}
+          {q.data ? (
+            <Board board={q.data} selected={query.get("cell")} run={run} />
+          ) : (
+            !q.error && <Wait q={q} />
+          )}
           {run === "daily_15" && !wi && today && q.data?.cells.length === 0 && (
             <div className="row between">
               <p>
@@ -183,106 +290,152 @@ function Signal({ me }: { me: S["Me"] }) {
     </main>
   );
 }
-function Board({ board: b }: { board: S["SignalBoard"] }) {
-  const [selected, pick] = useState("");
+// On a phone four zone columns fit without truncating any of the nine hours.
+const compact = () =>
+  matchMedia("(max-width: 719px), (1024px <= width < 1200px)");
+function watchWidth(notify: () => void) {
+  const media = compact();
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+
+function Board({
+  board: b,
+  selected,
+  run,
+}: {
+  board: S["SignalBoard"];
+  selected: string | null;
+  run: S["SignalRun"];
+}) {
+  const vertical = useSyncExternalStore(
+    watchWidth,
+    () => compact().matches,
+    () => false,
+  );
+  const zones = b.zones.map((z) => z.name.match(/\d+구역$/)?.[0] ?? z.name);
+  const hours = b.hours.map((h) => `${h}시`);
+  const columns = vertical ? zones : hours;
+  const rows = vertical ? hours : zones;
+  function pick(cell: string) {
+    updateView({ cell, run });
+  }
   const cell =
-    b.cells.find((c) => c.zone_id + ":" + c.hour === selected) ?? b.cells[0];
-  return (
-    <Hatch active={b.assumed}>
-      <div className="row between">
-        <p>
-          수집 {clock(b.fetched_at)} · 서울시 자료 {clock(b.data_time)} 기준
-        </p>
-        <small>계산 {dateTime(b.computed_at)}</small>
-      </div>
-      {b.freshness !== "fresh" && (
-        <Banner tone="yellow">
-          {b.freshness === "stale"
-            ? clock(b.fetched_at) + " 수집분(최신 아님)"
-            : fresh[b.freshness]}
-        </Banner>
-      )}
-      {!cell ? (
-        <EmptyState>신호 자료가 없습니다</EmptyState>
-      ) : (
-        <div className="signals">
-          <div className="stack">
-            <div className="matrix">
-              {b.zones.map((z) => (
-                <section key={z.id}>
-                  <h3>{z.name}</h3>
-                  <div className="hours">
-                    {b.hours.map((h) => {
-                      const x = b.cells.find(
-                        (c) => c.zone_id === z.id && c.hour === h,
-                      );
-                      return x ? (
-                        <Button
-                          key={h}
-                          className={"cell " + x.level}
-                          aria-pressed={cell === x}
-                          onClick={() => pick(z.id + ":" + h)}
-                        >
-                          <span>{h}시</span>
-                          <SignalLight small value={x.level} score={x.score} />
-                        </Button>
-                      ) : (
-                        <span key={h}>{h}시 자료 없음</span>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))}
-            </div>
-            <details>
-              <summary>계산식 보기</summary>
-              <p>
-                점수 = (
-                {keys(axes)
-                  .map((k) => b.weights[k] + "·" + axes[k])
-                  .join(" + ")}
-                ) × 날씨
-              </p>
-              <p>
-                노랑 {b.thresholds.yellow}점부터 · 빨강 {b.thresholds.red}점부터
-              </p>
-            </details>
-          </div>
-          <Card className="basis" aria-live="polite">
-            <h2>
-              {b.zones.find((z) => z.id === cell.zone_id)?.name} · {cell.hour}시
-            </h2>
-            <SignalLight value={cell.level} score={cell.score} />
-            <p>{cell.reason}</p>
-            <Table
-              head={["항목", "점수", "가중치", "입력값"]}
-              numeric={[1, 2, 3]}
-              rows={keys(axes).map((k) => {
-                const x = cell.components[k];
-                return [axes[k], x.score ?? "제외", x.weight, x.input];
-              })}
-            />
-            <p>
-              날씨 ×{cell.weather_multiplier.value} ·{" "}
-              {cell.weather_multiplier.input}
-            </p>
-            <p>
-              인구 · {forecast[cell.forecast_basis]}{" "}
-              {cell.typical_days != null && `(모은 밤 ${cell.typical_days}일)`}
-            </p>
-            <p>소음 · {noise[cell.noise_basis]}</p>
-            <b>
-              센서 {cell.sensors_used.length}대 사용 · {cell.sensors_excluded}대
-              제외
-            </b>
-            {cell.sensors_used.map((s) => (
-              <small key={s.id}>
-                소음 센서({s.id}) · {s.distance_m}m · 평균 {s.avg_db}dB
-              </small>
+    b.cells.find((c) => c.zone_id + ":" + c.hour === selected) ??
+    b.cells.find(
+      (c) => c.zone_id === b.zones[0]?.id && c.hour === b.hours[0],
+    ) ??
+    b.cells[0];
+  return !cell ? (
+    <EmptyState>신호 자료가 없습니다</EmptyState>
+  ) : (
+    <div className={b.assumed ? "signals hatch" : "signals"}>
+      <Card className="matrix">
+        <div className="row between">
+          <h2>구역별 신호</h2>
+          <div className="row legend">
+            {(["green", "yellow", "red"] as const).map((v) => (
+              <SignalLight small key={v} value={v} />
             ))}
-          </Card>
+          </div>
         </div>
-      )}
-    </Hatch>
+        <div className="table-scroll">
+          <table aria-label="시간대별 신호 점수">
+            <thead>
+              <tr>
+                <th scope="col">{vertical ? "시간" : "구역"}</th>
+                {columns.map((name) => (
+                  <th scope="col" key={name}>
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((name, i) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  {columns.map((key, j) => {
+                    const z = b.zones[vertical ? j : i];
+                    const h = b.hours[vertical ? i : j];
+                    const x = b.cells.find(
+                      (c) => c.zone_id === z.id && c.hour === h,
+                    );
+                    return (
+                      <td key={key}>
+                        {x ? (
+                          <Button
+                            className={"cell " + x.level}
+                            aria-label={`${z.name} ${h}시 ${level[x.level]} ${x.score.toFixed(1)}점`}
+                            aria-pressed={cell === x}
+                            onClick={() => pick(z.id + ":" + h)}
+                          >
+                            <i aria-hidden="true" />
+                            <strong>{x.score.toFixed(1)}점</strong>
+                          </Button>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <small>점수를 선택하면 계산 근거를 볼 수 있습니다.</small>
+      </Card>
+      <Card className="basis" aria-live="polite">
+        <div className="row between">
+          <h2>
+            {b.zones.find((z) => z.id === cell.zone_id)?.name} · {cell.hour}시
+          </h2>
+          <SignalLight small value={cell.level} score={cell.score} />
+        </div>
+        <p>
+          {cell.reason.replace(
+            /(\d+(?:\.\d+)?)점/g,
+            (_, score) => Number(score).toFixed(1) + "점",
+          )}
+        </p>
+        <Table
+          head={["항목", "점수", "가중치", "입력값"]}
+          numeric={[1, 2, 3]}
+          rows={keys(axes).map((k) => {
+            const x = cell.components[k];
+            return [
+              axes[k],
+              x.score?.toFixed(1) ?? "제외",
+              x.weight,
+              x.input.replace("주거 비율 ", "비율 "),
+            ];
+          })}
+          total={[
+            "합계",
+            cell.score.toFixed(1),
+            "—",
+            `날씨 ×${cell.weather_multiplier.value} 반영`,
+          ]}
+        />
+        <div className="basis-notes">
+          <p>날씨 · {cell.weather_multiplier.input}</p>
+          <p>
+            인구 · {forecast[cell.forecast_basis]}{" "}
+            {cell.typical_days != null && `(모은 밤 ${cell.typical_days}일)`}
+          </p>
+          <p>소음 · {noise[cell.noise_basis]}</p>
+          <p>
+            센서 {cell.sensors_used.length}대 사용 · {cell.sensors_excluded}대
+            제외
+          </p>
+          {cell.sensors_used.map((s) => (
+            <small key={s.id}>
+              소음 센서({s.id}) · {s.distance_m}m · 평균 {s.avg_db}dB
+            </small>
+          ))}
+        </div>
+      </Card>
+    </div>
   );
 }

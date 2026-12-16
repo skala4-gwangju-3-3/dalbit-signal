@@ -67,7 +67,7 @@ function requests(p: Page, pattern: RegExp) {
 test("E01 접수증과 한 번만 분류", async ({ page: p }) => {
   const calls = requests(p, /\/classify\?/);
   await send(p);
-  await expect(p.getByRole("heading", { name: "SS2-K7QM" })).toBeVisible();
+  await expect(p.locator(".receipt-code").filter({hasText:"SS2-K7QM"})).toBeVisible();
   await expect(p.locator("main")).toContainText("성수카페거리 2구역");
   await expect(p.locator("main")).toContainText("12월 19일(토) 21:40까지");
   await expect.poll(() => calls.length).toBe(1);
@@ -126,14 +126,16 @@ test("E06 한 건만 시연 시간 이동", async ({ page: p }) => {
   await p.goto("/ops");
   const other = p.locator("article").filter({ hasText: "SS2-K7QM" });
   const before = await other.innerText();
-  const item = p.locator("article").filter({ hasText: "SS2-D3M0" });
+  await p.locator("article .record").filter({ hasText: "SS2-D3M0" }).click();
+  const item = p.locator("dialog.drawer");
+  await item.locator(".time-tools summary").click();
   await button(p, "+20시간").click();
   await expect(item).toContainText("시연용 시간 이동 +20시간");
-  await expect(item.locator(".yellow").last()).toContainText("남음");
+  await expect(item.locator(".deadline .yellow").last()).toContainText("남음");
   await button(p, "+24시간").click();
   await expect(item).toContainText("자치구 인계");
   await button(p, "되돌리기").click();
-  await expect(item).not.toContainText("시간 이동");
+  await expect(item.locator(".shift")).not.toContainText("시간 이동");
   await expect(item).not.toContainText("자치구 인계");
   expect(await other.innerText()).toBe(before);
 });
@@ -152,7 +154,8 @@ test("E08 가정값 새로 고침", async ({ page: p }) => {
   await p.goto("/ops/signal");
   await p.getByText("가정 바꿔 보기").click();
   await button(p, "적용").click();
-  await expect(p.locator(".hatch")).toContainText("가정값");
+  await expect(p.locator(".hatch")).toBeVisible();
+  await expect(p.locator(".signal-info")).toContainText("가정값");
   await p.reload();
   await expect(p.locator(".basis")).toBeVisible();
   await expect(p.locator(".hatch")).toHaveCount(0);
@@ -184,14 +187,14 @@ test("E09 오류 5종과 오프라인 재전송 키", async ({ page: p }) => {
 });
 test("E10 빈 목록과 분모 0", async ({ page: p }) => {
   await p.goto("/ops?mock=empty");
-  await expect(p.getByText("신고가 없습니다")).toBeVisible();
-  await expect(p.locator(".ratios")).toContainText("자료 없음");
+  await expect(p.getByText("신고가 없습니다", {exact:true})).toBeVisible();
+  await expect(p.locator(".ratios")).toContainText("—집계 대상 없음");
   await expect(p.locator("body")).not.toContainText(/Infinity|NaN/);
   await p.evaluate(() =>
     localStorage.setItem("dalbit.mock.role", JSON.stringify("merchant")),
   );
   await p.goto("/m?mock=empty");
-  await expect(p.getByText("신고가 없습니다")).toBeVisible();
+  await expect(p.getByText("지금 할 일이 없습니다")).toBeVisible();
 });
 test("E11 미인증", async ({ page: p }) => {
   await p.goto("/ops?mock=unauth");

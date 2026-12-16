@@ -1,20 +1,13 @@
 "use client";
+import { Select } from "./ui/select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
-import {
-  type S,
-  category,
-  role,
-  source,
-  status,
-  urgency,
-  areas,
-} from "@/lib/labels";
-import { interval } from "@/lib/time";
-import { Badge, Brand, Button, Wait, ErrorState } from "./ui";
+import { type S, category, role, status, urgency, areas } from "@/lib/labels";
+import { clock, duration, interval } from "@/lib/time";
+import { Badge, Brand, Button, Countdown, Wait, ErrorState } from "./ui";
 export function Staff({
   allow,
   children,
@@ -119,22 +112,18 @@ export function AreaSelect({
   change: (a: S["AreaId"]) => void;
 }) {
   return (
-    <select
-      aria-label="상권"
+    <Select
+      label="상권"
+      options={me.area_ids}
+      labels={areas}
       value={value}
-      onChange={(e) => change(e.target.value as S["AreaId"])}
-    >
-      {me.area_ids.map((a) => (
-        <option key={a} value={a}>
-          {areas[a]}
-        </option>
-      ))}
-    </select>
+      onChange={change}
+    />
   );
 }
 export function Labels({ r }: { r: S["ReportCore"] }) {
   return (
-    <div className="row tags">
+    <span className="row tags">
       <Badge tone="navy">{category[r.category]}</Badge>
       <Badge tone={r.urgency === "urgent" ? "red" : ""}>
         {urgency[r.urgency]}
@@ -142,17 +131,85 @@ export function Labels({ r }: { r: S["ReportCore"] }) {
       <Badge tone={r.status === "escalated" ? "red" : "green"}>
         {status[r.status]}
       </Badge>
-      <Badge>{source[r.ai_source]}</Badge>
-      {r.group_size > 1 && <Badge>같은 신고 {r.group_size}건</Badge>}
-      {r.is_synthetic && <Badge>가상 신고</Badge>}
-      {r.is_demo_case && (
-        <Badge tone="yellow">
-          {r.demo_shift_min
-            ? `시연용 시간 이동 +${Math.floor(r.demo_shift_min / 60)}시간`
-            : "시연용"}
-        </Badge>
-      )}
-    </div>
+    </span>
+  );
+}
+export function ReportCard({
+  r,
+  select,
+  selected,
+  now,
+  merchant,
+  demo,
+}: {
+  r: S["ReportCore"];
+  select: (id: string) => void;
+  selected?: boolean;
+  now?: string;
+  merchant?: boolean;
+  demo?: boolean;
+}) {
+  const step =
+    r.status === "acked"
+      ? "action"
+      : r.status === "resolved"
+        ? "reply"
+        : ["received", "assigned"].includes(r.status)
+          ? "ack"
+          : null;
+  const elapsed =
+    now &&
+    Math.max(
+      0,
+      Math.floor((Date.parse(now) - Date.parse(r.created_at)) / 60000),
+    );
+  return (
+    <Button
+      className="record"
+      aria-pressed={selected}
+      onClick={() => select(r.id)}
+      data-synthetic={r.is_synthetic || undefined}
+      data-demo={(demo && r.is_demo_case) || undefined}
+    >
+      <span className="row between">
+        <Labels r={r} />
+        <small>{r.zone_name}</small>
+      </span>
+      <strong>
+        {merchant && r.is_flagged
+          ? "당번이 확인 중입니다"
+          : r.summary_ko?.trim().split("\n")[0] ||
+            `${r.zone_name} ${category[r.category]} 신고`}
+      </strong>
+      <span className="row between meta">
+        <small>
+          {demo && r.is_demo_case && (
+            <svg
+              className="demo-clock"
+              role="img"
+              aria-label="시간 이동 가능"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+            >
+              <circle cx="10" cy="10" r="8" />
+              <path d="M10 5v5l3 2" />
+            </svg>
+          )}
+          <span className="code">{r.public_code}</span> ·{" "}
+          {typeof elapsed === "number"
+            ? duration(elapsed) + " 전"
+            : clock(r.created_at) + " 접수"}
+        </small>
+        {step && r.deadlines[step].state !== "done" && (
+          <span>
+            {{ ack: "열람", action: "조치", reply: "회신" }[step]}{" "}
+            <Countdown deadline={r.deadlines[step]} />
+          </span>
+        )}
+      </span>
+    </Button>
   );
 }
 export function merge(

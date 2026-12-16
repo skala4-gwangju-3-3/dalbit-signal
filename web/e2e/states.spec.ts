@@ -115,11 +115,19 @@ test("기본 문안·회신 거절·직접 가리기·진행 안내", async ({ p
     await p.getByRole("dialog").getByText("진행 안내 보내기").click();
     await expect(p.getByRole("dialog")).toHaveCount(0);
   };
-  await p.evaluate(() => history.replaceState(null, "", "?mock=rejected"));
+  await p.evaluate(() => {
+    const url = new URL(location.href);
+    url.searchParams.set("mock", "rejected");
+    history.replaceState(null, "", url);
+  });
   await progress();
   await expect(p.locator(".problem")).toContainText("전화번호");
   await expect(p.getByLabel("회신 글")).toHaveValue(text);
-  await p.evaluate(() => history.replaceState(null, "", "?mock=default"));
+  await p.evaluate(() => {
+    const url = new URL(location.href);
+    url.searchParams.set("mock", "default");
+    history.replaceState(null, "", url);
+  });
   await progress();
   await expect(p.locator(".reply")).toHaveText(text);
 });
@@ -127,7 +135,9 @@ test("오늘 예보가 비었을 때만 실시간 신호로 안내", async ({ pa
   await p.goto("/ops/signal?mock=empty");
   const live = p.getByRole("button", { name: "실시간 신호 보기" });
   const date = p.getByLabel("날짜");
-  await expect(p.getByRole("button", { name: "지금", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    p.getByRole("button", { name: "지금", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(p.getByText("신호 자료가 없습니다")).toBeVisible();
   await expect(live).toHaveCount(0);
   await p.getByRole("button", { name: "15시 예보" }).click();
@@ -139,7 +149,11 @@ test("오늘 예보가 비었을 때만 실시간 신호로 안내", async ({ pa
   await expect(live).toHaveCount(0);
   await date.fill(today);
   await expect(live).toBeVisible();
-  await p.evaluate(() => history.replaceState(null, "", "?mock=default"));
+  await p.evaluate(() => {
+    const url = new URL(location.href);
+    url.searchParams.set("mock", "default");
+    history.replaceState(null, "", url);
+  });
   await live.click();
   await expect(
     p.getByRole("button", { name: "지금", exact: true }),
@@ -166,8 +180,40 @@ test("체험 흐름", async ({ page: p }) => {
   for (const name of ["보내기", "열람", "조치 완료", "초안 만들기", "승인"])
     await p.getByRole("button", { name, exact: true }).click();
   await expect(p.getByText("다시 체험")).toBeVisible();
-  await expect(p.locator('[aria-current="step"]')).toContainText("주민이 회신 받음");
+  await expect(p.locator('[aria-current="step"]')).toContainText(
+    "주민이 회신 받음",
+  );
 });
+test("화면 아래쪽 선택칸은 위로 열고, 글자 검색·창 크기 변경을 지원한다", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 640 });
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.goto(report);
+  const trigger = p.getByRole("combobox", { name: "언어" });
+  await trigger.evaluate((el) =>
+    Object.assign(el.style, {
+      position: "fixed",
+      bottom: "20px",
+      right: "16px",
+      zIndex: 5,
+    }),
+  );
+  await trigger.click();
+  const list = p.getByRole("listbox");
+  await expect(list).toHaveCSS("animation-name", "none");
+  const anchor = (await trigger.boundingBox())!;
+  const menu = (await list.boundingBox())!;
+  expect(Math.abs(anchor.y - menu.y - menu.height - 6)).toBeLessThanOrEqual(1);
+  await trigger.press("e");
+  await trigger.press("Enter");
+  await expect(p.getByRole("heading")).toHaveText("What happened?");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await p.setViewportSize({ width: 360, height: 640 });
+  await expect(list).toBeHidden();
+});
+
 test("주민 언어와 요청 lang", async ({ page: p }) => {
   await p.goto(report);
   for (const [code, title] of [
@@ -175,7 +221,8 @@ test("주민 언어와 요청 lang", async ({ page: p }) => {
     ["zh", "发生了什么事？"],
     ["en", "What happened?"],
   ]) {
-    await p.getByRole("combobox").selectOption(code);
+    await p.getByRole("combobox").click();
+    await p.locator(`[role=option][data-value=${code}]`).click();
     await expect(p.getByRole("heading")).toHaveText(title);
     await expect(p.locator("html")).toHaveAttribute("lang", code);
   }
@@ -191,6 +238,7 @@ test("서랍 중간에 취소하고 다시 열기", async ({ page: p }) => {
   const row = p.locator("article .record").first();
   for (let n = 0; n < 3; n++) {
     await row.click();
+    await expect(p.getByRole("dialog")).toBeVisible();
     await p.keyboard.press("Escape");
     await expect(p.getByRole("dialog")).toHaveCount(0);
     await expect(row).toBeFocused();

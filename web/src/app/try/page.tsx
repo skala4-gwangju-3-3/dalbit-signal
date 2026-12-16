@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api, result } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
 import { Public } from "@/components/public";
-import { Badge, Button, ErrorState, TextArea } from "@/components/ui";
+import { Button, ErrorState, TextArea } from "@/components/ui";
 const stages = [
   "주민 신고",
   "가게 열람·조치",
@@ -105,7 +105,7 @@ export default function Sandbox() {
         cfg.features.sandbox ? (
           <>
             <div className="row between">
-              <Badge tone="yellow">체험용</Badge>
+              <strong>셀프 체험</strong>
               <small aria-live="polite">전체 4단계 중 {stage}단계</small>
             </div>
             <ol className="journey" aria-label="체험 순서">

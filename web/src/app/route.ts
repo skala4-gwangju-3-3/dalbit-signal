@@ -23,15 +23,22 @@ export function GET() {
     <header>
       <div class="inner">
         <div class="mast">
-          <div class="sign"><i aria-hidden="true"></i>야간 상권 불편 신고</div>
+          <div class="sign"><img src="/icon.svg" width="20" height="32" alt="">야간 상권 불편 신고</div>
           <a href="/login">직원 로그인</a>
         </div>
         <div class="intro">
           <div>
             <h1>달빛신호등</h1>
             <p>주민이 골목에서 겪은 불편을 신고하면<br>가게와 상인회 당번이 조치하고 답을 드립니다.</p>
+            <a class="start" href="/try">셀프 체험 <span aria-hidden="true">→</span></a>
           </div>
-          <a class="start" href="/try">셀프 체험 <span aria-hidden="true">→</span></a>
+          <figure>
+            <img class="phone" src="/report.webp" width="390" height="520" loading="lazy" alt="주민이 신고 내용을 적고 보내는 화면">
+            <div>
+              <img class="board" src="/signal.webp" width="712" height="337" loading="lazy" alt="4개 구역의 저녁 6시부터 새벽 2시까지 시간대별 신호 예시">
+              <small>화면 예시 · 주민 신고와 오늘 밤 신호</small>
+            </div>
+          </figure>
         </div>
       </div>
     </header>
@@ -39,10 +46,10 @@ export function GET() {
       <section class="flow">
         <h2>신고부터 회신까지</h2>
         <ol>
-          <li><b>01</b>주민 QR 신고</li>
-          <li><b>02</b>AI 분류</li>
-          <li><b>03</b>가게·당번 조치</li>
-          <li><b>04</b>24시간 안 회신</li>
+          <li><b>01</b>주민 QR 신고<small>안내판을 찍고 불편을 적어요.</small></li>
+          <li><b>02</b>AI 분류<small>신고 유형과 긴급도를 나눠요.</small></li>
+          <li><b>03</b>가게·당번 조치<small>현장을 확인하고 조치해요.</small></li>
+          <li><b>04</b>24시간 안 회신<small>당번이 처리 결과를 알려요.</small></li>
         </ol>
         <small>회신 기한은 팀이 제안한 기준입니다.</small>
       </section>
@@ -56,7 +63,6 @@ export function GET() {
         </ul>
       </section>
       <footer>
-        <p>시연을 위해 가상 신고와 가게 이름을 사용합니다.</p>
         <a href="/about/data">데이터 출처·개인정보</a>
       </footer>
     </div>

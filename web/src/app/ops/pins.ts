@@ -7,7 +7,7 @@ export function placeLabels(map: HTMLElement) {
     (node) => ({
       node,
       box: node.getBoundingClientRect(),
-      label: node.firstElementChild instanceof HTMLButtonElement,
+      label: !!node.querySelector("button"),
     }),
   );
   const dots: DOMRect[] = [];

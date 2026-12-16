@@ -1,0 +1,214 @@
+"use client";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+
+type Props<T extends string> = {
+  label: string;
+  name?: string;
+  options: readonly T[];
+  labels?: Record<T, string>;
+  value?: T;
+  defaultValue?: T;
+  onChange?: (value: T) => void;
+};
+
+// A manual popover stays in the dialog's accessibility tree and escapes scroll clips.
+export function Select<T extends string>({
+  label,
+  name,
+  options,
+  labels,
+  value,
+  defaultValue,
+  onChange,
+}: Props<T>) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const search = useRef({ text: "", at: 0 });
+  const [local, setLocal] = useState(defaultValue ?? options[0]);
+  const selected = value ?? local;
+  const text = (v: T) => labels?.[v] ?? v;
+  const [active, move] = useState<number | null>(null);
+  const open = active !== null;
+  const current = Math.max(0, options.indexOf(selected));
+  function close() {
+    search.current.text = "";
+    move(null);
+    trigger.current?.focus({ preventScroll: true });
+  }
+  function choose(i: number) {
+    setLocal(options[i]);
+    close();
+    if (selected !== options[i]) onChange?.(options[i]);
+  }
+  useLayoutEffect(() => {
+    if (!open) return;
+    const button = trigger.current!,
+      box = list.current!;
+    const r = button.getBoundingClientRect();
+    const room = innerHeight - r.bottom - 12;
+    const above = r.top - 12;
+    const mobile = matchMedia("(max-width: 640px)").matches;
+    Object.assign(box.style, {
+      left: `${r.left}px`,
+      minWidth: `${r.width}px`,
+      width: mobile ? `${r.width}px` : "max-content",
+      maxWidth: `${document.documentElement.clientWidth - r.left - 4}px`,
+      maxHeight: "320px",
+    });
+    box.showPopover();
+    const flip = box.offsetHeight > room && above > room;
+    box.style.maxHeight = `${Math.min(320, flip ? above : room)}px`;
+    box.style.top = `${flip ? r.top - 6 - box.offsetHeight : r.bottom + 6}px`;
+    function outside(e: Event) {
+      if (
+        e.target instanceof Node &&
+        !box.contains(e.target) &&
+        !button.contains(e.target)
+      )
+        close();
+    }
+    button.focus({ preventScroll: true });
+    document.addEventListener("click", outside, true);
+    window.addEventListener("scroll", outside, true);
+    window.addEventListener("resize", close);
+    return () => {
+      if (box.matches(":popover-open")) box.hidePopover();
+      document.removeEventListener("click", outside, true);
+      window.removeEventListener("scroll", outside, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+  useLayoutEffect(() => {
+    if (active === null) return;
+    const box = list.current!;
+    const item = box.children[active] as HTMLElement;
+    if (item.offsetTop < box.scrollTop) box.scrollTop = item.offsetTop;
+    if (item.offsetTop + item.offsetHeight > box.scrollTop + box.clientHeight)
+      box.scrollTop = item.offsetTop + item.offsetHeight - box.clientHeight;
+  }, [active]);
+  function type(prefix: string) {
+    const now = Date.now();
+    const query =
+      (now - search.current.at < 700 ? search.current.text : "") +
+      prefix.toLowerCase();
+    search.current = { text: query, at: now };
+    const index = options.findIndex((v) =>
+      text(v).toLowerCase().startsWith(query),
+    );
+    if (index >= 0) move(index);
+  }
+  function key(e: KeyboardEvent) {
+    if (e.altKey || e.metaKey || e.ctrlKey || e.nativeEvent.isComposing) return;
+    switch (e.key) {
+      case "ArrowDown":
+        move(Math.min(options.length - 1, (active ?? current) + 1));
+        break;
+      case "ArrowUp":
+        move(Math.max(0, (active ?? current) - 1));
+        break;
+      case "End":
+        move(options.length - 1);
+        break;
+      case "Home":
+        move(0);
+        break;
+      case " ":
+      case "Enter":
+        if (open) choose(active);
+        else move(current);
+        break;
+      case "Escape":
+        if (!open) return;
+        close();
+        break;
+      case "Tab":
+        move(null);
+        return;
+      default:
+        if (e.key.length !== 1) return;
+        type(e.key);
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  return (
+    <>
+      {name && <input type="hidden" name={name} value={selected ?? ""} />}
+      <button
+        ref={trigger}
+        type="button"
+        role="combobox"
+        data-value={selected}
+        className="select"
+        aria-label={label}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-controls={id}
+        aria-activedescendant={open ? `${id}-${active}` : undefined}
+        disabled={!options.length}
+        onClick={() => (open ? close() : move(current))}
+        onKeyDown={key}
+        onCompositionEnd={(e) => type(e.data)}
+      >
+        {selected ? text(selected) : "선택 없음"}
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          aria-hidden="true"
+        >
+          <path d="m3 6 5 5 5-5" />
+        </svg>
+      </button>
+      <div
+        ref={list}
+        id={id}
+        popover="manual"
+        role="listbox"
+        aria-label={label}
+        className="options"
+        onMouseDown={(e) => e.preventDefault()}
+      >
+        {options.map((v, i) => (
+          <div
+            key={v}
+            role="option"
+            id={`${id}-${i}`}
+            data-value={v}
+            aria-selected={v === selected}
+            data-active={i === active}
+            onPointerMove={(e) => {
+              if (e.pointerType === "mouse") move(i);
+            }}
+            onClick={() => choose(i)}
+          >
+            {text(v)}
+            {selected === v && (
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="m2 8 4 4 8-8" />
+              </svg>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

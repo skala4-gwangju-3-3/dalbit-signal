@@ -4,7 +4,7 @@ import { parse } from "yaml";
 import { setupServer } from "msw/node";
 import { handlers } from "../mocks/handlers";
 import * as labels from "./labels";
-import { clock, dateTime, draft, remaining, interval, lastWeek } from "./time";
+import { clock, dateTime, draft, duration, remaining, interval, lastWeek } from "./time";
 const schemas = parse(readFileSync("../contracts/openapi.yaml", "utf8"))
   .components.schemas;
 test("모든 사용자 라벨이 계약에 맞는다", () => {
@@ -46,6 +46,9 @@ test("한국 시각", () => {
   });
 });
 test("남은 시간과 지남", () => {
+  expect(duration(438.5)).toBe("7시간 19분");
+  expect(duration(59.6)).toBe("1시간 0분");
+  expect(duration(3.1)).toBe("3분");
   expect(remaining(0)).toBe("0분 남음");
   expect(remaining(-1)).toBe("1분 지남");
   expect(remaining(7140)).toBe("1시간 59분 남음");

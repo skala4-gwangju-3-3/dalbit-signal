@@ -55,7 +55,7 @@ test("시연 흐름: 신고 → AI → 가게 → 당번 회신 → 내 신고",
   await citizen.getByRole("textbox").fill(text);
   const t0 = Date.now();
   await button(citizen, "보내기").click();
-  const heading = citizen.getByRole("heading", { name: /^[A-Z0-9]{2,4}-[A-Z0-9]{4}$/ });
+  const heading = citizen.locator(".receipt-code").filter({ hasText: /^[A-Z0-9]{2,4}-[A-Z0-9]{4}$/ });
   await expect(heading).toBeVisible({ timeout: 3000 });
   const receiptMs = Date.now() - t0;
   const code = (await heading.innerText()).trim();
@@ -267,6 +267,7 @@ test("시연 초기화 30초 안(M12)", async ({ browser }) => {
   await p.goto("/ops");
   await expect(p.locator("article").first()).toBeVisible();
   const t0 = Date.now();
+  await p.locator(".more summary").click();
   await button(p, "시연 초기화").click();
   const confirm = p.getByRole("dialog");
   await expect(confirm).toContainText("시연 신고를 처음 상태로");
@@ -283,28 +284,38 @@ test("시연 초기화 30초 안(M12)", async ({ browser }) => {
 test("기한 추적 시연(M5): 시연 신고 한 건만 +20시간 → +24시간(인계) → 되돌리기", async ({ browser }) => {
   const p = await open(browser, "ops", "운영");
   await p.goto("/ops");
-  const item = p.locator("article").filter({ has: p.locator(".age") }).first();
+  const item = p.locator("article").filter({ has: p.locator(".record[data-demo]") }).first();
   await expect(item).toBeVisible();
-  const code = (await item.locator(".record strong, .record b").first().innerText()).trim();
-  const other = p.locator("article").filter({ hasNot: p.locator(".age") }).first();
-  const otherCode = (await other.locator(".record strong, .record b").first().innerText()).trim();
+  const code = (await item.locator(".record .code").first().innerText()).trim();
+  const other = p.locator("article").filter({ hasNot: p.locator(".record[data-demo]") }).first();
+  const otherCode = (await other.locator(".record .code").first().innerText()).trim();
   const otherBefore = await other.locator(".record").innerText();
-  const mine = p.locator("article").filter({ hasText: code });
+  const record = p.locator("article").filter({ hasText: code });
+  const mine = p.locator("dialog.drawer").filter({ hasText: code });
+  const openTools = async () => {
+    await record.locator(".record").click();
+    await mine.locator(".time-tools summary").click();
+  };
+  await openTools();
   await mine.getByRole("button", { name: "+20시간", exact: true }).click();
   await expect(mine).toContainText("시간 이동 +20시간");
   await shot(p, "16-기한-20시간");
   await mine.getByRole("button", { name: "+24시간", exact: true }).click();
   // 인계된 건은 기본 목록에서 빠진다 → '자치구 인계' 걸러 보기를 켜서 확인
   const escalated = p.getByRole("checkbox", { name: "자치구 인계" });
+  await expect(mine.locator(".shift")).toContainText("시간 이동 +24시간");
+  await mine.getByRole("button", { name: "닫기" }).click();
   await escalated.check();
+  await openTools();
   await expect(mine).toContainText("자치구 인계", { timeout: 20000 });
   await expect(mine).toContainText("시간 이동 +24시간");
   await shot(p, "17-기한-인계");
   await mine.getByRole("button", { name: "되돌리기", exact: true }).click();
+  await expect(mine.locator(".shift")).not.toContainText("시간 이동", { timeout: 15000 });
+  await mine.getByRole("button", { name: "닫기" }).click();
   await escalated.uncheck();
-  await expect(mine).toBeVisible({ timeout: 15000 });
-  await expect(mine).not.toContainText("시간 이동", { timeout: 15000 });
-  await expect(mine).not.toContainText("자치구 인계");
+  await expect(record).toBeVisible({ timeout: 15000 });
+  await expect(record).not.toContainText("자치구 인계");
   const otherNow = p.locator("article").filter({ hasText: otherCode }).locator(".record");
   // 다른 신고는 상태 라벨이 그대로(남은 시간 숫자는 시간이 흘러 바뀔 수 있어 상태 라벨만 비교)
   expect((await otherNow.innerText()).split("\n").slice(0, 3)).toEqual(otherBefore.split("\n").slice(0, 3));

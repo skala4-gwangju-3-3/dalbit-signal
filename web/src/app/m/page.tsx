@@ -1,10 +1,11 @@
 "use client";
+import { useView, updateView } from "@/lib/view";
 import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, csrf, result } from "@/lib/api/client";
 import { type S, tab, notice } from "@/lib/labels";
 import { interval, clock } from "@/lib/time";
-import { Staff, Labels, useReports } from "@/components/staff";
+import { Staff, ReportCard, useReports } from "@/components/staff";
 import { List } from "@/components/list";
 import { Detail, Handle } from "@/components/detail";
 import {
@@ -13,7 +14,6 @@ import {
   Button,
   Wait,
   Tabs,
-  Countdown,
   ErrorState,
   EmptyState,
 } from "@/components/ui";
@@ -69,8 +69,9 @@ function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
   }, [q.data]);
   if (!q.data) return <Wait q={q} />;
   return (
-    <details>
+    <details className="notifications">
       <summary aria-live="polite">알림 {q.data.unread}건</summary>
+      {!q.data.items.length && <small>새 알림이 없습니다</small>}
       {q.data.items.map((n) => (
         <Button
           key={n.id}
@@ -121,17 +122,19 @@ function Actions({ me }: { me: S["Me"] }) {
     }
   }
   return (
-    <Card>
-      <h2>오늘 할 일</h2>
-      {me.demo_mode && (
-        <Button aria-pressed={preview} onClick={() => show(!preview)}>
-          {preview ? "가정 끄기" : "가정 신호로 미리 보기"}
-        </Button>
-      )}
+    <Card className="prevention">
+      <div className="row between">
+        <h2>예방 조치</h2>
+        {me.demo_mode && (
+          <Button aria-pressed={preview} onClick={() => show(!preview)}>
+            {preview ? "가정 끄기" : "가정 신호로 미리 보기"}
+          </Button>
+        )}
+      </div>
       {!q.data ? (
         <Wait q={q} />
       ) : !q.data.items.length ? (
-        <small>오늘은 할 일이 없습니다</small>
+        <small>예정된 예방 조치가 없습니다</small>
       ) : (
         q.data.items.map((a, i) => (
           <div className="row" key={i}>
@@ -151,38 +154,126 @@ function Actions({ me }: { me: S["Me"] }) {
     </Card>
   );
 }
+function ShopQueue({
+  data,
+  id,
+  select,
+  me,
+}: {
+  data: S["ReportList"];
+  id: string;
+  select: (id: string) => void;
+  me: S["Me"];
+}) {
+  // Keep just-finished cards reachable for the server's undo window.
+  const [recent, keep] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const next = Math.min(...Object.values(recent));
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(
+      () => {
+        const now = Date.now();
+        keep((prev) =>
+          Object.fromEntries(
+            Object.entries(prev).filter(([, until]) => until > now),
+          ),
+        );
+      },
+      Math.max(0, next - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [recent]);
+  const queued = (r: S["ReportCore"]) =>
+    ["received", "assigned", "acked"].includes(r.status) ||
+    (r.status === "resolved" && !!recent[r.id]);
+  const active = data.items.filter(queued);
+  const past = data.items.filter((r) => !queued(r));
+  const card = (r: S["ReportCore"]) => (
+    <ReportCard
+      r={r}
+      selected={r.id === id}
+      select={select}
+      now={data.server_time}
+      merchant
+    />
+  );
+  return (
+    <>
+      <div className="row between">
+        <h2>오늘 할 일</h2>
+        {active.some((r) => r.is_synthetic) && <small>가상 신고 포함</small>}
+      </div>
+      {active.length ? (
+        <List
+          items={active}
+          render={(r) => (
+            <>
+              {card(r)}
+              <Handle
+                row={r}
+                onResolved={(until) => {
+                  if (until)
+                    keep((prev) => ({ ...prev, [r.id]: Date.parse(until) }));
+                }}
+              />
+            </>
+          )}
+        />
+      ) : (
+        <EmptyState>지금 할 일이 없습니다</EmptyState>
+      )}
+      {me.features.actions && <Actions me={me} />}
+      {past.length > 0 && (
+        <details className="history">
+          <summary>
+            지난 신고 {past.length}건
+            {past.some((r) => r.is_synthetic) && <small>가상 신고 포함</small>}
+          </summary>
+          <List items={past} render={card} />
+        </details>
+      )}
+    </>
+  );
+}
 function Inbox({ me }: { me: S["Me"] }) {
   const shop = me.role === "merchant";
-  const [filter, change] = useState<S["ReportTab"]>("open");
-  const [id, select] = useState("");
+  const { query, id, inspect: select } = useView(me);
+  const choice = (["awaiting_reply", "review", "open", "done"] as const).find(
+    (k) => k === query.get("tab"),
+  );
+  const [initial, choose] = useState<S["ReportTab"]>();
+  const filter = choice ?? initial ?? "awaiting_reply";
   const q = useReports(me, { tab: shop ? "all" : filter });
   const counts = q.data?.counts;
+  // Choose once. Never move the operator away from a tab as its count changes.
+  if (!shop && !initial && !choice && counts)
+    choose(counts.awaiting_reply ? "awaiting_reply" : "open");
   const items = {
-    review: tab.review,
-    open: tab.open,
     awaiting_reply: tab.awaiting_reply,
+    open: tab.open,
+    review: tab.review,
     done: tab.done,
   };
   return (
-    <main className="wrap stack">
+    <main className="wrap stack tasks">
       <div className="row between">
-        <h1>{shop ? me.store_name || "내 가게" : "당번"} · 신고 처리</h1>
+        <div>
+          <h1>{shop ? "가게" : "당번"} · 신고 처리</h1>
+          {shop && me.store_name && <small>{me.store_name}</small>}
+        </div>
         <Alerts me={me} select={select} />
       </div>
-      <p>이 화면을 켜 두세요. 화면이 꺼지면 알림이 오지 않습니다.</p>
+      <small>화면을 켜 두면 새 신고 알림을 받을 수 있습니다.</small>
       <span className="sr-only" aria-live="polite">
         {q.data?.items.length ? `최근 신고 ${q.data.items[0].public_code}` : ""}
       </span>
       <div className={"inbox " + (id ? "selected" : "")}>
         <div className="stack">
-          {shop ? (
-            me.features.actions && <Actions me={me} />
-          ) : (
+          {!shop && (
             <Tabs
               value={filter}
               onSelect={(k) => {
-                change(k as S["ReportTab"]);
-                select("");
+                updateView({ tab: k, report: undefined });
               }}
               items={Object.fromEntries(
                 Object.entries(items).map(([k, v]) => [
@@ -193,45 +284,22 @@ function Inbox({ me }: { me: S["Me"] }) {
             />
           )}
           {(!q.data || q.error) && <Wait q={q} />}
-          {q.data && (
-            <List
-              items={q.data.items}
-              render={(r) => (
-                <>
-                  <Button
-                    className="record"
-                    aria-pressed={r.id === id}
-                    onClick={() => select(r.id)}
-                  >
-                    <Labels r={r} />
-                    <strong>
-                      {r.is_flagged && shop
-                        ? "당번이 확인 중입니다"
-                        : r.summary_ko || "내용 확인 중"}
-                    </strong>
-                    <span className="row between">
-                      <small>
-                        {r.public_code} ·{" "}
-                        {Math.max(
-                          0,
-                          Math.floor(
-                            (Date.parse(q.data.server_time) -
-                              Date.parse(r.created_at)) /
-                              60000,
-                          ),
-                        )}
-                        분 전
-                      </small>
-                      <small>
-                        열람 <Countdown deadline={r.deadlines.ack} />
-                      </small>
-                    </span>
-                  </Button>
-                  {shop && <Handle row={r} />}
-                </>
-              )}
-            />
-          )}
+          {q.data &&
+            (shop ? (
+              <ShopQueue data={q.data} id={id} select={select} me={me} />
+            ) : (
+              <List
+                items={q.data.items}
+                render={(r) => (
+                  <ReportCard
+                    r={r}
+                    selected={r.id === id}
+                    select={select}
+                    now={q.data.server_time}
+                  />
+                )}
+              />
+            ))}
         </div>
         <Card className="details">
           {id ? (

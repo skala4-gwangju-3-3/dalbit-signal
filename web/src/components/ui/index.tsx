@@ -8,7 +8,7 @@ import {
   type ComponentProps,
 } from "react";
 import { type S, level, events, step, reason } from "@/lib/labels";
-import { clock, remaining } from "@/lib/time";
+import { clock, duration, remaining } from "@/lib/time";
 import { Problem } from "@/lib/api/client";
 type Child = { children: ReactNode };
 export function Button({
@@ -36,11 +36,7 @@ export function Brand({ children }: Partial<Child>) {
   return (
     <header className="nav noPrint">
       <strong className="brand">
-        <i aria-hidden="true">
-          <b />
-          <b />
-          <b />
-        </i>
+        <i aria-hidden="true" />
         달빛신호등
       </strong>
       {children}
@@ -79,7 +75,7 @@ export function SignalLight({
         ))}
       </span>
       {level[value]}
-      {score != null && <strong>{score}점</strong>}
+      {score != null && <strong>{score.toFixed(1)}점</strong>}
     </span>
   );
 }
@@ -120,7 +116,7 @@ export function ErrorState({
       : e?.status === 409
         ? "이미 처리된 신고입니다"
         : e?.status === 429
-          ? `잠시 뒤에 다시 보내 주세요(${Math.ceil((info?.retry_after_s ?? 60) / 60)}분 뒤)`
+          ? `잠시 뒤에 다시 보내 주세요(${duration(Math.ceil((info?.retry_after_s ?? 60) / 60))} 뒤)`
           : info?.message || "인터넷 연결을 확인해 주세요";
   return (
     <div role="alert" id={id} className="problem stack">
@@ -206,11 +202,13 @@ export function Table({
   rows,
   numeric = [],
   cards = false,
+  total,
 }: {
   head: string[];
   rows: ReactNode[][];
   numeric?: number[];
   cards?: boolean;
+  total?: ReactNode[];
 }) {
   return rows.length ? (
     <div className={cards ? "table-scroll sources" : "table-scroll"}>
@@ -243,6 +241,13 @@ export function Table({
             </tr>
           ))}
         </tbody>
+        {total && (
+          <tfoot>
+            <tr>{total.map((v, j) => (
+              <td key={j} className={numeric.includes(j) ? "num" : undefined}>{v}</td>
+            ))}</tr>
+          </tfoot>
+        )}
       </table>
     </div>
   ) : (
@@ -350,7 +355,7 @@ export function Countdown({ deadline: d }: { deadline: S["Deadline"] }) {
   return (
     <span
       className={
-        d.state === "overdue" ? "red" : d.state === "warn" ? "yellow" : ""
+        "countdown " + (d.state === "overdue" ? "red" : d.state === "warn" ? "yellow" : "")
       }
     >
       {d.state === "done" ? "완료" : remaining(d.remaining_s)}

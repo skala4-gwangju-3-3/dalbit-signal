@@ -28,6 +28,7 @@ const status = JSON.parse(
   readFileSync("../contracts/mock/create_report_201.json", "utf8"),
 ).status_path;
 for (const [name, path, ready] of [
+  ["home", "/", "figure img"],
   ["report", "/r/h3Nc8sYd1QeK6uWa", "textarea"],
   ["status", status, ".steps"],
   ["ops", "/ops", ".zone"],
@@ -93,7 +94,7 @@ for (const [name, path, ready] of [
       );
       console.log("로컬 목 Slow 4G", name, width, metrics);
       expect(metrics.cls).toBeLessThanOrEqual(0.1);
-      if (shipping && name !== "ops") {
+      if (name === "home" || (shipping && name !== "ops")) {
         expect(metrics.lcp).toBeGreaterThan(0);
         expect(metrics.lcp).toBeLessThanOrEqual(2500);
       }

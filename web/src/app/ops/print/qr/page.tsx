@@ -93,11 +93,13 @@ function Print() {
         <EmptyState>인쇄할 구역이 없습니다</EmptyState>
       ) : (
         <>
+          <h2 className="noPrint">구역별 안내판</h2>
           {zones.map((z) => (
             <div className="sheet" key={z.id}>
               <Code zone={z} />
             </div>
           ))}
+          <h2 className="noPrint">탁상용 · 한 장에 네 구역</h2>
           {Array.from({ length: Math.ceil(zones.length / 4) }, (_, i) => (
             <div className="sheet desk" key={i}>
               {zones.slice(i * 4, i * 4 + 4).map((z) => (

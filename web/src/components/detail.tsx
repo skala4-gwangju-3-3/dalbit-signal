@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./ui/select";
 import { useState, useRef, useEffect, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -92,10 +93,29 @@ function Undo({ r }: { r: S["ReportDetail"] }) {
     </>
   );
 }
-export function Handle({ row }: { row: S["ReportCore"] }) {
+export function Handle({
+  row,
+  onResolved,
+}: {
+  row: S["ReportCore"];
+  onResolved?: (until?: string | null) => void;
+}) {
+  const client = useQueryClient();
   const { params, act, busy, error } = useAction(row.id);
   const [open, show] = useState(false);
   const [memo, write] = useState("");
+  const nextAction = useRef<HTMLButtonElement>(null);
+  const follow = useRef(false);
+  useEffect(() => {
+    if (!busy && follow.current) {
+      follow.current = false;
+      if (
+        document.activeElement === document.body ||
+        document.activeElement?.closest(".handle")
+      )
+        nextAction.current?.focus();
+    }
+  }, [busy]);
   const cached = useQuery<S["ReportDetail"]>({
     queryKey: ["detail", row.id],
     enabled: false,
@@ -110,14 +130,23 @@ export function Handle({ row }: { row: S["ReportCore"] }) {
         <Button
           className="primary big"
           busy={busy}
-          onClick={() =>
-            act(() => result(api.POST("/api/v1/reports/{id}/ack", { params })))
-          }
+          ref={nextAction}
+          onClick={() => {
+            follow.current = true;
+            void act(() =>
+              result(api.POST("/api/v1/reports/{id}/ack", { params })),
+            );
+          }}
         >
           열람
         </Button>
       ) : r.status === "acked" ? (
-        <Button className="primary big" busy={busy} onClick={() => show(true)}>
+        <Button
+          ref={nextAction}
+          className="primary big"
+          busy={busy}
+          onClick={() => show(true)}
+        >
           조치 완료
         </Button>
       ) : null}
@@ -142,7 +171,13 @@ export function Handle({ row }: { row: S["ReportCore"] }) {
                         body: { code, memo },
                       }),
                     ),
-                  () => show(false),
+                  () => {
+                    show(false);
+                    onResolved?.(
+                      client.getQueryData<S["ReportDetail"]>(["detail", row.id])
+                        ?.undo_until,
+                    );
+                  },
                 )
               }
             >
@@ -159,7 +194,49 @@ export function Handle({ row }: { row: S["ReportCore"] }) {
     </div>
   );
 }
-export function Detail({ id, me }: { id: string; me: S["Me"] }) {
+function Age({ r }: { r: S["ReportCore"] }) {
+  const { params, act, busy, error } = useAction(r.id);
+  return (
+    <details className="time-tools">
+      <summary>시간 이동</summary>
+      <div className="row age">
+        {([1200, 1441, 0] as const).map((minutes, i) => (
+          <Button
+            busy={busy}
+            key={i}
+            onClick={() =>
+              act(() =>
+                result(
+                  api.POST("/api/v1/demo/reports/{id}/age", {
+                    params,
+                    body: { minutes },
+                  }),
+                ),
+              )
+            }
+          >
+            {["+20시간", "+24시간", "되돌리기"][i]}
+          </Button>
+        ))}
+        {r.demo_status_path?.startsWith("/s/") && (
+          <a target="_blank" rel="noreferrer" href={r.demo_status_path}>
+            신고자 화면 열기
+          </a>
+        )}
+        {error != null && <ErrorState error={error} />}
+      </div>
+    </details>
+  );
+}
+export function Detail({
+  id,
+  me,
+  statusPath,
+}: {
+  id: string;
+  me: S["Me"];
+  statusPath?: string | null;
+}) {
   const q = useQuery({
     queryKey: ["detail", id],
     queryFn: ({ signal }) =>
@@ -176,16 +253,34 @@ export function Detail({ id, me }: { id: string; me: S["Me"] }) {
   return (
     <div className="stack">
       {q.error && <Wait q={q} />}
-      <h2>
-        {r.public_code} · {r.zone_name}
-      </h2>
-      <Labels r={r} />
-      <strong>{masked ? "당번이 확인 중입니다" : r.summary_ko}</strong>
+      <div className="report-heading">
+        <h2>
+          {masked
+            ? "당번이 확인 중입니다"
+            : r.summary_ko || `${category[r.category]} 신고`}
+          <small>
+            {r.zone_name} · <span className="unit">{r.public_code}</span>
+          </small>
+        </h2>
+        <Labels r={r} />
+        <div className="row">
+          {merchant && <small>{source[r.ai_source]}</small>}
+          {r.group_size > 1 && <small>같은 신고 {r.group_size}건</small>}
+          {r.is_synthetic && <small>가상 신고</small>}
+          {r.is_demo_case && (
+            <small className="shift">
+              {r.demo_shift_min
+                ? `시연용 시간 이동 +${Math.floor(r.demo_shift_min / 60)}시간`
+                : "시연용"}
+            </small>
+          )}
+        </div>
+      </div>
       {!merchant && (
         <>
           <Card>
             <h3>
-              {source[r.ai_source]} ·{" "}
+              <span>{source[r.ai_source]}</span> ·{" "}
               {r.ai_confidence != null
                 ? `확신도 ${Math.round(r.ai_confidence * 100)}%`
                 : "확신도 없음"}
@@ -226,6 +321,9 @@ export function Detail({ id, me }: { id: string; me: S["Me"] }) {
       ))}
       <h3>처리 기록</h3>
       <Timeline items={r.events} />
+      {me.role === "ops" && me.demo_mode && r.is_demo_case && (
+        <Age r={{ ...r, demo_status_path: r.demo_status_path ?? statusPath }} />
+      )}
     </div>
   );
 }
@@ -353,26 +451,26 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                 {mode === "고치기" && (
                   <>
                     <div className="edit-kinds">
-                      <label>
+                      <div className="field">
                         유형
-                        <select name="category" defaultValue={r.category}>
-                          {keys(category).map((k) => (
-                            <option key={k} value={k}>
-                              {category[k]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
+                        <Select
+                          label="유형"
+                          name="category"
+                          options={keys(category)}
+                          labels={category}
+                          defaultValue={r.category}
+                        />
+                      </div>
+                      <div className="field">
                         긴급도
-                        <select name="urgency" defaultValue={r.urgency}>
-                          {keys(urgency).map((k) => (
-                            <option key={k} value={k}>
-                              {urgency[k]}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                        <Select
+                          label="긴급도"
+                          name="urgency"
+                          options={keys(urgency)}
+                          labels={urgency}
+                          defaultValue={r.urgency}
+                        />
+                      </div>
                     </div>
                     <label>
                       요약
@@ -426,16 +524,15 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                     <p role="status">{warning}</p>
                   </>
                 ) : mode === "숨기기" ? (
-                  <label>
-                    이유{" "}
-                    <select name="reason">
-                      {keys(hide).map((k) => (
-                        <option key={k} value={k}>
-                          {hide[k]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className="field">
+                    이유
+                    <Select
+                      label="이유"
+                      name="reason"
+                      options={keys(hide)}
+                      labels={hide}
+                    />
+                  </div>
                 ) : (
                   <Field label="이유" name="reason" maxLength={200} required />
                 )}
