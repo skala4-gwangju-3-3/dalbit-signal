@@ -184,10 +184,8 @@ export function ReportCard({
       data-synthetic={r.is_synthetic || undefined}
       data-demo={(demo && r.is_demo_case) || undefined}
     >
-      <span className="row between">
-        <Labels r={r} />
-        <ReportLocation r={r} />
-      </span>
+      <Labels r={r} />
+      <ReportLocation r={r} />
       <strong>
         {merchant && r.is_flagged
           ? "당번이 확인 중입니다"
