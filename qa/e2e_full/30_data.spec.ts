@@ -112,7 +112,10 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
   const { page: about } = await open(browser, null, "공개");
   await about.goto("/about/data");
   await expect(about.locator("main")).toContainText(new RegExp(`가상 신고 ${numRe(pub.synthetic_report_count)}건`));
-  expect.soft(pub.synthetic_report_count, "/about/data 합성 수 = 운영 화면 합성 수(DATA-04)").toBe(on.synthetic_count);
+  // /about/data는 보관 안 된 합성 신고 전체, 운영 화면은 최근 15일 창만 센다. 시드 뒤 날이 지나면 둘은 달라진다(12/17: 120 대 118).
+  // 그래서 각각을 같은 조건의 DB 값과 맞춘다(둘을 서로 같다고 단언하지 않는다).
+  expect.soft(pub.synthetic_report_count, "/about/data 합성 수 = DB 보관 전 합성 전체(DATA-04)").toBe(Number(dbSyn));
+  expect.soft(on.synthetic_count, "운영 화면 합성 수 = DB 최근 15일 합성(DATA-04)").toBe(Number(dbSyn15));
 
   // 목록 줄 수: 화면 '신고 n건' = API 목록(같은 상권, 합성 포함)
   await settle(async () => {
