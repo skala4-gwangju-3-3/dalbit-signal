@@ -427,6 +427,8 @@ def check_text(text: str | None, table: dict[str, Any]) -> str | None:
         return "too_long"
     if "\n" in text or "http" in text.lower() or "@" in text or "<" in text:
         return "format"
+    if re.search(r"[A-Za-z]\d", unicodedata.normalize("NFKC", text)):
+        return "code"  # 'p50'·'p90' 같은 영문+숫자 약어는 주민·구청 담당자가 못 읽는다
     bad = verify_numbers(text, table)
     if bad:
         return "numbers:" + ",".join(bad[:5])

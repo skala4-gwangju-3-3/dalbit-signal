@@ -138,6 +138,12 @@ def test_format_rejections(table):
     assert nr.check_text("첫 줄입니다.\n둘째 줄입니다.", table) == "format"
 
 
+def test_code_like_tokens_rejected(table):
+    # 12/17 운영 QA: AI가 '8시간 5분(p50), 11시간 58분(p90)'처럼 영문 약어를 섞어 냈다 → 규칙 문장으로 대체돼야 한다
+    assert nr.check_text("첫 회신 시간은 8시간 5분(p50)입니다.", table) == "code"
+    assert nr.check_text("첫 회신 시간은 8시간 5분(ｐ90)입니다.", table) == "code"
+
+
 def test_table_has_no_report_text_or_personal_fields(table):
     s = nr.table_json(table)
     assert set(table) == {
