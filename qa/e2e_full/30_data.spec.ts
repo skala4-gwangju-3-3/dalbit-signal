@@ -176,7 +176,7 @@ test("[DATA-02][O-09] 7일 리포트 화면 표 = /metrics/report = DB", async (
   const narrative = dlg.getByRole("heading", { name: /^요약$/ });
   if (await narrative.count()) {
     const text = await dlg.locator("section").last().innerText();
-    for (const n of (text.match(/\d{1,3}(?:,\d{3})+(?=건)|\d+(?=건)/g) ?? []).map((x) => x.replace(/,/g, ""))) expect.soft([m.received, m.processed.num, m.processed.den, m.reply_within_24h.num, m.reply_within_24h.den, m.synthetic_count, m.ack_on_time?.den, m.action_on_time?.den, m.escalated, ...[...(m.by_category ?? []), ...(m.by_hour ?? [])].map((x: { count: number }) => x.count)].map(String), `문장 속 숫자 ${n}건이 표·API에 있음`).toContain(n);
+    for (const n of (text.match(/\d{1,3}(?:,\d{3})+(?=건)|\d+(?=건)/g) ?? []).map((x) => x.replace(/,/g, ""))) expect.soft([m.received, m.processed.num, m.processed.den, m.reply_within_24h.num, m.reply_within_24h.den, m.synthetic_count, m.ack_on_time?.num, m.ack_on_time?.den, m.action_on_time?.num, m.action_on_time?.den, m.escalated, ...[...(m.by_category ?? []), ...(m.by_hour ?? [])].map((x: { count: number }) => x.count)].map(String), `문장 속 숫자 ${n}건이 표·API에 있음`).toContain(n);
   }
   const db = Number(
     psql(

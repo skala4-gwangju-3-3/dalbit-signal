@@ -107,7 +107,8 @@ BAD = [
 @pytest.mark.parametrize("text", GOOD)
 def test_verify_accepts_matching_sentences(table, text):
     assert nr.verify_numbers(text, table) == []
-    assert nr.check_text(text, table) is None
+    # 숫자 대조는 통과하지만, '백분위' 같은 통계 용어 문장은 12/17부터 화면에 내보내지 않는다
+    assert nr.check_text(text, table) == ("jargon" if "백분위" in text else None)
 
 
 @pytest.mark.parametrize(("text", "why"), BAD, ids=[b[1] for b in BAD])
@@ -142,6 +143,7 @@ def test_code_like_tokens_rejected(table):
     # 12/17 운영 QA: AI가 '8시간 5분(p50), 11시간 58분(p90)'처럼 영문 약어를 섞어 냈다 → 규칙 문장으로 대체돼야 한다
     assert nr.check_text("첫 회신 시간은 8시간 5분(p50)입니다.", table) == "code"
     assert nr.check_text("첫 회신 시간은 8시간 5분(ｐ90)입니다.", table) == "code"
+    assert nr.check_text("첫 회신 중앙값은 8시간 5분, 90백분위는 11시간 58분입니다.", table) == "jargon"
 
 
 def test_table_has_no_report_text_or_personal_fields(table):
@@ -413,7 +415,7 @@ def test_notation_accepted(text):
     t = _t4()
     assert nr.verify_numbers(text, t) == [], text
     assert nr.verify_labels(text, t) == [], text
-    assert nr.check_text(text, t) is None
+    assert nr.check_text(text, t) == ("jargon" if "백분위" in text else None)
 
 
 @pytest.mark.parametrize(("text", "kind", "why"), NOTATION_BAD, ids=[b[2] for b in NOTATION_BAD])

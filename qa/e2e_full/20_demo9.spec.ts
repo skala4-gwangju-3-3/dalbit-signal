@@ -176,7 +176,7 @@ async function demo(browser: Browser, step9: boolean) {
     await btn(op, "시험 자료 초기화").click();
     const c = op.getByRole("dialog", { name: "시험 자료 초기화" });
     await c.getByRole("button", { name: /^\s*확인\s*$/ }).click();
-    await expect(op.getByRole("status").filter({ hasText: /초기화 완료 · \d{1,3}(?:,\d{3})*ms/ })).toBeVisible({ timeout: 30000 });
+    await expect(op.getByRole("status").filter({ hasText: /초기화 완료 \(\d{1,3}(?:,\d{3})*ms\)/ })).toBeVisible({ timeout: 30000 });
     note("9 초기화 ms", Date.now() - t9);
   }
   await ops.dispose();
