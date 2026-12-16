@@ -597,6 +597,8 @@ th {
 .num {
   text-align: right;
 }
+/* Keep the weekly report's nowrap count column at its widest entry. */
+.ops .tools dialog th.num {width:1%;}
 .sources td:first-child, .sources td:nth-child(3), .period {
   white-space: normal;
   min-width: 19em;
@@ -866,31 +868,34 @@ body:has(dialog[open]) {
 .ratio {display:grid;align-content:center; padding:4px 10px; min-height:52px; background:var(--surface);border-radius:8px;line-height:1.35}
 .ratio b {font-size:16px;}
 .ratio b small {margin-left:6px;font-weight:400}
+.ratio-value {display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;}
+.ratio-value b {font-size:18px;line-height:1.2;}
 .metrics {gap:5px;justify-content:space-between;}
 .metrics h3 {font-size:16px;line-height:24px;}
+.spot-list {display:grid;grid-template-columns:minmax(0,1fr) max-content;column-gap:8px;}
 .spot {font-size:14px;line-height:23px;color:var(--muted)}
 .bars {display:grid;grid-template-columns:repeat(24,minmax(0,1fr)); gap:3px; font-size:14px;color:var(--muted)}
 .bars:not(.categories) {grid-template-rows:18px 38px 20px;row-gap:0;justify-items:center;align-items:center;}
 .bars:not(.categories) > div {display:contents;}
-.categories > div {min-width:0;display:grid;align-items:center;}
 .bars svg {grid-row:2;grid-column:auto;width:100%;height:100%;color:#455f91;border-radius:3px;}
 .bars span {grid-row:3;}
 .bars .peak {grid-row:1;min-width:max-content}
-.bars > div:first-child > :is(b,span) {justify-self:start}
-.bars > div:last-child > b {justify-self:end}
-.bars.categories {display:block;margin-top:4px}
-.categories > div { grid-template-columns:72px 1fr 56px;grid-template-rows:22px;gap:8px;}
+.bars:not(.categories) > div:first-child > :is(b,span) {justify-self:start}
+.bars:not(.categories) > div:last-child > b {justify-self:end}
+.bars.categories {grid-template-columns:72px minmax(0,1fr) max-content;grid-auto-rows:22px;gap:0 8px;margin-top:4px;}
+.categories > div,.spot,.zone-hit,.record.zone {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;}
 .categories span,.categories svg {grid-column:auto;grid-row:1;justify-self:start;}
-.categories b {justify-self:end;}
+.categories b,.spot b,.zone b {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .categories svg {height:7px;background:#edf1f7;}
 .area-panel {gap:10px;}
 .area-state,.synthetic {gap:4px; font-size:14px; color:var(--muted);}
-.zones {display:grid;}
-.record.zone {display:grid; align-items:center; grid-template-columns:auto 1fr 1fr; text-align:right; gap:6px; padding:0 2px;height:36px;white-space:nowrap; border-radius:4px; border-bottom-color:var(--line);}
+.zones {display:grid;grid-template-columns:max-content 1fr max-content 1fr max-content;column-gap:6px;}
+.record.zone {text-align:right;column-gap:inherit;padding:0 2px;height:36px;white-space:nowrap; border-radius:4px; border-bottom-color:var(--line);}
+.zone > span {display:grid;grid-column:span 2;grid-template-columns:subgrid;}
 .zone strong {display:flex;gap:6px;align-items:center;}
 .zone span {color:var(--muted);}
 .zone .light,.cell i,.pin i {display:inline-block;width:9px;height:9px;border:0;padding:0;border-radius:50%;background:var(--lit)}
-.zone b {display:inline-block;color:var(--brand);min-width:3em;}
+.zone b {color:var(--brand);}
 .map {min-height:250px; border-radius:8px;isolation:isolate;}
 .pin-anchor {
   position: relative;
@@ -1180,9 +1185,6 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
   .basis,.matrix {max-height:100%;}
   .signals,.system-tables {grid-template-rows:minmax(0,1fr);min-height:0;}
   .signals .table-scroll,.system .table-scroll,.compare .table-scroll {flex:none;}
-  .matrix .table-scroll {flex:1 0 auto;}
-  .matrix table {height:100%;}
-  .matrix thead th {height:36px;}
   .map {min-height:200px;flex:1;}
   .area-panel:has(.problem),.metrics:has(.problem) {overflow:auto;}
 }
@@ -1218,11 +1220,11 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
   .system .table-scroll td {height:auto;min-height:30px;}
   .area-state,.synthetic {gap:12px;}
   .area-panel h2,.metrics h2 {font-size:16px;}
-  .record.zone {font-size:13px;gap:2px;}
+  .zones {column-gap:4px;}
+  .record.zone {font-size:13px;}
   .record.zone strong {font-size:14px;}
-  .zone b {min-width:2.5em;}
   .ratio {padding-inline:6px;}
-  .ratio b {font-size:14px;}
+  .ratio > b {font-size:14px;}
   .age {padding:0;}
   .age button {padding-inline:8px;}
   .meta {row-gap:6px;}

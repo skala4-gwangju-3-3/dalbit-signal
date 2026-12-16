@@ -432,21 +432,33 @@ function PeriodReport({ now }: { now: string }) {
     </>
   );
 }
-function Ratio({ name, value: v }: { name: string; value: S["Ratio"] }) {
+function Ratio({
+  name,
+  value: v,
+  percent = false,
+}: {
+  name: string;
+  value: S["Ratio"];
+  percent?: boolean;
+}) {
   return (
     <div className="ratio">
       <small>{name}</small>
-      <b>
-        {ratioText(v)}
-        {!v.den && <small>집계 대상 없음</small>}
-      </b>
+      {percent || !v.den ? (
+        <div className="ratio-value">
+          <b>{v.den ? `${Math.round((100 * v.num) / v.den)}%` : "—"}</b>
+          <small>{v.den ? ratioText(v) : "집계 대상 없음"}</small>
+        </div>
+      ) : (
+        <b>{ratioText(v)}</b>
+      )}
     </div>
   );
 }
 function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
   const [all, show] = useState(false);
   const spots = d.hotspots.map((x, i) => (
-    <div className="row between spot" key={i}>
+    <div className="spot" key={i}>
       <span>
         {x.zone_name} · {category[x.category]}
       </span>
@@ -456,8 +468,8 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
   return (
     <>
       <div className="ratios">
-        <Ratio name="처리율" value={d.processed} />
-        <Ratio name="24시간 안 회신" value={d.reply_within_24h} />
+        <Ratio name="처리율" value={d.processed} percent />
+        <Ratio name="24시간 안 회신" value={d.reply_within_24h} percent />
         <div className="ratio">
           <small>첫 회신 중앙값</small>
           {d.first_reply_min.n && d.first_reply_min.p50 != null ? (
@@ -489,13 +501,13 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
           )}
         </div>
         {spots.length ? (
-          spots.slice(0, 3)
+          <div className="spot-list">{spots.slice(0, 3)}</div>
         ) : (
           <small>반복된 신고가 없습니다</small>
         )}
         {all && (
           <Drawer title="반복 지점" close={() => show(false)}>
-            {spots}
+            <div className="spot-list">{spots}</div>
           </Drawer>
         )}
       </section>

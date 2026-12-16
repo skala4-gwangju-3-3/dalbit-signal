@@ -1,5 +1,45 @@
 import { test, expect } from "@playwright/test";
 const report = "/r/h3Nc8sYd1QeK6uWa";
+test("운영 지표: 비율과 집계 건수, 유형별 막대와 숫자 열", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 720 });
+  await page.goto("/ops");
+  const processed = page.locator(".ratio").filter({ hasText: "처리율" });
+  const replied = page.locator(".ratio").filter({ hasText: "24시간 안 회신" });
+  await expect(processed.locator("b")).toHaveText("94%");
+  await expect(processed).toContainText("122건 중 115건");
+  await expect(replied.locator("b")).toHaveText("92%");
+  await expect(replied).toContainText("120건 중 110건");
+
+  const bars = page.locator(".categories");
+  await expect(bars.locator("svg")).toHaveCount(7);
+  await page.evaluate(() => document.fonts.ready);
+  const rows = await bars.locator(":scope > div").evaluateAll((items) =>
+    items.map((item) => {
+      const number = item.querySelector("b")!;
+      const range = document.createRange();
+      range.selectNodeContents(number);
+      const track = item.querySelector("svg")!.getBoundingClientRect();
+      return {
+        right: range.getBoundingClientRect().right,
+        width: number.getBoundingClientRect().width,
+        track: track.width,
+        digits: getComputedStyle(number).fontVariantNumeric,
+      };
+    }),
+  );
+  for (const row of rows) {
+    expect(Math.abs(row.right - rows[0].right)).toBeLessThan(1);
+    expect(row.width).toBe(rows[0].width);
+    expect(row.track).toBe(rows[0].track);
+    expect(row.digits).toBe("tabular-nums");
+  }
+
+  await page.getByRole("checkbox", { name: /가상 신고/ }).uncheck();
+  for (const card of [processed, replied]) {
+    await expect(card.locator("b")).toHaveText("—");
+    await expect(card).toContainText("집계 대상 없음");
+  }
+});
 test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", async ({
   page: p,
 }) => {
