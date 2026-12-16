@@ -12,6 +12,7 @@ const emergency = (
     <a href="tel:112">112</a>·<a href="tel:119">119</a>
   </>
 );
+const safety = <p className="safety">위급하면 {emergency}로 먼저 신고하세요</p>;
 export default function Report({
   token,
   initial,
@@ -31,20 +32,23 @@ export default function Report({
     ),
   );
   return (
-    <Public initial={initial}>
-      {(cfg) =>
-        q.error instanceof Problem && q.error.status === 404 ? (
-          <ErrorState error={q.error} retry={() => q.refetch()}>
-            QR을 다시 찍어 주세요
-          </ErrorState>
-        ) : !q.data ? (
-          <Wait q={q} />
-        ) : !q.data.accepting ? (
-          <h1>지금은 이 구역에서 신고를 받지 않습니다</h1>
-        ) : (
-          <Form token={token} zone={q.data} cfg={cfg} />
-        )
-      }
+    <Public initial={initial} pending={safety}>
+      {(cfg) => (
+        <>
+          {!q.data?.accepting && safety}
+          {q.error instanceof Problem && q.error.status === 404 ? (
+            <ErrorState error={q.error} retry={() => q.refetch()}>
+              QR을 다시 찍어 주세요
+            </ErrorState>
+          ) : !q.data ? (
+            <Wait q={q} />
+          ) : !q.data.accepting ? (
+            <h1>지금은 이 구역에서 신고를 받지 않습니다</h1>
+          ) : (
+            <Form token={token} zone={q.data} cfg={cfg} />
+          )}
+        </>
+      )}
     </Public>
   );
 }
@@ -123,8 +127,11 @@ function Form({
           </Card>
         )}
         <Card className="ticket">
-          <h1>{t("접수증")} · {zone.zone_name}</h1>
-          <strong className="receipt-code"
+          <h1>
+            {t("접수증")} · {zone.zone_name}
+          </h1>
+          <strong
+            className="receipt-code"
             tabIndex={-1}
             ref={(el) => {
               el?.focus();
@@ -133,7 +140,9 @@ function Form({
             {receipt.public_code}
           </strong>
           <p>
-            <time dateTime={receipt.reply_due_at}>{date(receipt.reply_due_at)}</time>
+            <time dateTime={receipt.reply_due_at}>
+              {date(receipt.reply_due_at)}
+            </time>
             {t("까지 답을 드립니다")}
           </p>
           <a className="btn primary" href={receipt.status_path}>
@@ -164,7 +173,8 @@ function Form({
         {selector}
       </div>
       <p className="safety">
-        {t("위급하면")} {emergency} {t("먼저 신고하세요")}
+        {t("위급하면")} {emergency}
+        {language === "ko" && "로"} {t("먼저 신고하세요")}
       </p>
       <form
         className="stack"

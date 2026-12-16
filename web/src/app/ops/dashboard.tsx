@@ -2,13 +2,15 @@
 import { useView, updateView } from "@/lib/view";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import MapPanel from "./map-loader";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
-import { type S, category, areas } from "@/lib/labels";
-import { interval, clock, duration, lastWeek } from "@/lib/time";
+import { type S, category, areas, keys } from "@/lib/labels";
+import { interval, clock, duration, lastWeek, dateTime } from "@/lib/time";
 import { formatNumber, formatUnits } from "@/lib/number";
 import { Staff, ReportCard, AreaSelect, useReports } from "@/components/staff";
+import { queues } from "@/lib/reports";
+import { Select } from "@/components/ui/select";
 import { List } from "@/components/list";
 import { Detail } from "@/components/detail";
 import {
@@ -17,6 +19,7 @@ import {
   Field,
   Dialog,
   Drawer,
+  Tabs,
   Table,
   Wait,
   ErrorState,
@@ -55,7 +58,7 @@ function Demo() {
     set(true);
     fail(null);
     try {
-      if (modal === "시연 초기화") {
+      if (modal === "시험 자료 초기화") {
         const d = await result(
           api.POST("/api/v1/demo/reset", { params: { header: csrf } }),
         );
@@ -102,7 +105,7 @@ function Demo() {
       >
         <summary className="btn">더 보기</summary>
         <div className="menu">
-          {["이 기기를 팀 기기로", "시연 초기화"].map((v) => (
+          {["이 기기를 팀 기기로", "시험 자료 초기화"].map((v) => (
             <Button
               key={v}
               onClick={() => {
@@ -117,8 +120,8 @@ function Demo() {
       </details>
       {modal && (
         <Dialog title={modal} close={() => open("")}>
-          {modal === "시연 초기화" ? (
-            <p>시연 신고를 처음 상태로 돌릴까요?</p>
+          {modal === "시험 자료 초기화" ? (
+            <p>시험 자료를 처음 상태로 돌릴까요?</p>
           ) : (
             <Field
               label="기기 이름"
@@ -131,7 +134,7 @@ function Demo() {
           <Button
             className="primary"
             busy={busy}
-            disabled={modal !== "시연 초기화" && !name.trim()}
+            disabled={modal !== "시험 자료 초기화" && !name.trim()}
             onClick={apply}
           >
             확인
@@ -142,14 +145,42 @@ function Demo() {
   );
 }
 const filter = (zone: string) => updateView({ zone });
-function ReportList({ items, render }: React.ComponentProps<typeof List>) {
+const queueLabels = {
+  pending: "처리할 것",
+  escalated: "자치구 인계",
+  replied: "회신 완료",
+  all: "전체",
+};
+const types = { all: "전체", ...category };
+const desktop = () => matchMedia("(min-width:1200px) and (min-height:640px)");
+function subscribe(notify: () => void) {
+  const media = desktop();
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+function ReportList({
+  items,
+  render,
+  empty,
+}: React.ComponentProps<typeof List> & { empty?: React.ReactNode }) {
+  const fixed = useSyncExternalStore(
+    subscribe,
+    () => desktop().matches,
+    () => false,
+  );
+  const [limit, more] = useState(20);
   const [scroll, setScroll] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!scroll) return;
     const frame = scroll.parentElement!;
     const update = () => {
-      const { clientHeight, scrollHeight, scrollTop, offsetWidth, clientWidth } =
-        scroll;
+      const {
+        clientHeight,
+        scrollHeight,
+        scrollTop,
+        offsetWidth,
+        clientWidth,
+      } = scroll;
       const range = scrollHeight - clientHeight;
       frame.toggleAttribute("data-more", range - scrollTop > 1);
       // Overlay scrollbars take up no layout space and disappear when idle.
@@ -178,11 +209,18 @@ function ReportList({ items, render }: React.ComponentProps<typeof List>) {
     <div className="report-window">
       <div className="report-scroll" ref={setScroll}>
         <div>
-          <List
-            items={items}
-            render={render}
-            scrollParent={scroll ?? undefined}
-          />
+          {empty ?? (
+            <List
+              items={fixed ? items : items.slice(0, limit)}
+              render={render}
+              scrollParent={fixed ? (scroll ?? undefined) : undefined}
+            />
+          )}
+          {!fixed && items.length > limit && (
+            <Button className="load-more" onClick={() => more(limit + 20)}>
+              더 보기 · {formatNumber(limit)} / {formatNumber(items.length)}건
+            </Button>
+          )}
         </div>
       </div>
     </div>
@@ -190,7 +228,15 @@ function ReportList({ items, render }: React.ComponentProps<typeof List>) {
 }
 function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   const { area, id, inspect, query } = useView(me);
-  const gu = query.has("gu") ? query.get("gu") === "1" : me.role === "gu";
+  const queue =
+    keys(queueLabels).find((k) => k === query.get("status")) ??
+    (query.get("gu") === "1" || (!query.has("gu") && me.role === "gu")
+      ? "escalated"
+      : query.get("gu") === "0"
+        ? "all"
+        : "pending");
+  const kind = keys(types).find((k) => k === query.get("category")) ?? "all";
+  const selectQueue = (status: string) => updateView({ status, gu: undefined });
   const synthetic = query.get("synthetic") !== "0";
   const demo = me.role === "ops" && me.demo_mode;
   const q = useReports(me, { include_synthetic: synthetic }, true);
@@ -211,23 +257,37 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
     refetchInterval: interval(me.poll.signal_ms),
   });
   const a = places.data?.areas.find((a) => a.id === area);
-  const zone = a?.zones.find((z) => z.id === query.get("zone"))?.id ?? "";
+  const zone = a?.zones.find((z) => z.id === query.get("zone"));
   const rows = q.data?.items.filter((x) => x.area_id === area) ?? [];
-  const visible = rows.filter(
-    (x) => (!zone || x.zone_id === zone) && (!gu || x.status === "escalated"),
-  );
+  const lists = queues(rows, zone?.id ?? "", kind);
+  const visible = lists[queue];
+  const ready = !!q.data && (!query.has("zone") || !!places.data);
+  const pending =
+    h.isPending || q.isPending || metrics.isPending || places.isPending;
   const alerts =
     q.data?.zone_alerts.filter((x) =>
       a?.zones.some((z) => z.id === x.zone_id),
     ) ?? [];
+  // Report one shared outage, but keep partial failures next to their own data.
+  const outage =
+    !q.data &&
+    !metrics.data &&
+    !places.data &&
+    q.error &&
+    q.error.message === metrics.error?.message &&
+    q.error.message === places.error?.message;
   const healthy =
-    !h.error && !q.error && !metrics.error && h.data?.status === "ok";
+    !h.error &&
+    !places.error &&
+    !q.error &&
+    !metrics.error &&
+    h.data?.status === "ok";
   const updated = clock(q.data?.server_time ?? me.server_time);
   const syntheticCount = metrics.data
     ? formatNumber(metrics.data.synthetic_count)
     : "—";
   return (
-    <main className="ops">
+    <main className="ops overview">
       <div className="row between toolbar">
         <div className="row">
           <h1>운영 현황</h1>
@@ -238,8 +298,12 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             }}
             me={me}
           />
-          <small className={"health " + (healthy ? "ok" : "check")}>
-            {h.isPending || q.isPending
+          <small
+            className={
+              "health " + (pending ? "weekly" : healthy ? "ok" : "check")
+            }
+          >
+            {pending
               ? "자료 확인 중"
               : healthy
                 ? `자료 정상 · ${updated} 갱신`
@@ -255,36 +319,74 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           {demo && <Demo />}
         </div>
       </div>
+      {outage && (
+        <ErrorState
+          error={q.error}
+          retry={() => {
+            for (const query of [q, metrics, places, h]) void query.refetch();
+          }}
+        />
+      )}
       <div className="panels">
-        <section className="panel">
+        <section className="panel queue">
           <div className="row between">
+            <h2 aria-live="polite">
+              신고{ready ? ` ${formatNumber(visible.length)}건` : ""}
+            </h2>
             <div className="row">
-              <h2 aria-live="polite">신고 {formatNumber(visible.length)}건</h2>
-            </div>
-            <label>
-              <input
-                type="checkbox"
-                checked={gu}
-                onChange={(e) =>
-                  updateView({ gu: e.target.checked ? "1" : "0" })
+              <small>유형</small>
+              <Select
+                below
+                label="유형"
+                options={keys(types)}
+                labels={types}
+                value={kind}
+                onChange={(category) =>
+                  updateView({
+                    category: category === "all" ? undefined : category,
+                  })
                 }
-              />{" "}
-              자치구 인계
-            </label>
+              />
+            </div>
           </div>
-          <small className="scope">
-            {areas[area]} · 보관 전 목록
-            {visible.some((r) => r.is_synthetic) && " · 가상 신고 포함"}
-          </small>
-          {zone && <Button onClick={() => filter("")}>구역 선택 해제</Button>}
+          <Tabs
+            items={Object.fromEntries(
+              keys(queueLabels).map((k) => [
+                k,
+                `${queueLabels[k]} ${ready ? formatNumber(lists[k].length) : "—"}`,
+              ]),
+            )}
+            value={queue}
+            onSelect={selectQueue}
+          />
+          <div className="row between queue-scope">
+            <small className="scope">
+              {zone?.name ?? areas[area]} · 보관 전 목록
+              {ready &&
+                visible.some((r) => r.is_synthetic) &&
+                " · 가상 신고 포함"}
+            </small>
+            {zone && <Button onClick={() => filter("")}>구역 선택 해제</Button>}
+          </div>
           {alerts.map((x) => (
             <Banner tone="red" key={x.zone_id}>
               {x.zone_name} 10분에 {formatNumber(x.count_10m)}건
             </Banner>
           ))}
-          {(!q.data || q.error) && <Wait q={q} />}
-          {q.data && (
+          {!outage && (!q.data || q.error) && <Wait q={q} />}
+          {ready && q.data && (
             <ReportList
+              key={[area, zone?.id, kind, queue, synthetic].join(":")}
+              empty={
+                queue === "pending" && !visible.length ? (
+                  <div className="queue-empty">
+                    <EmptyState>지금 처리할 신고가 없어요</EmptyState>
+                    <Button onClick={() => selectQueue("all")}>
+                      전체 보기
+                    </Button>
+                  </div>
+                ) : undefined
+              }
               items={visible}
               render={(r) => (
                 <ReportCard
@@ -300,17 +402,17 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         <section className="panel stack area-panel">
           <MapPanel
             key={area}
-            area={q.data || q.error ? a : undefined}
+            area={a}
             nonce={nonce}
             me={me}
-            zone={zone}
+            zone={zone?.id ?? ""}
             filter={filter}
-            rows={rows}
+            rows={q.data ? rows : undefined}
           >
             {!places.data ? (
               <>
                 <h2>구역별 현황</h2>
-                <Wait q={places} />
+                {!outage && <Wait q={places} />}
               </>
             ) : !a ? (
               <EmptyState>구역 자료가 없습니다</EmptyState>
@@ -319,52 +421,50 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             )}
           </MapPanel>
         </section>
-        {(q.data || q.error) && (
-          <section className="panel stack metrics">
-            <div className="row between">
-              <h2>전체 상권 지표</h2>
-              <div className="row synthetic">
-                <label>
-                  <input
-                    type="checkbox"
-                    aria-label={`가상 신고 ${syntheticCount}건 포함`}
-                    checked={synthetic}
-                    onChange={(e) =>
-                      updateView({
-                        synthetic: e.target.checked ? undefined : "0",
-                      })
-                    }
-                  />{" "}
-                  가상 신고 포함
-                </label>
-                <details className="help">
-                  <summary aria-label="가상 신고 안내">ⓘ</summary>
-                  <p>
-                    가상 신고 {syntheticCount}건은 시험을
-                    위해 만든 자료입니다. 선택을 풀면 신고 목록과 지표에서
-                    빠집니다.
-                  </p>
-                </details>
-              </div>
+        <section className="panel stack metrics">
+          <div className="row between">
+            <h2>전체 상권 지표</h2>
+            <div className="row synthetic">
+              <label>
+                <input
+                  type="checkbox"
+                  aria-label={`가상 신고 ${syntheticCount}건 포함`}
+                  checked={synthetic}
+                  onChange={(e) =>
+                    updateView({
+                      synthetic: e.target.checked ? undefined : "0",
+                    })
+                  }
+                />{" "}
+                가상 신고 포함
+              </label>
+              <details className="help">
+                <summary aria-label="가상 신고 안내">ⓘ</summary>
+                <p>
+                  가상 신고 {syntheticCount}건은 시험을 위해 만든 자료입니다.
+                  선택을 풀면 신고 목록과 지표에서 빠집니다.
+                </p>
+              </details>
             </div>
-            {metrics.data && (
-              <small className="scope">
-                최근{" "}
-                {formatNumber(
-                  Math.ceil(
-                    (Date.parse(metrics.data.to) - Date.parse(metrics.data.from)) /
-                      86400000,
-                  ),
-                )}
-                일 · 전체 상권 {formatNumber(metrics.data.received)}건
-              </small>
-            )}
-            {(!metrics.data || metrics.error) && <Wait q={metrics} />}
-            {metrics.data && (
-              <Metrics d={metrics.data} actions={me.features.actions} />
-            )}
-          </section>
-        )}
+          </div>
+          {metrics.data && (
+            <small className="scope">
+              최근{" "}
+              {formatNumber(
+                Math.ceil(
+                  (Date.parse(metrics.data.to) -
+                    Date.parse(metrics.data.from)) /
+                    86400000,
+                ),
+              )}
+              일 · 전체 상권 {formatNumber(metrics.data.received)}건
+            </small>
+          )}
+          {!outage && (!metrics.data || metrics.error) && <Wait q={metrics} />}
+          {metrics.data && (
+            <Metrics d={metrics.data} actions={me.features.actions} />
+          )}
+        </section>
       </div>
       {id && (
         <Drawer title="신고 상세" close={() => inspect("")}>
@@ -389,6 +489,14 @@ function RatioValue({ value: v }: { value: S["Ratio"] }) {
     </div>
   );
 }
+function Missing({ reason = "집계 자료 없음" }: { reason?: string }) {
+  return (
+    <div className="ratio-value">
+      <b>—</b>
+      <small>{reason}</small>
+    </div>
+  );
+}
 function PeriodReport({ now }: { now: string }) {
   const [open, setOpen] = useState(false);
   const query = lastWeek(now);
@@ -407,45 +515,97 @@ function PeriodReport({ now }: { now: string }) {
       </Button>
       {open && (
         <Dialog title="최근 7일 리포트" close={() => setOpen(false)}>
-          <p>
-            전체 상권 · {query.from} ~ {query.to} (한국 시각)
-          </p>
-          {metrics.include_synthetic && (
-            <small>
-              가상 신고 {formatNumber(metrics.synthetic_count)}건(합성데이터) 포함
-            </small>
-          )}
+          <div className="week-period">
+            <p>
+              <time dateTime={query.from}>
+                {dateTime(query.from).split(" ").slice(0, 2).join(" ")}
+              </time>{" "}
+              ~{" "}
+              <time dateTime={query.to}>
+                {dateTime(query.to).split(" ").slice(0, 2).join(" ")}
+              </time>{" "}
+              <span className="unit">· 7일 · 전체 상권</span>
+            </p>
+            {metrics.include_synthetic && (
+              <small>
+                가상 신고 {formatNumber(metrics.synthetic_count)}건 포함
+              </small>
+            )}
+          </div>
           <Table
             head={["지표", "값"]}
-            numeric={[1]}
             rows={[
-              ["접수", `${formatNumber(metrics.received)}건`],
+              [
+                "접수",
+                metrics.received != null ? (
+                  <b key="count">{formatNumber(metrics.received)}건</b>
+                ) : (
+                  <Missing key="missing" />
+                ),
+              ],
               [
                 "처리율",
-                <RatioValue key="processed" value={metrics.processed} />,
+                metrics.processed ? (
+                  <RatioValue key="processed" value={metrics.processed} />
+                ) : (
+                  <Missing key="missing" />
+                ),
               ],
               [
                 "24시간 안 회신",
-                <RatioValue key="reply" value={metrics.reply_within_24h} />,
+                metrics.reply_within_24h ? (
+                  <RatioValue key="reply" value={metrics.reply_within_24h} />
+                ) : (
+                  <Missing key="missing" />
+                ),
+              ],
+              [
+                "첫 회신 중앙값",
+                metrics.first_reply_min?.n &&
+                metrics.first_reply_min.p50 != null ? (
+                  <b key="median">{duration(metrics.first_reply_min.p50)}</b>
+                ) : (
+                  <Missing key="missing" reason="회신 기록 없음" />
+                ),
               ],
             ]}
           />
+          {!!metrics.by_category?.length && (
+            <Bars
+              categories
+              name="신고가 많은 유형"
+              values={[...metrics.by_category]
+                .sort((a, b) => b.count - a.count)
+                .slice(0, 3)
+                .map((x) => [category[x.category], x.count])}
+            />
+          )}
           {narrative_checked === true && narrative?.trim() && (
             <section>
-              <h3>자동 요약 · 숫자 대조 통과</h3>
-              <p>
+              <h3>요약</h3>
+              <ul>
                 {narrative
-                  .split(/(\d+건 중 \d+건|\d+월 \d+일|\d+시간 \d+분)/g)
-                  .map((part, i) =>
-                    i % 2 ? (
-                      <span className="unit" key={i}>
-                        {formatUnits(part)}
-                      </span>
-                    ) : (
-                      formatUnits(part)
-                    ),
-                  )}
-              </p>
+                  .trim()
+                  .split(/(?<=[.!?。])\s+|\n+/)
+                  .map((sentence, index) => (
+                    <li key={index}>
+                      {sentence
+                        .split(
+                          /(\d+건 중 \d+건|\d+월 \d+일|\d+시간 \d+분|[\d,]+(?:\.\d+)?(?:건|%|분|시간))/g,
+                        )
+                        .map((part, i) =>
+                          i % 2 ? (
+                            <span className="unit" key={i}>
+                              {formatUnits(part)}
+                            </span>
+                          ) : (
+                            part
+                          ),
+                        )}
+                    </li>
+                  ))}
+              </ul>
+              <small>숫자는 위 표와 대조해 확인했습니다</small>
             </section>
           )}
         </Dialog>
@@ -465,11 +625,7 @@ function Ratio({
   return (
     <div className="ratio">
       <small>{name}</small>
-      {percent || !v.den ? (
-        <RatioValue value={v} />
-      ) : (
-        <b>{ratioText(v)}</b>
-      )}
+      {percent || !v.den ? <RatioValue value={v} /> : <b>{ratioText(v)}</b>}
     </div>
   );
 }

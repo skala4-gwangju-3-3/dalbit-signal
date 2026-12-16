@@ -9,6 +9,7 @@ import {
 
 type Props<T extends string> = {
   label: string;
+  below?: boolean;
   name?: string;
   options: readonly T[];
   labels?: Record<T, string>;
@@ -20,6 +21,7 @@ type Props<T extends string> = {
 // A manual popover stays in the dialog's accessibility tree and escapes scroll clips.
 export function Select<T extends string>({
   label,
+  below = false,
   name,
   options,
   labels,
@@ -51,6 +53,13 @@ export function Select<T extends string>({
     if (!open) return;
     const button = trigger.current!,
       box = list.current!;
+    // A long filter menu should open below its trigger, even halfway down a phone page.
+    const maxHeight = 380;
+    if (
+      below &&
+      innerHeight - button.getBoundingClientRect().bottom < maxHeight + 12
+    )
+      button.scrollIntoView({ block: "start", behavior: "instant" });
     const r = button.getBoundingClientRect();
     const room = innerHeight - r.bottom - 12;
     const above = r.top - 12;
@@ -60,13 +69,15 @@ export function Select<T extends string>({
       minWidth: `${r.width}px`,
       width: mobile ? `${r.width}px` : "max-content",
       maxWidth: `${document.documentElement.clientWidth - r.left - 4}px`,
-      maxHeight: "320px",
+      maxHeight: `${maxHeight}px`,
     });
     box.showPopover();
-    const flip = box.offsetHeight > room && above > room;
-    box.style.maxHeight = `${Math.min(320, flip ? above : room)}px`;
+    const flip = !below && box.offsetHeight > room && above > room;
+    box.style.maxHeight = `${Math.min(maxHeight, flip ? above : room)}px`;
     box.style.top = `${flip ? r.top - 6 - box.offsetHeight : r.bottom + 6}px`;
     function outside(e: Event) {
+      if (e.type === "scroll" && button.getBoundingClientRect().top === r.top)
+        return;
       if (
         e.target instanceof Node &&
         !box.contains(e.target) &&
@@ -84,7 +95,7 @@ export function Select<T extends string>({
       window.removeEventListener("scroll", outside, true);
       window.removeEventListener("resize", close);
     };
-  }, [open]);
+  }, [open, below]);
   useLayoutEffect(() => {
     if (active === null) return;
     const box = list.current!;

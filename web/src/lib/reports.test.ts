@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import type { S } from "./labels";
-import { loadReports, merge } from "./reports";
+import { loadReports, merge, queues } from "./reports";
 
 function list(): S["ReportList"] {
   const data: S["ReportList"] = JSON.parse(
@@ -111,3 +111,49 @@ test.each([200, 201])(
     expect(read).toHaveBeenCalledTimes(done === 200 ? 2 : 1);
   },
 );
+test("운영 목록은 구역과 유형을 함께 적용한 뒤 상태별로 센다", () => {
+  const r = list().items[0];
+  const rows: S["ReportCore"][] = (
+    [
+      "received",
+      "assigned",
+      "acked",
+      "resolved",
+      "escalated",
+      "replied",
+      "hidden",
+    ] as const
+  ).map((status) => ({ ...r, status }));
+  const q = queues(
+    [...rows, { ...r, zone_id: "other-zone" }, { ...r, category: "trash" }],
+    r.zone_id,
+    "noise",
+  );
+  expect(q.all).toEqual(rows);
+  expect(q.pending).toHaveLength(4);
+  expect(q.escalated).toEqual([rows[4]]);
+  expect(q.replied).toEqual([rows[5]]);
+});
+test("운영 기한은 긴급 우선, 다음 처리 단계까지 남은 초, 같은 기한은 최신순", () => {
+  const r = list().items[0];
+  const urgent = { ...r, urgency: "urgent" as const };
+  const newest = { ...r, created_at: "2030-01-01T00:00:00Z" };
+  const ack = {
+    ...r,
+    status: "acked" as const,
+    deadlines: {
+      ...r.deadlines,
+      action: {
+        ...r.deadlines.action,
+        state: "overdue" as const,
+        remaining_s: -1,
+      },
+    },
+  };
+  expect(queues([r, ack, newest, urgent], "", "all").pending).toEqual([
+    urgent,
+    ack,
+    newest,
+    r,
+  ]);
+});

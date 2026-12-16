@@ -92,8 +92,10 @@ for (const [name, path, selector] of routes)
               .length,
             overlap: rows.some((r, i) => i > 0 && r.top < rows[i - 1].bottom),
             beforeList:
-              rows[rows.length - 1].bottom <
-              document.querySelector("article")!.getBoundingClientRect().top,
+              innerWidth >= 900
+                ? rows[0].left > document.querySelector("article")!.getBoundingClientRect().right
+                : rows[rows.length - 1].bottom <
+                  document.querySelector("article")!.getBoundingClientRect().top,
           };
         });
         expect(layout.clipped).toBe(0);

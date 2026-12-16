@@ -11,7 +11,7 @@ async function demo(browser: Browser, step9: boolean) {
   const area = await qrArea(ops);
   // 운영 화면을 먼저 띄워 둔다(새 신고가 맨 위에 뜨는 시간을 잰다)
   const { page: op } = await open(browser, "ops", "운영");
-  await op.goto("/ops");
+  await op.goto("/ops?status=all");
   await selectArea(op, area);
   await expect(op.locator("article").first()).toBeVisible({ timeout: 20000 });
 
@@ -109,13 +109,13 @@ async function demo(browser: Browser, step9: boolean) {
   await shot(op, "flow-demo-6-신호");
 
   // 7. /ops 최근 7일 리포트
-  await op.goto("/ops");
+  await op.goto("/ops?status=all");
   const t7 = Date.now();
   await btn(op, "최근 7일 리포트").click();
   const rep = op.getByRole("dialog", { name: "최근 7일 리포트" });
   await expect(rep.getByRole("table")).toBeVisible();
   note("7 리포트 대화상자 ms", Date.now() - t7);
-  const narrative = await rep.getByRole("heading", { name: /숫자 대조 통과/ }).count();
+  const narrative = await rep.getByRole("heading", { name: /^요약$/ }).count();
   note("7 자동 요약 문장", narrative ? "있음" : "없음");
   await shot(op, "flow-demo-7-리포트");
   await rep.getByRole("button", { name: /^\s*닫기\s*$/ }).click();
@@ -162,7 +162,7 @@ async function demo(browser: Browser, step9: boolean) {
     await mine.getByRole("button", { name: /^\s*\+24시간\s*$/ }).click();
     await mine.locator(".shift").filter({ hasText: "+24시간" }).waitFor();
     await mine.getByRole("button", { name: "닫기" }).click();
-    await op.getByRole("checkbox", { name: /자치구 인계/ }).check();
+    await op.getByRole("button", { name: /^자치구 인계 [\d,]+$/ }).click();
     await record.locator(".record").click();
     await mine.locator(".time-tools summary").click();
     await expect(mine).toContainText("자치구 인계", { timeout: 30000 });
@@ -170,11 +170,11 @@ async function demo(browser: Browser, step9: boolean) {
     await mine.getByRole("button", { name: /^\s*되돌리기\s*$/ }).click();
     await expect(mine.locator(".shift")).not.toContainText("시간 이동", { timeout: 30000 });
     await mine.getByRole("button", { name: "닫기" }).click();
-    await op.getByRole("checkbox", { name: /자치구 인계/ }).uncheck();
+    await op.getByRole("button", { name: /^처리할 것 [\d,]+$/ }).click();
     await op.locator(".more summary").click();
     const t9 = Date.now();
-    await btn(op, "시연 초기화").click();
-    const c = op.getByRole("dialog", { name: "시연 초기화" });
+    await btn(op, "시험 자료 초기화").click();
+    const c = op.getByRole("dialog", { name: "시험 자료 초기화" });
     await c.getByRole("button", { name: /^\s*확인\s*$/ }).click();
     await expect(op.getByRole("status").filter({ hasText: /초기화 완료 · \d{1,3}(?:,\d{3})*ms/ })).toBeVisible({ timeout: 30000 });
     note("9 초기화 ms", Date.now() - t9);

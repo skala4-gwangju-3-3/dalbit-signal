@@ -14,6 +14,7 @@ import {
   Table,
   Badge,
 } from "@/components/ui";
+import { isActive } from "@/lib/reports";
 import { placeLabels } from "./pins";
 const sensorName = (excluded: boolean) =>
   excluded ? "소음 센서 · 제외" : "소음 센서";
@@ -47,6 +48,8 @@ export default function Zones({
   state: sdkState,
 }: MapProps & { area: S["Area"]; state: MapState }) {
   const [listing, show] = useState(false);
+  const [shops, setShops] = useState(false);
+  const [sensors, setSensors] = useState(false);
   const [failed, setFailed] = useState(false);
   const state = failed ? "failed" : sdkState;
   const host = useRef<HTMLDivElement>(null);
@@ -77,15 +80,15 @@ export default function Zones({
     );
     return {
       ...z,
-      count: rows.filter(
-        (r) =>
-          r.zone_id === z.id &&
-          !["replied", "hidden", "escalated"].includes(r.status),
-      ).length,
+      count: rows?.filter((r) => r.zone_id === z.id && isActive(r.status))
+        .length,
       cell,
       color: cell?.level ?? signal.data?.level_now,
     };
   });
+  const layers = useRef<((shops: boolean, sensors: boolean) => void) | null>(
+    null,
+  );
   const initialZones = useEffectEvent(() => zones);
 
   useEffect(() => {
@@ -96,7 +99,25 @@ export default function Zones({
       const k = kakao.maps;
       const map = new k.Map(el, { center: point(a.center), level: 4 });
       const bounds = new k.LatLngBounds();
-      for (const path of polygons(a.geom)) {
+      const boundary = polygons(a.geom);
+      if (boundary.length) {
+        const { lat, lng } = a.center;
+        const outer = [
+          [-1, -1],
+          [-1, 1],
+          [1, 1],
+          [1, -1],
+        ].map(([y, x]) => new k.LatLng(lat + y, lng + x));
+        new k.Polygon({
+          map,
+          path: [outer, ...boundary.flat()],
+          strokeWeight: 0,
+          strokeOpacity: 0,
+          fillColor: "#fff",
+          fillOpacity: 0.55,
+        });
+      }
+      for (const path of boundary) {
         new k.Polygon({
           path,
           map,
@@ -151,10 +172,10 @@ export default function Zones({
           hit.append(node);
           anchor.append(hit);
         } else anchor.append(node);
-        new k.CustomOverlay({
+        return new k.CustomOverlay({
           position,
           content: anchor,
-          map,
+          map: clickable ? map : undefined,
           xAnchor: 0,
           yAnchor: 0,
           clickable,
@@ -166,12 +187,12 @@ export default function Zones({
         node.className = "pin map-dot " + style;
         node.title = title;
         node.setAttribute("aria-hidden", "true");
-        pin(point(position), node);
+        return pin(point(position), node);
       }
-      a.stores.forEach((s) =>
+      const stores = a.stores.map((s) =>
         dot(s.position, s.display_name + " (가상 상호)", "shop"),
       );
-      a.sensors.forEach((s) =>
+      const devices = a.sensors.map((s) =>
         dot(
           s.position,
           sensorName(s.excluded),
@@ -179,8 +200,12 @@ export default function Zones({
         ),
       );
       const layout = () => {
-        el.dataset.zoom = map.getLevel() <= 3 ? "near" : "wide";
         placeLabels(el);
+      };
+      layers.current = (shops, sensors) => {
+        stores.forEach((p) => p.setMap(shops ? map : null));
+        devices.forEach((p) => p.setMap(sensors ? map : null));
+        layout();
       };
       k.event.addListener(map, "idle", layout);
       const resize = new ResizeObserver(() => {
@@ -193,6 +218,7 @@ export default function Zones({
       pins.forEach(({ button }) => captions.observe(button));
       return () => {
         k.event.removeListener(map, "idle", layout);
+        layers.current = null;
         resize.disconnect();
         captions.disconnect();
         pins.clear();
@@ -203,6 +229,9 @@ export default function Zones({
       queueMicrotask(() => setFailed(true));
     }
   }, [state, a, filter]);
+  useEffect(() => {
+    layers.current?.(shops, sensors);
+  }, [shops, sensors, state, a, filter]);
   // Polling must not reset the operator's zoom, pan or keyboard focus.
   useEffect(() => {
     if (!host.current) return;
@@ -217,15 +246,21 @@ export default function Zones({
         marker.color = color;
       }
       const light = color ? level[color] : "";
-      const count = `${formatNumber(z.count)}건`;
-      const label = `${z.name} ${light} 열린 신고 ${count}`;
-      const pressed = String(zone === z.id);
-      if (button.getAttribute("aria-pressed") !== pressed) {
-        button.setAttribute("aria-pressed", pressed);
+      const count = z.count == null ? "확인 중" : `${formatNumber(z.count)}건`;
+      const label = `${z.name} ${light} 처리할 신고 ${count}`;
+      const selected = zone === z.id;
+      const dim = !!zone && !selected;
+      if (
+        button.getAttribute("aria-pressed") !== String(selected) ||
+        button.hasAttribute("data-dim") !== dim
+      ) {
+        button.setAttribute("aria-pressed", String(selected));
+        button.toggleAttribute("data-dim", dim);
         shapes.forEach((shape) =>
           shape.setOptions({
-            strokeWeight: zone === z.id ? 4 : 1,
-            fillOpacity: zone === z.id ? 0.6 : 0.35,
+            strokeWeight: selected ? 3 : 1,
+            strokeOpacity: dim ? 0.5 : 1,
+            fillOpacity: selected ? 0.55 : dim ? 0.18 : 0.35,
           }),
         );
       }
@@ -234,10 +269,12 @@ export default function Zones({
       button.setAttribute("aria-label", label);
       const number =
         z.name.match(/(\d+)구역/)?.[1] ?? String(zones.indexOf(z) + 1);
-      const unit = document.createElement("span");
-      unit.textContent = "구역";
-      const dot = document.createElement("i");
-      button.replaceChildren(number, unit, dot, count);
+      button.replaceChildren(`${number}구역`);
+      if (z.count) {
+        const badge = document.createElement("b");
+        badge.textContent = formatNumber(z.count);
+        button.append(badge);
+      }
       button.className = "pin " + (color ?? "");
     }
   });
@@ -261,7 +298,38 @@ export default function Zones({
         </div>
       </div>
       {state !== "failed" && (
-        <div ref={host} className="map" aria-label="구역 지도" role="region" />
+        <>
+          <div className="map-key">
+            <small>
+              <span className="unit">구역 색 = 지금 신호(초록·노랑·빨강)</span>{" "}
+              <span className="unit">· 숫자 = 처리할 신고</span>
+            </small>
+            <div className="row">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={shops}
+                  onChange={(e) => setShops(e.target.checked)}
+                />
+                <span aria-hidden="true">■</span> 가게
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={sensors}
+                  onChange={(e) => setSensors(e.target.checked)}
+                />
+                <span aria-hidden="true">▲</span> 소음 센서
+              </label>
+            </div>
+          </div>
+          <div
+            ref={host}
+            className="map"
+            aria-label="구역 지도"
+            role="region"
+          />
+        </>
       )}
       {state === "failed" && (
         <small>지도 대신 구역 목록을 보여 드립니다.</small>
@@ -285,7 +353,8 @@ export default function Zones({
                 {z.name.match(/\d+구역$/)?.[0] ?? z.name}
               </strong>
               <span>
-                열린 신고 <b>{formatNumber(z.count)}건</b>
+                처리할 신고{" "}
+                <b>{z.count == null ? "—" : `${formatNumber(z.count)}건`}</b>
               </span>
               <span>
                 음식점 <b>{formatNumber(z.open_restaurants)}곳</b>

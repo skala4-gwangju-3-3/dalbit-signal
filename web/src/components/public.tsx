@@ -8,10 +8,12 @@ export function Public({
   children,
   wide = false,
   initial,
+  pending,
 }: {
   children: (cfg: S["PublicConfig"]) => ReactNode;
   wide?: boolean;
   initial?: S["PublicConfig"];
+  pending?: ReactNode;
 }) {
   const q = useResource(initial ? undefined : config);
   const cfg = initial ?? q.data;
@@ -19,6 +21,7 @@ export function Public({
     <>
       <Brand>{wide && <a href="/login">직원 로그인</a>}</Brand>
       <main className={wide ? "wrap stack" : "phone stack"}>
+        {!cfg && pending}
         {cfg ? children(cfg) : <Wait q={q} />}
       </main>
     </>

@@ -57,7 +57,17 @@ try {
     });
     const policy = response.headers()["content-security-policy"];
     assert.ok(policy);
-    await page.locator("article").nth(199).waitFor();
+    const reports = async () => {
+      if (width < 1200) {
+        await page.locator("article").nth(19).waitFor();
+        assert.equal(await page.locator("article").count(), 20);
+        for (let i = 20; i < 200; i += 20)
+          await page.locator(".load-more").click();
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
+      await page.locator("article").nth(199).waitFor();
+    };
+    await reports();
     const map = page.getByRole("region", { name: "구역 지도" });
     if (width === 390) {
       // Playwright's page.evaluate itself uses eval while the guard is active.
@@ -75,13 +85,13 @@ try {
         assert.equal(await read("window.mapSecurity().restored"), false);
       await read("window.firstGuard = window.eval");
       await page.locator(".more summary").tap();
-      await page.getByRole("button", { name: "시연 초기화" }).tap();
+      await page.getByRole("button", { name: "시험 자료 초기화" }).tap();
       await page
         .getByRole("dialog")
         .getByRole("button", { name: "확인" })
         .tap();
       await page.getByText(/초기화 완료 ·/).waitFor();
-      await page.locator("article").nth(199).waitFor();
+      await reports();
       assert.ok(await read("window.firstGuard === window.eval"));
       release.resolve();
     }
@@ -92,6 +102,11 @@ try {
         (i) => i.naturalWidth >= 128,
       ),
     );
+    assert.equal(await map.locator(".map-dot").count(), 0);
+    await page.locator(".map-key input").first().check();
+    await page.locator(".map-key input").last().check();
+    await map.locator(".map-dot.shop").first().waitFor();
+    await map.locator(".map-dot.sensor").first().waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.evaluate(
       () =>
@@ -104,7 +119,14 @@ try {
       const zones = [...document.querySelectorAll(".record.zone")];
       const pins = [...el.querySelectorAll(".pin")];
       const labels = pins.filter((p) => p.textContent.trim());
-      const polygons = [...el.querySelectorAll("svg path")];
+      const paths = [...el.querySelectorAll("svg path")];
+      // The new cutout covers the entire viewport and intentionally extends past it.
+      const mask = paths.filter(
+        (p) =>
+          getComputedStyle(p).fill === "rgb(255, 255, 255)" &&
+          Number(getComputedStyle(p).fillOpacity) === 0.55,
+      );
+      const polygons = paths.filter((p) => !mask.includes(p));
       const fills = polygons.map((p) => getComputedStyle(p).fill);
 
       function overlaps(nodes) {
@@ -131,6 +153,7 @@ try {
         labels: labels.length,
         labelOverlaps: overlaps(labels),
         pinOverlaps: overlaps(pins),
+        masks: mask.length,
         polygons: polygons.length,
         greenPins: labels.filter((p) => p.classList.contains("green")).length,
         greenFills: fills.filter((fill) => fill === "rgb(31, 157, 85)").length,
@@ -159,6 +182,7 @@ try {
       restored: true,
       violations: [],
     });
+    assert.equal(result.masks, 1);
     assert.equal(result.labels, 4);
     assert.equal(result.defaultRed, 0);
     assert.equal(result.greenPins, 4);

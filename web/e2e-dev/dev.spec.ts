@@ -61,5 +61,5 @@ for (const scenario of ["timeout", "failure"])
     ).toBeVisible({ timeout: 16000 });
     expect(attempted).toBe(true);
     await page.locator(".zone").first().click();
-    await expect(page.getByText("신고가 없습니다")).toBeVisible();
+    await expect(page.getByText("지금 처리할 신고가 없어요")).toBeVisible();
   });

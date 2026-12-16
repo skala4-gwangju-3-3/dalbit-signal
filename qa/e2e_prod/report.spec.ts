@@ -28,7 +28,7 @@ test("기간 리포트(C1): 운영 화면 버튼 → 표 + 숫자 대조 통과 
   await trigger.click();
   const dialog = p.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("heading", { name: "자동 요약 · 숫자 대조 통과" })).toBeVisible({ timeout: 10000 });
+  await expect(dialog.getByRole("heading", { name: "요약", exact: true })).toBeVisible({ timeout: 10000 });
   test.info().annotations.push({ type: "리포트 문장 표시", description: `${Date.now() - t0} ms` });
   const text = await dialog.innerText();
   // 문장 속 숫자가 API 표에 있는 값인지(화면에 보이는 숫자 = DB)

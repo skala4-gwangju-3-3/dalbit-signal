@@ -264,13 +264,13 @@ test("나머지 화면 콘솔 오류 0: 로그인·시스템·QR 인쇄·체험�
 // 그 뒤 M5를 돈다(시험 신고와 묶인 회신이 시연 신고에 섞이지 않게 새 시연 신고로).
 test("시연 초기화 30초 안(M12)", async ({ browser }) => {
   const p = await open(browser, "ops", "운영");
-  await p.goto("/ops");
+  await p.goto("/ops?status=all");
   await expect(p.locator("article").first()).toBeVisible();
   const t0 = Date.now();
   await p.locator(".more summary").click();
-  await button(p, "시연 초기화").click();
+  await button(p, "시험 자료 초기화").click();
   const confirm = p.getByRole("dialog");
-  await expect(confirm).toContainText("시연 신고를 처음 상태로");
+  await expect(confirm).toContainText("시험 자료를 처음 상태로");
   await confirm.getByRole("button", { name: "확인", exact: true }).click();
   const done = p.getByRole("status").filter({ hasText: /초기화 완료 · \d{1,3}(?:,\d{3})*ms/ });
   await expect(done).toBeVisible({ timeout: 30000 });
@@ -283,7 +283,7 @@ test("시연 초기화 30초 안(M12)", async ({ browser }) => {
 
 test("기한 추적 시연(M5): 시연 신고 한 건만 +20시간 → +24시간(인계) → 되돌리기", async ({ browser }) => {
   const p = await open(browser, "ops", "운영");
-  await p.goto("/ops");
+  await p.goto("/ops?status=all");
   const item = p.locator("article").filter({ has: p.locator(".record[data-demo]") }).first();
   await expect(item).toBeVisible();
   const code = (await item.locator(".record .code").first().innerText()).trim();
@@ -302,10 +302,10 @@ test("기한 추적 시연(M5): 시연 신고 한 건만 +20시간 → +24시간
   await shot(p, "16-기한-20시간");
   await mine.getByRole("button", { name: "+24시간", exact: true }).click();
   // 인계된 건은 기본 목록에서 빠진다 → '자치구 인계' 걸러 보기를 켜서 확인
-  const escalated = p.getByRole("checkbox", { name: "자치구 인계" });
+  const escalated = p.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
   await expect(mine.locator(".shift")).toContainText("시간 이동 +24시간");
   await mine.getByRole("button", { name: "닫기" }).click();
-  await escalated.check();
+  await escalated.click();
   await openTools();
   await expect(mine).toContainText("자치구 인계", { timeout: 20000 });
   await expect(mine).toContainText("시간 이동 +24시간");
@@ -313,7 +313,7 @@ test("기한 추적 시연(M5): 시연 신고 한 건만 +20시간 → +24시간
   await mine.getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect(mine.locator(".shift")).not.toContainText("시간 이동", { timeout: 15000 });
   await mine.getByRole("button", { name: "닫기" }).click();
-  await escalated.uncheck();
+  await p.getByRole("button", { name: /^전체 [\d,]+$/ }).click();
   await expect(record).toBeVisible({ timeout: 15000 });
   await expect(record).not.toContainText("자치구 인계");
   const otherNow = p.locator("article").filter({ hasText: otherCode }).locator(".record");

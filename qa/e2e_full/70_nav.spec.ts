@@ -129,17 +129,17 @@ test("[O-03][O-05] /ops 필터·서랍 상태에서 새로고침·뒤로", async
   const card = list.getByRole("article").first().getByRole("button").first();
   const drawer = page.getByRole("dialog", { name: /신고 상세/ });
   await expect(card).toBeVisible();
-  const gu = page.getByRole("checkbox", { name: /자치구 인계/ });
-  await gu.check();
-  await expect(page, "필터는 주소에 남는다(replaceState)").toHaveURL(/[?&]gu=1/);
-  await gu.uncheck();
-  await expect(page).toHaveURL(/[?&]gu=0/);
+  const gu = page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  await gu.click();
+  await expect(page, "필터는 주소에 남는다(replaceState)").toHaveURL(/[?&]status=escalated/);
+  await page.getByRole("button", { name: /^처리할 것 [\d,]+$/ }).click();
+  await expect(page).toHaveURL(/[?&]status=pending/);
   await card.click();
   await expect(drawer).toBeVisible();
   await expect(page, "서랍을 열면 주소에 report").toHaveURL(reportParam);
   await page.reload();
   await expect(page.getByRole("heading", { name: /^신고 [\d,]+건$/ })).toBeVisible();
-  await expect(gu, "새로고침 뒤 필터 유지(해제)").not.toBeChecked();
+  await expect(gu, "새로고침 뒤 필터 유지(해제)").toHaveAttribute("aria-pressed", "false");
   await expect(drawer, "새로고침 뒤 서랍도 주소대로 열린 채").toBeVisible();
   // 서랍 '닫기' = 상세 기록 하나 되돌리기 → /ops(report 없음)
   await drawer.getByRole("button", { name: /^\s*닫기\s*$/ }).click();

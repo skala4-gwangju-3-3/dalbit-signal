@@ -51,7 +51,7 @@ export type MapProps = {
   me: S["Me"];
   zone: string;
   filter: (id: string) => void;
-  rows: S["ReportCore"][];
+  rows?: S["ReportCore"][];
 };
 export type MapState = "waiting" | "failed" | "ready";
 // Start the SDK after the staff shell paints, in parallel with its data.

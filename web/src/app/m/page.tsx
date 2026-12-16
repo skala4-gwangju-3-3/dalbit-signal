@@ -88,7 +88,14 @@ function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
     }
     last.current = newest;
   }, [q.data]);
-  if (!q.data) return <Wait q={q} />;
+  if (!q.data)
+    return q.error ? (
+      <Button className="alert-retry" onClick={() => q.refetch()}>
+        알림 재시도
+      </Button>
+    ) : (
+      <small className="health weekly">알림 확인 중</small>
+    );
   return (
     <details
       ref={panel}
@@ -309,7 +316,7 @@ function Inbox({ me }: { me: S["Me"] }) {
     done: tab.done,
   };
   return (
-    <main className="wrap stack tasks">
+    <main className={shop ? "wrap stack tasks merchant" : "wrap stack tasks"}>
       <div className="row between">
         <div>
           <h1>{shop ? "가게" : "당번"} · 신고 처리</h1>
@@ -357,16 +364,18 @@ function Inbox({ me }: { me: S["Me"] }) {
               />
             ))}
         </div>
-        <Card className="details">
-          {id ? (
-            <>
-              <Button onClick={() => select("")}>목록으로</Button>
-              <Detail key={id} id={id} me={me} />
-            </>
-          ) : (
-            <EmptyState>목록에서 신고를 선택하세요</EmptyState>
-          )}
-        </Card>
+        {(id || (q.data && !q.error)) && (
+          <Card className="details">
+            {id ? (
+              <>
+                <Button onClick={() => select("")}>목록으로</Button>
+                <Detail key={id} id={id} me={me} />
+              </>
+            ) : (
+              <EmptyState>목록에서 신고를 선택하세요</EmptyState>
+            )}
+          </Card>
+        )}
       </div>
     </main>
   );

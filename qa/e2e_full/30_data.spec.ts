@@ -116,7 +116,7 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
 
   // 목록 줄 수: 화면 '신고 n건' = API 목록(같은 상권, 합성 포함)
   await settle(async () => {
-    const ui = num(await page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ }).innerText());
+    const ui = num(await page.getByRole("button", { name: /^전체 [\d,]+$/ }).innerText());
     const list = await (await api.get("/api/v1/reports?limit=200&include_synthetic=true", { headers: H })).json();
     return [ui, list.items.filter((x: { area_id: string }) => x.area_id === area).length];
   }, "화면 '신고 n건' = API 목록(상권)");
@@ -157,7 +157,7 @@ test("[DATA-02][O-09] 7일 리포트 화면 표 = /metrics/report = DB", async (
   await btn(page, "최근 7일 리포트").click();
   const dlg = page.getByRole("dialog", { name: "최근 7일 리포트" });
   await expect(dlg.getByRole("table")).toBeVisible();
-  const [, from, to] = (await dlg.innerText()).match(/(\d{4}-\d\d-\d\d) ~ (\d{4}-\d\d-\d\d)/)!;
+  const [from, to] = await dlg.locator(".week-period time").evaluateAll(nodes => nodes.map(el => el.getAttribute("datetime")!));
   expect.soft(to, "기간 끝 = 오늘(한국)").toBe(kstDay());
   const cells = async (name: string) => (await dlg.getByRole("row").filter({ hasText: name }).first().getByRole("cell").last().innerText()).trim();
   const body = await (await api.get(`/api/v1/metrics/report?from=${from}&to=${to}`, { headers: H })).json();
@@ -170,7 +170,7 @@ test("[DATA-02][O-09] 7일 리포트 화면 표 = /metrics/report = DB", async (
     await expect.soft(cell.locator("small"), `${name} 건수`).toHaveText(expected.detail);
   }
   if (m.include_synthetic) await expect.soft(dlg).toContainText(`가상 신고 ${fmt(m.synthetic_count)}건`);
-  const narrative = dlg.getByRole("heading", { name: /숫자 대조 통과/ });
+  const narrative = dlg.getByRole("heading", { name: /^요약$/ });
   if (await narrative.count()) {
     const text = await dlg.locator("section").last().innerText();
     for (const n of (text.match(/\d{1,3}(?:,\d{3})+(?=건)|\d+(?=건)/g) ?? []).map((x) => x.replace(/,/g, ""))) expect.soft([m.received, m.processed.num, m.processed.den, m.reply_within_24h.num, m.reply_within_24h.den, m.synthetic_count, m.ack_on_time?.den, m.action_on_time?.den, m.escalated, ...[...(m.by_category ?? []), ...(m.by_hour ?? [])].map((x: { count: number }) => x.count)].map(String), `문장 속 숫자 ${n}건이 표·API에 있음`).toContain(n);
@@ -199,7 +199,7 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
   const cells = page.getByRole("button", { name: cellRe });
   await expect(cells.first()).toBeVisible({ timeout: 20000 });
   const area = await page.getByRole("combobox", { name: "상권" }).getAttribute("data-value");
-  const board = await (await api.get(`/api/v1/signals?area=${area}&date=${kstDay()}&run=live`, { headers: H })).json();
+  const board = await (await api.get(`/api/v1/signals?area=${area}&date=${await page.getByLabel("날짜").inputValue()}&run=live`, { headers: H })).json();
   const n = await cells.count();
   const pick = [0, Math.floor(n / 2), n - 1];
   for (const i of pick) {
@@ -221,9 +221,9 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
     const first = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${Number(hour)}시 · ${lv} ${c.score.toFixed(1)}점`;
     await expect.soft(basis.getByText(first, { exact: true }), `${head} 근거 첫 줄 = '${first}'`).toBeVisible();
     // 표 = API components
-    const rows = basis.locator("thead tr, tbody tr");
+    const rows = basis.locator("thead tr, tbody tr:not(:last-child)");
     const tbl: string[][] = [];
-    for (let j = 1; j < (await rows.count()); j++) tbl.push((await rows.nth(j).getByRole("cell").allInnerTexts()).map((s) => s.trim()));
+    for (let j = 1; j < (await rows.count()); j++) tbl.push((await rows.nth(j).locator("td:first-child, td.num").allInnerTexts()).map((s) => s.trim()));
     const comps = Object.values(c.components) as { score: number | null; weight: number }[];
     // 표 줄 이름(인구·주거·소음)으로 API 축을 찾아 비교(순서 무관)
     const ax = axesByLabel();

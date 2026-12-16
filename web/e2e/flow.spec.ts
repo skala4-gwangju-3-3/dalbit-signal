@@ -77,6 +77,22 @@ test("E01 접수증과 한 번만 분류", async ({ page: p }) => {
     ),
   ).toBeNull();
 });
+test("주민 접수 후 열린 운영 화면의 처리할 것에 새 신고가 들어온다", async ({ page, context }) => {
+  await page.goto(report);
+  await expect(page.getByRole("textbox")).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("dalbit.mock.reports", "[]"));
+  const ops = await context.newPage();
+  await ops.goto("/ops");
+  const active = ops.locator('.queue [aria-pressed="true"]');
+  await expect(active).toHaveText("처리할 것 0");
+  await expect(ops.locator(".queue-empty")).toContainText("지금 처리할 신고가 없어요");
+  await page.getByRole("textbox").fill(text);
+  await button(page, "보내기").click();
+  await expect(page.locator(".receipt-code")).toContainText("SS2-K7QM");
+  await expect(ops.locator(".queue article")).toHaveCount(1, { timeout: 10000 });
+  await expect(active).toHaveText("처리할 것 1");
+  await expect(ops.locator(".queue article")).toContainText("SS2-K7QM");
+});
 test("E02 두 번 눌러도 한 건", async ({ page: p }) => {
   const calls = requests(p, /public\/reports$/);
   await p.goto(report);
@@ -123,7 +139,7 @@ test("E05 가게 제한과 10초 되돌리기", async ({ page: p }) => {
   await expect(undo).toHaveCount(0, { timeout: 2500 });
 });
 test("E06 한 건만 시연 시간 이동", async ({ page: p }) => {
-  await p.goto("/ops");
+  await p.goto("/ops?status=all");
   const other = p.locator("article").filter({ hasText: "SS2-K7QM" });
   const before = await other.innerText();
   await p.locator("article .record").filter({ hasText: "SS2-D3M0" }).click();
@@ -187,7 +203,7 @@ test("E09 오류 5종과 오프라인 재전송 키", async ({ page: p }) => {
 });
 test("E10 빈 목록과 분모 0", async ({ page: p }) => {
   await p.goto("/ops?mock=empty");
-  await expect(p.getByText("신고가 없습니다", {exact:true})).toBeVisible();
+  await expect(p.getByText("지금 처리할 신고가 없어요", {exact:true})).toBeVisible();
   await expect(p.locator(".ratios")).toContainText("—집계 대상 없음");
   await expect(p.locator("body")).not.toContainText(/Infinity|NaN/);
   await p.evaluate(() =>

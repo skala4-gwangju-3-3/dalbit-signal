@@ -3,8 +3,47 @@ import type { S } from "./labels";
 const limit = 200;
 const isOpen = (status: S["ReportStatus"]) =>
   ["received", "assigned", "acked"].includes(status);
-const isActive = (status: S["ReportStatus"]) =>
+export const isActive = (status: S["ReportStatus"]) =>
   isOpen(status) || status === "resolved";
+
+export function nextStep(status: S["ReportStatus"]) {
+  if (status === "acked") return "action";
+  if (status === "resolved") return "reply";
+  if (isOpen(status)) return "ack";
+  return null;
+}
+
+function remaining(row: S["ReportCore"]) {
+  const step = nextStep(row.status);
+  return step && row.deadlines[step].state !== "done"
+    ? row.deadlines[step].remaining_s
+    : Infinity;
+}
+
+export function queues(
+  rows: S["ReportCore"][],
+  zone: string,
+  category: string,
+) {
+  const all = rows.filter(
+    (r) =>
+      (!zone || zone === r.zone_id) &&
+      (category === "all" || category === r.category),
+  );
+  return {
+    pending: all
+      .filter((r) => isActive(r.status))
+      .sort(
+        (a, b) =>
+          Number(b.urgency === "urgent") - Number(a.urgency === "urgent") ||
+          remaining(a) - remaining(b) ||
+          Date.parse(b.created_at) - Date.parse(a.created_at),
+      ),
+    escalated: all.filter((r) => r.status === "escalated"),
+    replied: all.filter((r) => r.status === "replied"),
+    all,
+  };
+}
 
 function inTab(row: S["ReportCore"], tab: S["ReportTab"]) {
   switch (tab) {

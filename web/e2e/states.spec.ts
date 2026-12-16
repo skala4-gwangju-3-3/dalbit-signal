@@ -108,7 +108,7 @@ test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", asy
       await expect(table).toContainText(value);
     const checked = scenario === "enabled";
     for (const text of [
-      "자동 요약 · 숫자 대조 통과",
+      "요약",
       "신고 124건을 접수했습니다.",
     ])
       await expect(dialog.getByText(text)).toHaveCount(checked ? 1 : 0);
@@ -119,8 +119,8 @@ test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", asy
     await expect(trigger).toBeFocused();
     if (!checked)
       await expect(
-        p.getByRole("checkbox", { name: "자치구 인계" }),
-      ).toBeChecked();
+        p.getByRole("button", { name: /^자치구 인계 [\d,]+$/ }),
+      ).toHaveAttribute("aria-pressed", "true");
     await p.evaluate(() =>
       localStorage.setItem("dalbit.mock.role", JSON.stringify("gu")),
     );
@@ -148,7 +148,7 @@ test("권한과 꺼진 기능", async ({ page: p }) => {
     await expect(p.locator("main")).toContainText(
       "이 화면을 볼 권한이 없습니다",
     );
-    await expect(p.getByText("시연 초기화")).toHaveCount(0);
+    await expect(p.getByText("시험 자료 초기화")).toHaveCount(0);
   }
   await p.goto("/ops/signal?mock=disabled");
   await expect(p.locator(".cell").first()).toBeVisible();
@@ -235,8 +235,8 @@ test("오늘 예보가 비었을 때만 실시간 신호로 안내", async ({ pa
   await expect(
     p.getByRole("button", { name: "지금", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(p.locator(".basis")).toContainText(
-    /소음 센서\(.+\) · \d+m · 평균/,
+  await expect(p.locator(".basis .sensor-note")).toHaveAttribute(
+    "title", /^.+ · \d+m · 평균 [\d.]+dB/,
   );
   await expect(live).toHaveCount(0);
 });
@@ -325,7 +325,7 @@ test("서랍 중간에 취소하고 다시 열기", async ({ page: p }) => {
 });
 test("구역 목록 필터와 자치구 읽기 전용", async ({ page: p }) => {
   await p.goto("/ops?mock=gu");
-  await expect(p.getByRole("checkbox", { name: "자치구 인계" })).toBeChecked();
+  await expect(p.getByRole("button", { name: /^자치구 인계 [\d,]+$/ })).toHaveAttribute("aria-pressed", "true");
   await expect(
     p.getByText("지도 대신 구역 목록을 보여 드립니다."),
   ).toBeVisible();

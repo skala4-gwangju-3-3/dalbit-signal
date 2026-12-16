@@ -371,7 +371,7 @@ async function check() {
   const status = live ? await page.locator(".age a").first().getAttribute("href") : null;
   await close();
   for (const [name, text] of [
-    ["reset", "시연 초기화"],
+    ["reset", "시험 자료 초기화"],
     ["device", "이 기기를 팀 기기로"],
   ]) {
     if(!await page.locator(".more[open]").count()) await page.locator(".more summary").click();

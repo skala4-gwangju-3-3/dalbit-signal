@@ -66,14 +66,14 @@ test("[O-10][O-12][X-06] 운영 '시연 초기화'·'이 기기를 팀 기기로
   await page.goto("/ops");
   await page.locator(".panel").first().waitFor();
   if (await page.locator(".more").count()) await page.locator(".more summary").click();
-  const reset = page.getByRole("button", { name: /^시연 초기화$/ });
+  const reset = page.getByRole("button", { name: /^시험 자료 초기화$/ });
   if (!(await reset.count())) {
     test.info().annotations.push({ type: "시연 초기화", description: "단추 없음(시연 꺼짐)" });
     return;
   }
-  await dialogChecks(page, reset, /시연 초기화/);
+  await dialogChecks(page, reset, /시험 자료 초기화/);
   await reset.click();
-  const dlg = page.getByRole("dialog", { name: /시연 초기화/ });
+  const dlg = page.getByRole("dialog", { name: /시험 자료 초기화/ });
   await expect(dlg).toContainText(/처음 상태/);
   await expect(dlg.getByRole("button", { name: /^확인$/ })).toBeEnabled();
   await shot(page, "50-운영-시연초기화-확인창");

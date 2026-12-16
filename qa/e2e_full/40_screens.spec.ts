@@ -200,19 +200,19 @@ test("[D-01][X-06] 당번 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그
 
 test("[O-03][O-08][G-02] /ops 필터: '자치구 인계' 체크는 목록을 인계 건만으로, '가상 신고 포함'은 건수를 바꾼다", async ({ browser }) => {
   const { page } = await open(browser, "ops");
-  await page.goto("/ops");
+  await page.goto("/ops?status=all");
   const count = page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ });
   await expect(page.locator(".panel article").first()).toBeVisible(); // 목록이 다 온 뒤 건수를 읽는다
   const n0 = num(await count.innerText());
-  const gu = page.getByRole("checkbox", { name: /자치구 인계/ });
-  await gu.check();
-  await expect(gu).toBeChecked();
+  const gu = page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  await gu.click();
+  await expect(gu).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => num(await count.innerText())).toBeLessThanOrEqual(n0);
   const rows = page.locator(".panel article");
   const k = await rows.count();
   for (let i = 0; i < Math.min(k, 10); i++) await expect(rows.nth(i)).toContainText(/인계/);
   await shot(page, "40-운영-인계필터");
-  await gu.uncheck();
+  await page.getByRole("button", { name: /^전체 [\d,]+$/ }).click();
   await expect.poll(async () => num(await count.innerText())).toBe(n0);
   const syn = page.getByRole("checkbox", { name: /가상 신고/ });
   const was = await syn.isChecked();

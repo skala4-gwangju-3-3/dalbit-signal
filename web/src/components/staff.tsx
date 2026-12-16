@@ -11,7 +11,7 @@ import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import { type S, category, status, urgency, areas } from "@/lib/labels";
 import { interval, receivedAt } from "@/lib/time";
-import { loadReports, type ReportFilter } from "@/lib/reports";
+import { loadReports, nextStep, type ReportFilter } from "@/lib/reports";
 import { Badge, Brand, Button, Countdown, Wait, ErrorState } from "./ui";
 export function Staff({
   allow,
@@ -124,16 +124,31 @@ export function AreaSelect({
     />
   );
 }
-export function Labels({ r }: { r: S["ReportCore"] }) {
+export function Labels({
+  r,
+  children,
+}: {
+  r: S["ReportCore"];
+  children?: ReactNode;
+}) {
   return (
     <span className="row tags">
       <Badge tone="navy">{category[r.category]}</Badge>
       <Badge tone={r.urgency === "urgent" ? "red" : ""}>
         {urgency[r.urgency]}
       </Badge>
-      <Badge tone={r.status === "escalated" ? "red" : "green"}>
+      <Badge
+        tone={
+          r.status === "escalated"
+            ? "red"
+            : r.status === "replied"
+              ? "green"
+              : ""
+        }
+      >
         {status[r.status]}
       </Badge>
+      {children}
     </span>
   );
 }
@@ -152,14 +167,7 @@ export function ReportCard({
   merchant?: boolean;
   demo?: boolean;
 }) {
-  const step =
-    r.status === "acked"
-      ? "action"
-      : r.status === "resolved"
-        ? "reply"
-        : ["received", "assigned"].includes(r.status)
-          ? "ack"
-          : null;
+  const step = nextStep(r.status);
   return (
     <Button
       className="record"

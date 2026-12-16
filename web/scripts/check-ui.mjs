@@ -183,7 +183,7 @@ async function staff() {
   if (!(await page.locator(".more[open]").count()))
     await page.locator(".more summary").click();
   await take("more");
-  await modal("시연 초기화", "reset-dialog");
+  await modal("시험 자료 초기화", "reset-dialog");
   if (!(await page.locator(".more[open]").count()))
     await page.locator(".more summary").click();
   await modal("이 기기를 팀 기기로", "device-dialog");

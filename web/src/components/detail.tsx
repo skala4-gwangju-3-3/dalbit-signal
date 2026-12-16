@@ -94,6 +94,15 @@ function Undo({ r }: { r: S["ReportDetail"] }) {
     </>
   );
 }
+function detailQuery(id: string) {
+  return {
+    queryKey: ["detail", id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      result(
+        api.GET("/api/v1/reports/{id}", { signal, params: { path: { id } } }),
+      ),
+  };
+}
 export function Handle({
   row,
   onResolved,
@@ -118,7 +127,7 @@ export function Handle({
     }
   }, [busy]);
   const cached = useQuery<S["ReportDetail"]>({
-    queryKey: ["detail", row.id],
+    ...detailQuery(row.id),
     enabled: false,
   }).data;
   const r =
@@ -239,11 +248,7 @@ export function Detail({
   statusPath?: string | null;
 }) {
   const q = useQuery({
-    queryKey: ["detail", id],
-    queryFn: ({ signal }) =>
-      result(
-        api.GET("/api/v1/reports/{id}", { signal, params: { path: { id } } }),
-      ),
+    ...detailQuery(id),
     refetchInterval: interval(me.poll.staff_ms),
   });
   const r = q.data;
@@ -264,7 +269,16 @@ export function Detail({
           </small>
         </h2>
         <div className="row">
-          <Labels r={r} />
+          <Labels r={r}>
+            {(r.is_synthetic || r.is_demo_case) && (
+              <Badge tone="shift">
+                가상 신고
+                {r.is_demo_case &&
+                  r.demo_shift_min > 0 &&
+                  ` · 시간 이동 +${formatNumber(Math.floor(r.demo_shift_min / 60))}시간`}
+              </Badge>
+            )}
+          </Labels>
           {!merchant && (
             <small className="classification">
               {source[r.ai_source]}
@@ -278,20 +292,8 @@ export function Detail({
           r.review_reasons.map((reason) => (
             <span key={reason}>{review[reason]}</span>
           ))}
-        {(r.group_size > 1 || r.is_synthetic || r.is_demo_case) && (
-          <div className="row">
-            {(r.is_synthetic || r.is_demo_case) && (
-              <Badge tone="shift">
-                가상 신고
-                {r.is_demo_case &&
-                  r.demo_shift_min > 0 &&
-                  ` · 시간 이동 +${formatNumber(Math.floor(r.demo_shift_min / 60))}시간`}
-              </Badge>
-            )}
-            {r.group_size > 1 && (
-              <small>같은 신고 {formatNumber(r.group_size)}건</small>
-            )}
-          </div>
+        {r.group_size > 1 && (
+          <small>같은 신고 {formatNumber(r.group_size)}건</small>
         )}
       </div>
       {!merchant && (

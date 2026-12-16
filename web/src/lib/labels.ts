@@ -70,12 +70,12 @@ export const level = { green: "초록", yellow: "노랑", red: "빨강" };
 export const forecast = {
   forecast: "서울시 예측",
   typical_weekday: "평소 기준(같은 요일)",
-  typical_all: "모은 밤 평균",
+  typical_all: "지난 밤 평균",
   none: "자료 없음",
 };
 export const noise = {
   live: "실시간 센서",
-  weekly_file: "주간 파일 평균(실시간 아님)",
+  weekly_file: "주간 평균 · 실시간 아님",
   none: "소음 센서 없음(축 제외)",
 };
 export const fresh = {
@@ -138,7 +138,7 @@ export const systems: Record<string, string> = {
   mock: "목 자료",
   fail: "실패 시험",
   off: "꺼짐",
-  demo: "시연",
+  demo: "시험",
   normal: "일반",
   "dalbit-forecast-15": "15시 예보",
   "dalbit-purge": "임시 자료 정리",

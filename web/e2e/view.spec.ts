@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("상권, 구역, 인계 필터와 상세 복원 · 뒤로 가기로 닫기", async ({
   page,
 }) => {
-  await page.goto("/ops");
+  await page.goto("/ops?status=all");
   const area = page.getByRole("combobox", { name: "상권" });
   await area.click();
   await page.getByRole("option", { name: "건대입구역" }).click();
@@ -13,15 +13,15 @@ test("상권, 구역, 인계 필터와 상세 복원 · 뒤로 가기로 닫기"
   await area.press("Home");
   await area.press("Enter");
   await page.locator(".zone").nth(1).click();
-  const box = page.getByRole("checkbox", { name: "자치구 인계" });
-  await box.check();
+  const box = page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  await box.click();
   await page.locator("article .record").first().click();
   await expect(page.locator("dialog .timeline")).toBeVisible();
   await page.reload();
   await expect(page.locator("dialog .timeline")).toBeVisible();
   await page.goBack();
   await expect(page.locator("dialog")).toHaveCount(0);
-  await expect(box).toBeChecked();
+  await expect(box).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".zone").nth(1)).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -33,7 +33,7 @@ test("신호 날짜 포커스, 탭·날짜·근거 복원과 가정 제출", asy
   await expect(page.locator(".basis-summary p").first()).toHaveText(
     "12월 18일(금) 18시 · 초록 22.3점",
   );
-  await expect(page.locator(".basis-summary p").nth(1)).toHaveText(/^인구 /);
+  await expect(page.locator(".basis tbody tr").first().locator("td").first()).toHaveText("인구");
   await expect(page.locator(".basis h2")).toHaveText("성수카페거리 1구역 · 18시", {
     useInnerText: true,
   });
@@ -105,7 +105,7 @@ test("신고 목록 끝에서 페이드 해제 · 일반 목록과 가상 스크
     await expect(list.locator("article").last()).toBeInViewport();
     await list.evaluate((el) => (el.scrollTop = 0));
     await expect(frame).toHaveAttribute("data-more", "");
-    await page.getByRole("checkbox", { name: "자치구 인계" }).check();
+    await page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ }).click();
     await expect(frame.locator(".empty")).toBeVisible();
     await expect(frame).not.toHaveAttribute("data-more", "");
   }

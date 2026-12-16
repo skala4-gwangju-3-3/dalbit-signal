@@ -6,7 +6,14 @@ export class Problem extends Error {
     public status: number,
     public info?: S["Error"],
   ) {
-    super(info?.message || "인터넷 연결을 확인해 주세요");
+    super(
+      status >= 500
+        ? "서버에 잠시 문제가 있어요. 잠시 뒤 다시 시도해 주세요"
+        : status === 0
+          ? "인터넷 연결을 확인해 주세요"
+          : info?.message ||
+            "요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요",
+    );
   }
 }
 export const csrf = { "X-Requested-With": "dalbit-web" } as const;

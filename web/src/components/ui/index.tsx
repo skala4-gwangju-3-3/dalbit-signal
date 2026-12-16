@@ -117,7 +117,7 @@ export function ErrorState({
         ? "이미 처리된 신고입니다"
         : e?.status === 429
           ? `잠시 뒤에 다시 보내 주세요(${duration(Math.ceil((info?.retry_after_s ?? 60) / 60))} 뒤)`
-          : info?.message || "인터넷 연결을 확인해 주세요";
+          : e?.message || "인터넷 연결을 확인해 주세요";
   return (
     <div role="alert" id={id} className="problem stack">
       <strong>{children ?? msg}</strong>

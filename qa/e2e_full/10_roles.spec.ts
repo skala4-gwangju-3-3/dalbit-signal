@@ -207,12 +207,12 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await expect(page.locator("body")).not.toContainText(/NaN|undefined|Infinity/);
   // 필터: 자치구 인계 체크 → 인계 건만, 풀면 원래대로
   const before = num(await count.innerText());
-  const esc = page.getByRole("checkbox", { name: /자치구 인계/ });
-  await esc.check();
+  const esc = page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  await esc.click();
   await expect(r).toHaveCount(0);
   const arts = page.getByRole("article");
   for (let i = 0; i < Math.min(await arts.count(), 10); i++) await expect(arts.nth(i)).toContainText("자치구 인계");
-  await esc.uncheck();
+  await page.getByRole("button", { name: /^처리할 것 [\d,]+$/ }).click();
   await expect(count).toHaveText(new RegExp(`^신고 (${[before, before + 1, before + 2].map(fmt).join("|")})건$`));
   // 상권 바꾸기 → 다른 상권 목록, 다시 돌아오면 원래 줄
   const opts = await page.locator('[role=listbox][aria-label="상권"] [role=option]').evaluateAll(os => os.map(o => o.getAttribute("data-value")!));
@@ -268,10 +268,10 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   const { page: gu } = await open(browser, "gu", "자치구");
   await gu.goto("/ops");
   await selectArea(gu, area);
-  await expect(gu.getByRole("checkbox", { name: /자치구 인계/ })).toBeChecked();
+  await expect(gu.getByRole("button", { name: /^자치구 인계 [\d,]+$/ })).toHaveAttribute("aria-pressed", "true");
   const gr = row(gu, c.code);
   await expect(gr).toBeVisible({ timeout: 15000 });
-  await expect(gu.getByRole("button", { name: /^(시연 초기화|이 기기를 팀 기기로|\+20시간|\+24시간)$/ })).toHaveCount(0);
+  await expect(gu.getByRole("button", { name: /^(시험 자료 초기화|이 기기를 팀 기기로|\+20시간|\+24시간)$/ })).toHaveCount(0);
   await gr.getByRole("button", { name: new RegExp(c.code) }).click();
   const gd = gu.getByRole("dialog", { name: "신고 상세" });
   await expect(gd.getByRole("heading", { name: new RegExp(c.code) })).toBeVisible();
@@ -347,14 +347,14 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   await noHorizontalOverflow(page);
   await shot(page, "flow-roles-14-시스템");
   // 7일 리포트 + 시연 단추는 있는지·켜졌는지만(누르지 않음)
-  await page.goto("/ops");
+  await page.goto("/ops?status=all");
   const rep = btn(page, "최근 7일 리포트");
   await expect(rep).toBeVisible({ timeout: 20000 });
   await rep.click();
   const dlg = page.getByRole("dialog", { name: "최근 7일 리포트" });
   await expect(dlg.getByRole("table")).toBeVisible();
   await fitsViewport(page, dlg, "7일 리포트 대화상자");
-  await expect(dlg).toContainText(/전체 상권 · \d{4}-\d\d-\d\d ~ \d{4}-\d\d-\d\d/);
+  await expect(dlg).toContainText(/\d{1,2}월 \d{1,2}일\([일월화수목금토]\) ~ \d{1,2}월 \d{1,2}일\([일월화수목금토]\) · 7일 · 전체 상권/);
   await noHorizontalOverflow(page);
   await shot(page, "flow-roles-15-7일리포트");
   await dlg.getByRole("button", { name: /^\s*닫기\s*$/ }).click();
@@ -362,7 +362,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   const me = await (await (await staffApi("ops")).get("/api/v1/me")).json();
   if (me.demo_mode) {
     await page.locator(".more summary").click();
-    await expect(btn(page, "시연 초기화")).toBeEnabled();
+    await expect(btn(page, "시험 자료 초기화")).toBeEnabled();
     // 시연 신고 줄(이 상권에 있을 때만): +20/+24/되돌리기 단추가 켜져 있는지만 본다(누르지 않음)
     await page.locator(".more summary").click();
     const n = await page.locator(".record[data-demo]").count();
