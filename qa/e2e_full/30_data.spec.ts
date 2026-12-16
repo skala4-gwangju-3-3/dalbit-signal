@@ -39,9 +39,15 @@ async function bars(p: Page, name: string): Promise<Record<string, number>> {
   // 막대 숫자도 쉼표가 붙을 수 있다 → 숫자로 바꿔 API count 와 비교
   return Object.fromEntries(items.map(([k, v]) => [k, num(v)]));
 }
+/** /ops 지표 카드(P6d): 큰 값은 정수 %, 보조 글은 'N건 중 M건'. 분모 0이면 '—'·'집계 대상 없음' */
 async function ratioOnPage(p: Page, name: string) {
-  return (await p.getByText(name, { exact: true }).first().locator("..").innerText()).replace(name, "").trim();
+  const card = p.locator(".ratio").filter({ has: p.getByText(name, { exact: true }) }).first();
+  const v = card.locator(".ratio-value");
+  if (await v.count()) return { pct: (await v.locator("b").innerText()).trim(), detail: (await v.locator("small").innerText()).trim() };
+  return { pct: "", detail: (await card.locator("b").innerText()).trim() };
 }
+const cardRatio = (v: Ratio) =>
+  v.den ? { pct: `${Math.round((100 * v.num) / v.den)}%`, detail: ratioText(v) } : { pct: "—", detail: "집계 대상 없음" };
 
 test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 가상 신고 토글 차이 = 합성 수 = /about/data", async ({ browser }) => {
   const api = await staffApi("ops");
@@ -68,8 +74,8 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
       };
       const m = await metrics(inc);
       const want = {
-        processed: ratioText(m.processed),
-        reply24: ratioText(m.reply_within_24h),
+        processed: cardRatio(m.processed),
+        reply24: cardRatio(m.reply_within_24h),
         cats: Object.fromEntries(m.by_category.map((x: { category: string; count: number }) => [CAT[x.category] ?? x.category, x.count])),
         hours: Object.fromEntries(m.by_hour.map((x: { hour: number; count: number }) => [String(x.hour), x.count])),
       };
