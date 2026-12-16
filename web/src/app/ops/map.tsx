@@ -17,7 +17,7 @@ import {
 import { isActive } from "@/lib/reports";
 import { placeLabels } from "./pins";
 const sensorName = (excluded: boolean) =>
-  excluded ? "소음 센서 · 제외" : "소음 센서";
+  excluded ? "소음 센서 (제외)" : "소음 센서";
 const point = ({ lat, lng }: S["LatLng"]) => new kakao.maps.LatLng(lat, lng);
 function polygons(g: S["GeoJsonGeometry"]) {
   if (g.type === "Point") return [];
@@ -299,11 +299,24 @@ export default function Zones({
       </div>
       {state !== "failed" && (
         <>
+          <div
+            ref={host}
+            className="map"
+            aria-label="구역 지도"
+            role="region"
+          />
           <div className="map-key">
-            <small>
-              <span className="unit">구역 색 = 지금 신호(초록·노랑·빨강)</span>{" "}
-              <span className="unit">· 숫자 = 처리할 신고</span>
-            </small>
+            <div className="swatches">
+              {(["green", "yellow", "red"] as const).map((k) => (
+                <span key={k}>
+                  <i aria-hidden="true" style={{ background: `var(--${k})` }} />
+                  {level[k]}
+                </span>
+              ))}
+              <span>
+                <b aria-hidden="true">4</b>처리할 신고
+              </span>
+            </div>
             <div className="row">
               <label>
                 <input
@@ -311,7 +324,7 @@ export default function Zones({
                   checked={shops}
                   onChange={(e) => setShops(e.target.checked)}
                 />
-                <span aria-hidden="true">■</span> 가게
+                <i aria-hidden="true" className="map-dot shop" /> 가게
               </label>
               <label>
                 <input
@@ -319,26 +332,26 @@ export default function Zones({
                   checked={sensors}
                   onChange={(e) => setSensors(e.target.checked)}
                 />
-                <span aria-hidden="true">▲</span> 소음 센서
+                <i aria-hidden="true" className="map-dot sensor" /> 소음 센서
               </label>
             </div>
           </div>
-          <div
-            ref={host}
-            className="map"
-            aria-label="구역 지도"
-            role="region"
-          />
         </>
       )}
       {state === "failed" && (
         <small>지도 대신 구역 목록을 보여 드립니다.</small>
       )}
       <div className="zones">
+        <div className="zone-head" aria-hidden="true">
+          <span>구역</span>
+          <span>처리할 신고</span>
+          <span>음식점</span>
+        </div>
         {zones.map((z) => (
           <div className="zone-hit" key={z.id}>
             <Button
               className="record zone"
+              aria-description={`${z.name} ${z.color ? level[z.color] : ""} 처리할 신고 ${z.count == null ? "확인 중" : formatNumber(z.count) + "건"} 음식점 ${formatNumber(z.open_restaurants)}곳`}
               aria-pressed={zone === z.id}
               onClick={() => filter(zone === z.id ? "" : z.id)}
             >
@@ -346,18 +359,16 @@ export default function Zones({
                 {z.color && (
                   <span
                     className={"light " + z.color}
-                    aria-label={level[z.color]}
-                    role="img"
+                    aria-hidden="true"
                   />
                 )}
                 {z.name.match(/\d+구역$/)?.[0] ?? z.name}
               </strong>
               <span>
-                처리할 신고{" "}
                 <b>{z.count == null ? "—" : `${formatNumber(z.count)}건`}</b>
               </span>
               <span>
-                음식점 <b>{formatNumber(z.open_restaurants)}곳</b>
+                <b>{formatNumber(z.open_restaurants)}곳</b>
               </span>
             </Button>
           </div>
@@ -371,35 +382,22 @@ export default function Zones({
             가게 <small>가상 상호</small>
           </h3>
           {a.stores.length ? (
-            <div className="table-scroll stores">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">구역</th>
-                    <th scope="col">가게</th>
-                    <th scope="col">업태</th>
-                  </tr>
-                </thead>
-                {a.zones.map((z) => {
-                  const stores = a.stores.filter((s) => s.zone_id === z.id);
-                  return stores.length ? (
-                    <tbody key={z.id}>
-                      {stores.map((s, i) => (
-                        <tr key={s.id}>
-                          {i === 0 && (
-                            <th scope="rowgroup" rowSpan={stores.length}>
-                              {z.name.match(/\d+구역$/)?.[0] ?? z.name}
-                            </th>
-                          )}
-                          <td>{s.display_name}</td>
-                          <td>{s.category}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  ) : null;
-                })}
-              </table>
-            </div>
+            <Table
+              head={[
+                { label: "구역", width: "22%" },
+                { label: "가게", align: "start", width: "50%" },
+                "업태",
+              ]}
+              rows={a.zones.flatMap((z) =>
+                a.stores
+                  .filter((s) => s.zone_id === z.id)
+                  .map((s) => [
+                    z.name.match(/\d+구역$/)?.[0] ?? z.name,
+                    s.display_name,
+                    s.category,
+                  ]),
+              )}
+            />
           ) : (
             <small>가게 자료가 없습니다</small>
           )}

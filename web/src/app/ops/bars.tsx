@@ -16,7 +16,7 @@ export default function Bars({
     counts.get(String(hour)) ?? 0,
   ]);
   return (
-    <section>
+    <section className={categories ? undefined : "hour-chart"}>
       <h3>{name}</h3>
       {values.length ? (
         categories ? (
@@ -24,16 +24,14 @@ export default function Bars({
             {values.map(([label, n]) => (
               <div key={label}>
                 <span>{label}</span>
-                <svg
-                  viewBox="0 0 100 6"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <rect
-                    width={(100 * n) / max}
-                    height="6"
-                    fill="currentColor"
-                  />
+                <svg aria-hidden="true">
+                  {n > 0 && (
+                    <rect
+                      width={`${(100 * n) / max}%`}
+                      height="100%"
+                      fill="currentColor"
+                    />
+                  )}
                 </svg>
                 <b>{formatNumber(n)}</b>
               </div>
@@ -41,40 +39,28 @@ export default function Bars({
           </div>
         ) : (
           <div className="bars">
-            {series.map(([label, n], i) => (
-              <div key={label} title={`${label}시 · ${formatNumber(n)}건`}>
-                <b
-                  style={{ gridColumn: i + 1 }}
-                  className={
-                    n &&
-                    n === max &&
-                    i === series.findIndex((x) => x[1] === max)
-                      ? "peak"
-                      : "sr-only"
-                  }
-                >
-                  {formatNumber(n)}
-                </b>
-                <svg
-                  viewBox="0 0 10 50"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <rect
-                    width="10"
-                    height={(50 * n) / max}
-                    y={50 - (50 * n) / max}
-                    fill="currentColor"
-                  />
-                </svg>
-                <span
-                  style={{ gridColumn: i + 1 }}
-                  className={i % 3 === 0 ? undefined : "sr-only"}
-                >
-                  {label}
-                </span>
-              </div>
-            ))}
+            {series.map(([label, n], i) => {
+              const title = `${label}시 ${formatNumber(n)}건`;
+              const peak =
+                n === max && i === series.findIndex((x) => x[1] === max);
+              return (
+                <div key={label} role="img" aria-label={title} title={title}>
+                  <b className={peak ? "peak" : "sr-only"}>{formatNumber(n)}</b>
+                  {n > 0 && (
+                    <svg
+                      style={{ height: `${(100 * n) / max}%` }}
+                      aria-hidden="true"
+                    >
+                      <title>{title}</title>
+                      <rect width="100%" height="100%" fill="currentColor" />
+                    </svg>
+                  )}
+                  <span className={i % 3 === 0 ? undefined : "sr-only"}>
+                    {label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )
       ) : (

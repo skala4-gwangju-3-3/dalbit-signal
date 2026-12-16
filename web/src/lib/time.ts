@@ -1,32 +1,54 @@
 import { formatNumber } from "./number";
 
 const seoul = (iso: string) => new Date(Date.parse(iso) + 9 * 3600000);
-export function clock(iso?: string | null) {
-  return iso ? seoul(iso).toISOString().slice(11, 16) : "자료 없음";
-}
-export function dateTime(iso?: string | null) {
-  if (!iso) return "자료 없음";
-  const d = seoul(iso);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${clock(iso)}`;
-}
 export const day = (iso: string) => seoul(iso).toISOString().slice(0, 10);
-export function receivedAt(iso: string, now: string) {
-  const received = day(iso);
-  if (received === day(now)) return clock(iso);
-  const yesterday = seoul(now);
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-  const d = seoul(iso);
-  const label =
-    received === yesterday.toISOString().slice(0, 10)
-      ? "어제"
-      : `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
-  return `${label} ${clock(iso)}`;
+const timeZone = "Asia/Seoul";
+const hm = new Intl.DateTimeFormat("ko-KR", {
+  timeZone,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const md = new Intl.DateTimeFormat("ko-KR", {
+  timeZone,
+  month: "long",
+  day: "numeric",
+});
+const weekday = new Intl.DateTimeFormat("ko-KR", {
+  timeZone,
+  weekday: "short",
+});
+const year = new Intl.DateTimeFormat("ko-KR", { timeZone, year: "numeric" });
+// Relative labels follow the server's Seoul day, not the browser's time zone.
+export function formatTime(
+  iso: string | null | undefined,
+  mode: "relative" | "date" | "full" | "clock" = "relative",
+  now = new Date().toISOString(),
+) {
+  if (!iso) return "자료 없음";
+  const d = new Date(iso),
+    time = hm.format(d);
+  if (mode === "clock") return time;
+  if (mode === "relative") {
+    if (day(iso) === day(now)) return time;
+    const yesterday = day(new Date(Date.parse(now) - 86400000).toISOString());
+    return `${day(iso) === yesterday ? "어제" : md.format(d)} ${time}`;
+  }
+  const prefix =
+    mode === "date" && year.format(d) !== year.format(new Date(now))
+      ? year.format(d) + " "
+      : "";
+  return `${prefix}${md.format(d)}(${weekday.format(d)})${mode === "full" ? " " + time : ""}`;
 }
+export const clock = (iso?: string | null) => formatTime(iso, "clock");
+export const dateTime = (iso?: string | null) => formatTime(iso, "full");
+export const receivedAt = (iso: string, now: string) =>
+  formatTime(iso, "relative", now);
 export function signalHour(date: string, hour: number) {
-  // The night beginning on `date` includes the next morning until 06:00 KST.
-  const d = new Date(date + "T00:00:00Z");
-  if (hour < 6) d.setUTCDate(d.getUTCDate() + 1);
-  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${hour}시`;
+  const iso = new Date(
+    Date.parse(date) + (hour < 6 ? 86400000 : 0),
+  ).toISOString();
+  return `${formatTime(iso, "date", iso)} ${hour}시`;
 }
 export function lastWeek(iso: string) {
   const start = seoul(iso);

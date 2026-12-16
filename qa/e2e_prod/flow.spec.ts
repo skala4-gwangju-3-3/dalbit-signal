@@ -178,7 +178,7 @@ test("운영 화면: 목록·지표·신호등 지도(카카오 실제 타일)",
 test("신호·예보: 수집 시각·자료 기준 시각, 근거, 지금/15시 예보", async ({ browser }) => {
   const p = await open(browser, "ops", "운영");
   await p.goto("/ops/signal");
-  const stamp = p.getByText(/수집 \d\d:\d\d · 서울시 자료 \d\d:\d\d 기준|수집분\(최신 아님\)/).first();
+  const stamp = p.locator(".signal-info dl").filter({ hasText: /수집 \d\d:\d\d\s*서울시 자료 기준 \d\d:\d\d/ });
   await expect(stamp).toBeVisible();
   // 예보가 없는 날에도 첫 화면은 지금 신호를 보여 준다.
   await expect(p.locator(".cell").first()).toBeVisible();
@@ -212,10 +212,10 @@ test("자료 출처: 실시간 수집 기간·출처 표기", async ({ browser }
   await expect(main).toContainText("서울");
   await expect(main).toContainText("기상청");
   // 실시간 자료는 DB의 첫·마지막 수집 시각(M13)
-  await expect(main).toContainText(/서울시 실시간 인구데이터[\s\S]{0,120}\d+월 \d+일\(.\) \d\d:\d\d ~ \d+월 \d+일\(.\) \d\d:\d\d/);
-  await expect(main).toContainText(/서울시 실시간 도시데이터[\s\S]{0,120}\d\d:\d\d ~ /);
+  await expect(main).toContainText(/서울시 실시간 인구데이터[\s\S]{0,120}(?:어제 |\d+월 \d+일 )?\d\d:\d\d ~\s*(?:어제 |\d+월 \d+일 )?\d\d:\d\d/);
+  await expect(main).toContainText(/서울시 실시간 도시데이터[\s\S]{0,120}\d\d:\d\d ~\s*(?:어제 |\d+월 \d+일 )?\d\d:\d\d/);
   // 기상청 단기예보: 서버가 3시간마다 모아 저장한 기간(P4에서 연결)
-  await expect(main).toContainText(/기상청 단기예보 조회서비스[\s\S]{0,120}\d+월 \d+일\(.\) \d\d:\d\d ~ /);
+  await expect(main).toContainText(/기상청 단기예보 조회서비스[\s\S]{0,120}(?:어제 |\d+월 \d+일 )?\d\d:\d\d ~\s*(?:어제 |\d+월 \d+일 )?\d\d:\d\d/);
   await noHorizontalOverflow(p);
   await shot(p, "12-자료출처");
 });

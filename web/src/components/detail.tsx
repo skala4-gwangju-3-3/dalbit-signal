@@ -14,7 +14,7 @@ import {
   source,
   type S,
 } from "@/lib/labels";
-import { clock, dateTime, interval } from "@/lib/time";
+import { receivedAt, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import {
   Button,
@@ -265,7 +265,7 @@ export function Detail({
             ? "당번이 확인 중입니다"
             : r.summary_ko || `${category[r.category]} 신고`}
           <small>
-            {r.zone_name} · <span className="unit">{r.public_code}</span>
+            {r.zone_name} <span className="unit">{r.public_code}</span>
           </small>
         </h2>
         <div className="row">
@@ -284,7 +284,7 @@ export function Detail({
               {source[r.ai_source]}
               {(r.ai_source === "ai" || r.ai_source === "cache") &&
                 r.ai_confidence != null &&
-                ` · 확신도 ${Math.round(r.ai_confidence * 100)}%`}
+                ` (확신도 ${Math.round(r.ai_confidence * 100)}%)`}
             </small>
           )}
         </div>
@@ -305,7 +305,7 @@ export function Detail({
             </div>
             {r.stores.map((s) => (
               <small key={s.id}>
-                {s.display_name} · {s.category}
+                {s.display_name} ({s.category})
               </small>
             ))}
           </Card>
@@ -319,13 +319,13 @@ export function Detail({
                     <span>
                       {label} 완료
                       {d.done_at && (
-                        <time dateTime={d.done_at}> {clock(d.done_at)}</time>
+                        <time dateTime={d.done_at}> {receivedAt(d.done_at, me.server_time)}</time>
                       )}
                     </span>
                   ) : (
                     <>
                       <span>
-                        {label} 기한 · {dateTime(d.due_at)}
+                        {label} 기한 {receivedAt(d.due_at, me.server_time)}
                       </span>
                       <Countdown deadline={d} />
                     </>
@@ -348,7 +348,7 @@ export function Detail({
         </p>
       ))}
       <h3>처리 기록</h3>
-      <Timeline items={r.events} />
+      <Timeline now={me.server_time} items={r.events} />
       {me.role === "ops" && me.demo_mode && r.is_demo_case && (
         <Age r={{ ...r, demo_status_path: r.demo_status_path ?? statusPath }} />
       )}

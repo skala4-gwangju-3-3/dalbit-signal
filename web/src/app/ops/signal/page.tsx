@@ -17,7 +17,15 @@ import {
   noise,
   fresh,
 } from "@/lib/labels";
-import { clock, day, interval, dateTime, signalHour } from "@/lib/time";
+import { MetaList } from "@/components/meta-list";
+import {
+  clock,
+  day,
+  interval,
+  dateTime,
+  formatTime,
+  signalHour,
+} from "@/lib/time";
 import { nightDates, comparison, subtotal } from "@/lib/signal";
 import { formatNumber, formatUnits } from "@/lib/number";
 import { Select } from "@/components/ui/select";
@@ -163,8 +171,7 @@ function Signal({ me }: { me: S["Me"] }) {
           />
           <label className="local-date">
             <span aria-hidden="true">
-              {date.replaceAll("-", ". ")}. (
-              {"일월화수목금토"[new Date(date + "T00:00:00Z").getUTCDay()]})
+              {formatTime(date, "date", me.server_time)}
             </span>
             <svg
               width="16"
@@ -197,64 +204,13 @@ function Signal({ me }: { me: S["Me"] }) {
         <EmptyState>배정된 상권이 없습니다</EmptyState>
       ) : run === "compare" ? (
         d ? (
-          <Card className="compare">
-            {d.total ? (
-              <>
-                <h2>
-                  {formatNumber(d.total)}칸 중 {formatNumber(d.matched)}칸 맞음
-                </h2>
-                <p>
-                  틀린 {d.high + d.low}칸: 예측이 높음 {d.high} · 낮음 {d.low}{" "}
-                  <span className="unit">
-                    (1단계 {d.bands[0]} · 2단계 {d.bands[1]}
-                    {d.bands[2] ? ` · 3단계 ${d.bands[2]}` : ""})
-                  </span>
-                </p>
-                <Table
-                  head={[
-                    "시각",
-                    "서울시 인구 예측(15시 저장)",
-                    "실제 혼잡(서울시)",
-                    "결과",
-                    "차이",
-                  ]}
-                  rows={d.details.map((x) => [
-                    x.hour + "시",
-                    x.forecast_congest,
-                    x.actual_congest,
-                    x.delta == null ? (
-                      "—"
-                    ) : (
-                      <Badge
-                        key="result"
-                        tone={x.delta === 0 ? "green" : "red"}
-                      >
-                        {x.delta === 0 ? "맞음" : "틀림"}
-                      </Badge>
-                    ),
-                    x.difference,
-                  ])}
-                />
-                <small>맞음은 혼잡 단계가 같을 때만 셉니다.</small>
-              </>
-            ) : (
-              <div className="row between">
-                <h2>아직 비교할 자료가 없어요 — 오늘 18시부터 채워집니다</h2>
-                <Button
-                  onClick={() => {
-                    updateView({ date: dates.yesterday, cell: undefined });
-                    if (date === dates.yesterday) void c.refetch();
-                  }}
-                >
-                  어제 밤 보기
-                </Button>
-              </div>
-            )}
-            <small>
-              이 표는 신호 계산에 쓰는 서울시 인구 예측의 정확도입니다. 우리
-              신호의 적중도는 시범 운영 뒤 측정합니다.
-            </small>
-          </Card>
+          <Comparison
+            data={d}
+            retry={() => {
+              updateView({ date: dates.yesterday, cell: undefined });
+              if (date === dates.yesterday) void c.refetch();
+            }}
+          />
         ) : (
           <Wait q={c} />
         )
@@ -262,17 +218,23 @@ function Signal({ me }: { me: S["Me"] }) {
         <>
           <div className="row between signal-info">
             {q.data && (
-              <small className="row">
+              <div className="row">
                 {q.data.assumed && <Badge tone="yellow">가정값</Badge>}
-                <span>
-                  수집 {clock(q.data.fetched_at)} · 서울시 자료{" "}
-                  {clock(q.data.data_time)} 기준
-                </span>
-                <span>계산 {dateTime(q.data.computed_at)}</span>
-                {q.data.freshness !== "fresh" && (
-                  <Badge tone="yellow">{fresh[q.data.freshness]}</Badge>
+                <MetaList
+                  items={[
+                    ["수집", clock(q.data.fetched_at)],
+                    ["서울시 자료 기준", clock(q.data.data_time)],
+                    ["계산", dateTime(q.data.computed_at)],
+                  ]}
+                />
+                {q.data.freshness === "stale" ? (
+                  <Badge tone="warning">직전 수집분 사용</Badge>
+                ) : (
+                  q.data.freshness !== "fresh" && (
+                    <Badge>{fresh[q.data.freshness]}</Badge>
+                  )
                 )}
-              </small>
+              </div>
             )}
             {wi && <Button onClick={() => assume(undefined)}>가정 끄기</Button>}
           </div>
@@ -305,7 +267,7 @@ function Signal({ me }: { me: S["Me"] }) {
                       name="rain"
                       defaultChecked={wi?.wi_precip}
                     />{" "}
-                    강수
+                    비 옴
                   </label>
                   <Button type="submit" className="primary">
                     적용
@@ -314,17 +276,14 @@ function Signal({ me }: { me: S["Me"] }) {
               ) : (
                 q.data && (
                   <>
-                    <p>
+                    <p className="formula">
                       점수 = (
                       {keys(axes)
-                        .map((k) => q.data.weights[k] + "·" + axes[k])
+                        .map((k) => `${q.data.weights[k]}×${axes[k]}`)
                         .join(" + ")}
-                      ) × 날씨
+                      ) × 날씨 보정
                     </p>
-                    <p>
-                      노랑 {q.data.thresholds.yellow.toFixed(1)}점부터 · 빨강{" "}
-                      {q.data.thresholds.red.toFixed(1)}점부터
-                    </p>
+                    <Legend thresholds={q.data.thresholds} formula />
                   </>
                 )
               )}
@@ -415,42 +374,19 @@ function Board({
   const zoneIndex = b.zones.findIndex((z) => z.id === cell.zone_id);
   const zone = zones[zoneIndex];
   const areaPrefix = b.zones[zoneIndex]?.name.slice(0, -zone.length);
-  const {
-    components,
-    weather_multiplier: weather,
-    sensors_used: sensors,
-  } = cell;
-  const [conditions, source] = weather.input.split(" · ");
-  const pop = components.population.input;
-  const inputs = {
-    population: pop.match(/^'[^']+'/)?.[0] ?? pop,
-    residential: components.residential.input.replace("주거 비율 ", "비율 "),
-    noise: components.noise.input.replace(
-      /^(센서 \d+대) (평균 .+)$/,
-      "$2 · $1",
-    ),
-  };
-  const sources = {
-    population: pop.includes("가정값")
-      ? "가정값"
-      : forecast[cell.forecast_basis] +
-        (cell.typical_days != null
-          ? ` · ${formatNumber(cell.typical_days)}일치`
-          : ""),
-    residential: "고정 자료",
-    noise: noise[cell.noise_basis],
-  };
-  const sum = subtotal(cell);
+  const yellowCount = b.cells.filter((x) => x.level === "yellow").length;
   return (
     <div className={b.assumed ? "signals hatch" : "signals"}>
       <Card className="matrix">
-        <div className="row between">
-          <h2>구역별 신호</h2>
-          <div className="row legend">
-            {(["green", "yellow", "red"] as const).map((v) => (
-              <SignalLight small key={v} value={v} />
-            ))}
+        <div className="row between matrix-heading">
+          <div>
+            <h2>구역별 신호</h2>
+            <small>
+              칸을 누르면 <span className="side-hint">오른쪽에</span>
+              <span className="below-hint">아래에</span> 계산 근거가 나옵니다
+            </small>
           </div>
+          <Legend thresholds={b.thresholds} />
         </div>
         <div className="table-scroll">
           <table aria-label="시간대별 신호 점수">
@@ -497,99 +433,300 @@ function Board({
             </tbody>
           </table>
         </div>
-        <small>
-          점수를 선택하면 계산 근거를 볼 수 있습니다.{" "}
-          <span className="unit">
-            노랑 {b.thresholds.yellow}점부터 · 빨강 {b.thresholds.red}점부터
-          </span>
-        </small>
-        <div className="row between matrix-total">
-          <span>
-            최고 점수 <b>{peak.score.toFixed(1)}점</b>
-          </span>
-          <span>
-            {peakZone} {peak.hour}시{tied > 0 && ` 외 ${formatNumber(tied)}칸`}
-          </span>
-          <span>
-            빨강 <b>{formatNumber(redCount)}칸</b>
-          </span>
-        </div>
+        <MetaList
+          summary
+          items={[
+            [
+              "가장 높은 칸",
+              `${peak.score.toFixed(1)}점`,
+              `${peakZone} ${peak.hour}시${tied > 0 ? ` 외 ${formatNumber(tied)}칸` : ""}`,
+            ],
+            ["노랑", `${formatNumber(yellowCount)}칸`],
+            ["빨강", `${formatNumber(redCount)}칸`],
+          ]}
+        />
       </Card>
       <Card className="basis" aria-live="polite">
         <div className="row between">
-          <h2>
+          <h2 title={signalHour(b.date, cell.hour)}>
             <span className="basis-area">{areaPrefix}</span>
             {zone} · {cell.hour}시
           </h2>
           {children}
         </div>
-        <div className="basis-summary">
-          <p>
-            {signalHour(b.date, cell.hour)} ·{" "}
-            <strong className={cell.level}>
-              {level[cell.level]} {cell.score.toFixed(1)}점
-            </strong>
-          </p>
-        </div>
-        <Table
-          head={["항목", "입력값", "자료", "점수", "가중치"]}
-          numeric={[3, 4]}
-          rows={[
-            ...keys(axes).map((k) => {
-              const x = components[k];
-              return [
-                axes[k],
-                <div key="input">
-                  {formatUnits(inputs[k])}
-                  {k === "noise" && (
-                    <small
-                      className="sensor-note"
-                      title={sensors
-                        .map(
-                          (s) =>
-                            `${s.id} · ${s.distance_m === 0 ? "구역 안" : formatNumber(s.distance_m) + "m"} · 평균 ${s.avg_db}dB`,
-                        )
-                        .join(", ")}
-                    >
-                      센서 {formatNumber(sensors.length)}대 사용 ·{" "}
-                      {formatNumber(cell.sensors_excluded)}대 제외
-                      {sensors.length > 0 &&
-                        ` · ${sensors.map((s) => (s.distance_m === 0 ? "구역 안" : formatNumber(s.distance_m) + "m")).join(", ")}`}
-                    </small>
-                  )}
-                </div>,
-                <small className="source-tag" key="source">
-                  {sources[k]}
-                </small>,
-                x.score?.toFixed(1) ?? "제외",
-                x.weight,
-              ];
-            }),
-            [
-              "날씨 보정",
-              conditions.replace("(", " ("),
-              <small key="weather" className="source-tag">
-                {source ?? (conditions.includes("가정값") ? "가정값" : "—")}
-              </small>,
-              `×${weather.value}`,
-              "—",
-            ],
-          ]}
-          total={[
-            "합계",
-            <span key="blank" />,
-            <span key="blank2" />,
-            cell.score.toFixed(1),
-            "—",
-          ]}
-        />
-        {sum != null && (
-          <p className="weighted">
-            가중합 {sum} → 날씨 ×{weather.value} →{" "}
-            <b>{cell.score.toFixed(1)}</b>
-          </p>
-        )}
+        <p>
+          <SignalLight small value={cell.level} score={cell.score} />
+        </p>
+        <Invoice cell={cell} />
+        <Scale score={cell.score} thresholds={b.thresholds} />
       </Card>
+    </div>
+  );
+}
+type Thresholds = S["SignalBoard"]["thresholds"];
+function Legend({
+  thresholds: { yellow, red },
+  formula = false,
+}: {
+  thresholds: Thresholds;
+  formula?: boolean;
+}) {
+  return (
+    <div className="legend" aria-label="신호 기준">
+      <SignalLight
+        small
+        value="green"
+        range={`0~${yellow - 1}${formula ? "점" : ""}`}
+      />
+      <SignalLight
+        small
+        value="yellow"
+        range={formula ? `${yellow}점부터` : `${yellow}~${red - 1}`}
+      />
+      <SignalLight
+        small
+        value="red"
+        range={formula ? `${red}점부터` : `${red} 이상`}
+      />
+    </div>
+  );
+}
+function Scale({
+  score,
+  thresholds: { yellow, red },
+}: {
+  score: number;
+  thresholds: Thresholds;
+}) {
+  return (
+    <div
+      className="score-scale"
+      role="img"
+      aria-label={`신호 기준 0~100점 중 ${score.toFixed(1)}점, 노랑 ${yellow}점부터, 빨강 ${red}점부터`}
+    >
+      <div
+        className="track"
+        style={{
+          background: `linear-gradient(to right,var(--green) ${yellow}%,var(--yellow) ${yellow}% ${red}%,var(--red) ${red}%)`,
+        }}
+      >
+        <i style={{ left: `${score}%` }} />
+        {[0, yellow, red, 100].map((n) => (
+          <span key={n} style={{ left: `${n}%` }}>
+            {n}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+function Invoice({ cell }: { cell: S["SignalCell"] }) {
+  const {
+    components,
+    weather_multiplier: weather,
+    sensors_used: sensors,
+  } = cell;
+  const [conditions, source] = weather.input.split(" · ");
+  const pop = components.population.input;
+  const inputs = {
+    population: pop.match(/^['‘"]([^'’"]+)['’"]/)?.[1] ?? pop,
+    residential: components.residential.input.replace(
+      /(?:주거 )?비율 ([\d.]+)/,
+      (_, n) => `비율 ${Number(n).toFixed(2)}`,
+    ),
+    noise: components.noise.input.replace(
+      /^(센서 \d+대) (평균 .+)$/,
+      "$2 · $1",
+    ),
+  };
+  const sources = {
+    population: pop.includes("가정값")
+      ? "가정값"
+      : forecast[cell.forecast_basis] +
+        (cell.typical_days != null
+          ? ` · ${formatNumber(cell.typical_days)}일치`
+          : ""),
+    residential: "고정 자료",
+    noise:
+      noise[cell.noise_basis] +
+      (cell.sensors_excluded
+        ? ` · ${formatNumber(cell.sensors_excluded)}대 제외`
+        : ""),
+  };
+  const sum = subtotal(cell);
+  const missing = keys(axes).some((k) => components[k].score == null);
+  return (
+    <>
+      <Table
+        head={[
+          { label: "항목", width: "76px" },
+          { label: "입력값", align: "start" },
+          ...["점수", "가중치", "반영"].map((label) => ({
+            label,
+            align: "end" as const,
+            width: "64px",
+          })),
+        ]}
+        rows={[
+          ...keys(axes).map((k) => {
+            const { score, weight } = components[k];
+            return [
+              axes[k],
+              <div key="input">
+                {score == null ? "자료 없음" : formatUnits(inputs[k])}
+                {(score != null ||
+                  (k === "noise" && cell.sensors_excluded > 0)) && (
+                  <small
+                    className={k === "noise" ? "sensor-note" : undefined}
+                    title={
+                      k === "noise"
+                        ? sensors
+                            .map(
+                              (s) =>
+                                `${s.id} · ${s.distance_m === 0 ? "구역 안" : formatNumber(s.distance_m) + "m"} · 평균 ${s.avg_db}dB`,
+                            )
+                            .join(", ")
+                        : undefined
+                    }
+                  >
+                    {sources[k]}
+                  </small>
+                )}
+              </div>,
+              score?.toFixed(1) ?? "—",
+              score == null ? (
+                <span key="excluded" className="excluded">
+                  제외
+                </span>
+              ) : (
+                `×${weight}`
+              ),
+              score == null ? "—" : (score * weight).toFixed(1),
+            ];
+          }),
+          ...(sum != null
+            ? [[<b key="sum">가중합</b>, "", "", "", <b key="n">{sum}</b>]]
+            : []),
+          [
+            "날씨 보정",
+            <div key="weather">
+              {conditions.replace("(가정값)", "").replace(/\s*\(/, " (")}
+              <small>{conditions.includes("가정값") ? "가정값" : source}</small>
+            </div>,
+            "",
+            "",
+            `×${weather.value}`,
+          ],
+        ]}
+        total={[
+          "최종 점수",
+          "",
+          "",
+          <SignalLight small key="level" value={cell.level} />,
+          cell.score.toFixed(1),
+        ]}
+      />
+      {missing && (
+        <small>
+          빠진 항목은 빼고 남은 가중치를 합이 1이 되게 다시 나눴습니다.
+        </small>
+      )}
+    </>
+  );
+}
+function Stage({
+  value,
+  empty,
+}: {
+  value: S["CongestLevel"] | null;
+  empty: string;
+}) {
+  return (
+    <span className="stage" data-stage={value}>
+      {value ?? empty}
+    </span>
+  );
+}
+function Comparison({
+  data: d,
+  retry,
+}: {
+  data: ReturnType<typeof comparison>;
+  retry: () => void;
+}) {
+  function bands(sign: number) {
+    return [1, 2, 3]
+      .flatMap((n) => {
+        const count = d.details.filter((x) => x.delta === n * sign).length;
+        return count ? [`${n}단계 ${count}`] : [];
+      })
+      .join(" · ");
+  }
+  return (
+    <div className="compare">
+      {d.total > 0 ? (
+        <>
+          <Card>
+            {/* All five columns, including the hour, are comparable short values. */}
+            <Table
+              head={["시각", "인구 예측", "실제 혼잡", "결과", "차이"].map(
+                (label) => ({ label, align: "center", width: "20%" }),
+              )}
+              rows={d.details.map((x) => [
+                x.hour + "시",
+                <Stage key="f" value={x.forecast_congest} empty="예측 없음" />,
+                <Stage key="a" value={x.actual_congest} empty="실제 없음" />,
+                x.delta == null ? (
+                  "—"
+                ) : (
+                  <Badge key="result" tone={x.delta === 0 ? "green" : "red"}>
+                    {x.delta === 0 ? "맞음" : "틀림"}
+                  </Badge>
+                ),
+                x.delta ? (
+                  <span key="difference" className="delta">
+                    <span aria-hidden="true">{x.delta > 0 ? "▲" : "▼"} </span>
+                    {x.difference.replace("예측이 ", "")}
+                  </span>
+                ) : (
+                  x.difference
+                ),
+              ])}
+            />
+          </Card>
+          <Card>
+            <h2>
+              서울시 인구 예측 <small>15시 저장</small>
+            </h2>
+            <MetaList
+              summary
+              items={[
+                [
+                  "맞음",
+                  `${formatNumber(d.matched)}칸`,
+                  `${formatNumber(d.total)}칸 중`,
+                ],
+                ["예측이 높음", `${d.high}칸`, bands(1)],
+                ["예측이 낮음", `${d.low}칸`, bands(-1)],
+              ]}
+            />
+            <ul>
+              <li>맞음은 혼잡 단계가 같을 때만 셉니다.</li>
+              <li>
+                이 표는 신호 계산에 쓰는 서울시 인구 예측의 정확도입니다. 우리
+                신호의 적중도는 시범 운영 뒤 측정합니다.
+              </li>
+            </ul>
+          </Card>
+        </>
+      ) : (
+        <Card>
+          <div className="row between">
+            <h2>아직 비교할 자료가 없어요 — 오늘 18시부터 채워집니다</h2>
+            <Button onClick={retry}>어제 밤 보기</Button>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, csrf, result } from "@/lib/api/client";
 import { type S, tab, notice } from "@/lib/labels";
-import { interval, clock } from "@/lib/time";
+import { interval, receivedAt } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import { Staff, ReportCard, useReports } from "@/components/staff";
 import { List } from "@/components/list";
@@ -147,7 +147,7 @@ function Alerts({ me, select }: { me: S["Me"]; select: (id: string) => void }) {
               }
             }}
           >
-            <time dateTime={n.created_at}>{clock(n.created_at)}</time>
+            <time dateTime={n.created_at}>{receivedAt(n.created_at, me.server_time)}</time>
             <span>{notice[n.kind]}</span>
             <small>{n.public_code}</small>
           </Button>

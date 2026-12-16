@@ -5,8 +5,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import MapPanel from "./map-loader";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
-import { type S, category, areas, keys } from "@/lib/labels";
-import { interval, clock, duration, lastWeek, dateTime } from "@/lib/time";
+import { type S, category, keys } from "@/lib/labels";
+import { MetaList } from "@/components/meta-list";
+import { interval, clock, duration, lastWeek, formatTime } from "@/lib/time";
 import { formatNumber, formatUnits } from "@/lib/number";
 import { Staff, ReportCard, AreaSelect, useReports } from "@/components/staff";
 import { queues } from "@/lib/reports";
@@ -16,6 +17,7 @@ import { Detail } from "@/components/detail";
 import {
   Button,
   Banner,
+  Badge,
   Field,
   Dialog,
   Drawer,
@@ -62,7 +64,7 @@ function Demo() {
         const d = await result(
           api.POST("/api/v1/demo/reset", { params: { header: csrf } }),
         );
-        say(`초기화 완료 · ${formatNumber(d.took_ms)}ms`);
+        say(`초기화 완료 (${formatNumber(d.took_ms)}ms)`);
         await client.resetQueries({ queryKey: ["reports"] });
         await client.invalidateQueries({ queryKey: ["metrics"] });
       } else {
@@ -218,7 +220,7 @@ function ReportList({
           )}
           {!fixed && items.length > limit && (
             <Button className="load-more" onClick={() => more(limit + 20)}>
-              더 보기 · {formatNumber(limit)} / {formatNumber(items.length)}건
+              더 보기 ({formatNumber(limit)} / {formatNumber(items.length)}건)
             </Button>
           )}
         </div>
@@ -298,19 +300,22 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             }}
             me={me}
           />
-          <small
-            className={
-              "health " + (pending ? "weekly" : healthy ? "ok" : "check")
-            }
-          >
-            {pending
-              ? "자료 확인 중"
-              : healthy
-                ? `자료 정상 · ${updated} 갱신`
-                : q.data
-                  ? `자료 지연 · 마지막 ${updated}`
-                  : "자료 연결 확인 필요"}
-          </small>
+          <div className="refresh-status" role="status">
+            <span
+              className={
+                "health " + (pending ? "weekly" : healthy ? "ok" : "check")
+              }
+            >
+              {pending
+                ? "자료 확인 중"
+                : healthy
+                  ? "자료 정상"
+                  : q.data
+                    ? "자료 지연"
+                    : "자료 연결 확인 필요"}
+            </span>
+            {!pending && q.data && <small>{updated} 갱신</small>}
+          </div>
         </div>
         <div className="row tools">
           {me.features.report_narrative && (
@@ -359,15 +364,12 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             value={queue}
             onSelect={selectQueue}
           />
-          <div className="row between queue-scope">
-            <small className="scope">
-              {zone?.name ?? areas[area]} · 보관 전 목록
-              {ready &&
-                visible.some((r) => r.is_synthetic) &&
-                " · 가상 신고 포함"}
-            </small>
-            {zone && <Button onClick={() => filter("")}>구역 선택 해제</Button>}
-          </div>
+          {zone && (
+            <div className="row between queue-scope">
+              <small>{zone.name}</small>
+              <Button onClick={() => filter("")}>구역 선택 해제</Button>
+            </div>
+          )}
           {alerts.map((x) => (
             <Banner tone="red" key={x.zone_id}>
               {x.zone_name} 10분에 {formatNumber(x.count_10m)}건
@@ -448,17 +450,15 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             </div>
           </div>
           {metrics.data && (
-            <small className="scope">
-              최근{" "}
-              {formatNumber(
-                Math.ceil(
-                  (Date.parse(metrics.data.to) -
-                    Date.parse(metrics.data.from)) /
-                    86400000,
-                ),
-              )}
-              일 · 전체 상권 {formatNumber(metrics.data.received)}건
-            </small>
+            <MetaList
+              items={[
+                [
+                  "기간",
+                  `최근 ${formatNumber(Math.ceil((Date.parse(metrics.data.to) - Date.parse(metrics.data.from)) / 86400000))}일`,
+                ],
+                ["신고", `${formatNumber(metrics.data.received)}건`],
+              ]}
+            />
           )}
           {!outage && (!metrics.data || metrics.error) && <Wait q={metrics} />}
           {metrics.data && (
@@ -506,7 +506,8 @@ function PeriodReport({ now }: { now: string }) {
       result(api.GET("/api/v1/metrics/report", { params: { query }, signal })),
     staleTime: 5 * 60_000,
   });
-  if (!data || error) return null;
+  if (error) return null;
+  if (!data) return <span className="report-placeholder" aria-hidden="true" />;
   const { metrics, narrative, narrative_checked } = data;
   return (
     <>
@@ -514,26 +515,35 @@ function PeriodReport({ now }: { now: string }) {
         최근 7일 리포트
       </Button>
       {open && (
-        <Dialog title="최근 7일 리포트" close={() => setOpen(false)}>
-          <div className="week-period">
-            <p>
+        <Dialog
+          title={
+            <span className="week-period">
+              <span className="sr-only">최근 7일 리포트 </span>
               <time dateTime={query.from}>
-                {dateTime(query.from).split(" ").slice(0, 2).join(" ")}
-              </time>{" "}
-              ~{" "}
+                {formatTime(query.from, "date", now)}
+              </time>
+              {" ~ "}
               <time dateTime={query.to}>
-                {dateTime(query.to).split(" ").slice(0, 2).join(" ")}
-              </time>{" "}
-              <span className="unit">· 7일 · 전체 상권</span>
-            </p>
-            {metrics.include_synthetic && (
-              <small>
-                가상 신고 {formatNumber(metrics.synthetic_count)}건 포함
-              </small>
-            )}
-          </div>
+                {formatTime(query.to, "date", now)}
+              </time>
+            </span>
+          }
+          close={() => setOpen(false)}
+        >
+          <MetaList
+            items={[
+              ["기간", "7일"],
+              ["범위", "전체 상권"],
+              [
+                "가상 신고",
+                metrics.include_synthetic
+                  ? `${formatNumber(metrics.synthetic_count)}건 포함`
+                  : null,
+              ],
+            ]}
+          />
           <Table
-            head={["지표", "값"]}
+            head={["지표", { label: "값", align: "start" }]}
             rows={[
               [
                 "접수",
@@ -633,9 +643,8 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
   const [all, show] = useState(false);
   const spots = d.hotspots.map((x, i) => (
     <div className="spot" key={i}>
-      <span>
-        {x.zone_name} · {category[x.category]}
-      </span>
+      <span>{x.zone_name}</span>
+      <Badge>{category[x.category]}</Badge>
       <b>{formatNumber(x.count)}건</b>
     </div>
   ));

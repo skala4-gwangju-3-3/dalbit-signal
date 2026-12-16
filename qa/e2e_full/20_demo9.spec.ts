@@ -105,7 +105,7 @@ async function demo(browser: Browser, step9: boolean) {
   if (!(await cell.isVisible())) await btn(op, "지금").click();
   await cell.click();
   await expect(op.getByRole("table").first()).toBeVisible();
-  await expect(op.getByText(/날씨 ×/)).toBeVisible();
+  await expect(op.locator(".basis tbody tr").filter({ hasText: "날씨 보정" }).getByText(/^×\d+(?:\.\d+)?$/)).toBeVisible();
   await shot(op, "flow-demo-6-신호");
 
   // 7. /ops 최근 7일 리포트

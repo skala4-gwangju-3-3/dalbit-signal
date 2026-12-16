@@ -1,16 +1,25 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, useRef } from "react";
+import { MetaList } from "@/components/meta-list";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { getAreas } from "@/lib/api/client";
 import { Staff } from "@/components/staff";
-import { Button, Wait, EmptyState, ErrorState, Dialog } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Wait,
+  EmptyState,
+  ErrorState,
+  Dialog,
+} from "@/components/ui";
 export default function Page() {
   return <Staff allow={["ops"]}>{() => <Print />}</Staff>;
 }
 type Zone = { name: string; qr_token?: string | null };
-function Code({ zone }: { zone: Zone }) {
+type Verify = { verified?: (url: string) => void };
+function Code({ zone, verified }: { zone: Zone } & Verify) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [msg, set] = useState("주소 확인 중");
+  const [needsCheck, warn] = useState(false);
   const prefix = location.origin + "/r/";
   const url = prefix + zone.qr_token;
   const [error, fail] = useState<unknown>();
@@ -35,28 +44,23 @@ function Code({ zone }: { zone: Zone }) {
           };
         }
       ).BarcodeDetector;
-      if (!detector) {
-        set("주소 확인 필요 · 휴대폰으로 확인하세요");
-        return;
-      }
+      if (!detector) return warn(true);
       try {
         const hits = await new detector({ formats: ["qr_code"] }).detect(
           canvas,
         );
-        set(
-          hits.some((h) => h.rawValue === url)
-            ? "주소 확인 완료"
-            : "주소를 다시 확인하세요",
-        );
+        if (!live) return;
+        if (hits.some((h) => h.rawValue === url)) verified?.(url);
+        else warn(true);
       } catch {
-        set("휴대폰으로 주소를 확인하세요");
+        if (live) warn(true);
       }
     }
     void generate().catch(fail);
     return () => {
       live = false;
     };
-  }, [url, attempt]);
+  }, [url, attempt, verified]);
   return (
     <section className="poster">
       <b>달빛신호등</b>
@@ -70,7 +74,11 @@ function Code({ zone }: { zone: Zone }) {
         {zone.qr_token}
       </a>
       <p>위급하면 112·119로 먼저 신고하세요.</p>
-      <small className="noPrint">{msg}</small>
+      {(needsCheck || error != null) && (
+        <small className="noPrint">
+          <Badge tone="warning">주소 확인 필요</Badge>
+        </small>
+      )}
       {error != null && (
         <ErrorState
           error={error}
@@ -84,11 +92,11 @@ function Code({ zone }: { zone: Zone }) {
   );
 }
 type Sheet = { id: string; name: string; zones: Zone[]; desk: boolean };
-function Posters({ sheet }: { sheet: Sheet }) {
+function Posters({ sheet, verified }: { sheet: Sheet } & Verify) {
   return (
     <div className={sheet.desk ? "sheet desk" : "sheet"}>
       {sheet.zones.map((z) => (
-        <Code key={z.qr_token} zone={z} />
+        <Code key={z.qr_token} zone={z} verified={verified} />
       ))}
     </div>
   );
@@ -96,11 +104,20 @@ function Posters({ sheet }: { sheet: Sheet }) {
 function Print() {
   const q = useQuery({ queryKey: ["areas"], queryFn: getAreas });
   const [selected, select] = useState<string>();
+  const [checked, update] = useState<Set<string>>(() => new Set());
+  const verified = useCallback(
+    (url: string) =>
+      update((prev) => (prev.has(url) ? prev : new Set(prev).add(url))),
+    [],
+  );
   const areas =
     q.data?.areas
       .map((a) => ({ ...a, zones: a.zones.filter((z) => z.qr_token) }))
       .filter((a) => a.zones.length) ?? [];
   const zones = areas.flatMap((a) => a.zones);
+  const count = zones.filter((z) =>
+    checked.has(location.origin + "/r/" + z.qr_token),
+  ).length;
   const groups = areas.map((a) => ({
     name: a.name,
     sheets: a.zones.map((z) => ({
@@ -118,25 +135,31 @@ function Print() {
   }));
   const sections = [
     ...groups,
-    { name: "탁상용 · 한 장에 네 구역", sheets: desks },
+    { name: "탁상용 (한 장에 네 구역)", sheets: desks },
   ];
   const current = sections
     .flatMap((g) => g.sheets)
     .find((s) => s.id === selected);
   return (
     <main className="wrap print">
-      <div className="row between noPrint">
-        <div className="row">
-          <h1>QR 인쇄</h1>
-          {!!zones.length && (
-            <p>
-              상권 {areas.length}곳 · 구역 {zones.length}곳 ·{" "}
-              <span className="unit">
-                벽 부착용 {zones.length}장 + 탁상용 {desks.length}장
-              </span>
-            </p>
-          )}
-        </div>
+      <div className="row qr-head noPrint">
+        <h1>QR 인쇄</h1>
+        {!!zones.length && (
+          <MetaList
+            items={[
+              ["상권", `${areas.length}곳`],
+              ["구역", `${zones.length}곳`],
+              ["벽 부착용", `${zones.length}장`],
+              ["탁상용", `${desks.length}장`],
+              [
+                "주소 확인",
+                <span key="checked" aria-live="polite">
+                  {count}/{zones.length}
+                </span>,
+              ],
+            ]}
+          />
+        )}
         <Button
           className="primary"
           disabled={!zones.length}
@@ -151,21 +174,31 @@ function Print() {
         <EmptyState>인쇄할 구역이 없습니다</EmptyState>
       ) : (
         <>
-          <small className="noPrint print-subtitle">
-            안내판을 선택하면 크게 보거나 한 장씩 인쇄할 수 있습니다. 위급하면
-            112·119로 먼저 신고하세요.
-          </small>
+          <aside className="noPrint print-subtitle">
+            <span aria-hidden="true">ⓘ</span>
+            <span>
+              모든 안내판에 ‘위급하면 112·119로 먼저’ 문구가 인쇄됩니다.
+            </span>
+          </aside>
           <div className="proofs" data-single={!!current}>
-            {sections.map((g) => (
+            {sections.map((g, i) => (
               <section className="sheet-group" key={g.name}>
-                <h2 className="noPrint">{g.name}</h2>
+                <header className="row between noPrint">
+                  <h2>{g.name}</h2>
+                  {i === 0 && (
+                    <small>안내판을 누르면 크게 보기·한 장 인쇄</small>
+                  )}
+                </header>
                 {g.sheets.map((s) => (
                   <div
                     key={s.id}
                     className="proof"
                     data-selected={current?.id === s.id}
                   >
-                    <Posters sheet={s} />
+                    <Posters
+                      sheet={s}
+                      verified={s.desk ? undefined : verified}
+                    />
                     <Button
                       className="noPrint enlarge"
                       aria-haspopup="dialog"

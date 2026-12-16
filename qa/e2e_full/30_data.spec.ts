@@ -217,23 +217,26 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
     const cardScore = (await basis.innerText()).match(/(\d+(\.\d)?)점/)![1];
     expect.soft(Number(cellScore), `${head} 칸=카드`).toBe(Number(cardScore));
     expect.soft(Number(cardScore), `${head} 카드=API`).toBe(c.score);
-    // 근거 첫 줄(P6c): '12월 16일(수) 18시 · 초록 16.0점' — 자정~6시는 다음 날 월일·요일, 신호 색 이름, 점수 소수 한 자리
+    // 근거 제목의 시각 도움말과 신호 칩 — 자정~6시는 다음 날 월일·요일, 신호 색 이름, 점수 소수 한 자리
     const d = new Date(board.date + "T00:00:00Z");
     if (Number(hour) < 6) d.setUTCDate(d.getUTCDate() + 1);
     const lv = ({ green: "초록", yellow: "노랑", red: "빨강" } as Record<string, string>)[c.level];
-    const first = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${Number(hour)}시 · ${lv} ${c.score.toFixed(1)}점`;
-    await expect.soft(basis.getByText(first, { exact: true }), `${head} 근거 첫 줄 = '${first}'`).toBeVisible();
+    const when = `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${"일월화수목금토"[d.getUTCDay()]}) ${Number(hour)}시`;
+    await expect.soft(basis.getByRole("heading", { level: 2 })).toHaveAttribute("title", when);
+    const first = `${lv} ${c.score.toFixed(1)}점`;
+    await expect.soft(basis.locator("p .light"), `${head} 근거 칩`).toBeVisible();
+    await expect.soft(basis.locator("p .light"), `${head} 근거 칩`).toHaveText(first);
     // 표 = API components
-    const rows = basis.locator("thead tr, tbody tr:not(:last-child)");
+    const rows = basis.locator("thead tr, tbody tr:nth-child(-n+3)");
     const tbl: string[][] = [];
-    for (let j = 1; j < (await rows.count()); j++) tbl.push((await rows.nth(j).locator("td:first-child, td.num").allInnerTexts()).map((s) => s.trim()));
+    for (let j = 1; j < (await rows.count()); j++) tbl.push((await rows.nth(j).locator("td:first-child, td[data-label=점수], td[data-label=가중치]").allInnerTexts()).map((s) => s.trim()));
     const comps = Object.values(c.components) as { score: number | null; weight: number }[];
     // 표 줄 이름(인구·주거·소음)으로 API 축을 찾아 비교(순서 무관)
     const ax = axesByLabel();
     // 화면은 점수를 소수 한 자리로 쓴다(16 → "16.0", P6c) → 글자가 아니라 숫자로 비교한다. API 점수는 소수 한 자리 이하라 반올림 차이 없음
-    const cellNum = (s: string) => (s === "제외" ? "제외" : num(s));
+    const cellNum = (s: string) => (s === "—" ? "—" : s === "제외" ? "제외" : num(s));
     expect.soft(Object.fromEntries(tbl.map((r) => [r[0], [cellNum(r[1]), cellNum(r[2])]])), `${head} 표 점수·가중치 = API`).toEqual(
-      Object.fromEntries(tbl.map((r) => { const x = c.components[ax[r[0]]] ?? { score: NaN, weight: NaN }; return [r[0], [x.score == null ? "제외" : x.score, x.weight]]; })),
+      Object.fromEntries(tbl.map((r) => { const x = c.components[ax[r[0]]] ?? { score: NaN, weight: NaN }; return [r[0], [x.score == null ? "—" : x.score, x.score == null && x.weight === 0 ? "제외" : x.weight]]; })),
     );
     // 다시 계산: (가중치 × 축 점수 합) × 날씨 → 소수 첫째 자리
     const raw = comps.reduce((s, x) => s + (x.score == null ? 0 : x.weight * x.score), 0) * c.weather_multiplier.value;

@@ -8,7 +8,7 @@ import {
   type ComponentProps,
 } from "react";
 import { type S, level, events, step, reason } from "@/lib/labels";
-import { clock, duration, remaining } from "@/lib/time";
+import { clock, receivedAt, duration, remaining } from "@/lib/time";
 import { Problem } from "@/lib/api/client";
 type Child = { children: ReactNode };
 export function Button({
@@ -61,10 +61,12 @@ export function Hatch({ children, active }: Child & { active: boolean }) {
 export function SignalLight({
   value,
   score,
+  range,
   small = false,
 }: {
   value: S["SignalLevel"];
   score?: number;
+  range?: string;
   small?: boolean;
 }) {
   return (
@@ -75,6 +77,8 @@ export function SignalLight({
         ))}
       </span>
       {level[value]}
+      {range && ` ${range}`}
+      {score != null && " "}
       {score != null && <strong>{score.toFixed(1)}점</strong>}
     </span>
   );
@@ -197,55 +201,59 @@ export function TextArea({
     </div>
   );
 }
+type Column = {
+  label: string;
+  align?: "start" | "center" | "end";
+  width?: string;
+};
 export function Table({
   head,
   rows,
-  numeric = [],
   cards = false,
   total,
 }: {
-  head: string[];
+  head: (string | Column)[];
   rows: ReactNode[][];
-  numeric?: number[];
   cards?: boolean;
   total?: ReactNode[];
 }) {
+  const columns: Column[] = head.map((h) =>
+    typeof h === "string" ? { label: h } : h,
+  );
+  function align(i: number) {
+    return columns[i].align ?? (i === 0 ? "start" : "center");
+  }
+  const cells = (row: ReactNode[]) =>
+    row.map((v, j) => (
+      <td key={j} data-align={align(j)} data-label={columns[j].label}>
+        {v ?? "—"}
+      </td>
+    ));
   return rows.length ? (
     <div className={cards ? "table-scroll sources" : "table-scroll"}>
-      <table>
+      <table className="data-table">
+        <colgroup>
+          {columns.map((c) => (
+            <col key={c.label} style={{ width: c.width }} />
+          ))}
+        </colgroup>
         <thead>
           <tr>
-            {head.map((h, i) => (
-              <th
-                key={h}
-                scope="col"
-                className={numeric.includes(i) ? "num" : undefined}
-              >
-                {h}
+            {columns.map((c, i) => (
+              <th key={c.label} scope="col" data-align={align(i)}>
+                {c.label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i}>
-              {row.map((v, j) => (
-                <td
-                  key={j}
-                  className={numeric.includes(j) ? "num" : undefined}
-                  data-label={head[j]}
-                >
-                  {v == null || v === "" || v === "자료 없음" ? "—" : v}
-                </td>
-              ))}
-            </tr>
+            <tr key={i}>{cells(row)}</tr>
           ))}
         </tbody>
         {total && (
           <tfoot>
-            <tr>{total.map((v, j) => (
-              <td key={j} className={numeric.includes(j) ? "num" : undefined}>{v}</td>
-            ))}</tr>
+            <tr>{cells(total)}</tr>
           </tfoot>
         )}
       </table>
@@ -278,7 +286,7 @@ export function Dialog({
   children,
   close,
   drawer = false,
-}: Child & { title: string; close: () => void; drawer?: boolean }) {
+}: Child & { title: ReactNode; close: () => void; drawer?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -312,17 +320,21 @@ export function Drawer(props: ComponentProps<typeof Dialog>) {
   return <Dialog {...props} drawer />;
 }
 export function Timeline({
+  now,
   items,
   t = (s) => s,
 }: {
   t?: (s: string) => string;
+  now?: string;
   items: (S["TimelineItem"] | S["ReportEvent"])[];
 }) {
   return (
     <ol className="timeline">
       {items.map((e, i) => (
         <li key={i}>
-          <time dateTime={e.at}>{clock(e.at)}</time>
+          <time dateTime={e.at}>
+            {now ? receivedAt(e.at, now) : clock(e.at)}
+          </time>
           {t(events["type" in e ? e.type : e.kind])}
         </li>
       ))}
@@ -355,7 +367,8 @@ export function Countdown({ deadline: d }: { deadline: S["Deadline"] }) {
   return (
     <span
       className={
-        "countdown " + (d.state === "overdue" ? "red" : d.state === "warn" ? "yellow" : "")
+        "countdown " +
+        (d.state === "overdue" ? "red" : d.state === "warn" ? "yellow" : "")
       }
     >
       {d.state === "done" ? "완료" : remaining(d.remaining_s)}

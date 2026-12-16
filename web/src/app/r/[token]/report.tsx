@@ -9,10 +9,10 @@ import { Public } from "@/components/public";
 import { Button, ErrorState, Wait, TextArea, Card } from "@/components/ui";
 const emergency = (
   <>
-    <a href="tel:112">112</a>·<a href="tel:119">119</a>
+    <a href="tel:112">112</a> <a href="tel:119">119</a>
   </>
 );
-const safety = <p className="safety">위급하면 {emergency}로 먼저 신고하세요</p>;
+const safety = <p className="safety">위급하면 {emergency}에 먼저 전화하세요</p>;
 export default function Report({
   token,
   initial,
@@ -174,7 +174,7 @@ function Form({
       </div>
       <p className="safety">
         {t("위급하면")} {emergency}
-        {language === "ko" && "로"} {t("먼저 신고하세요")}
+        {language === "ko" ? "에 먼저 전화하세요" : ` ${t("먼저 신고하세요")}`}
       </p>
       <form
         className="stack"

@@ -298,7 +298,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   // 신호
   await page.goto("/ops/signal");
   await expect(page.getByRole("heading", { name: "오늘 밤 신호" })).toBeVisible();
-  await expect(page.getByText(/수집 \d\d:\d\d · 서울시 자료 \d\d:\d\d 기준/).first()).toBeVisible({ timeout: 20000 });
+  await expect(page.locator(".signal-info dl").filter({ hasText: /수집 \d\d:\d\d\s*서울시 자료 기준 \d\d:\d\d/ })).toBeVisible({ timeout: 20000 });
   const cellRe = /\d+시.*\d+(\.\d)?점/;
   for (const t of ["15시 예보", "지금"]) {
     await btn(page, t).click();
@@ -310,7 +310,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   await expect(cell).toBeVisible();
   await cell.click();
   await expect(page.getByRole("table").first()).toBeVisible();
-  await expect(page.getByText(/날씨 ×/)).toBeVisible();
+  await expect(page.locator(".basis tbody tr").filter({ hasText: "날씨 보정" }).getByText(/^×\d+(?:\.\d+)?$/)).toBeVisible();
   await page.getByText("계산식 보기").click();
   await expect(page.getByText(/점수 = \(/)).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
@@ -329,7 +329,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   const cmp = btn(page, "예보 대 실제");
   if (await cmp.count()) {
     await cmp.click();
-    await expect(page.getByRole("heading", { name: /\d+칸 중 \d+칸 맞음/ })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator(".compare .summary-strip > div").filter({ hasText: /^맞음 \d+칸\s*\d+칸 중$/ })).toBeVisible({ timeout: 15000 });
   }
   // 날짜 바꾸기(어제)
   await btn(page, "15시 예보").click();
@@ -340,7 +340,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   await shot(page, "flow-roles-13-신호-어제");
   // 시스템
   await page.goto("/ops/system");
-  await expect(page.getByText(/서비스 정상|일부 저하/).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".stats .health").filter({ hasText: /^(정상|일부 저하)$/ })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("table").first()).toBeVisible();
   await expect(page.locator("main")).toContainText(/수집/);
   await expect(page.locator("main")).toContainText(/예약/);
@@ -354,7 +354,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   const dlg = page.getByRole("dialog", { name: "최근 7일 리포트" });
   await expect(dlg.getByRole("table")).toBeVisible();
   await fitsViewport(page, dlg, "7일 리포트 대화상자");
-  await expect(dlg).toContainText(/\d{1,2}월 \d{1,2}일\([일월화수목금토]\) ~ \d{1,2}월 \d{1,2}일\([일월화수목금토]\) · 7일 · 전체 상권/);
+  await expect(dlg).toContainText(/\d{1,2}월 \d{1,2}일\([일월화수목금토]\) ~ \d{1,2}월 \d{1,2}일\([일월화수목금토]\)[\s\S]*기간 7일\s*범위 전체 상권/);
   await noHorizontalOverflow(page);
   await shot(page, "flow-roles-15-7일리포트");
   await dlg.getByRole("button", { name: /^\s*닫기\s*$/ }).click();

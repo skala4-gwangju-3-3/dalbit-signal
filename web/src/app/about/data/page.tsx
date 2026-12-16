@@ -1,7 +1,8 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
-import { dateTime } from "@/lib/time";
+import { formatNumber } from "@/lib/number";
+import { formatTime } from "@/lib/time";
 import { Public } from "@/components/public";
 import { Card, Wait, Table } from "@/components/ui";
 export default function About() {
@@ -21,11 +22,17 @@ export default function About() {
           ) : (
             <>
               <p>
-                가상 신고 {d.synthetic_report_count}건(합성데이터)이 운영 화면에
-                섞여 있습니다. 가게 이름은 가상입니다.
+                가상 신고 {formatNumber(d.synthetic_report_count)}건(합성
+                데이터)을 만들어 운영 화면에 섞었습니다. 운영 화면 지표는 최근
+                15일 것만 셉니다. 가게 이름은 가상입니다.
               </p>
               <Table
-                head={["자료 이름", "제공처", "쓰임", "수집 기간"]}
+                head={[
+                  { label: "자료 이름", width: "27%" },
+                  { label: "제공처", width: "22%" },
+                  { label: "쓰임", align: "start", width: "29%" },
+                  { label: "수집 기간", width: "22%" },
+                ]}
                 cards
                 rows={d.sources.map((x) => [
                   <div key={x.id}>
@@ -48,12 +55,19 @@ export default function About() {
                     <div key={x.id} className="period">
                       {x.period_to &&
                       Date.parse(x.period_from) === Date.parse(x.period_to) ? (
-                        <time>{dateTime(x.period_from)} · 1회 수집</time>
+                        <>
+                          <time dateTime={x.period_from}>
+                            {formatTime(x.period_from)}
+                          </time>
+                          <small>1회 수집</small>
+                        </>
                       ) : (
                         <>
-                          <time>{dateTime(x.period_from)} ~</time>
-                          <time>
-                            {x.period_to ? dateTime(x.period_to) : "—"}
+                          <time dateTime={x.period_from}>
+                            {formatTime(x.period_from)} ~
+                          </time>
+                          <time dateTime={x.period_to ?? undefined}>
+                            {x.period_to ? formatTime(x.period_to) : "—"}
                           </time>
                         </>
                       )}

@@ -13,13 +13,14 @@ const appKey = process.env.NEXT_PUBLIC_KAKAO_MAP_JS_KEY;
 // A demo reset can unmount the panel while Next is still loading the script.
 // The SDK, not the panel, owns the guard and the five-second deadline.
 let sdk: ReturnType<typeof prepareSdk> | undefined;
-function prepareSdk() {
+export function prepareSdk() {
   // Kakao 4.5.34 tries eval("document.namespaces") for legacy IE support.
   const original = window.eval;
-  const denyEval = () => {
+  const guard = (code: string) => {
+    if (code !== "document.namespaces") return original(code);
     throw new EvalError("Dynamic code is disabled");
   };
-  if (process.env.NODE_ENV === "production") window.eval = denyEval;
+  if (process.env.NODE_ENV === "production") window.eval = guard;
   let phase: "script" | "maps" | "done" = "script";
   let resolve!: (state: "ready" | "failed") => void;
   const result = new Promise<"ready" | "failed">((done) => {
@@ -30,7 +31,7 @@ function prepareSdk() {
     if (phase === "done") return;
     phase = "done";
     clearTimeout(timer);
-    if (window.eval === denyEval) window.eval = original;
+    if (window.eval === guard) window.eval = original;
     resolve(state);
   }
   function onError() {
