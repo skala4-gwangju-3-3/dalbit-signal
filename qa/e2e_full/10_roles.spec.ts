@@ -100,7 +100,8 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   await expect(dr).toBeVisible({ timeout: 15000 });
   await dr.getByRole("button", { name: new RegExp(code) }).click();
   await expect(duty.getByRole("heading", { name: new RegExp(code) })).toBeVisible();
-  await expect(duty.getByRole("heading", { name: /^(AI 분류 · 확신도 \d+%|규칙으로 분류)$/ }), "AI 칸(D-03)").toBeVisible();
+  await expect(duty.locator(".report-heading .classification"), "AI 칸(D-03)").toHaveText(/^(AI 분류 · 확신도 \d+%|규칙으로 분류)$/);
+  await expect(duty.getByRole("heading", { name: "배정 가게" })).toBeVisible();
   const t1 = Date.now();
   await btn(duty, /^초안 만들기$/).click();
   const box = duty.getByLabel("회신 글");
@@ -234,7 +235,8 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   const drawer = page.getByRole("dialog", { name: "신고 상세" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("heading", { name: new RegExp(c.code) })).toBeVisible();
-  await expect(drawer.getByRole("heading", { name: /^(AI 분류 · 확신도 \d+%|규칙으로 분류)$/ })).toBeVisible();
+  await expect(drawer.locator(".report-heading .classification")).toHaveText(/^(AI 분류 · 확신도 \d+%|규칙으로 분류)$/);
+  await expect(drawer.getByRole("heading", { name: "배정 가게" })).toBeVisible();
   await fitsViewport(page, drawer, "운영 서랍");
   await noHorizontalOverflow(page);
   await shot(page, "flow-roles-09-운영-서랍");

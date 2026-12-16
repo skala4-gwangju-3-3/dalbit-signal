@@ -91,7 +91,7 @@ test("시연 흐름: 신고 → AI → 가게 → 당번 회신 → 내 신고",
   const details = duty.locator(".details");
   await expect(details.getByRole("heading", { level: 2 })).toContainText(code);
   // AI 판정(Jev). 실패·한도면 '규칙 분류'가 남는다 → 그 경우 시험 실패로 본다(AI 판정 확인이 목적)
-  await expect(details.locator("h3").first()).toContainText("AI 분류", { timeout: 15000 });
+  await expect(details.locator(".report-heading .classification")).toContainText("AI 분류", { timeout: 15000 });
   await shot(duty, "05-당번-AI판정");
   const t1 = Date.now();
   await details.getByRole("button", { name: "초안 만들기" }).click();
