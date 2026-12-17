@@ -1,8 +1,10 @@
 """외부 자료 수집(B-14). 5분마다 불린다.
 
-- ppltn: 두 상권을 매번. citydata: 마지막 수집이 25분 이상 전일 때만. sdot: 주간 파일이라 항상 skipped.
-- kma(S4): KMA_SERVICE_KEY가 있고 마지막 호출이 3시간 이상 전일 때만(하루 8회 이하). 실패해도 전체에 영향 없음.
-- 외부 호출은 asyncio.gather로 동시에, 저장은 한 트랜잭션. `on conflict (area_id, kind, data_time) do nothing`.
+- ppltn: 운영 상권(app/core/areas.py, 5곳)을 매번. citydata: 마지막 수집이 25분 이상 전일 때만. sdot: 주간 파일이라 항상 skipped.
+- kma(S4): KMA_SERVICE_KEY가 있고 마지막 호출이 3시간 이상 전일 때만. 상권 중심의 기상청 격자마다 한 번(5곳 → 격자 3개,
+  하루 3×8=24회, 개발계정 한도 10,000회). 실패해도 전체에 영향 없음.
+- 외부 호출은 제한된 동시 호출(COLLECT_CONCURRENCY)로, 전체 마감(COLLECT_DEADLINE_S, pg_cron 타임아웃 25초보다 짧게) 안에서만.
+  저장은 한 트랜잭션. `on conflict (area_id, kind, data_time) do nothing`.
 - DATA_MODE=replay(환경 변수, 없으면 settings 'data_mode', 기본 live)면 외부 대신 재생 자료를 source='replay'로 저장한다.
 """
 from __future__ import annotations
@@ -19,14 +21,17 @@ from psycopg.types.json import Jsonb
 
 from app.adapters import kma, seoul
 from app.core import appsettings, db
+from app.core.areas import AREA_ORDER
 from app.domain.collect import replay
 
 log = logging.getLogger("dalbit.collect")
 
 DEFAULT_SOURCES = ("ppltn", "citydata", "sdot", "kma")
 CITYDATA_EVERY = timedelta(minutes=25)  # 30분 주기, 5분 호출 간격 여유
-KMA_EVERY = timedelta(hours=3)  # 하루 8회
-MAX_KMA_CALLS_PER_DAY = 8
+KMA_EVERY = timedelta(hours=3)  # 격자마다 하루 8회
+MAX_KMA_CALLS_PER_DAY = 8  # 격자 하나당
+COLLECT_CONCURRENCY = 10  # 서울시·기상청에 한꺼번에 거는 호출 수 상한(5곳 ppltn+citydata 10건이 한 번에)
+COLLECT_DEADLINE_S = 20.0  # 외부 호출 전체 마감. pg_cron 호출 타임아웃(25초) 안에 저장까지 끝내려고
 
 # 가장 최근 기상청 예보(프로세스 안 메모리). 서버리스라 곧 사라지므로 기준은 DB의 app.weather_forecasts(0007)다.
 kma_cache: dict[str, Any] = {"fetched_at": None, "nx": None, "ny": None, "rows": []}
@@ -59,12 +64,34 @@ async def _guard(coro: Any) -> tuple[Any, str | None]:
     """한 건의 실패가 다른 건을 막지 않게 (결과, 오류코드)로 바꾼다."""
     try:
         return await coro, None
+    except TimeoutError:
+        return None, "deadline"
     except seoul.SeoulError as e:
         return None, e.code
     except kma.KmaError as e:
         return None, e.code
     except Exception as e:  # noqa: BLE001 - 코드만 남긴다(본문·키 금지)
         return None, f"err_{type(e).__name__}"
+
+
+async def _limited(sem: asyncio.Semaphore, deadline: float, coro: Any) -> Any:
+    """동시 호출 상한 안에서, 전체 마감까지 남은 시간만큼만 기다린다. 마감이 지나면 부르지 않는다."""
+    async with sem:
+        left = deadline - asyncio.get_running_loop().time()
+        if left <= 0:
+            coro.close()
+            raise TimeoutError
+        return await asyncio.wait_for(coro, left)
+
+
+def area_grids(areas: list[dict[str, Any]]) -> list[tuple[int, int]]:
+    """상권 중심의 기상청 격자(중복 없이, 상권 순서대로)."""
+    out: list[tuple[int, int]] = []
+    for a in areas:
+        g = kma.latlon_to_grid(float(a["lat"]), float(a["lng"]))
+        if g not in out:
+            out.append(g)
+    return out
 
 
 def forecast_rows_json(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -95,7 +122,8 @@ async def _read_state() -> tuple[list[dict[str, Any]], dict[tuple[str, str], dic
     async with db.tx() as conn:
         cur = await conn.execute(
             "select a.id, a.citydata_area_nm as place, extensions.st_y(a.center) as lat, extensions.st_x(a.center) as lng "
-            "from app.areas a where a.id in ('seongsu-cafe','kondae') order by a.is_demo_primary desc, a.id"
+            "from app.areas a where a.id = any(%(ids)s) order by array_position(%(ids)s::text[], a.id)",
+            {"ids": AREA_ORDER},
         )
         areas = await cur.fetchall()
         cur = await conn.execute("select source, area_id, last_fetched_at, last_data_time, fail_streak from app.collector_state")
@@ -135,14 +163,16 @@ async def run(
         except seoul.SeoulError as e:
             replay_err = e.code
 
+    replay_places = {(r.get("kind"), r.get("place")) for r in records}
+
     async def _replay(kind: str, place: str) -> dict[str, Any]:
         if replay_err:
             raise seoul.SeoulError(replay_err)
         snap = replay.snapshot_for(records, kind, place, now)
         return snap
 
-    for a in areas:
-        for kind in ("ppltn", "citydata"):
+    for kind in ("ppltn", "citydata"):  # 인구를 먼저 건다(신호의 주 입력)
+        for a in areas:
             if kind not in want:
                 continue
             if kind == "citydata":
@@ -150,11 +180,14 @@ async def run(
                 if st and st["last_fetched_at"] and now - st["last_fetched_at"] < CITYDATA_EVERY:
                     skipped += 1
                     continue
+            if mode == "replay" and not replay_err and (kind, a["place"]) not in replay_places:
+                skipped += 1  # 재생 자료에 없는 상권(나중에 더한 상권)은 실패가 아니라 '자료 없음'
+                continue
             jobs.append((kind, a["id"], _replay(kind, a["place"]) if mode == "replay" else _fetch_live(kind, a["place"], client)))
     if "sdot" in want:
         skipped += 1  # 소음 센서는 주간 파일(적재 도구가 넣는다). 이 호출에서는 받지 않는다.
 
-    kma_job: tuple[int, int] | None = None
+    kma_grids: list[tuple[int, int]] = []
     if "kma" in want:
         st = states.get(("kma", "-"))
         if mode == "replay" or not kma.service_key():
@@ -162,17 +195,41 @@ async def run(
         elif not force_kma and st and st["last_fetched_at"] and now - st["last_fetched_at"] < KMA_EVERY:
             skipped += 1
         else:
-            first = areas[0]  # 격자가 달라도 하루 8회를 지키려고 대표 상권(첫째) 한 곳만 부른다
-            kma_job = kma.latlon_to_grid(float(first["lat"]), float(first["lng"]))
-            jobs.append(("kma", "-", kma.fetch_forecast(kma_job[0], kma_job[1], now, client)))
+            kma_grids = area_grids(areas)  # 상권마다 맞는 격자(같은 격자는 한 번)
+            for nx, ny in kma_grids:
+                jobs.append(("kma", f"{nx},{ny}", kma.fetch_forecast(nx, ny, now, client)))
 
-    results: list[tuple[Any, str | None]] = list(await asyncio.gather(*[_guard(j[2]) for j in jobs])) if jobs else []
+    sem = asyncio.Semaphore(COLLECT_CONCURRENCY)
+    deadline = asyncio.get_running_loop().time() + COLLECT_DEADLINE_S
+    results: list[tuple[Any, str | None]] = (
+        list(await asyncio.gather(*[_guard(_limited(sem, deadline, j[2])) for j in jobs])) if jobs else []
+    )
     if own_client is not None:
         await own_client.aclose()
 
     src_tag = "replay" if mode == "replay" else "server"
+    kma_ok_time: Any = None
+    kma_ok = kma_err = 0
+    kma_last_err: str | None = None
     async with db.tx() as conn:
         for (source, area_id, _), (res, err) in zip(jobs, results, strict=True):
+            if source == "kma":  # 격자별 결과는 모아서 상태 한 줄('kma','-')로 남긴다
+                if err is not None or res is None:
+                    failed += 1
+                    kma_err += 1
+                    kma_last_err = err
+                    log.warning("collect fail source=kma grid=%s code=%s", area_id, err)
+                    continue
+                ok += 1
+                kma_ok += 1
+                rows = list(res)  # kma는 시각별 목록
+                nx, ny = (int(v) for v in area_id.split(","))
+                if kma_ok == 1:
+                    kma_cache.update({"fetched_at": now, "nx": nx, "ny": ny, "rows": rows})
+                if rows:
+                    kma_ok_time = kma_ok_time or rows[0]["dt"]
+                    await save_forecast(conn, nx, ny, now, rows, src_tag)
+                continue
             if err is not None or res is None:
                 failed += 1
                 log.warning("collect fail source=%s area=%s code=%s", source, area_id, err)
@@ -184,35 +241,43 @@ async def run(
                 )
                 continue
             ok += 1
-            if source == "kma":
-                rows = list(res)  # kma는 시각별 목록
-                kma_cache.update({"fetched_at": now, "nx": kma_job[0] if kma_job else None, "ny": kma_job[1] if kma_job else None, "rows": rows})
-                data_time = rows[0]["dt"] if rows else None
-                if kma_job and rows:
-                    await save_forecast(conn, kma_job[0], kma_job[1], now, rows, src_tag)
-            else:
-                data_time = res["data_time"]
-                await conn.execute(
-                    "insert into app.city_snapshots (area_id, kind, fetched_at, data_time, congest_lvl, ppltn_min, ppltn_max, resnt_rate,"
-                    " fcst, weather, source) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict (area_id, kind, data_time) do nothing",
-                    (
-                        area_id,
-                        source,
-                        res["fetched_at"],
-                        data_time,
-                        res["congest_lvl"],
-                        res["ppltn_min"],
-                        res["ppltn_max"],
-                        res["resnt_rate"],
-                        Jsonb(res["fcst"]),
-                        Jsonb(res["weather"]) if res["weather"] is not None else None,
-                        src_tag,
-                    ),
-                )
+            data_time = res["data_time"]
+            await conn.execute(
+                "insert into app.city_snapshots (area_id, kind, fetched_at, data_time, congest_lvl, ppltn_min, ppltn_max, resnt_rate,"
+                " fcst, weather, source) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) on conflict (area_id, kind, data_time) do nothing",
+                (
+                    area_id,
+                    source,
+                    res["fetched_at"],
+                    data_time,
+                    res["congest_lvl"],
+                    res["ppltn_min"],
+                    res["ppltn_max"],
+                    res["resnt_rate"],
+                    Jsonb(res["fcst"]),
+                    Jsonb(res["weather"]) if res["weather"] is not None else None,
+                    src_tag,
+                ),
+            )
             await conn.execute(
                 "insert into app.collector_state (source, area_id, last_fetched_at, last_data_time, fail_streak, last_error_code) "
                 "values (%s, %s, %s, %s, 0, null) on conflict (source, area_id) do update set "
                 "last_fetched_at = excluded.last_fetched_at, last_data_time = excluded.last_data_time, fail_streak = 0, last_error_code = null",
                 (source, area_id, now, data_time),
             )
+        if kma_grids and (kma_ok or kma_err):
+            if kma_ok:  # 격자 하나라도 받았으면 성공으로 본다(3시간 가드도 함께 돈다)
+                await conn.execute(
+                    "insert into app.collector_state (source, area_id, last_fetched_at, last_data_time, fail_streak, last_error_code) "
+                    "values ('kma', '-', %s, %s, 0, null) on conflict (source, area_id) do update set "
+                    "last_fetched_at = excluded.last_fetched_at, last_data_time = excluded.last_data_time, fail_streak = 0, last_error_code = null",
+                    (now, kma_ok_time),
+                )
+            else:
+                await conn.execute(
+                    "insert into app.collector_state (source, area_id, fail_streak, last_error_code) values ('kma', '-', 1, %s) "
+                    "on conflict (source, area_id) do update set fail_streak = app.collector_state.fail_streak + 1, "
+                    "last_error_code = excluded.last_error_code",
+                    (kma_last_err,),
+                )
     return {"ok": ok, "failed": failed, "skipped": skipped, "took_ms": int((time.perf_counter() - t0) * 1000)}

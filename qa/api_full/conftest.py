@@ -155,6 +155,14 @@ def api(sessions: dict[str, str]):
     return get
 
 
+def area_ids_db() -> list[str]:
+    """운영 상권 id(P8: 5곳). 수는 DB(app.areas)에서, 순서는 API 기준(app/core/areas.py AREA_IDS)."""
+    from app.core.areas import AREA_IDS
+
+    ids = [r["id"] for r in sql("select id from app.areas")]
+    return sorted(ids, key=lambda a: (AREA_IDS.index(a) if a in AREA_IDS else len(AREA_IDS), a))
+
+
 @pytest.fixture(scope="session")
 def qr() -> str:
     return sql("select qr_token from app.zones where id = 'SS-2'")[0]["qr_token"]

@@ -274,3 +274,40 @@ def test_parse_row_and_combine():
     assert parse_row(["x"]) is None
     c = combine_dongs({"a": {4: 1.0, 23: 2.0}, "b": {4: 3.0, 23: 4.0, 5: 9.0}}, ["a", "b"])
     assert c == {4: 4.0, 23: 6.0}
+
+
+# ---------- P8: 운영 상권 5곳 ----------
+
+
+def test_areas_table_and_parse():
+    import common
+
+    assert list(common.AREAS) == ["seongsu-cafe", "kondae", "sadang", "garosu", "changdong"]
+    assert {v[0] for v in common.AREAS.values()} == {"POI068", "POI015", "POI029", "POI059", "POI079"}
+    assert common.parse_areas(None, common.NEW_AREAS) == ["sadang", "garosu", "changdong"]
+    assert common.parse_areas("all", ()) == list(common.AREAS)
+    assert common.parse_areas("garosu, sadang", ()) == ["garosu", "sadang"]
+    with pytest.raises(SystemExit):
+        common.parse_areas("gangnam", ())
+
+
+def test_archive_places_follow_areas_table():
+    import load_archive
+
+    assert load_archive.PLACE_TO_AREA["창동 신경제 중심지"] == "changdong" and len(load_archive.PLACE_TO_AREA) == 5
+
+
+def test_permit_files_cover_new_gu():
+    import load_permits
+
+    assert {"동작구", "관악구", "서초구", "강남구", "도봉구", "노원구"} <= set(load_permits.FILES)
+    assert load_permits.DATASET_BY_GU["성동구"] == "OA-18655" and load_permits.DATASET_BY_GU["노원구"] == "LOCALDATA_072404_NW"
+
+
+def test_pick_dongs_overlap_threshold():
+    import compute_residential as cr
+
+    ov = [("sadang", "11590620", "서울특별시 동작구 사당1동", 147434, 42.5), ("sadang", "11650610", "서울특별시 서초구 방배2동", 129042, 37.2),
+          ("sadang", "11000000", "서울특별시 어딘가 작은동", 100, 9.9), ("garosu", "11680510", "서울특별시 강남구 신사동", 648031, 99.1)]
+    assert cr.pick_dongs(ov, "sadang") == [("11590620", "사당1동", 42.5), ("11650610", "방배2동", 37.2)]
+    assert [c for c, _n, _p in cr.pick_dongs(ov, "garosu")] == ["11680510"]

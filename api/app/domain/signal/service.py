@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from app.core import appsettings, db
+from app.core.areas import AREA_IDS
 from app.core.errors import ApiError
 from app.domain.collect import service as collect_service
 from app.domain.collect.freshness import freshness as calc_freshness
@@ -14,7 +15,7 @@ from app.domain.signal.engine import KST, night_date
 from app.domain.signal.rule_v1 import WhatIf, merged_cfg
 
 LIVE_MAX_AGE = timedelta(minutes=15)  # 저장된 live가 이보다 오래면 읽을 때 새로 계산(저장은 안 함)
-ALL_AREAS = ["seongsu-cafe", "kondae"]
+ALL_AREAS = list(AREA_IDS)  # 운영 상권(app/core/areas.py 한 곳에서 읽는다)
 
 
 async def load_cfg() -> dict[str, Any]:

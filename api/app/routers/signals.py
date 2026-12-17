@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
+from app.core.areas import AreaId, is_area
 from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.domain.signal import service
@@ -15,7 +16,6 @@ from app.domain.signal.rule_v1 import WhatIf
 router = APIRouter()
 PUBLIC_SHORT = "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
 PRIVATE_SHORT = "private, max-age=30"
-AreaId = Literal["seongsu-cafe", "kondae"]
 Congest = Literal["여유", "보통", "약간 붐빔", "붐빔"]
 
 STAFF = require_roles("merchant", "duty", "ops", "gu")
@@ -23,7 +23,7 @@ STAFF = require_roles("merchant", "duty", "ops", "gu")
 
 @router.get("/api/v1/public/signal")
 async def get_public_signal(area: str) -> JSONResponse:
-    if area not in ("seongsu-cafe", "kondae"):
+    if not is_area(area):
         raise ApiError(404, "NOT_FOUND")
     body = await service.get_public(area)
     return JSONResponse(body, headers={"Cache-Control": PUBLIC_SHORT})

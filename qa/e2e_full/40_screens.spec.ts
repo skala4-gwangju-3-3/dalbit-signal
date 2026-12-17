@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { assertClean, createReport, noHorizontalOverflow, open, qrToken, shot } from "./helpers";
 import { alerts, checkLinks, noBadText } from "./helpers_ui";
 import type { Role } from "./paths";
-import { num } from "./helpers_flow";
+import { num, selectArea } from "./helpers_flow";
 // 화면 11개 × 볼 수 있는 역할: 열기·콘솔/요청 0·가로 넘침·기계 값 글자·보이는 컨트롤 동작·스크린샷.
 test.afterEach(() => assertClean());
 
@@ -243,6 +243,8 @@ test("[O-14][O-16][O-18] /ops/signal: 탭 aria-pressed·상권 select·날짜가
   await tabs.filter({ hasText: /지금/ }).click();
   const area = page.getByRole("combobox", { name: "상권" });
   const opts = await page.locator('[role=listbox][aria-label="상권"] [role=option]').evaluateAll(os => os.map(o => o.getAttribute("data-value")!));
+  const result = await page.request.get("/api/v1/areas");
+  expect(opts).toEqual((await result.json()).areas.map((a: { id: string }) => a.id));
   if (opts.length > 1) {
     await page.waitForLoadState("networkidle").catch(() => {});
     const before = await page.locator("main").innerText();
@@ -266,15 +268,50 @@ test("[O-14][O-16][O-18] /ops/signal: 탭 aria-pressed·상권 select·날짜가
   await shot(page, "40-신호-어제");
 });
 
+test("[P8] 전체 상권 요약과 구역 선택은 API 순서와 개수를 따른다", async ({ browser }) => {
+  const { page } = await open(browser, "ops");
+  const res = await page.request.get("/api/v1/areas");
+  expect(res.status()).toBe(200);
+  const { areas }: { areas: { id: string; name: string; zones: unknown[] }[] } = await res.json();
+  await page.goto("/ops");
+  await expect(page.getByRole("combobox", { name: "상권" })).toHaveAttribute("data-value", "seongsu-cafe");
+  await selectArea(page, "all");
+  const summary = page.locator(".area-summary tbody");
+  await expect(summary.locator("tr")).toHaveCount(areas.length);
+  await expect(summary.locator(".light")).toHaveCount(areas.length);
+  expect(await summary.locator("button").evaluateAll(bs => bs.map(b => b.getAttribute("title")))).toEqual(areas.map(a => a.name));
+  await noHorizontalOverflow(page);
+  await summary.getByRole("button", { name: "창동" }).click();
+  for (const a of [...areas].reverse()) {
+    await selectArea(page, a.id);
+    await expect(page.locator(".zone")).toHaveCount(a.zones.length);
+    await expect(page.locator(".zone").first()).toHaveAttribute("aria-description", new RegExp(`^${a.name} `));
+  }
+});
+
 test("[O-13] QR 인쇄: 구역마다 canvas QR + 주민 링크가 200", async ({ browser }) => {
   const { page } = await open(browser, "ops");
   await page.goto("/ops/print/qr");
   await expect(page.locator("main canvas").first()).toBeVisible();
+  const response = await page.request.get("/api/v1/areas");
+  expect(response.status()).toBe(200);
+  const { areas }: { areas: { id: string; name: string; zones: { name: string }[] }[] } = await response.json();
+  expect(areas.map(a => a.id)).toEqual(["seongsu-cafe", "kondae", "sadang", "garosu", "changdong"]);
+  const zones = areas.flatMap(a => a.zones);
+  expect(zones).toHaveLength(20);
+  const wall = page.locator(".proof .sheet:not(.desk)");
+  await expect(wall.locator("h2")).toHaveText(zones.map(z => z.name));
+  await expect(wall.locator('canvas[width="900"]')).toHaveCount(zones.length);
+  await expect(page.locator(".proof .desk")).toHaveCount(areas.length);
   const n = await page.locator("main canvas").count();
   const links = await page.locator('main a[href*="/r/"]').count();
   expect(links, "QR 마다 주소 링크").toBe(n);
   await checkLinks(page, page.locator("main"));
   await expect(page.getByRole("button", { name: /인쇄/ })).toBeVisible();
+  await page.getByRole("combobox", { name: "상권" }).click();
+  await page.getByRole("option", { name: "창동" }).click();
+  await expect(wall.locator("h2")).toHaveText(areas[4].zones.map(z => z.name));
+  await expect(page.locator(".proof .desk")).toHaveCount(1);
 });
 
 test("[O-19] /ops/system: 수집·예약 상태 글자, 기계 값 없음", async ({ browser }) => {

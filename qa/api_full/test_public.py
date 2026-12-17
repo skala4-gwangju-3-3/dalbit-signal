@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 
-from conftest import Api, fresh_window, new_report, sql, validate_response
+from conftest import Api, area_ids_db, fresh_window, new_report, sql, validate_response
 
 BAD_TOKEN = "0" * 32
 
@@ -248,7 +248,7 @@ def test_api07_feedback_device_429(qr):
 
 # ---- API-08 getPublicSignal ---------------------------------------------------
 def test_api08_public_signal_ok_and_404(api):
-    for area in ("seongsu-cafe", "kondae"):
+    for area in area_ids_db():  # 운영 상권 전부(P8: 5곳)
         r = api(None).get(f"/api/v1/public/signal?area={area}")
         assert r.status_code == 200, area
         validate_response("getPublicSignal", 200, r.json())

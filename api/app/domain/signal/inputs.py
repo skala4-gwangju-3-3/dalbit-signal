@@ -6,11 +6,13 @@ from typing import Any
 
 from psycopg import AsyncConnection
 
+from app.adapters.kma import latlon_to_grid
 from app.domain.collect.freshness import CITYDATA_WEATHER_STALE_AFTER
 from app.domain.signal.engine import AreaInputs, SignalInputs, ZoneInfo
 
 _ZONES_SQL = """
 select z.id as zone_id, z.area_id, z.name, a.name as area_name, z.residential_adjacency::text as adjacency,
+       extensions.st_y(a.center) as lat, extensions.st_x(a.center) as lng,
        c.residential_ratio::float as ratio, vs.sensor_id, vs.distance_m,
        (select count(*)::int from app.sdot_sensors s
          where s.excluded and extensions.st_dwithin(z.geom::extensions.geography, s.geom::extensions.geography, %(radius)s)) as sensors_excluded
@@ -40,9 +42,21 @@ select area_id,
  group by 1, 2, 3, 4
 """
 
+# 격자마다 가장 최근 발표분(상권 5곳 → 격자 3개). 상권은 자기 격자를 쓰고, 자기 격자가 가장 최근 발표보다 늦으면 가장 최근 것을 쓴다.
 _KMA_SQL = """
-select fetched_at, base_time, nx, ny, rows from app.weather_forecasts order by base_time desc, fetched_at desc limit 1
+select distinct on (nx, ny) fetched_at, base_time, nx, ny, rows
+  from app.weather_forecasts
+ order by nx, ny, base_time desc, fetched_at desc
 """
+
+
+def pick_forecast(rows: list[dict[str, Any]], grid: tuple[int, int] | None) -> dict[str, Any] | None:
+    """상권 격자의 예보가 가장 최근 발표분과 같은 때면 그것을, 아니면(그 격자가 실패·누락) 가장 최근 발표분을 쓴다."""
+    if not rows:
+        return None
+    newest = max(rows, key=lambda r: (r["base_time"], r["fetched_at"]))
+    own = next((r for r in rows if grid is not None and (r["nx"], r["ny"]) == grid), None)
+    return own if own is not None and own["base_time"] >= newest["base_time"] else newest
 
 _STATE_SQL = "select area_id, last_fetched_at, fail_streak from app.collector_state where source = 'ppltn' and area_id = any(%(areas)s)"
 
@@ -55,6 +69,10 @@ select sensor_id,
  where sensor_id = any(%(sensors)s) and noise_avg is not null
  group by 1, 2, 3
 """
+
+
+def kma_grid(lat: Any, lng: Any) -> tuple[int, int] | None:
+    return None if lat is None or lng is None else latlon_to_grid(float(lat), float(lng))
 
 
 async def load_inputs(
@@ -78,6 +96,7 @@ async def load_inputs(
         for z in zrows
     ]
     areas = {z["area_id"]: AreaInputs(area_id=z["area_id"], area_name=z["area_name"]) for z in zrows}
+    grids = {z["area_id"]: kma_grid(z["lat"], z["lng"]) for z in zrows}
     cur = await conn.execute(_LATEST_SQL, p)
     for s in await cur.fetchall():
         a = areas.get(s["area_id"])
@@ -89,10 +108,10 @@ async def load_inputs(
             a.weather_snap = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "weather": s["weather"]}
     # 서울시 실시간 날씨가 없거나 45분을 넘었으면 가장 최근 기상청 예보로 대체(S4). 어느 쪽을 쓸지는 engine.weather_axis가 고른다.
     cur = await conn.execute(_KMA_SQL)
-    kma_row = await cur.fetchone()
-    kma = {"fetched_at": kma_row["fetched_at"], "base_time": kma_row["base_time"], "rows": kma_row["rows"] or []} if kma_row else None
+    kma_rows = list(await cur.fetchall())
     for a in areas.values():
-        a.kma_forecast = kma
+        f = pick_forecast(kma_rows, grids.get(a.area_id))
+        a.kma_forecast = {"fetched_at": f["fetched_at"], "base_time": f["base_time"], "rows": f["rows"] or []} if f else None
         snap = a.weather_snap
         a.weather_stale = snap is None or not snap["weather"] or now - snap["fetched_at"] > CITYDATA_WEATHER_STALE_AFTER
     cur = await conn.execute(_HISTORY_SQL, p)

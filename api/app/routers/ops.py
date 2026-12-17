@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from app.core import appsettings, db
+from app.core.areas import AREA_ORDER
 from app.core.auth import Principal, require_roles
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
 from app.core.ratelimit import blocked_mem_count
@@ -44,7 +45,7 @@ async def get_ops_status(request: Request, p: Principal = require_roles("ops")):
     async with db.tx() as conn:
         cur = await conn.execute("select source, area_id, last_fetched_at, last_data_time, fail_streak from app.collector_state")
         states = {(r["source"], r["area_id"]): r for r in await cur.fetchall()}
-        cur = await conn.execute("select id from app.areas order by is_demo_primary desc, id")
+        cur = await conn.execute("select id from app.areas order by array_position(%s::text[], id) nulls last, id", (AREA_ORDER,))
         areas = [r["id"] for r in await cur.fetchall()]
         cur = await conn.execute("select job, last_run_at, last_status from app.cron_status()")
         cron = [{"job": r["job"], "last_run_at": iso(r["last_run_at"]), "last_status": r["last_status"]} for r in await cur.fetchall()]

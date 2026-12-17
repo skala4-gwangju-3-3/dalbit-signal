@@ -3,8 +3,8 @@
 원자료(수집기가 지금도 이어 쓰는 파일이다. 수정·잠금·삭제 금지):
   <src>/ppltn/*.jsonl            한 줄 {fetched_at, place, body}, body['SeoulRtd.citydata_ppltn'][0]
   <src>/citydata/*.jsonl.gz      한 줄 {fetched_at, place, body}, body['CITYDATA']['LIVE_PPLTN_STTS'][0], ['WEATHER_STTS'][0]
-성수카페거리→seongsu-cafe, 건대입구역→kondae 만 넣는다. 마지막 줄이 깨졌으면(쓰는 중) 건너뛴다.
-사용: uv run python load_archive.py [--dry-run] [--src DIR]
+운영 상권(common.AREAS: 성수카페거리·건대입구역·사당역·가로수길·창동 신경제 중심지)만 넣는다. 마지막 줄이 깨졌으면(쓰는 중) 건너뛴다.
+사용: uv run python load_archive.py [--dry-run] [--src DIR] [--areas sadang,garosu,changdong | all(기본)]
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from typing import Any
 import common
 
 KST = timezone(timedelta(hours=9))
-PLACE_TO_AREA = {"성수카페거리": "seongsu-cafe", "건대입구역": "kondae"}
+PLACE_TO_AREA = {place: area_id for area_id, (_poi, place, _short) in common.AREAS.items()}
 LEVELS = ("여유", "보통", "약간 붐빔", "붐빔")
 
 
@@ -185,8 +185,9 @@ class Stats:
     per_kind_area: dict = field(default_factory=dict)
 
 
-def collect(src: Path) -> tuple[list[tuple], Stats]:
+def collect(src: Path, areas: list[str] | None = None) -> tuple[list[tuple], Stats]:
     st = Stats()
+    place_to_area = {p: a for p, a in PLACE_TO_AREA.items() if areas is None or a in areas}
     rows: list[tuple] = []
     for kind, path in archive_files(src):
         for line in iter_lines(path):
@@ -199,7 +200,7 @@ def collect(src: Path) -> tuple[list[tuple], Stats]:
             except json.JSONDecodeError:
                 st.broken += 1
                 continue
-            area = PLACE_TO_AREA.get(obj.get("place") if isinstance(obj, dict) else None)
+            area = place_to_area.get(obj.get("place") if isinstance(obj, dict) else None)
             if area is None:
                 st.other_place += 1
                 continue
@@ -233,9 +234,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="파싱하고 DB 에 넣어 본 뒤 롤백")
     ap.add_argument("--src", default=str(common.ARCHIVE_DIR))
+    ap.add_argument("--areas", default=None, help="쉼표로 나눈 상권 id(기본 all)")
     args = ap.parse_args()
 
-    rows, st = collect(Path(args.src))
+    rows, st = collect(Path(args.src), common.parse_areas(args.areas, tuple(common.AREAS)))
     with common.connect() as conn:
         before = conn.execute("select count(*) from app.city_snapshots").fetchone()[0]
         with conn.cursor() as cur:

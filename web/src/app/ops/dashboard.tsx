@@ -6,10 +6,11 @@ import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import MapPanel from "./map-loader";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
 import { type S, category, keys } from "@/lib/labels";
+import { areaOptions, shortZone } from "@/lib/ops-labels";
 import { MetaList } from "@/components/meta-list";
 import { interval, clock, duration, lastWeek, formatTime } from "@/lib/time";
 import { formatNumber, formatUnits } from "@/lib/number";
-import { Staff, ReportCard, AreaSelect, useReports } from "@/components/staff";
+import { Staff, ReportCard, useReports } from "@/components/staff";
 import { queues } from "@/lib/reports";
 import { Select } from "@/components/ui/select";
 import { List } from "@/components/list";
@@ -147,6 +148,8 @@ function Demo() {
   );
 }
 const filter = (zone: string) => updateView({ zone });
+const chooseArea = (area: keyof typeof areaOptions) =>
+  updateView({ area, zone: undefined });
 const queueLabels = {
   pending: "처리할 것",
   escalated: "자치구 인계",
@@ -229,7 +232,8 @@ function ReportList({
   );
 }
 function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
-  const { area, id, inspect, query } = useView(me);
+  const { area: selected, id, inspect, query } = useView(me);
+  const area = query.get("area") === "all" ? "all" : selected;
   const queue =
     keys(queueLabels).find((k) => k === query.get("status")) ??
     (query.get("gu") === "1" || (!query.has("gu") && me.role === "gu")
@@ -260,15 +264,16 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   });
   const a = places.data?.areas.find((a) => a.id === area);
   const zone = a?.zones.find((z) => z.id === query.get("zone"));
-  const rows = q.data?.items.filter((x) => x.area_id === area) ?? [];
+  const rows =
+    q.data?.items.filter((x) => area === "all" || x.area_id === area) ?? [];
   const lists = queues(rows, zone?.id ?? "", kind);
   const visible = lists[queue];
   const ready = !!q.data && (!query.has("zone") || !!places.data);
   const pending =
     h.isPending || q.isPending || metrics.isPending || places.isPending;
   const alerts =
-    q.data?.zone_alerts.filter((x) =>
-      a?.zones.some((z) => z.id === x.zone_id),
+    q.data?.zone_alerts.filter(
+      (x) => area === "all" || a?.zones.some((z) => z.id === x.zone_id),
     ) ?? [];
   // Report one shared outage, but keep partial failures next to their own data.
   const outage =
@@ -293,12 +298,12 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
       <div className="row between toolbar">
         <div className="row">
           <h1>운영 현황</h1>
-          <AreaSelect
+          <Select
+            label="상권"
             value={area}
-            change={(v) => {
-              updateView({ area: v, zone: undefined });
-            }}
-            me={me}
+            options={[...me.area_ids, "all"]}
+            labels={areaOptions}
+            onChange={chooseArea}
           />
           <div className="refresh-status" role="status">
             <span
@@ -366,13 +371,13 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           />
           {zone && (
             <div className="row between queue-scope">
-              <small>{zone.name}</small>
+              <small title={zone.name}>{shortZone(zone.name)}</small>
               <Button onClick={() => filter("")}>구역 선택 해제</Button>
             </div>
           )}
           {alerts.map((x) => (
             <Banner tone="red" key={x.zone_id}>
-              {x.zone_name} 10분에 {formatNumber(x.count_10m)}건
+              {shortZone(x.zone_name)} 10분에 {formatNumber(x.count_10m)}건
             </Banner>
           ))}
           {!outage && (!q.data || q.error) && <Wait q={q} />}
@@ -401,10 +406,12 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             />
           )}
         </section>
-        <section className="panel stack area-panel">
+        <section className="panel stack area-panel" data-area={area}>
           <MapPanel
             key={area}
             area={a}
+            all={area === "all" ? places.data?.areas : undefined}
+            chooseArea={chooseArea}
             nonce={nonce}
             me={me}
             zone={zone?.id ?? ""}
@@ -413,7 +420,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           >
             {!places.data ? (
               <>
-                <h2>구역별 현황</h2>
+                <h2>{area === "all" ? "상권별 현황" : "구역별 현황"}</h2>
                 {!outage && <Wait q={places} />}
               </>
             ) : !a ? (
@@ -643,7 +650,7 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
   const [all, show] = useState(false);
   const spots = d.hotspots.map((x, i) => (
     <div className="spot" key={i}>
-      <span>{x.zone_name}</span>
+      <span title={x.zone_name}>{shortZone(x.zone_name)}</span>
       <Badge>{category[x.category]}</Badge>
       <b>{formatNumber(x.count)}건</b>
     </div>

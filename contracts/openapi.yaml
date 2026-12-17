@@ -1238,14 +1238,17 @@ components:
              contains_money, contains_promise, contains_link, contains_pii]
     AreaId:
       type: string
-      enum: [seongsu-cafe, kondae]
-      description: seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015)
+      enum: [seongsu-cafe, kondae, sadang, garosu, changdong]
+      description: |
+        운영 상권 5곳(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
+        sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17(P8) 추가.
     ZoneId:
       type: string
-      pattern: '^(SS|KD)-[1-9]$'
+      pattern: '^(SS|KD|SD|GR|CD)-[1-9]$'
+      description: 상권 접두어(SS 성수, KD 건대, SD 사당역, GR 가로수길, CD 창동)-구역 번호
     PublicCode:
       type: string
-      pattern: '^(SS|KD)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$'
+      pattern: '^(SS|KD|SD|GR|CD)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$'
       description: 사람이 읽는 접수번호. 예 SS2-K7QM(Crockford base32, I L O U 없음)
     StatusToken:
       type: string

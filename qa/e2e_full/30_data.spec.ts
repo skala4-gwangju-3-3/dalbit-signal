@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { assertClean, open, shot, staffApi } from "./helpers";
 import { psql } from "./paths";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { category } from "../../web/src/lib/labels";
+import { axes } from "../../web/src/lib/ops-labels";
 import { btn, note, qrArea, selectArea, sleep, kstDay, num, fmt, numRe } from "./helpers_flow";
 // 데이터 정합성: 화면 숫자 = 같은 순간 API = DB 직접 집계. 다른 작업자가 신고를 만들어 어긋나면 한 번 다시 잰다.
 test.afterEach(() => assertClean());
@@ -11,14 +11,8 @@ const H = { "X-Requested-With": "dalbit-web" };
 type Ratio = { num: number; den: number };
 // 직원 화면은 1,000 이상에 천 단위 쉼표(P6c) → 기대 글자도 같은 형식으로 만든다
 const ratioText = (v: Ratio) => (v.den ? `${fmt(v.den)}건 중 ${fmt(v.num)}건` : "자료 없음");
-const CAT: Record<string, string> = {};
-/** 화면 이름표(읽기만): 문구가 바뀌어도 시험이 따라가게 프론트 labels.ts 에서 읽는다 */
-const labelsTs = () => readFileSync(join(__dirname, "..", "..", "web", "src", "lib", "labels.ts"), "utf8");
-/** '인구' → 'population' 같은 축 이름 표 */
-function axesByLabel(): Record<string, string> {
-  const body = labelsTs().match(/export const axes = \{([^}]*)\}/)![1];
-  return Object.fromEntries([...body.matchAll(/(\w+):\s*"([^"]+)"/g)].map((m) => [m[2], m[1]]));
-}
+const CAT: Record<string, string> = category;
+const axesByLabel = Object.fromEntries(Object.entries(axes).map(([key, label]) => [label, key]));
 
 /** 같은 순간 재기를 두 번까지: f() 가 [화면, 기대]를 돌려주면 같을 때까지 한 번 더 */
 async function settle<T>(f: () => Promise<[T, T]>, label: string) {
@@ -28,7 +22,7 @@ async function settle<T>(f: () => Promise<[T, T]>, label: string) {
     await sleep(7000);
     [a, b] = await f();
   }
-  expect.soft(a, label).toEqual(b);
+  expect.soft<unknown>(a, label).toEqual(b);
 }
 
 async function bars(p: Page, name: string): Promise<Record<string, number>> {
@@ -51,8 +45,6 @@ const cardRatio = (v: Ratio) =>
 
 test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 가상 신고 토글 차이 = 합성 수 = /about/data", async ({ browser }) => {
   const api = await staffApi("ops");
-  const labels = labelsTs();
-  for (const m of labels.matchAll(/^\s+(noise|trash|passage|smoking|outdoor_area|safety|other): "([^"]+)"/gm)) CAT[m[1]] ??= m[2];
   const area = await qrArea(api);
   const { page } = await open(browser, "ops", "운영");
   await page.goto("/ops");
@@ -232,7 +224,7 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
     for (let j = 1; j < (await rows.count()); j++) tbl.push((await rows.nth(j).locator("td:first-child, td[data-label=점수], td[data-label=가중치]").allInnerTexts()).map((s) => s.trim()));
     const comps = Object.values(c.components) as { score: number | null; weight: number }[];
     // 표 줄 이름(인구·주거·소음)으로 API 축을 찾아 비교(순서 무관)
-    const ax = axesByLabel();
+    const ax = axesByLabel;
     // 화면은 점수를 소수 한 자리로 쓴다(16 → "16.0", P6c) → 글자가 아니라 숫자로 비교한다. API 점수는 소수 한 자리 이하라 반올림 차이 없음
     const cellNum = (s: string) => (s === "—" ? "—" : s === "제외" ? "제외" : num(s));
     expect.soft(Object.fromEntries(tbl.map((r) => [r[0], [cellNum(r[1]), cellNum(r[2])]])), `${head} 표 점수·가중치 = API`).toEqual(

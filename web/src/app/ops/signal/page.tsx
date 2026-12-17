@@ -8,15 +8,8 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
-import {
-  type S,
-  level,
-  axes,
-  keys,
-  forecast,
-  noise,
-  fresh,
-} from "@/lib/labels";
+import { type S, level, keys, fresh } from "@/lib/labels";
+import { axes, forecast, noise } from "@/lib/ops-labels";
 import { MetaList } from "@/components/meta-list";
 import {
   clock,
@@ -206,6 +199,7 @@ function Signal({ me }: { me: S["Me"] }) {
         d ? (
           <Comparison
             data={d}
+            yesterday={date === dates.yesterday}
             retry={() => {
               updateView({ date: dates.yesterday, cell: undefined });
               if (date === dates.yesterday) void c.refetch();
@@ -531,26 +525,23 @@ function Invoice({ cell }: { cell: S["SignalCell"] }) {
   const inputs = {
     population: pop.match(/^['‘"]([^'’"]+)['’"]/)?.[1] ?? pop,
     residential: components.residential.input.replace(
-      /(?:주거 )?비율 ([\d.]+)/,
-      (_, n) => `비율 ${Number(n).toFixed(2)}`,
+      /(?: · )?(?:주거 )?비율 ([\d.]+)/,
+      (_, n) => ` (비율 ${Number(n).toFixed(2)})`,
     ),
-    noise: components.noise.input.replace(
-      /^(센서 \d+대) (평균 .+)$/,
-      "$2 · $1",
-    ),
+    noise: components.noise.input,
   };
   const sources = {
     population: pop.includes("가정값")
       ? "가정값"
       : forecast[cell.forecast_basis] +
         (cell.typical_days != null
-          ? ` · ${formatNumber(cell.typical_days)}일치`
+          ? ` (모은 밤 ${formatNumber(cell.typical_days)}일)`
           : ""),
     residential: "고정 자료",
     noise:
       noise[cell.noise_basis] +
       (cell.sensors_excluded
-        ? ` · ${formatNumber(cell.sensors_excluded)}대 제외`
+        ? `, ${formatNumber(cell.sensors_excluded)}대 제외`
         : ""),
   };
   const sum = subtotal(cell);
@@ -649,9 +640,11 @@ function Stage({
 }
 function Comparison({
   data: d,
+  yesterday,
   retry,
 }: {
   data: ReturnType<typeof comparison>;
+  yesterday: boolean;
   retry: () => void;
 }) {
   function bands(sign: number) {
@@ -660,7 +653,7 @@ function Comparison({
         const count = d.details.filter((x) => x.delta === n * sign).length;
         return count ? [`${n}단계 ${count}`] : [];
       })
-      .join(" · ");
+      .join(", ");
   }
   return (
     <div className="compare">
@@ -722,8 +715,10 @@ function Comparison({
       ) : (
         <Card>
           <div className="row between">
-            <h2>아직 비교할 자료가 없어요 — 오늘 18시부터 채워집니다</h2>
-            <Button onClick={retry}>어제 밤 보기</Button>
+            <h2>이날은 아직 비교할 자료가 없어요</h2>
+            <Button onClick={retry}>
+              {yesterday ? "다시 확인" : "어젯밤 보기"}
+            </Button>
           </div>
         </Card>
       )}

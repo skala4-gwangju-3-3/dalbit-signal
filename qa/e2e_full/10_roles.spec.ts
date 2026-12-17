@@ -5,6 +5,24 @@ import { btn, row, note, qrArea, selectArea, submitViaUi, merchantFor, kstDay, f
 // 시연 초기화·+20/+24시간·되돌리기(시연)는 누르지 않는다. 셀프 체험(/try)은 여기서 쓰지 않는다.
 test.afterEach(() => assertClean());
 
+test("[P8][R-01][O-01] 사당역 QR 신고가 운영 목록에 보인다", async ({ browser }) => {
+  const { page: ops } = await open(browser, "ops");
+  const response = await ops.request.get("/api/v1/areas");
+  expect(response.status()).toBe(200);
+  const { areas } = await response.json();
+  const area = areas.find((a: { id: string }) => a.id === "sadang");
+  const zone = area.zones.find((z: { id: string }) => z.id === "SD-1");
+  expect(Boolean(zone.qr_token)).toBe(true);
+  const { page } = await open(browser, null);
+  const { code } = await submitViaUi(page, "사당역 앞에 쓰레기가 쌓여 있습니다.", zone.qr_token);
+  expect(code).toMatch(/^SD1-/);
+  await page.goto("/");
+  await ops.goto("/ops?status=all");
+  await selectArea(ops, area.id);
+  await expect(row(ops, code)).toContainText(zone.name);
+  await noHorizontalOverflow(ops);
+});
+
 test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D-04][D-05][D-06] 주민→가게(열람·되돌리기·조치)→당번(초안·고침·승인)→주민 회신·만족도", async ({ browser }) => {
   const cfg = await (await (await pwRequest.newContext({ baseURL: test.info().project.use.baseURL })).get("/api/v1/public/config")).json();
   // 주민: QR 화면
@@ -216,10 +234,9 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await expect(count).toHaveText(new RegExp(`^신고 (${[before, before + 1, before + 2].map(fmt).join("|")})건$`));
   // 상권 바꾸기 → 다른 상권 목록, 다시 돌아오면 원래 줄
   const opts = await page.locator('[role=listbox][aria-label="상권"] [role=option]').evaluateAll(os => os.map(o => o.getAttribute("data-value")!));
-  const otherArea = opts.find((v) => v !== area);
+  const otherArea = opts.find((v) => v !== area && v !== "all");
   if (otherArea) {
-    await page.getByRole("combobox", { name: "상권" }).click();
-    await page.locator(`[role=option][data-value="${otherArea}"]`).click();
+    await selectArea(page, otherArea);
     await expect(r).toHaveCount(0);
     await selectArea(page, area);
     await expect(r).toBeVisible();
@@ -287,7 +304,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   const { page } = await open(browser, "ops", "운영");
   // QR 인쇄: QR 이 실제로 그려짐
   await page.goto("/ops/print/qr");
-  const qr = page.locator("main img, main canvas, main svg").first();
+  const qr = page.locator(".proof canvas").first();
   await expect(qr).toBeVisible();
   const box = await qr.boundingBox();
   expect(box!.width, "QR 크기").toBeGreaterThan(60);

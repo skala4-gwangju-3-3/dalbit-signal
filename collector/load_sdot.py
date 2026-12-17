@@ -1,12 +1,12 @@
 """S-DoT 설치 위치(xlsx) + 주간 CSV 5개 → app.sdot_sensors / app.sdot_hourly 적재, 센서 제외 규칙 판정.
 
-- 두 상권 경계 300m 안 센서만 적재한다(무료 DB 500MB).
+- 운영 상권(common.AREAS) 경계 300m 안 센서만 적재한다(무료 DB 500MB). --areas 로 그 상권 근처 센서만 다시 볼 수 있다.
 - 원자료는 센서당 1시간 1건(매시 07분 전후)이라 시간별 집계는 같은 시(KST)의 값을 평균/최대/최소로 묶는 것이다.
 - 소음 열: 최대 소음(24), 평균 소음(25), 최소 소음(26) (헤더로 찾는다). '*****'·빈칸·범위 밖 값은 결측.
 - 제외 규칙(app.settings 'sensor_exclusion'): 파일의 마지막 주 168시간에서 시간별 평균 소음의 표준편차 < std_7d_min_db → flat_values,
   유효 시간 결측률 > missing_rate_max → too_many_missing. stale(마지막 수신 3시간)은 파일만이라 뺀다.
   둘 다 해당하면 too_many_missing(자료 부족이 더 근본 문제)을 먼저 적고 stats 에 둘 다 남긴다.
-사용: uv run python load_sdot.py [--dry-run]
+사용: uv run python load_sdot.py [--dry-run] [--areas sadang,garosu,changdong | all(기본)]
 """
 
 from __future__ import annotations
@@ -203,7 +203,9 @@ def scan_weekly(files: list[Path], wanted: set[str]) -> tuple[dict[str, list], d
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--areas", default=None, help="쉼표로 나눈 상권 id(기본 all)")
     args = ap.parse_args()
+    area_ids = common.parse_areas(args.areas, tuple(common.AREAS))
 
     sensors = read_xlsx_sensors()
     print(f"설치 위치 파일: {len(sensors)}대")
@@ -221,18 +223,19 @@ def main() -> int:
                           round(min(extensions.st_distance(t.geom::extensions.geography, a.geom::extensions.geography))::numeric)::int as d
                      from _sdot_all t join app.areas a
                        on extensions.st_dwithin(t.geom::extensions.geography, a.geom::extensions.geography, %s)
+                    where a.id = any(%s)
                     group by t.id, t.address, t.geom, t.alias, a.id
                     order by t.id, d""",
-                (RADIUS_M,),
+                (RADIUS_M, area_ids),
             ).fetchall()
         by_id: dict[str, dict] = {}
         for sid, addr, lon, lat, alias, area_id, d in near:
             e = by_id.setdefault(sid, {"id": sid, "address": addr, "lon": lon, "lat": lat, "alias": alias, "areas": {}})
             e["areas"][area_id] = d
         targets = sorted(by_id.values(), key=lambda e: e["id"])
-        print(f"두 상권 경계 {RADIUS_M}m 안 센서: {len(targets)}대")
-        log.append(f"- 두 상권 경계 {RADIUS_M}m 안(ST_DWithin geography) 센서: {len(targets)}대 (상권별: "
-                   + ", ".join(f"{a} {sum(1 for t in targets if a in t['areas'])}대" for a in ('seongsu-cafe', 'kondae')) + ")")
+        print(f"상권 {len(area_ids)}곳 경계 {RADIUS_M}m 안 센서: {len(targets)}대")
+        log.append(f"- 상권 {len(area_ids)}곳 경계 {RADIUS_M}m 안(ST_DWithin geography) 센서: {len(targets)}대 (상권별: "
+                   + ", ".join(f"{a} {sum(1 for t in targets if a in t['areas'])}대" for a in area_ids) + ")")
         aliased = [t for t in targets if t["alias"]]
         if aliased:
             log.append(f"- 주의: 데이터 상 표기 이름이 다른 센서 {len(aliased)}대: " + ", ".join(f"{t['id']}→{t['alias']}" for t in aliased))
@@ -240,7 +243,7 @@ def main() -> int:
         # 시드 좌표 확인
         seed = {r[0]: (r[1], r[2]) for r in conn.execute(
             "select id, st_x(geom), st_y(geom) from app.sdot_sensors where id = any(%s)", (["V02Q1940744", "OC3CL200012"],)).fetchall()}
-        for sid, (sx, sy) in seed.items():
+        for sid, (sx, sy) in (seed.items() if set(area_ids) & set(common.FIRST_AREAS) else ()):  # 시드 센서 2대는 성수·건대 것
             t = by_id.get(sid)
             if not t:
                 log.append(f"- 시드 센서 {sid}: 300m 안에 없음(!)")
@@ -317,7 +320,8 @@ def main() -> int:
             conn.commit()
     print("\n".join(log))
     if not args.dry_run:
-        common.append_log_section("3. S-DoT(load_sdot.py)", "\n".join(log) + "\n")
+        title = "3. S-DoT(load_sdot.py)" if set(area_ids) >= set(common.FIRST_AREAS) else f"3b. S-DoT — {', '.join(area_ids)}(load_sdot.py --areas)"
+        common.append_log_section(title, "\n".join(log) + "\n")
     return 0
 
 

@@ -87,7 +87,8 @@ async def test_run_replay_writes_snapshots_and_state(tx_patch):
         tx_patch["conn"] = conn
         await conn.execute("delete from app.collector_state")  # 운영 중인 수집 상태와 무관하게(롤백됨)
         res = await service.run(None, now=FAR, mode="replay", replay_path=SAMPLE)
-        assert (res["ok"], res["failed"], res["skipped"]) == (4, 0, 2)  # ppltn 2 + citydata 2 / sdot·kma 건너뜀
+        # ppltn 2 + citydata 2 / 건너뜀: 재생 자료에 없는 새 상권 3곳 × 2종 + sdot + kma
+        assert (res["ok"], res["failed"], res["skipped"]) == (4, 0, 8)
         assert res["took_ms"] >= 0
         cur = await conn.execute(
             "select area_id, kind, source, data_time, fcst, weather is not null as has_w from app.city_snapshots where fetched_at = %s order by 1, 2", (FAR,)
@@ -102,12 +103,12 @@ async def test_run_replay_writes_snapshots_and_state(tx_patch):
         assert st["fail_streak"] == 0 and st["last_fetched_at"] == FAR and st["last_error_code"] is None and st["last_data_time"].year == 2031
         # 1분 뒤 다시: 같은 줄 → 같은 data_time은 한 번만, citydata는 25분 안이라 건너뜀
         res2 = await service.run(None, now=FAR + timedelta(minutes=1), mode="replay", replay_path=SAMPLE)
-        assert (res2["ok"], res2["failed"], res2["skipped"]) == (2, 0, 4)
+        assert (res2["ok"], res2["failed"], res2["skipped"]) == (2, 0, 10)  # citydata 2(25분 안) + 새 상권 6 + sdot·kma
         cur = await conn.execute("select count(*)::int as n from app.city_snapshots where source = 'replay' and data_time >= '2031-01-01'")
         assert (await cur.fetchone())["n"] == 4
         # 30분 뒤: citydata가 다시 받아진다
         res3 = await service.run(["citydata"], now=FAR + timedelta(minutes=30), mode="replay", replay_path=SAMPLE)
-        assert (res3["ok"], res3["failed"], res3["skipped"]) == (2, 0, 0)
+        assert (res3["ok"], res3["failed"], res3["skipped"]) == (2, 0, 3)  # 새 상권 3곳은 재생 자료 없음
 
 
 @needs_db
@@ -117,7 +118,7 @@ async def test_run_replay_without_fixture_counts_failed(tx_patch):
         tx_patch["conn"] = conn
         await conn.execute("delete from app.collector_state")  # 운영 중인 수집 상태와 무관하게(롤백됨)
         res = await service.run(["ppltn", "citydata"], now=FAR, mode="replay", replay_path=Path("/nonexistent.jsonl"))
-        assert (res["ok"], res["failed"]) == (0, 4)
+        assert (res["ok"], res["failed"]) == (0, 10)  # 상권 5곳 × 2종, 파일이 없으면 모두 실패
         st = await _state(conn, "ppltn", "kondae")
         assert st["fail_streak"] == 1 and st["last_error_code"] == "replay_missing" and st["last_fetched_at"] is None
 
@@ -130,19 +131,19 @@ async def test_run_live_partial_failure_and_fail_streak(tx_patch, monkeypatch):
     async def fake_fetch(kind, place, client=None):  # noqa: ANN001, ANN202
         if (kind, place) == ("ppltn", "성수카페거리"):
             raise seoul.SeoulError("timeout")
-        return bodies[(kind, place)]
+        return bodies.get((kind, place)) or bodies[(kind, "성수카페거리")]  # 새 상권은 성수 응답 모양을 빌린다
 
     monkeypatch.setattr(seoul, "fetch", fake_fetch)
     async with rollback_conn() as conn:
         tx_patch["conn"] = conn
         await conn.execute("delete from app.collector_state")  # 운영 중인 수집 상태와 무관하게(롤백됨)
         res = await service.run(None, mode="live")
-        assert (res["ok"], res["failed"]) == (3, 1) and res["skipped"] == 2  # sdot, kma(키 없음)
+        assert (res["ok"], res["failed"]) == (9, 1) and res["skipped"] == 2  # 5곳 × 2종 중 성수 인구 1건 실패 / sdot, kma(키 없음)
         st = await _state(conn, "ppltn", "seongsu-cafe")
         assert st["fail_streak"] == 1 and st["last_error_code"] == "timeout"
         res = await service.run(["ppltn"], mode="live")
         st = await _state(conn, "ppltn", "seongsu-cafe")
-        assert (res["ok"], res["failed"]) == (1, 1) and st["fail_streak"] == 2  # 연속 2회 → stale 판정 대상
+        assert (res["ok"], res["failed"]) == (4, 1) and st["fail_streak"] == 2  # 연속 2회 → stale 판정 대상
         ok = await _state(conn, "ppltn", "kondae")
         assert ok["fail_streak"] == 0 and ok["last_error_code"] is None
         cd = await _state(conn, "citydata", "seongsu-cafe")  # 같은 data_time이 이미 적재돼 있어도 수집 상태는 갱신된다
@@ -164,11 +165,12 @@ async def test_kma_at_most_every_three_hours_and_failure_isolated(tx_patch, monk
         tx_patch["conn"] = conn
         await conn.execute("delete from app.collector_state")  # 운영 중인 수집 상태와 무관하게(롤백됨)
         res = await service.run(["kma"], now=FAR, mode="live")
-        assert (res["ok"], res["failed"], res["skipped"]) == (1, 0, 0) and calls == [(61, 126)]  # 두 상권이 같은 격자라 한 번
+        # 상권 5곳 → 격자 3개: 성수·건대·가로수길 (61,126), 사당역 (60,125), 창동 (61,129). 같은 격자는 한 번
+        assert (res["ok"], res["failed"], res["skipped"]) == (3, 0, 0) and calls == [(61, 126), (60, 125), (61, 129)]
         res = await service.run(["kma"], now=FAR + timedelta(hours=2, minutes=55), mode="live")
-        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == 1
+        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == 3
         res = await service.run(["kma"], now=FAR + timedelta(hours=3), mode="live")
-        assert res["ok"] == 1 and len(calls) == 2
+        assert res["ok"] == 3 and len(calls) == 6
 
         async def boom(nx, ny, now, client=None):  # noqa: ANN001, ANN202
             raise kma.KmaError("timeout")
@@ -177,7 +179,7 @@ async def test_kma_at_most_every_three_hours_and_failure_isolated(tx_patch, monk
         res = await service.run(["kma", "ppltn"], now=FAR + timedelta(hours=6), mode="replay", replay_path=SAMPLE)  # 재생 모드는 kma 건너뜀
         assert res["failed"] == 0
         res = await service.run(["kma"], now=FAR + timedelta(hours=6), mode="live")
-        assert (res["ok"], res["failed"]) == (0, 1)  # 실패해도 예외 없이 결과로
+        assert (res["ok"], res["failed"]) == (0, 3)  # 실패해도 예외 없이 결과로(격자 3개 모두 실패)
         st = await _state(conn, "kma", "-")
         assert st["fail_streak"] == 1 and st["last_error_code"] == "timeout"
 
@@ -199,11 +201,11 @@ async def test_kma_forecast_saved_once_per_base_time_and_visible_in_coverage(tx_
         tx_patch["conn"] = conn
         await conn.execute("delete from app.collector_state")
         res = await service.run(["kma"], now=FAR, mode="live")
-        assert (res["ok"], res["failed"]) == (1, 0)
-        cur = await conn.execute("select * from app.weather_forecasts where fetched_at = %s", (FAR,))
+        assert (res["ok"], res["failed"]) == (3, 0)
+        cur = await conn.execute("select * from app.weather_forecasts where fetched_at = %s order by nx, ny", (FAR,))
         saved = await cur.fetchall()
-        assert len(saved) == 1
-        row = saved[0]
+        assert [(r["nx"], r["ny"]) for r in saved] == [(60, 125), (61, 126), (61, 129)]  # 격자마다 한 줄
+        row = saved[1]
         assert (row["nx"], row["ny"], row["source"]) == (61, 126, "server")
         assert row["base_time"] == datetime(2031, 1, 2, 2, 0, tzinfo=KST)  # FAR 03:30 → 02시 발표분
         assert row["rows"] == [
@@ -212,11 +214,11 @@ async def test_kma_forecast_saved_once_per_base_time_and_visible_in_coverage(tx_
         ]
         # 3시간 안에는 건너뛴다(저장도 없음). force_kma면 호출하지만 같은 발표분이라 줄이 늘지 않는다.
         res = await service.run(["kma"], now=FAR + timedelta(minutes=30), mode="live")
-        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == 1
+        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == 3
         res = await service.run(["kma"], now=FAR + timedelta(minutes=30), mode="live", force_kma=True)
-        assert res["ok"] == 1 and len(calls) == 2
+        assert res["ok"] == 3 and len(calls) == 6
         cur = await conn.execute("select count(*)::int as n from app.weather_forecasts where base_time = %s", (row["base_time"],))
-        assert (await cur.fetchone())["n"] == 1
+        assert (await cur.fetchone())["n"] == 3  # 격자 3개 × 발표분 1
         cur = await conn.execute("select period_to, rows from app.v_data_coverage where source_id = 'kma'")
         cov = await cur.fetchone()
         assert cov is not None and cov["period_to"] >= FAR and cov["rows"] >= 1

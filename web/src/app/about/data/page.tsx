@@ -22,9 +22,11 @@ export default function About() {
           ) : (
             <>
               <p>
-                가상 신고 {formatNumber(d.synthetic_report_count)}건(합성
-                데이터)을 만들어 운영 화면에 섞었습니다. 운영 화면 지표는 최근
-                15일 것만 셉니다. 가게 이름은 가상입니다.
+                운영 상권은 성수카페거리, 건대입구역, 사당역, 가로수길, 창동
+                신경제 중심지입니다. 가상 신고{" "}
+                {formatNumber(d.synthetic_report_count)}건은 성수카페거리와
+                건대입구역에만 포함됩니다. 운영 지표는 최근 15일간의 신고를
+                집계합니다. 가게 이름은 가상입니다.
               </p>
               <Table
                 head={[

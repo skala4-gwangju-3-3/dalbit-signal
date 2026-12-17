@@ -4,6 +4,7 @@ import { parse } from "yaml";
 import { setupServer } from "msw/node";
 import { handlers } from "../mocks/handlers";
 import * as labels from "./labels";
+import * as ops from "./ops-labels";
 import {
   clock,
   dateTime,
@@ -37,13 +38,14 @@ test("모든 사용자 라벨이 계약에 맞는다", () => {
     ResolveCode: labels.resolve,
     HideReason: labels.hide,
     SignalLevel: labels.level,
-    ForecastBasis: labels.forecast,
-    NoiseBasis: labels.noise,
+    ForecastBasis: ops.forecast,
+    NoiseBasis: ops.noise,
     Freshness: labels.fresh,
-    AreaId: labels.areas,
+    AreaId: ops.areas,
     Lang: labels.lang,
     FieldReason: labels.reason,
   };
+  expect(Object.keys(ops.areas)).toEqual(schemas.AreaId.enum);
   for (const [k, set] of Object.entries(sets))
     expect(Object.keys(set).sort()).toEqual([...schemas[k].enum].sort());
   for (const [k, name, map] of [

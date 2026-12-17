@@ -50,6 +50,8 @@ export function prepareSdk() {
 }
 export type MapProps = {
   me: S["Me"];
+  all?: S["Area"][];
+  chooseArea: (id: S["AreaId"]) => void;
   zone: string;
   filter: (id: string) => void;
   rows?: S["ReportCore"][];
@@ -97,7 +99,7 @@ export default function MapPanel({
           onError={loader.onError}
         />
       )}
-      {area ? (
+      {area || props.all?.length ? (
         <Zones {...props} area={area} state={enabled ? state : "failed"} />
       ) : (
         children

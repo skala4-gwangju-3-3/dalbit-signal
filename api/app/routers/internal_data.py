@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
+from app.core.areas import AreaId
 from app.core.auth import InternalOnly
 from app.domain.collect import service as collect_service
 from app.domain.signal import service as signal_service
@@ -25,7 +26,7 @@ class RecomputeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     run: Literal["daily_15", "live"]
     date: Date | None = None
-    areas: list[Literal["seongsu-cafe", "kondae"]] | None = None
+    areas: list[AreaId] | None = None
 
 
 @router.post("/api/internal/collect", dependencies=[InternalOnly])

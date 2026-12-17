@@ -1,9 +1,10 @@
 /// <reference types="kakao.maps.d.ts" />
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import type { MapProps, MapState } from "./map-loader";
 import { api, result } from "@/lib/api/client";
 import { type S, level } from "@/lib/labels";
+import { areas } from "@/lib/ops-labels";
 import { interval, clock } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import {
@@ -39,7 +40,178 @@ function zoneFill(el: HTMLElement, color?: S["SignalLevel"]) {
     .getPropertyValue("--" + (color ?? "line"))
     .trim();
 }
-export default function Zones({
+function pin(
+  map: kakao.maps.Map,
+  position: kakao.maps.LatLng,
+  node: HTMLElement,
+) {
+  const anchor = document.createElement("span");
+  anchor.className = "pin-anchor";
+  const clickable = node instanceof HTMLButtonElement;
+  if (clickable) {
+    const hit = document.createElement("span");
+    hit.className = "pin-hit";
+    hit.append(node);
+    anchor.append(hit);
+  } else anchor.append(node);
+  return new kakao.maps.CustomOverlay({
+    position,
+    content: anchor,
+    map: clickable ? map : undefined,
+    xAnchor: 0,
+    yAnchor: 0,
+    clickable,
+    zIndex: clickable ? 1 : 0,
+  });
+}
+
+function fitMap(
+  map: kakao.maps.Map,
+  el: HTMLElement,
+  bounds: kakao.maps.LatLngBounds,
+  buttons: HTMLButtonElement[],
+) {
+  const k = kakao.maps;
+  const layout = () => placeLabels(el);
+  k.event.addListener(map, "idle", layout);
+  const resize = new ResizeObserver(() => {
+    map.relayout();
+    if (!bounds.isEmpty()) map.setBounds(bounds, 12, 12, 28, 12);
+    layout();
+  });
+  resize.observe(el);
+  const captions = new ResizeObserver(layout);
+  buttons.forEach((button) => captions.observe(button));
+  return () => {
+    k.event.removeListener(map, "idle", layout);
+    resize.disconnect();
+    captions.disconnect();
+    el.replaceChildren();
+  };
+}
+
+function publicSignal(area: S["AreaId"], ms: number) {
+  return {
+    queryKey: ["publicSignal", area],
+    queryFn: () =>
+      result(api.GET("/api/v1/public/signal", { params: { query: { area } } })),
+    refetchInterval: interval(ms),
+  } as const;
+}
+
+type PanelProps = MapProps & { state: MapState };
+export default function Panel(props: PanelProps & { area?: S["Area"] }) {
+  return props.area ? (
+    <Zones {...props} area={props.area} />
+  ) : props.all?.length ? (
+    <AllAreas {...props} all={props.all} />
+  ) : null;
+}
+
+function AllAreas({
+  all,
+  rows,
+  me,
+  state,
+  chooseArea,
+}: PanelProps & { all: S["Area"][] }) {
+  const signals = useQueries({
+    queries: all.map((a) => publicSignal(a.id, me.poll.signal_ms)),
+  });
+  const [failed, setFailed] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state !== "ready" || !host.current) return;
+    const el = host.current;
+    try {
+      const k = kakao.maps;
+      const map = new k.Map(el, { center: point(all[0].center), level: 9 });
+      const bounds = new k.LatLngBounds();
+      const buttons = all.map((a) => {
+        const choose = () => chooseArea(a.id);
+        bounds.extend(point(a.center));
+        for (const path of polygons(a.geom)) {
+          path[0].forEach((p) => bounds.extend(p));
+          const shape = new k.Polygon({
+            map,
+            path,
+            strokeColor: "#1e2a4a",
+            strokeWeight: 2,
+            fillColor: "#1e2a4a",
+            fillOpacity: 0.25,
+          });
+          k.event.addListener(shape, "click", choose);
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pin";
+        button.title = a.name;
+        button.setAttribute("aria-label", a.name + " 구역 보기");
+        button.textContent = areas[a.id];
+        button.onclick = choose;
+        pin(map, point(a.center), button);
+        return button;
+      });
+      return fitMap(map, el, bounds, buttons);
+    } catch {
+      queueMicrotask(() => setFailed(true));
+    }
+  }, [all, state, chooseArea]);
+  return (
+    <>
+      <div className="row between">
+        <h2>상권별 현황</h2>
+        <small>상권을 누르면 구역이 나옵니다</small>
+      </div>
+      {state === "failed" || failed ? (
+        <small>지도 대신 상권 목록을 보여 드립니다.</small>
+      ) : (
+        <div
+          ref={host}
+          className="map city-map"
+          aria-label="전체 상권 지도"
+          role="region"
+        />
+      )}
+      <div className="area-summary">
+        <Table
+          head={[
+            { label: "상권", width: "31%" },
+            "처리할 신고",
+            "신호",
+            "음식점",
+          ]}
+          rows={all.map((a, i) => {
+            const count = rows?.filter(
+              (r) => r.area_id === a.id && isActive(r.status),
+            ).length;
+            const signal = signals[i];
+            return [
+              <Button
+                key={a.id}
+                title={a.name}
+                onClick={() => chooseArea(a.id)}
+              >
+                {areas[a.id]}
+              </Button>,
+              count == null ? "—" : `${formatNumber(count)}건`,
+              signal.data ? (
+                <SignalLight key="signal" small value={signal.data.level_now} />
+              ) : signal.error ? (
+                "확인 필요"
+              ) : (
+                "확인 중"
+              ),
+              `${formatNumber(a.open_restaurants)}곳`,
+            ];
+          })}
+        />
+      </div>
+    </>
+  );
+}
+
+function Zones({
   area: a,
   me,
   rows,
@@ -55,12 +227,7 @@ export default function Zones({
   const host = useRef<HTMLDivElement>(null);
   const markers = useRef(new Map<string, ZoneMarker>());
   const query = { area: a.id };
-  const signal = useQuery({
-    queryKey: ["publicSignal", a.id],
-    queryFn: () =>
-      result(api.GET("/api/v1/public/signal", { params: { query } })),
-    refetchInterval: interval(me.poll.signal_ms),
-  });
+  const signal = useQuery(publicSignal(a.id, me.poll.signal_ms));
   const board = useQuery({
     queryKey: ["live", a.id],
     queryFn: () =>
@@ -155,6 +322,7 @@ export default function Zones({
         button.onclick = choose;
         pins.set(z.id, { button, shapes, color: z.color });
         pin(
+          map,
           new k.LatLng(
             (lo.getLat() + hi.getLat()) / 2,
             (lo.getLng() + hi.getLng()) / 2,
@@ -162,32 +330,12 @@ export default function Zones({
           button,
         );
       });
-      function pin(position: kakao.maps.LatLng, node: HTMLElement) {
-        const anchor = document.createElement("span");
-        anchor.className = "pin-anchor";
-        const clickable = node instanceof HTMLButtonElement;
-        if (clickable) {
-          const hit = document.createElement("span");
-          hit.className = "pin-hit";
-          hit.append(node);
-          anchor.append(hit);
-        } else anchor.append(node);
-        return new k.CustomOverlay({
-          position,
-          content: anchor,
-          map: clickable ? map : undefined,
-          xAnchor: 0,
-          yAnchor: 0,
-          clickable,
-          zIndex: clickable ? 1 : 0,
-        });
-      }
       function dot(position: S["LatLng"], title: string, style: string) {
         const node = document.createElement("span");
         node.className = "pin map-dot " + style;
         node.title = title;
         node.setAttribute("aria-hidden", "true");
-        return pin(point(position), node);
+        return pin(map, point(position), node);
       }
       const stores = a.stores.map((s) =>
         dot(s.position, s.display_name + " (가상 상호)", "shop"),
@@ -199,30 +347,21 @@ export default function Zones({
           s.excluded ? "sensor excluded" : "sensor",
         ),
       );
-      const layout = () => {
-        placeLabels(el);
-      };
       layers.current = (shops, sensors) => {
         stores.forEach((p) => p.setMap(shops ? map : null));
         devices.forEach((p) => p.setMap(sensors ? map : null));
-        layout();
+        placeLabels(el);
       };
-      k.event.addListener(map, "idle", layout);
-      const resize = new ResizeObserver(() => {
-        map.relayout();
-        if (!bounds.isEmpty()) map.setBounds(bounds, 12, 12, 28, 12);
-        layout();
-      });
-      resize.observe(el);
-      const captions = new ResizeObserver(layout);
-      pins.forEach(({ button }) => captions.observe(button));
+      const dispose = fitMap(
+        map,
+        el,
+        bounds,
+        Array.from(pins.values(), (p) => p.button),
+      );
       return () => {
-        k.event.removeListener(map, "idle", layout);
+        dispose();
         layers.current = null;
-        resize.disconnect();
-        captions.disconnect();
         pins.clear();
-        el.replaceChildren();
       };
     } catch {
       pins.clear();

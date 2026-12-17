@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from conftest import new_report, report_id, sql, validate_response
+from conftest import area_ids_db, new_report, report_id, sql, validate_response
 
 BASE = "r.archived_at is null and not r.is_sandbox and r.status <> 'hidden'"
 
@@ -184,7 +184,7 @@ def test_data03_signal_score_equals_basis(api):
     cfg = sql("select value from app.settings where key = 'signal'")[0]["value"]
     th = (cfg.get("thresholds") or {"yellow": 40, "red": 70})
     checked = 0
-    for area in ("seongsu-cafe", "kondae"):
+    for area in area_ids_db():  # 운영 상권 전부(P8: 5곳). 수는 DB에서 읽는다
         j = api("ops").get(f"/api/v1/signals?area={area}").json()
         for c in _cells(j):
             comp = c["components"]

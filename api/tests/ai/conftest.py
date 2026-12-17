@@ -64,9 +64,12 @@ async def make_report(dbp):
     """is_test 신고 만들기. 끝에 archived_at 채움(삭제 안 함)."""
     ids: list = []
 
-    async def _make(text: str, category: str = "noise", urgency: str = "normal", lang: str = "ko", zone_id: str | None = None, minutes_ago: int = 1):
+    # minutes_ago 기본 0: 시험 신고는 운영 DB에 생긴다. 운영 pg_cron 'dalbit-classify'(1분마다)는 접수 20초가 지난
+    # 미처리 신고를 집어 가므로, 기본을 1분 전으로 두면 시험이 refine_report 하기 전에 운영 서버가 먼저 처리해
+    # 'already'가 나왔다(P6i·P8 게이트 간헐 실패). 나이가 필요한 묶음 시험만 minutes_ago 를 따로 준다.
+    async def _make(text: str, category: str = "noise", urgency: str = "normal", lang: str = "ko", zone_id: str | None = None, minutes_ago: int = 0):
         async with db.tx() as conn:
-            cur = await conn.execute("select id, area_id from app.zones order by id limit 1" if zone_id is None else "select id, area_id from app.zones where id = %s",
+            cur = await conn.execute("select id, area_id from app.zones where area_id = 'kondae' order by id limit 1" if zone_id is None else "select id, area_id from app.zones where id = %s",
                                      () if zone_id is None else (zone_id,))
             z = await cur.fetchone()
             code = z["id"].replace("-", "") + "-" + "".join(random.choice("0123456789ABCDEFGHJKMNPQRSTVWXYZ") for _ in range(4))

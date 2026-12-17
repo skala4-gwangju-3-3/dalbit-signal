@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from conftest import new_report, report_id, sql, validate_response
+from conftest import area_ids_db, new_report, report_id, sql, validate_response
 
 NOPE = str(uuid.uuid4())
 
@@ -63,6 +63,30 @@ def test_api26_areas_ok_qr_only_for_ops(api):
     r = api(None).get("/api/v1/areas")
     assert r.status_code == 401
     validate_response("listAreas", 401, r.json())
+
+
+def test_api26_p8_five_areas_twenty_zones_from_db(api):
+    """P8: 운영자에게 운영 상권 전부(DB 수)가 순서대로, 구역도 DB 수만큼. 새 상권 QR·예보 대 실제·신고 0건 목록이 정상."""
+    ids = area_ids_db()
+    zones = sql("select id, area_id, qr_token from app.zones where area_id = any(%s) order by id", (ids,))
+    r = api("ops").get("/api/v1/areas")
+    assert r.status_code == 200
+    assert [a["id"] for a in r.json()["areas"]] == ids
+    assert sum(len(a["zones"]) for a in r.json()["areas"]) == len(zones)
+    assert all(len(a["zones"]) == 4 and len(a["stores"]) == 12 for a in r.json()["areas"])
+    new = [a for a in ids if a not in ("seongsu-cafe", "kondae")]
+    for z in [z for z in zones if z["area_id"] in new]:
+        r = api(None).get(f"/api/v1/public/zones/{z['qr_token']}")
+        assert r.status_code == 200 and r.json()["zone_id"] == z["id"], z["id"]
+        validate_response("getPublicZone", 200, r.json())
+    night = (datetime.now(UTC) + timedelta(hours=9) - timedelta(hours=6)).date()  # 그 밤의 날짜(KST, 00~05시는 전날 밤)
+    for a in new:
+        r = api("ops").get(f"/api/v1/signals/compare?area={a}&date={night.isoformat()}")
+        assert r.status_code == 200, a
+        validate_response("getSignalCompare", 200, r.json())
+        first_zone = next(z["id"] for z in zones if z["area_id"] == a)
+        r = api("ops").get(f"/api/v1/reports?zone={first_zone}")
+        assert r.status_code == 200 and r.json()["items"] == [], a  # 새 상권은 가상 신고를 넣지 않았다(0건)
 
 
 # ---- API-27 signals board -----------------------------------------------------

@@ -72,6 +72,8 @@ export interface paths {
          * @description 순서: 입력 검사 → 속도 제한 → 같은 Idempotency-Key면 처음 응답 재전송 → 정규화·개인정보 가림·안전 낱말·규칙 분류
          *     → 저장·배정(한 트랜잭션) → 응답. 원문은 어디에도 저장하지 않는다.
          *     분류 결과는 응답에 넣지 않는다. 접수증 화면이 이어서 `classifyReport`를 부른다.
+         *     요청에 기기 쿠키 `dalbit_did`가 없으면 201·200 응답에 새로 심는다(구역 조회가 CDN 캐시 적중이면 쿠키가 안 실리므로).
+         *     429에는 `Retry-After`·`RateLimit-Limit`·`RateLimit-Remaining` 헤더가 붙는다(SPEC 3-5).
          */
         post: operations["createReport"];
         delete?: never;
@@ -759,10 +761,12 @@ export interface components {
         /** @enum {string} */
         FieldReason: "required" | "too_long" | "too_short" | "empty" | "invalid_value" | "contains_phone" | "contains_address" | "contains_money" | "contains_promise" | "contains_link" | "contains_pii";
         /**
-         * @description seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015)
+         * @description 운영 상권 5곳(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
+         *     sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17(P8) 추가.
          * @enum {string}
          */
-        AreaId: "seongsu-cafe" | "kondae";
+        AreaId: "seongsu-cafe" | "kondae" | "sadang" | "garosu" | "changdong";
+        /** @description 상권 접두어(SS 성수, KD 건대, SD 사당역, GR 가로수길, CD 창동)-구역 번호 */
         ZoneId: string;
         /** @description 사람이 읽는 접수번호. 예 SS2-K7QM(Crockford base32, I L O U 없음) */
         PublicCode: string;
@@ -1473,7 +1477,7 @@ export interface components {
         };
         PeriodReport: {
             metrics: components["schemas"]["MetricsSummary"];
-            /** @description 문장 속 숫자가 metrics와 다르면 null(버린다) */
+            /** @description AI 문장 속 숫자가 metrics와 다르거나 AI를 못 쓰면(상한·실패) 버리고 metrics 숫자를 그대로 넣은 규칙 문장으로 바꾼다(P7-QA-B). 그것도 못 만들 때만 null */
             narrative: string | null;
             narrative_checked: boolean;
             /** @description C3 대조 상권 밤 매출(2025 분석 결과). 없으면 null */

@@ -20,9 +20,9 @@ export async function qrArea(api: APIRequestContext): Promise<string> {
 }
 
 /** 주민 화면에서 글을 써서 보낸다. 접수증 번호를 읽어 track() 한다. 돌려주는 ms = 보내기→접수증 */
-export async function submitViaUi(page: Page, body: string): Promise<{ code: string; ms: number; text: string }> {
+export async function submitViaUi(page: Page, body: string, token = qrToken()): Promise<{ code: string; ms: number; text: string }> {
   const text = `${QA_TAG} ${kstStamp()} ${body}`;
-  await page.goto("/r/" + qrToken());
+  await page.goto("/r/" + token);
   const box = page.getByRole("textbox").first();
   await expect(box).toBeVisible();
   await box.fill(text);
@@ -42,7 +42,7 @@ export async function selectArea(page: Page, area: string) {
   await expect(sel).toBeVisible();
   if ((await sel.getAttribute("data-value")) !== area) {
     await sel.click();
-    await page.locator(`[role=option][data-value="${area}"]`).click();
+    await page.getByRole("listbox", { name: "상권" }).locator(`[role=option][data-value="${area}"]`).click();
   }
 }
 

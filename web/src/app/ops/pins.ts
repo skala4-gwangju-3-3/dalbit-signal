@@ -10,7 +10,12 @@ export function placeLabels(map: HTMLElement) {
       label: !!node.querySelector("button"),
     }),
   );
-  const dots: DOMRect[] = [];
+  // At city scale a centered caption would hide the entire boundary.
+  const dots = map.classList.contains("city-map")
+    ? pins.map(({ box: b }) =>
+        new DOMRect(b.x + b.width / 2 - 10, b.y + b.height / 2 - 10, 20, 20),
+      )
+    : [];
   const placed: DOMRect[] = [];
   pins.sort((a, b) => Number(a.label) - Number(b.label));
   for (const { node, box, label } of pins) {

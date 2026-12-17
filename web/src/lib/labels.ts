@@ -67,17 +67,6 @@ export const role = {
   gu: "자치구",
 };
 export const level = { green: "초록", yellow: "노랑", red: "빨강" };
-export const forecast = {
-  forecast: "서울시 예측",
-  typical_weekday: "평소 기준(같은 요일)",
-  typical_all: "지난 밤 평균",
-  none: "자료 없음",
-};
-export const noise = {
-  live: "실시간 센서",
-  weekly_file: "주간 평균 · 실시간 아님",
-  none: "소음 센서 없음(축 제외)",
-};
 export const fresh = {
   fresh: "최신",
   stale: "최신 아님",
@@ -125,34 +114,6 @@ export const events = {
   demo_aged: "가상 신고 시간 이동",
   demo_reverted: "시간 되돌림",
   feedback: "평가 도착",
-};
-export const areas = { "seongsu-cafe": "성수카페거리", kondae: "건대입구역" };
-export const axes = { population: "인구", residential: "주거", noise: "소음" };
-export const systems: Record<string, string> = {
-  ppltn: "실시간 인구",
-  citydata: "도시 데이터",
-  sdot: "소음 센서",
-  kma: "기상청",
-  live: "실시간",
-  recorded: "녹화",
-  mock: "목 자료",
-  fail: "실패 시험",
-  off: "꺼짐",
-  demo: "시험",
-  normal: "일반",
-  "dalbit-forecast-15": "15시 예보",
-  "dalbit-purge": "임시 자료 정리",
-  "dalbit-signal-live": "실시간 신호 계산",
-  "dalbit-deadlines": "기한 점검",
-  "dalbit-collect": "자료 수집",
-  "dalbit-classify": "분류",
-  "dalbit-classify-pending": "미분류 처리",
-  "dalbit-signal": "신호 계산",
-  "dalbit-signals": "신호 계산",
-  "dalbit-daily-15": "15시 예보",
-  succeeded: "성공",
-  failed: "실패",
-  running: "실행 중",
 };
 export const lang = { ko: "한국어", en: "English", zh: "中文", ja: "日本語" };
 export const keys = <T extends object>(o: T) =>

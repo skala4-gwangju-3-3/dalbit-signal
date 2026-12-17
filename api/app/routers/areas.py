@@ -5,12 +5,12 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.core import db
+from app.core.areas import AREA_ORDER, known
 from app.core.auth import Principal, require_roles
 
 router = APIRouter()
 PRIVATE_SHORT = "private, max-age=30"
 STAFF = require_roles("merchant", "duty", "ops", "gu")
-ALL_AREAS = ["seongsu-cafe", "kondae"]
 
 _SQL = """
 select a.id, a.name, a.poi_code, a.geom_source,
@@ -34,14 +34,14 @@ select a.id, a.name, a.poi_code, a.geom_source,
        (select count(*)::int from app.permit_restaurants p where extensions.st_contains(a.geom, p.geom)) as open_restaurants
   from app.areas a
  where a.id = any(%(ids)s)
- order by a.is_demo_primary desc, a.id
+ order by array_position(%(order)s::text[], a.id)
 """
 
 
 @router.get("/api/v1/areas")
 async def list_areas(p: Principal = STAFF) -> JSONResponse:
-    ids = [a for a in (p.area_ids or ALL_AREAS) if a in ALL_AREAS] or ALL_AREAS
+    ids = known(p.area_ids)
     async with db.tx() as conn:
-        cur = await conn.execute(_SQL, {"ops": p.role == "ops", "ids": ids})
+        cur = await conn.execute(_SQL, {"ops": p.role == "ops", "ids": ids, "order": AREA_ORDER})
         rows = await cur.fetchall()
     return JSONResponse({"areas": rows}, headers={"Cache-Control": PRIVATE_SHORT})

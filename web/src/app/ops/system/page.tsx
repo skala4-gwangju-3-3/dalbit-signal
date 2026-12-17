@@ -5,7 +5,8 @@ import { api, result } from "@/lib/api/client";
 import { MetaList } from "@/components/meta-list";
 import { formatTime, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
-import { type S, systems, areas } from "@/lib/labels";
+import { type S } from "@/lib/labels";
+import { systems, areas } from "@/lib/ops-labels";
 import { Staff } from "@/components/staff";
 import { Badge, Button, Card, Dialog, Table, Wait } from "@/components/ui";
 export default function Page() {
@@ -31,13 +32,12 @@ function FileDate({ iso }: { iso: string | null }) {
   if (iso) return formatTime(iso, "date");
   return (
     <div className="file-date">
-      —
       <Button
         aria-label="파일 기준일 안내"
         aria-haspopup="dialog"
         onClick={() => show(true)}
       >
-        ⓘ
+        — ⓘ
       </Button>
       {open && (
         <Dialog title="파일 기준일 안내" close={() => show(false)}>
@@ -74,7 +74,7 @@ function System({ ms }: { ms: number }) {
             : "자동 새로 고침 꺼짐"}
         </small>
       </div>
-      {(!health.data || health.error) && <Wait q={health} />}
+      {health.error && <Wait q={health} />}
       {(!d || q.error) && <Wait q={q} />}
       {d && (
         <>
@@ -137,7 +137,13 @@ function System({ ms }: { ms: number }) {
                   "연속 실패",
                 ]}
                 rows={d.collector.map((x) => [
-                  [x.area_id && areas[x.area_id], systems[x.source]].join(" "),
+                  x.area_id ? (
+                    <span key="source" className="collector-name">
+                      {areas[x.area_id]} <span>{systems[x.source]}</span>
+                    </span>
+                  ) : (
+                    systems[x.source]
+                  ),
                   x.source === "sdot" ? "주간 파일" : time(x.last_fetched_at),
                   x.source === "sdot" ? (
                     <FileDate key="date" iso={x.last_data_time} />

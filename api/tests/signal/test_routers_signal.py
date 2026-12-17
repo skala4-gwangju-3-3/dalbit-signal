@@ -171,9 +171,9 @@ async def test_internal_recompute_live_writes_rolled_back_and_idempotent(monkeyp
         assert_valid("RecomputeResult", body)
         assert (body["run"], body["cells_written"], body["already_frozen"]) == ("live", 36, False)
         again = await c.post("/api/internal/signals/recompute", json={"run": "live", "date": "2099-01-02"}, headers=h)
-        assert again.json()["cells_written"] == 72
+        assert again.json()["cells_written"] == 180  # 상권 5곳 × 구역 4 × 밤 9시간
         n = (await (await conn.execute("select count(*)::int as n from app.signals where run = 'live' and target_date = '2099-01-02'")).fetchone())["n"]
-        assert n == 72  # 덮어쓰기
+        assert n == 180  # 덮어쓰기(상권 5곳)
         # 15시 고정 호출은 오늘 밤 날짜가 필요하다 → 서비스 함수로 롤백 연결에 직접 시험
         from app.core import db
         from app.domain.signal import service

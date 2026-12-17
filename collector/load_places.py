@@ -1,8 +1,8 @@
-"""OA-21285 '서울시 주요 121장소 영역'(WGS84)에서 건대입구역(POI015)·성수카페거리(POI068) 경계를 읽어
+"""OA-21285 '서울시 주요 121장소 영역'(WGS84)에서 운영 상권(common.AREAS, 5곳) 경계를 읽어
 app.areas.geom 을 원본으로 바꾸고, 구역(zones) 경계를 시드(0090)와 같은 2x2 분할+교차로 다시 계산한다.
 
 zones 의 id·qr_token 은 바꾸지 않는다(geom 만 UPDATE). 멱등.
-사용: uv run python load_places.py [--dry-run]
+사용: uv run python load_places.py [--dry-run] [--areas sadang,garosu,changdong | all(기본)]
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import common
 from shp import polygon_wkt, read_zip_shapefile
 
 ZIP = common.RAW / "citydata_장소" / "서울시 주요 121장소 영역.zip"
-POI_TO_AREA = {"POI015": "kondae", "POI068": "seongsu-cafe"}
+POI_TO_AREA = {poi: area_id for area_id, (poi, _place, _short) in common.AREAS.items()}
 SOURCE = "OA-21285 영역 파일"
 
 # 시드(0090_seed.sql)와 같은 분할. q.no: 1=좌상, 2=우상, 3=좌하, 4=우하
@@ -46,18 +46,21 @@ select zone_id, g, e, ageom from cut
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--areas", default=None, help="쉼표로 나눈 상권 id(기본 all)")
     args = ap.parse_args()
+    only = set(common.parse_areas(args.areas, tuple(common.AREAS)))
+    poi_to_area = {poi: a for poi, a in POI_TO_AREA.items() if a in only}
 
     recs = read_zip_shapefile(ZIP)
-    found = {r.attrs.get("AREA_CD"): r for r in recs if r.attrs.get("AREA_CD") in POI_TO_AREA}
-    missing = set(POI_TO_AREA) - set(found)
+    found = {r.attrs.get("AREA_CD"): r for r in recs if r.attrs.get("AREA_CD") in poi_to_area}
+    missing = set(poi_to_area) - set(found)
     if missing:
         print(f"영역 파일에 없음: {sorted(missing)}")
         return 1
 
     report: list[str] = []
     with common.connect() as conn:
-        for poi, area_id in POI_TO_AREA.items():
+        for poi, area_id in poi_to_area.items():
             rec = found[poi]
             npts = sum(len(p) for p in rec.parts)
             wkt = polygon_wkt(rec.parts)
@@ -113,7 +116,8 @@ def main() -> int:
             print("커밋")
     print("\n".join(report))
     if not args.dry_run:
-        common.append_log_section("1. 장소 경계(load_places.py)", "\n".join(report) + "\n")
+        title = "1. 장소 경계(load_places.py)" if only >= set(common.FIRST_AREAS) else f"1b. 장소 경계 — {', '.join(sorted(only))}(load_places.py)"
+        common.append_log_section(title, "\n".join(report) + "\n")
     return 0
 
 

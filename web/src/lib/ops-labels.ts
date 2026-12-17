@@ -1,0 +1,51 @@
+import type { S } from "./labels";
+
+// Keep staff-only dictionaries out of the resident QR entry chunk.
+export const areas = {
+  "seongsu-cafe": "성수카페거리",
+  kondae: "건대입구역",
+  sadang: "사당역",
+  garosu: "가로수길",
+  changdong: "창동",
+} satisfies Record<S["AreaId"], string>;
+export const areaOptions = { ...areas, all: "전체 상권" };
+export const shortZone = (name: string) =>
+  name.replace(/^창동 신경제 중심지 /, `${areas.changdong} `);
+export const axes = { population: "인구", residential: "주거", noise: "소음" };
+export const systems: Record<string, string> = {
+  ppltn: "실시간 인구",
+  citydata: "도시 데이터",
+  sdot: "소음 센서",
+  kma: "기상청",
+  live: "실시간",
+  recorded: "녹화",
+  mock: "목 자료",
+  fail: "실패 시험",
+  off: "꺼짐",
+  demo: "시험",
+  normal: "일반",
+  "dalbit-forecast-15": "15시 예보",
+  "dalbit-purge": "임시 자료 정리",
+  "dalbit-signal-live": "실시간 신호 계산",
+  "dalbit-deadlines": "기한 점검",
+  "dalbit-collect": "자료 수집",
+  "dalbit-classify": "분류",
+  "dalbit-classify-pending": "미분류 처리",
+  "dalbit-signal": "신호 계산",
+  "dalbit-signals": "신호 계산",
+  "dalbit-daily-15": "15시 예보",
+  succeeded: "성공",
+  failed: "실패",
+  running: "실행 중",
+};
+export const forecast = {
+  forecast: "서울시 예측",
+  typical_weekday: "평소 기준(같은 요일)",
+  typical_all: "모은 밤 평균",
+  none: "자료 없음",
+};
+export const noise = {
+  live: "실시간 센서",
+  weekly_file: "주간 평균, 실시간 아님",
+  none: "소음 센서 없음(축 제외)",
+};

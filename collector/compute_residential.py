@@ -5,6 +5,8 @@
 성수카페거리가 걸치는 행정동은 영역(OA-21285)과 행정동 경계(vuski/admdongkor ver20260201, 행정동 코드 8자리=adm_cd2 앞 8자리)의
 겹침 면적으로 정했다. 경계 파일은 저장소에 넣지 않았다(analyze_overlap 를 --geojson 으로 다시 돌리면 같은 표가 나온다).
 사용: uv run python compute_residential.py [--dry-run] [--geojson PATH]
+      uv run python compute_residential.py --areas sadang,garosu,changdong --geojson PATH [--dry-run]
+        → (P8) 그 상권만: 영역과 행정동 경계 겹침 10% 이상인 행정동을 골라 같은 기준으로 계산해 넣는다(성수·건대는 건드리지 않음).
 """
 
 from __future__ import annotations
@@ -114,10 +116,14 @@ def read_living_pop(codes: set[str]) -> tuple[dict[str, list[tuple[date, int, fl
     return recs, info
 
 
-def analyze_overlap(geojson_path: Path) -> list[tuple]:
-    """상권 영역과 행정동 경계 겹침(%) 표. PostGIS 로 계산한다. 반환 (area, code, name, 겹침 ㎡, 상권 대비 %)."""
+def analyze_overlap(geojson_path: Path, areas: list[str] | None = None) -> list[tuple]:
+    """상권 영역과 행정동 경계 겹침(%) 표. PostGIS 로 계산한다. 반환 (area, code, name, 겹침 ㎡, 상권 대비 %).
+    areas 가 없으면 예전처럼 성동·광진 행정동만, 있으면 서울 전체 행정동에서 그 상권만 본다."""
     g = json.loads(Path(geojson_path).read_text(encoding="utf-8"))
-    feats = [f for f in g["features"] if f["properties"]["sgg"] in ("11200", "11215")]
+    if areas:
+        feats = [f for f in g["features"] if str(f["properties"]["sgg"]).startswith("11")]
+    else:
+        feats = [f for f in g["features"] if f["properties"]["sgg"] in ("11200", "11215")]
     with common.connect() as c:
         c.execute("create temp table _d (code text, nm text, geom extensions.geometry) on commit drop")
         c.cursor().executemany(
@@ -129,15 +135,94 @@ def analyze_overlap(geojson_path: Path) -> list[tuple]:
                       round(st_area(st_intersection(a.geom, d.geom)::geography))::int,
                       round((100 * st_area(st_intersection(a.geom, d.geom)::geography) / st_area(a.geom::geography))::numeric, 1)
                  from app.areas a join _d d on st_intersects(a.geom, d.geom)
-                order by a.id, 4 desc"""
+                where %s::text[] is null or a.id = any(%s::text[])
+                order by a.id, 4 desc""",
+            (areas, areas),
         ).fetchall()
+
+
+def pick_dongs(overlap: list[tuple], area: str, min_pct: float = OVERLAP_MIN_PCT) -> list[tuple[str, str, float]]:
+    """겹침 표에서 그 상권의 (코드, 동 이름, %) 중 min_pct 이상만, 겹침 큰 순."""
+    rows = [(code, nm.split()[-1], float(pct)) for a, code, nm, _m2, pct in overlap if a == area and float(pct) >= min_pct]
+    return sorted(rows, key=lambda r: -r[2])
+
+
+def main_areas(area_ids: list[str], geojson: Path, dry_run: bool) -> int:
+    """P8: 새 상권의 주거 비율. 성수와 같은 기준(겹침 10% 이상 행정동 합산, 금·토 밤 04시 ÷ 23시)."""
+    ov = analyze_overlap(geojson, area_ids)
+    chosen = {a: pick_dongs(ov, a) for a in area_ids}
+    codes = {c for v in chosen.values() for c, _n, _p in v}
+    recs, info = read_living_pop(codes)
+    means = {c: hourly_means(recs[c]) for c in recs}
+    nights = {c: night_counts(recs[c]) for c in recs}
+    lines = [f"- 생활인구 파일 {info['files']}개, {info['rows']:,}행(깨진 줄 {info['bad']}), 기간 {info['first']}~{info['last']}",
+             "- 기준: 성수와 같다. 영역(OA-21285)과 행정동 경계(vuski/admdongkor ver20260201) 겹침이 상권 면적의 10% 이상인 행정동을 합산,"
+             " 금·토 밤(0~5시는 전날 밤) 시간대별 평균을 반올림한 뒤 04시 ÷ 23시. 행정동 선택은 겹침만으로 정한 추정이다.", "",
+             "| 상권 | 행정동(코드) | 겹침 ㎡ | 상권 대비 % | 사용 |", "|---|---|---|---|---|"]
+    for a, code, nm, m2, pct in ov:
+        used = "사용" if any(c == code for c, _n, _p in chosen[a]) else "뺌(10% 미만)"
+        lines.append(f"| {a} | {nm.split()[-1]}({code}) | {m2:,} | {pct} | {used} |")
+    lines += ["", "| 상권 | 행정동 | 04시 평균 | 23시 평균 | 비율 | 04시 밤 수 | 23시 밤 수 |", "|---|---|---|---|---|---|---|"]
+    results = {}
+    for a in area_ids:
+        cs = [c for c, _n, _p in chosen[a] if c in means and 4 in means[c] and 23 in means[c]]
+        missing = [c for c, _n, _p in chosen[a] if c not in cs]
+        if not cs:
+            lines.append(f"| {a} | (생활인구에 맞는 행정동 없음: {missing}) | - | - | - | - | - |")
+            continue
+        for c in cs:
+            h04, h23 = round(means[c][4]), round(means[c][23])
+            nm = next(n for cc, n, _p in chosen[a] if cc == c)
+            lines.append(f"| {a} | {nm}({c}) | {h04:,} | {h23:,} | {round(residential_ratio(h04, h23), 3)} | {nights[c][4]} | {nights[c][23]} |")
+        comb = combine_dongs(means, cs)
+        h04, h23 = round(comb[4]), round(comb[23])
+        ratio = round(residential_ratio(h04, h23), 3)
+        results[a] = (h04, h23, ratio, cs, missing)
+        lines.append(f"| **{a} 합산** | {'+'.join(n for c2, n, _p in chosen[a] if c2 in cs)} | {h04:,} | {h23:,} | **{ratio}** | | |")
+    print("\n".join(lines))
+    if dry_run:
+        return 0
+    with common.connect() as conn:
+        for a, (h04, h23, ratio, cs, missing) in results.items():
+            names = {c: n for c, n, _p in chosen[a]}
+            pcts = {c: p for c, _n, p in chosen[a]}
+            basis = {
+                "dong": "+".join(names[c] for c in cs) + "(추정: 영역 겹침 " + "+".join(f"{pcts[c]}%" for c in cs) + ")",
+                "dong_codes": cs,
+                "h04": h04,
+                "h23": h23,
+                "days": "금·토",
+                "month": MONTH,
+                "source": SOURCE,
+                "estimate": True,
+                "overlap_min_pct": OVERLAP_MIN_PCT,
+                "per_dong": {names[c]: {"h04": round(means[c][4]), "h23": round(means[c][23]),
+                                        "ratio": round(residential_ratio(round(means[c][4]), round(means[c][23])), 3)} for c in cs},
+            }
+            if missing:
+                basis["missing_in_living_pop"] = missing
+            conn.execute(
+                """insert into app.area_coefficients (area_id, residential_ratio, basis, computed_at) values (%s, %s, %s::jsonb, now())
+                   on conflict (area_id) do update set residential_ratio = excluded.residential_ratio, basis = excluded.basis, computed_at = now()""",
+                (a, ratio, json.dumps(basis, ensure_ascii=False)),
+            )
+            conn.execute("update app.areas set admin_dong_codes = %s where id = %s", (cs, a))
+        conn.commit()
+        print(conn.execute("select area_id, residential_ratio, basis->>'dong' from app.area_coefficients order by 1").fetchall())
+    common.append_log_section(f"4b. 주거 비율 — {', '.join(area_ids)}(compute_residential.py --areas)", "\n".join(lines) + "\n")
+    return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--geojson", default=None, help="행정동 경계 geojson(겹침 표 재계산용, 선택)")
+    ap.add_argument("--areas", default=None, help="(P8) 이 상권만 겹침으로 행정동을 골라 계산(쉼표). --geojson 필요")
     args = ap.parse_args()
+    if args.areas:
+        if not args.geojson:
+            raise SystemExit("--areas 에는 --geojson(행정동 경계)이 필요하다")
+        return main_areas(common.parse_areas(args.areas, common.NEW_AREAS), Path(args.geojson), args.dry_run)
 
     all_codes = {c for v in AREA_DONGS.values() for c in v} | set(DONG_NAMES)
     recs, info = read_living_pop(all_codes)

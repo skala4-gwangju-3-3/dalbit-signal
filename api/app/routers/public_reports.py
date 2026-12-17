@@ -25,7 +25,7 @@ log = logging.getLogger("dalbit.reports")
 router = APIRouter()
 
 QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
-CODE_RE = re.compile(r"^(SS|KD)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$")
+CODE_RE = re.compile(r"^(SS|KD|SD|GR|CD)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$")  # 0092: 상권 5곳 접두어(app.reports 제약과 같음)
 TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
 
 

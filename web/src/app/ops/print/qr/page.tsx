@@ -3,6 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { MetaList } from "@/components/meta-list";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { getAreas } from "@/lib/api/client";
+import { areaOptions } from "@/lib/ops-labels";
+import { Select } from "@/components/ui/select";
 import { Staff } from "@/components/staff";
 import {
   Badge,
@@ -103,6 +105,7 @@ function Posters({ sheet, verified }: { sheet: Sheet } & Verify) {
 }
 function Print() {
   const q = useQuery({ queryKey: ["areas"], queryFn: getAreas });
+  const [area, setArea] = useState<keyof typeof areaOptions>("all");
   const [selected, select] = useState<string>();
   const [checked, update] = useState<Set<string>>(() => new Set());
   const verified = useCallback(
@@ -110,10 +113,11 @@ function Print() {
       update((prev) => (prev.has(url) ? prev : new Set(prev).add(url))),
     [],
   );
-  const areas =
+  const available =
     q.data?.areas
       .map((a) => ({ ...a, zones: a.zones.filter((z) => z.qr_token) }))
       .filter((a) => a.zones.length) ?? [];
+  const areas = available.filter((a) => area === "all" || a.id === area);
   const zones = areas.flatMap((a) => a.zones);
   const count = zones.filter((z) =>
     checked.has(location.origin + "/r/" + z.qr_token),
@@ -127,12 +131,14 @@ function Print() {
       desk: false,
     })),
   }));
-  const desks = Array.from({ length: Math.ceil(zones.length / 4) }, (_, i) => ({
-    id: `desk-${i}`,
-    name: `탁상용 ${i + 1}`,
-    zones: zones.slice(i * 4, i * 4 + 4),
-    desk: true,
-  }));
+  const desks = areas.flatMap((a) =>
+    Array.from({ length: Math.ceil(a.zones.length / 4) }, (_, i) => ({
+      id: `desk-${a.id}-${i}`,
+      name: `${a.name} 탁상용 ${i + 1}`,
+      zones: a.zones.slice(i * 4, i * 4 + 4),
+      desk: true,
+    })),
+  );
   const sections = [
     ...groups,
     { name: "탁상용 (한 장에 네 구역)", sheets: desks },
@@ -144,6 +150,15 @@ function Print() {
     <main className="wrap print">
       <div className="row qr-head noPrint">
         <h1>QR 인쇄</h1>
+        {!!available.length && (
+          <Select
+            label="상권"
+            options={["all", ...available.map((a) => a.id)]}
+            labels={areaOptions}
+            value={area}
+            onChange={setArea}
+          />
+        )}
         {!!zones.length && (
           <MetaList
             items={[
@@ -165,7 +180,7 @@ function Print() {
           disabled={!zones.length}
           onClick={() => window.print()}
         >
-          전체 인쇄
+          {area === "all" ? "전체 인쇄" : "선택 인쇄"}
         </Button>
       </div>
       {!q.data ? (

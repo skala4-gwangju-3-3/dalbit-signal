@@ -9,7 +9,8 @@ import { type ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
-import { type S, category, status, urgency, areas } from "@/lib/labels";
+import { type S, category, status, urgency } from "@/lib/labels";
+import { areas, shortZone } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { loadReports, nextStep, type ReportFilter } from "@/lib/reports";
 import { Badge, Brand, Button, Countdown, Wait, ErrorState } from "./ui";
@@ -155,7 +156,7 @@ export function Labels({
 export function ReportLocation({ r }: { r: S["ReportCore"] }) {
   return (
     <small className="report-location">
-      <span>{r.zone_name}</span>{" "}
+      <span title={r.zone_name}>{shortZone(r.zone_name)}</span>{" "}
       <span className="code">{r.public_code}</span>
     </small>
   );
