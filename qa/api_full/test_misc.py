@@ -24,12 +24,15 @@ def test_api24_25_notifications_ok_read_and_denied(api, qr):
     assert items, "새 신고 알림이 가게에 없다"
     nid = items[0]["id"]
     unread0 = r.json()["unread"]
+    ids0 = {x["id"] for x in r.json()["items"]}
     r = api("merchant1").post(f"/api/v1/notifications/{nid}/read")
     assert r.status_code == 204
     r = api("merchant1").post(f"/api/v1/notifications/{nid}/read")
     assert r.status_code == 204, "두 번 읽음은 그대로 204(멱등)"
     after = api("merchant1").get("/api/v1/notifications").json()
-    assert after["unread"] <= unread0 - 1 or after["unread"] == 0
+    # 같은 때 도는 화면 시험이 새 신고를 만들면 새 알림이 더 생긴다(12/17 P14 동시 QA 9≤8 재현) → 그만큼은 빼고 본다.
+    fresh = sum(1 for x in after["items"] if x["id"] not in ids0 and not x["read_at"])
+    assert after["unread"] <= unread0 - 1 + fresh or after["unread"] == 0
     assert next(x for x in after["items"] if x["id"] == nid)["read_at"]
     # 남의 알림(가게 알림을 자치구가) → 404, 없는 번호 → 404
     r = api("gu").post(f"/api/v1/notifications/{nid}/read")

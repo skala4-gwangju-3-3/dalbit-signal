@@ -134,12 +134,18 @@ def test_data01_list_vs_metrics_same_population(api):
 def test_data02_week_report_equals_db(api):
     kst_today = (datetime.now(UTC) + timedelta(hours=9)).date()
     f, t = kst_today - timedelta(days=6), kst_today
-    r = api("ops").get("/api/v1/metrics/report", params={"from": f.isoformat(), "to": t.isoformat()})
-    assert r.status_code == 200
-    j = r.json()
     frm = datetime.combine(f, datetime.min.time(), tzinfo=UTC) - timedelta(hours=9)
     end = datetime.combine(t + timedelta(days=1), datetime.min.time(), tzinfo=UTC) - timedelta(hours=9)
-    bad = _check_metrics(j["metrics"], _metrics_db(frm, end, True))
+    # API 와 DB 를 읽는 사이에 예약 작업(기한 지난 건 자치구 인계)이나 같은 때 도는 시험이 상태를 바꿀 수 있다
+    # (12/17 P14 동시 QA: assigned 4→3, escalated 7→8 한 건 이동) → 같은 순간 값이 맞을 때까지 다시 읽는다.
+    for _ in range(6):
+        r = api("ops").get("/api/v1/metrics/report", params={"from": f.isoformat(), "to": t.isoformat()})
+        assert r.status_code == 200
+        j = r.json()
+        bad = _check_metrics(j["metrics"], _metrics_db(frm, end, True))
+        if not bad:
+            break
+        time.sleep(3)
     assert not bad, bad
     if j["narrative"]:
         # 문장에 나온 숫자는 표에 있는 숫자여야 한다(숫자-항목 짝 대조의 바깥 확인)
