@@ -19,6 +19,9 @@ export default function Signal() {
             <span className="unit">저녁 6시부터 새벽 2시까지</span>{" "}
             <span className="unit">밤 불편 위험을 미리 계산합니다.</span>
           </p>
+          <small>
+            상권 칸은 그 시각 <span className="unit">점수가 가장 높은 구역의 값입니다.</span>
+          </small>
         </div>
         <Queries>
           <Board />
@@ -41,11 +44,20 @@ export default function Signal() {
             <span className="unit">그 밖 1.0.</span> 추운 밤에는 점수가 낮게 나옵니다.
           </p>
           <p>
-            노랑·빨강이 뜨면 가게와 상인회 당번에게{" "}
+            소음 센서가 없는 구역은 소음을 빼고{" "}
+            <span className="unit">인구·주거 비중을 다시 나눕니다.</span>{" "}
+            <span className="unit">인구 예측이 없는 시각은</span>{" "}
+            <span className="unit">모아 둔 같은 요일·시각 기록을 씁니다.</span>
+          </p>
+          <p>
+            <span className="unit">오후 3시에 고정한 예보가</span>{" "}
+            <span className="unit">노랑·빨강이면</span>{" "}
+            <span className="unit">주택가와 맞닿은 가게에</span>{" "}
             <span className="unit">장사 전 할 일(예:</span>{" "}
-            <span className="unit">야외 자리 정리,</span>{" "}
-            <span className="unit">음악 줄이기)이 갑니다.</span>{" "}
-            계산서와 할 일은 직원 화면에서 봅니다.
+            <span className="unit">야외석 22시 정리,</span>{" "}
+            <span className="unit">통행로 확보 확인)이 갑니다.</span>{" "}
+            <span className="unit">이 화면은 지금 다시 계산한 값이라</span>{" "}
+            <span className="unit">예보와 다를 수 있습니다.</span>
           </p>
           <a className="foot" href="/about/data">쓰는 데이터와 출처 보기 →</a>
         </div>

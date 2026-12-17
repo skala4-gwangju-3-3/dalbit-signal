@@ -64,6 +64,14 @@ def test_plan_example_through_engine_cell():
     assert len(reason) <= 160
 
 
+def test_reason_weekday_after_midnight_is_calendar_day():
+    """금요일 밤 2시는 달력으로 토요일 2시다. 이유 문장의 요일은 달력 요일(재심사 R2 N7)."""
+    cell = engine.compute_cell(ZONE, _area(hour=2), FRI, 2, CFG, NOISE)
+    assert cell["reason"].startswith("토 2시 ")
+    cell = engine.compute_cell(ZONE, _area(hour=23), FRI, 23, CFG, NOISE)
+    assert cell["reason"].startswith("금 23시 ")
+
+
 def test_no_sensor_drops_noise_axis_and_reweights():
     z = ZoneInfo("SS-2", "seongsu-cafe", "x", "adjacent", 0.79, None, None, 0)
     cell = engine.compute_cell(z, _area(), FRI, 21, CFG, {})

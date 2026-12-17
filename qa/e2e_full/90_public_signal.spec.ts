@@ -11,6 +11,9 @@ test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", 
   ]);
   expect(response.status()).toBe(200);
   await expect(page).toHaveTitle("오늘 밤 신호 · 달빛신호등");
+  await expect(page.getByText("상권 칸은 그 시각 점수가 가장 높은 구역의 값입니다.")).toBeVisible();
+  await expect(page.getByText("소음 센서가 없는 구역은 소음을 빼고 인구·주거 비중을 다시 나눕니다. 인구 예측이 없는 시각은 모아 둔 같은 요일·시각 기록을 씁니다.")).toBeVisible();
+  await expect(page.getByText("오후 3시에 고정한 예보가 노랑·빨강이면 주택가와 맞닿은 가게에 장사 전 할 일(예: 야외석 22시 정리, 통행로 확보 확인)이 갑니다. 이 화면은 지금 다시 계산한 값이라 예보와 다를 수 있습니다.")).toBeVisible();
   const rows = page.locator("table tbody");
   await expect(rows).toHaveCount(names.length);
   for (const [i, name] of names.entries()) {
@@ -30,7 +33,7 @@ test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", 
   await page.getByRole("link", { name: "처음 화면" }).click();
   await page.getByRole("link", { name: "신고부터 회신까지 체험" }).click();
   await expect(page).toHaveURL(/\/try$/);
-  await expect(page.getByText("연습용 체험입니다. 여기서는 낱말 규칙으로 분류하고 기본 문안으로 답합니다. 실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다.")).toBeVisible();
+  await expect(page.getByText("연습용 체험입니다. 여기서는 낱말 규칙으로 분류하고 기본 문안으로 답합니다. 실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다. 보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.")).toBeVisible();
   await expect(page.getByText("이름·전화번호는 쓰지 마세요. 급한 위험은 112·119로 연락하세요.")).toBeVisible();
   await page.goto("/login");
   await page.getByRole("link", { name: "← 처음 화면" }).click();

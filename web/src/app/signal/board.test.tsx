@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { setupServer } from "msw/node";
@@ -43,6 +43,21 @@ test("오늘 밤 신호는 상권 5곳을 계약 순서로, 저녁부터 새벽�
   expect(html).toContain("12월 18일 밤");
   expect(html).toContain("자료 시각 21:10");
   expect(html).toContain("가져온 시각 21:35");
+});
+
+test.each([
+  ["18:00", "지금"], ["23:59", "지금"], ["00:00", "지금"], ["02:59", "지금"],
+  ["03:00", "2시"], ["05:59", "2시"],
+  ["06:00", "저녁 6시"], ["17:59", "저녁 6시"],
+])("한국 시각 %s에 받은 신호의 배지: %s 초록", async (time, label) => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse(`2026-12-18T${time}:00+09:00`));
+  try {
+    const html = await render();
+    const badges = Array.from(html.matchAll(/class="badge green">([^<]+)/g), (m) => m[1]);
+    expect(badges).toEqual(ids.map(() => `${label} 초록`));
+  } finally {
+    now.mockRestore();
+  }
 });
 
 test("이유는 구분점 사이를 한 조각씩 그리고 표 셀에는 원문 전체를 읽어 준다", async () => {

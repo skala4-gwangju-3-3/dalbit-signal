@@ -67,8 +67,16 @@ for (const [name, path, selector] of routes)
     if (name === "home") {
       await expect(p).toHaveURL("/");
       await expect(p.locator("h1")).toHaveText("달빛신호등");
-      await expect(p.locator("ol li")).toHaveCount(4);
-      for (const href of ["/try", "/login", "/about/data"])
+      await expect(p.locator("ol li")).toHaveText([
+        "오후 3시, 오늘 밤 신호 예보를 고정합니다",
+        "예보가 노랑·빨강이면 가게에 장사 전 할 일이 갑니다",
+        "주민 신고는 AI가 분류하고, 당번이 확인해 답합니다",
+      ]);
+      await expect(p.locator("figure .board")).toHaveAttribute(
+        "alt", "5개 상권의 저녁 6시부터 새벽 2시까지 시간별 신호, 12월 17일 밤 실제 계산값",
+      );
+      await expect(p.locator("figcaption")).toHaveText("화면 예시 · 주민 신고와 12월 17일 밤 실제 신호");
+      for (const href of ["/signal", "/try", "/login", "/about/data"])
         await expect(p.locator(`a[href="${href}"]`)).toBeVisible();
     }
     if (name === "ops" || name === "gu") {
@@ -89,6 +97,11 @@ for (const [name, path, selector] of routes)
         };
       });
       expect.soft(size.x, `${name} ${width}`).toBeLessThanOrEqual(0);
+      if (name === "home" && width === 1440) {
+        const board = p.locator("figure .board");
+        await expect(board).toHaveJSProperty("naturalWidth", 1424);
+        await expect(board).toHaveCSS("width", "712px");
+      }
       if (name === "ops") {
         const layout = await p.evaluate(() => {
           const zones = [...document.querySelectorAll(".record.zone")];
@@ -135,7 +148,9 @@ for (const [name, path, selector] of routes)
       }
     }
     const body = await p.locator("body").innerText();
-    expect(body).not.toMatch(codePattern);
+    // The English introduction uses “duty” as a word, not a role code.
+    const uiText = name === "home" ? body.replace("merchants' duty team", "") : body;
+    expect(uiText).not.toMatch(codePattern);
     expect(body).not.toMatch(/(?<!\/)\bdalbit-[a-z-]+|\b(?:undefined|null|NaN|Invalid Date)\b|\(\s*\)/);
     expect(errors).toEqual([]);
   });

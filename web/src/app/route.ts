@@ -34,8 +34,8 @@ export function GET() {
             <p><span>서울 열린데이터로 오늘 밤 상권별 불편 위험을 미리 알리고,</span> <span>주민 신고는 가게와 상인회 당번이 받아 조치하고 답합니다.</span></p>
             <small lang="en">Tonight's nuisance-risk signal for Seoul night streets, and resident reports answered by shops and the merchants' duty team.</small>
             <ol>
-              <li>오후, 오늘 밤 신호가 나옵니다</li>
-              <li>노랑·빨강이면 가게와 당번에게 할 일이 갑니다</li>
+              <li><span class="unit">오후 3시,</span> 오늘 밤 <span class="unit">신호 예보를 고정합니다</span></li>
+              <li><span class="unit">예보가 노랑·빨강이면</span> 가게에 <span class="unit">장사 전 할 일이 갑니다</span></li>
               <li>주민 신고는 AI가 분류하고, 당번이 확인해 답합니다</li>
             </ol>
             <nav>
@@ -46,8 +46,8 @@ export function GET() {
           </div>
           <figure>
             <img class="phone" src="/report.webp" width="780" height="1040" loading="lazy" alt="성수카페거리 2구역 주민 신고 화면과 24시간 이내 회신 안내">
-            <img class="board" src="/signal.webp" width="712" height="337" loading="lazy" alt="성수카페거리 네 구역의 저녁 6시부터 새벽 2시까지 시간별 신호와 점수">
-            <figcaption>화면 예시 · 주민 신고와 오늘 밤 신호</figcaption>
+            <img class="board" src="/signal.webp" width="712" height="344" loading="lazy" alt="5개 상권의 저녁 6시부터 새벽 2시까지 시간별 신호, 12월 17일 밤 실제 계산값">
+            <figcaption>화면 예시 · 주민 신고와 <span class="unit">12월 17일 밤 실제 신호</span></figcaption>
           </figure>
         </div>
       </div>

@@ -9,6 +9,19 @@ import styles from "./signal.module.css";
 
 type Signal = S["PublicSignal"];
 const hours = [18, 19, 20, 21, 22, 23, 0, 1, 2];
+const seoulHour = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Seoul",
+  hour: "numeric",
+  hourCycle: "h23",
+});
+
+// level_now is a snapshot. Use its query receipt time, not the render clock.
+function badgeTime(updatedAt: number) {
+  const hour = Number(seoulHour.format(updatedAt));
+  if (hours.includes(hour)) return "지금";
+  return hour < 6 ? "2시" : "저녁 6시";
+}
+
 const ids = keys(areas);
 const queries = ids.map((area) => ({
   queryKey: ["publicSignal", area],
@@ -63,7 +76,11 @@ function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> })
         <th scope="row">
           <div className={styles.name}>
             {name}
-            {ready && <span className={`badge ${data.level_now}`}>지금 {level[data.level_now]}</span>}
+            {ready && (
+              <span className={`badge ${data.level_now}`}>
+                {badgeTime(query.dataUpdatedAt)} {level[data.level_now]}
+              </span>
+            )}
             {data && data.freshness !== "fresh" && (ready || data.freshness !== "missing") && (
               <span className="badge warning">
                 {data.freshness === "stale" ? "직전 수집분 사용" : fresh[data.freshness]}

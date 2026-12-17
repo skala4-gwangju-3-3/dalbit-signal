@@ -218,7 +218,7 @@ def compute_cell(
     score, weights = r.combine({"population": pop["score"], "residential": res_score, "noise": n_score}, wx["value"], cfg)
     level = r.level_of(score, cfg)
     reason = r.make_reason(
-        weekday=target_date.weekday(),
+        weekday=target_datetime(target_date, hour).weekday(),  # 0~5시는 다음 날 달력 요일(목요일 밤 2시 = 금 2시)
         hour=hour,
         level=level,
         score=score,
