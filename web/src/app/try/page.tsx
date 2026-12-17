@@ -4,6 +4,7 @@ import { api, result } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
 import { Public } from "@/components/public";
 import { Button, ErrorState, TextArea } from "@/components/ui";
+import styles from "./try.module.css";
 const stages = [
   "주민 신고",
   "가게 열람·조치",
@@ -124,18 +125,15 @@ export default function Sandbox() {
               <p className="guide">{guide}</p>
             </div>
             {!s && (
-              <div className="guide">
+              <div className={styles.notice}>
                 <p>
-                  <small>
-                    연습용 체험입니다. 여기서는 낱말 규칙으로 분류하고 기본 문안으로
-                    답합니다. 실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다.
-                  </small>
+                  <span>연습용 체험입니다.</span>{" "}
+                  <span>여기서는 낱말 규칙으로 분류하고 기본 문안으로 답합니다.</span>{" "}
+                  <span>실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다.</span>
                 </p>
                 <p>
-                  <small>
-                    <span className="unit">이름·전화번호는 쓰지 마세요.</span>{" "}
-                    <span className="unit">급한 위험은 112·119로 연락하세요.</span>
-                  </small>
+                  <span>이름·전화번호는 쓰지 마세요.</span>{" "}
+                  <span>급한 위험은 112·119로 연락하세요.</span>
                 </p>
               </div>
             )}

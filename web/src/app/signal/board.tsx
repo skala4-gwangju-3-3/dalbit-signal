@@ -1,4 +1,5 @@
 "use client";
+import { Fragment } from "react";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { api, result } from "../../lib/api/client";
 import { fresh, keys, level, type S } from "../../lib/labels";
@@ -30,6 +31,24 @@ function Times({ signals }: { signals: Signal[] }) {
       <span className="unit">자료 시각 {clock(latest("data_time"))}</span> ·{" "}
       <span className="unit">가져온 시각 {clock(latest("fetched_at"))}</span>
     </p>
+  );
+}
+
+function Reason({ text }: { text: string }) {
+  const parts = text.split(" · ");
+  return (
+    <td colSpan={hours.length + 1} className={styles.reason} aria-label={text}>
+      <span aria-hidden="true">
+        {parts.map((part, i) => (
+          <Fragment key={i}>
+            {i > 0 && " "}
+            <span className={styles.part}>
+              <span>{part}</span>{i < parts.length - 1 && " ·"}
+            </span>
+          </Fragment>
+        ))}
+      </span>
+    </td>
   );
 }
 
@@ -76,9 +95,7 @@ function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> })
           </td>
         )}
       </tr>
-      {data?.reason && (
-        <tr><td colSpan={hours.length + 1} className={styles.reason}>{data.reason}</td></tr>
-      )}
+      {data?.reason && <tr><Reason text={data.reason} /></tr>}
     </tbody>
   );
 }

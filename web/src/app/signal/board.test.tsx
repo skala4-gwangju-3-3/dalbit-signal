@@ -45,6 +45,16 @@ test("오늘 밤 신호는 상권 5곳을 계약 순서로, 저녁부터 새벽�
   expect(html).toContain("가져온 시각 21:35");
 });
 
+test("이유는 구분점 사이를 한 조각씩 그리고 표 셀에는 원문 전체를 읽어 준다", async () => {
+  const html = await render();
+  const parts = ["금 21시 초록(31점)", "인구 &#x27;보통&#x27;", "주택가 한 블록", "소음 센서 1대 평균 51dB", "흐림 3℃"];
+  const cell = html.match(/<td colSpan="10"[^>]*>.*?<\/td>/i)?.[0] ?? "";
+  expect(cell).toContain(`aria-label="${parts.join(" · ")}"`);
+  expect(cell).toContain('aria-hidden="true"');
+  expect(cell.replace(/<[^>]*>/g, "")).toBe(parts.join(" · "));
+  expect(Array.from(cell.matchAll(/<span[^>]*>([^<]+)<\/span>/g), (m) => m[1])).toEqual(parts);
+});
+
 test("사당역 조회만 실패하면 네 상권은 유지하고 사당역만 다시 시도한다", async () => {
   const html = await render({ sadang: "error" });
   expect(html.match(/불러오지 못했어요/g)).toHaveLength(1);

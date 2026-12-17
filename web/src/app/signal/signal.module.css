@@ -21,8 +21,11 @@
 .hour { display: none; }
 .score { display: grid; padding: 6px 0; border-radius: 6px; font-size: 14px; font-weight: 550; }
 .score b { font-size: 17px; }
-.board .reason { text-align: left; white-space: normal; color: var(--muted); font-size: 14px; }
+.board .reason { text-align: left; white-space: normal; text-wrap: balance; color: var(--muted); font-size: 14px; }
 .board tbody tr:last-child .reason { padding-top: 8px; }
+/* Keep the dot with its phrase. Only a phrase wider than the cell needs to wrap. */
+.part { display: inline-block; width: max-content; max-width: 100%; white-space: nowrap; }
+.part > span { white-space: normal; text-wrap: balance; }
 .state { color: var(--muted); font-size: 14px; }
 .state button { min-height: var(--tap); border: none; text-decoration: underline; text-underline-offset: 4px; padding-inline: 4px; }
 .loading { height: 88px; border-radius: var(--radius); background: var(--line); }
@@ -43,7 +46,7 @@
   .board tbody { padding: 12px 8px; }
   .board tr { column-gap: 2px; }
   .times { font-size: 13px; }
-  .board .reason { font-size: 15px; text-wrap: wrap; }
+  .board .reason { font-size: 15px; }
   .hour, .score { font-size: 12px; }
   .score { border-radius: 4px; }
   .score b { font-size: clamp(11px, 3.2vw, 15px); letter-spacing: -.025em; }
