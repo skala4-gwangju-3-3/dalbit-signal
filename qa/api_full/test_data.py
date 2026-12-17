@@ -13,7 +13,9 @@ from conftest import area_ids_db, new_report, report_id, sql, validate_response
 BASE = "r.archived_at is null and not r.is_sandbox and r.status <> 'hidden'"
 
 
-def _stable(fn, tries: int = 3):
+def _stable(fn, tries: int = 8):
+    # 두 번 부르는 사이에 같은 때 도는 화면 시험이 [QA시험] 신고를 만들거나 정리(is_test)하면 차이가 1 흔들린다
+    # (12/17 P12 동시 QA에서 113≠114 1회, 단독 재실행 통과) → 같은 값이 나올 때까지 더 기다린다.
     last = None
     for _ in range(tries):
         a, b = fn()
