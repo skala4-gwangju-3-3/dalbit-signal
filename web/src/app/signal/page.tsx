@@ -1,0 +1,61 @@
+import Queries from "@/components/queries";
+import { Brand } from "@/components/ui/brand";
+import Board from "./board";
+import styles from "./signal.module.css";
+
+export const metadata = { title: "오늘 밤 신호 · 달빛신호등" };
+
+export default function Signal() {
+  return (
+    <>
+      <Brand>
+        <a href="/login">직원 로그인</a>
+      </Brand>
+      <main className={`wrap stack ${styles.page}`}>
+        <div>
+          <h1>오늘 밤 신호</h1>
+          <p className="guide">
+            서울시 실시간 인구 예측과 날씨로, 상권마다{" "}
+            <span className="unit">저녁 6시부터 새벽 2시까지</span>{" "}
+            <span className="unit">밤 불편 위험을 미리 계산합니다.</span>
+          </p>
+        </div>
+        <Queries>
+          <Board />
+        </Queries>
+        <div className={`card ${styles.rules}`}>
+          <p>
+            <strong>
+              점수 = (인구 0.5 + <span className="unit">주거 근접 0.3</span>{" "}
+              <span className="unit">+ 소음 0.2) × 날씨 계수</span>
+            </strong>
+          </p>
+          <p>
+            40점 이상 노랑, 70점 이상 빨강. <span className="unit">밤 11시부터는</span>{" "}
+            주거 근접에 1.2를 곱합니다.
+          </p>
+          <p>
+            날씨 계수: 비·눈이 오거나 강수확률 60% 이상이면 0.3,{" "}
+            <span className="unit">5℃ 미만 0.5,</span>{" "}
+            <span className="unit">5~10℃ 0.8,</span>{" "}
+            <span className="unit">그 밖 1.0.</span> 추운 밤에는 점수가 낮게 나옵니다.
+          </p>
+          <p>
+            노랑·빨강이 뜨면 가게와 상인회 당번에게{" "}
+            <span className="unit">장사 전 할 일(예:</span>{" "}
+            <span className="unit">야외 자리 정리,</span>{" "}
+            <span className="unit">음악 줄이기)이 갑니다.</span>{" "}
+            계산서와 할 일은 직원 화면에서 봅니다.
+          </p>
+          <a className="foot" href="/about/data">쓰는 데이터와 출처 보기 →</a>
+        </div>
+        <footer className="row">
+          <a className="btn primary" href="/try">신고부터 회신까지 체험하기 →</a>
+          {/* / serves a standalone HTML document, not an App Router page. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="foot" href="/">처음 화면</a>
+        </footer>
+      </main>
+    </>
+  );
+}

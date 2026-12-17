@@ -17,7 +17,9 @@ from app.core.ratelimit import rl_headers
 from app.routers.public import scale_poll
 
 router = APIRouter()
-LOGIN_LIMIT = 5
+LOGIN_LIMIT = 5  # 같은 이메일 10분 실패 한도
+# P17(12/18): IP 키는 따로 넉넉히 둔다. 행사장 한 IP에서 남이 5번 틀리면 발표 기기까지 잠겼다(적대평가 A C6).
+LOGIN_IP_LIMIT = 50
 LOGIN_WINDOW_S = 600
 
 
@@ -58,18 +60,20 @@ async def get_me(request: Request, p: Principal = require_roles(*STAFF)):
 
 @router.post("/api/v1/auth/login")
 async def login(body: LoginRequest, request: Request):
-    keys = [f"login:ip:{key_hash(client_ip(request))}", f"login:em:{key_hash(body.email.lower())}"]
+    k_ip, k_em = f"login:ip:{key_hash(client_ip(request))}", f"login:em:{key_hash(body.email.lower())}"
+    keys = [k_ip, k_em]
     async with db.tx() as conn:
         cur = await conn.execute(
-            "select coalesce(max(count), 0)::int as c, "
+            "select coalesce(max(count) filter (where key = %s), 0)::int as c_ip, coalesce(max(count) filter (where key = %s), 0)::int as c_em, "
             " greatest(1, ceil(extract(epoch from (to_timestamp(floor(extract(epoch from now()) / %s) * %s) + make_interval(secs => %s) - now()))))::int as retry "
             "from app.rate_limits where key = any(%s) and window_s = %s "
             " and window_start = to_timestamp(floor(extract(epoch from now()) / %s) * %s)",
-            (LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S, keys, LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S),
+            (k_ip, k_em, LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S, keys, LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S),
         )
         r = await cur.fetchone()
-    if r and r["c"] >= LOGIN_LIMIT:
-        raise ApiError(429, "RATE_LIMITED", retry_after_s=int(r["retry"]), headers=rl_headers(LOGIN_LIMIT))
+    if r and (r["c_em"] >= LOGIN_LIMIT or r["c_ip"] >= LOGIN_IP_LIMIT):
+        lim = LOGIN_LIMIT if r["c_em"] >= LOGIN_LIMIT else LOGIN_IP_LIMIT
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=int(r["retry"]), headers=rl_headers(lim))
     base = os.environ.get("SUPABASE_URL", "").rstrip("/")
     apikey = os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_ANON_KEY", "")
     if not base or not apikey:
@@ -88,8 +92,8 @@ async def login(body: LoginRequest, request: Request):
             principal = Principal(prof["user_id"], prof["role"], prof["display_name"], prof["store_id"], list(prof["area_ids"] or []), "cookie")
     if principal is None or tok is None:
         async with db.tx() as conn:
-            for k in keys:
-                await conn.execute("select app.rl_hit(%s, %s, %s)", (k, LOGIN_WINDOW_S, LOGIN_LIMIT))
+            for k, lim in ((k_ip, LOGIN_IP_LIMIT), (k_em, LOGIN_LIMIT)):
+                await conn.execute("select app.rl_hit(%s, %s, %s)", (k, LOGIN_WINDOW_S, lim))
         raise ApiError(401, "UNAUTHENTICATED", "이메일 또는 비밀번호가 올바르지 않아요.")
     resp_out = json_response(await build_me(principal), cache="no-store")
     secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"

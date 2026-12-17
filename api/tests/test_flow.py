@@ -297,6 +297,22 @@ def test_login_wrong_password_401_without_leak(client):
     assert "set-cookie" not in r.headers
 
 
+def test_login_lock_is_per_email_not_whole_ip(client):
+    """P17: 같은 이메일 5번 실패 → 6번째 429. 같은 IP의 다른 이메일은 잠기지 않는다(IP 한도는 50).
+    행사장 한 IP에서 남의 실패로 발표 기기까지 잠기던 문제(적대평가 A C6)."""
+    a = f"lock-a-{uuid.uuid4().hex[:8]}@example.com"
+    b = f"lock-b-{uuid.uuid4().hex[:8]}@example.com"
+    try:
+        codes = [client.post("/api/v1/auth/login", json={"email": a, "password": "wrong-password-123"}).status_code for _ in range(6)]
+        assert codes[:5] == [401] * 5 and codes[5] == 429, codes
+        r = client.post("/api/v1/auth/login", json={"email": b, "password": "wrong-password-123"})
+        assert r.status_code == 401, r.text
+    finally:
+        with psycopg.connect(session_dsn()) as conn:
+            conn.execute("delete from app.rate_limits where key like 'login:%%'")
+            conn.commit()
+
+
 def test_demo_endpoints_hidden_from_non_ops(duty, merchant, client):
     assert client.post("/api/v1/demo/reset").status_code == 404
     assert duty.post("/api/v1/demo/reset").status_code == 404

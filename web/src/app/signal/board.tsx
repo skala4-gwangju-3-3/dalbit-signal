@@ -1,0 +1,106 @@
+"use client";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import { api, result } from "../../lib/api/client";
+import { fresh, keys, level, type S } from "../../lib/labels";
+import { areas } from "../../lib/ops-labels";
+import { clock } from "../../lib/time";
+import styles from "./signal.module.css";
+
+type Signal = S["PublicSignal"];
+const hours = [18, 19, 20, 21, 22, 23, 0, 1, 2];
+const ids = keys(areas);
+const queries = ids.map((area) => ({
+  queryKey: ["publicSignal", area],
+  queryFn: () => result(api.GET("/api/v1/public/signal", { params: { query: { area } } })),
+}));
+
+function Times({ signals }: { signals: Signal[] }) {
+  function latest(key: "date" | "data_time" | "fetched_at") {
+    return signals.reduce<string | null>((last, signal) => {
+      const value = signal[key];
+      return value && (!last || Date.parse(value) > Date.parse(last)) ? value : last;
+    }, null);
+  }
+  const date = latest("date");
+  if (!date) return null;
+  const [, month, day] = date.split("-").map(Number);
+  return (
+    <p className={styles.times}>
+      <strong className="unit">{month}월 {day}일 밤</strong> ·{" "}
+      <span className="unit">자료 시각 {clock(latest("data_time"))}</span> ·{" "}
+      <span className="unit">가져온 시각 {clock(latest("fetched_at"))}</span>
+    </p>
+  );
+}
+
+function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> }) {
+  const { isError, refetch } = query;
+  const data = isError ? undefined : query.data;
+  const name = data?.area_name ?? (id === "changdong" ? "창동 신경제 중심지" : areas[id]);
+  const ready = data && data.hours.length > 0;
+  return (
+    <tbody data-area={id}>
+      <tr>
+        <th scope="row">
+          <div className={styles.name}>
+            {name}
+            {ready && <span className={`badge ${data.level_now}`}>지금 {level[data.level_now]}</span>}
+            {data && data.freshness !== "fresh" && (ready || data.freshness !== "missing") && (
+              <span className="badge warning">
+                {data.freshness === "stale" ? "직전 수집분 사용" : fresh[data.freshness]}
+              </span>
+            )}
+          </div>
+        </th>
+        {ready ? hours.map((hour) => {
+          const cell = data.hours.find((entry) => entry.hour === hour);
+          const score = cell?.score.toFixed(1);
+          return (
+            <td key={hour} aria-label={`${hour}시 ${cell ? `${level[cell.level]} ${score}` : "자료 없음"}`}>
+              <span className={styles.hour} aria-hidden="true">{hour}시</span>
+              {cell ? (
+                <span className={`${styles.score} ${cell.level}`}>
+                  <span>{level[cell.level]}</span>
+                  <b>{score}</b>
+                </span>
+              ) : "—"}
+            </td>
+          );
+        }) : (
+          <td colSpan={hours.length} className={styles.state}>
+            {data ? "자료 없음" : isError ? (
+              <span role="alert">
+                불러오지 못했어요 · <button type="button" aria-label={`${name} 다시 시도`} onClick={() => refetch()}>다시 시도</button>
+              </span>
+            ) : <div className={styles.loading} role="status" aria-label="불러오는 중" />}
+          </td>
+        )}
+      </tr>
+      {data?.reason && (
+        <tr><td colSpan={hours.length + 1} className={styles.reason}>{data.reason}</td></tr>
+      )}
+    </tbody>
+  );
+}
+
+export default function Board() {
+  const rows = useQueries({ queries });
+  return (
+    <div>
+      {rows.every((row) => row.isPending) ? (
+        <div aria-hidden="true" className={`${styles.times} ${styles.placeholder}`} />
+      ) : (
+        <Times signals={rows.flatMap((row) => row.isSuccess ? [row.data] : [])} />
+      )}
+      <table className={styles.board} aria-label="오늘 밤 신호">
+        <thead>
+          <tr>
+            <th scope="col">상권</th>
+            {hours.map((hour) => <th scope="col" key={hour}>{hour}시</th>)}
+          </tr>
+        </thead>
+        {rows.map((query, i) => <Area key={ids[i]} id={ids[i]} query={query} />)}
+      </table>
+    </div>
+  );
+}

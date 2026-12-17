@@ -77,10 +77,14 @@ class HideRequest(BaseModel):
     memo: str | None = Field(default=None, max_length=200)
 
 
+STAFF_RPM = 600
+
+
 def rate_staff(p: Principal) -> None:
-    ok, retry = mem_hit(f"staff:{p.user_id}", 120, 60)
+    # P17(12/18): 계정당 1분 120회면 같은 계정을 3~4대가 열 때(무대·영상·리허설) 429가 났다(적대평가 A C7). 600으로.
+    ok, retry = mem_hit(f"staff:{p.user_id}", STAFF_RPM, 60)
     if not ok:
-        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry, headers=rl_headers(120))
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry, headers=rl_headers(STAFF_RPM))
 
 
 # ---- 읽기 -----------------------------------------------------------------

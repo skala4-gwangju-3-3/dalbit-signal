@@ -11,7 +11,7 @@ export function GET() {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f1320">
   <meta name="robots" content="noindex,nofollow">
-  <title>달빛신호등 · 우리 동네 밤 불편 신고</title>
+  <title>달빛신호등 · 오늘 밤 신호와 주민 신고 회신</title>
   <link rel="icon" href="/icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -31,8 +31,18 @@ export function GET() {
         <div class="intro">
           <div>
             <h1><span class="moon">달빛</span>신호등</h1>
-            <p>주민이 골목에서 겪은 불편을 신고하면<br>가게와 상인회 당번이 조치하고 답을 드립니다.</p>
-            <a class="start" href="/try">셀프 체험 <span aria-hidden="true">→</span></a>
+            <p><span>서울 열린데이터로 오늘 밤 상권별 불편 위험을 미리 알리고,</span> <span>주민 신고는 가게와 상인회 당번이 받아 조치하고 답합니다.</span></p>
+            <small lang="en">Tonight's nuisance-risk signal for Seoul night streets, and resident reports answered by shops and the merchants' duty team.</small>
+            <ol>
+              <li>오후, 오늘 밤 신호가 나옵니다</li>
+              <li>노랑·빨강이면 가게와 당번에게 할 일이 갑니다</li>
+              <li>주민 신고는 AI가 분류하고, 당번이 확인해 답합니다</li>
+            </ol>
+            <nav>
+              <a class="start" href="/signal">오늘 밤 신호 보기 <span aria-hidden="true">→</span></a>
+              <a class="try" href="/try">신고부터 회신까지 체험 <span aria-hidden="true">→</span></a>
+              <a href="/about/data">데이터 출처</a>
+            </nav>
           </div>
           <figure>
             <img class="phone" src="/report.webp" width="780" height="1040" loading="lazy" alt="성수카페거리 2구역 주민 신고 화면과 24시간 이내 회신 안내">
@@ -42,30 +52,6 @@ export function GET() {
         </div>
       </div>
     </header>
-    <div class="inner">
-      <section class="flow">
-        <h2>신고부터 회신까지</h2>
-        <ol>
-          <li><b>01</b>주민 QR 신고<small>안내판을 찍고 불편을 적어요.</small></li>
-          <li><b>02</b>AI 분류<small>신고 유형과 긴급도를 나눠요.</small></li>
-          <li><b>03</b>가게·당번 조치<small>현장을 확인하고 조치해요.</small></li>
-          <li><b>04</b>24시간 안 회신<small>당번이 처리 결과를 알려요.</small></li>
-        </ol>
-        <small>회신 기한은 팀이 제안한 기준입니다.</small>
-      </section>
-      <section class="signal">
-        <div>
-          <h2>오늘 밤 신호</h2>
-          <p>구역과 시간대별로 민원이 생길 가능성을 세 단계로 보여 줍니다.</p>
-        </div>
-        <ul aria-label="신호 단계">
-          <li>빨강 · 높음</li><li>노랑 · 중간</li><li>초록 · 낮음</li>
-        </ul>
-      </section>
-      <footer>
-        <a href="/about/data">데이터 출처·개인정보</a>
-      </footer>
-    </div>
   </main>
 </body>
 </html>`,

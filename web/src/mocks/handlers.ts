@@ -1,6 +1,7 @@
 import { http, HttpResponse, delay } from "msw";
 import raw from "./fixtures.json";
 import type { S } from "../lib/labels";
+import { areas } from "../lib/ops-labels";
 import { load, store } from "../lib/time";
 const { routes, responses, files } = raw as unknown as {
   routes: { path: string; method: string; id: string; roles: string[] }[];
@@ -362,6 +363,14 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
       }
       if (id === "getSignalBoard" && (sc === "stale" || sc === "replay"))
         (data as S["SignalBoard"]).freshness = sc;
+      if (id === "getPublicSignal") {
+        const area = q.get("area") as S["AreaId"];
+        if (!Object.hasOwn(areas, area)) return fail(400);
+        const signal = data as S["PublicSignal"];
+        signal.area_id = area;
+        signal.area_name = area === "changdong" ? "창동 신경제 중심지" : areas[area];
+        if (sc === "stale" || sc === "replay") signal.freshness = sc;
+      }
       if (id === "sandboxStep") {
         const s = fixture<"SandboxState">("sandbox_start");
         s.step =

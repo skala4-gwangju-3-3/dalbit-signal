@@ -124,6 +124,22 @@ export default function Sandbox() {
               <p className="guide">{guide}</p>
             </div>
             {!s && (
+              <div className="guide">
+                <p>
+                  <small>
+                    연습용 체험입니다. 여기서는 낱말 규칙으로 분류하고 기본 문안으로
+                    답합니다. 실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다.
+                  </small>
+                </p>
+                <p>
+                  <small>
+                    <span className="unit">이름·전화번호는 쓰지 마세요.</span>{" "}
+                    <span className="unit">급한 위험은 112·119로 연락하세요.</span>
+                  </small>
+                </p>
+              </div>
+            )}
+            {!s && (
               <div className="row between example">
                 <small>가상 신고 예시</small>
                 <Button
@@ -154,6 +170,9 @@ export default function Sandbox() {
             >
               {label}
             </Button>
+            {s?.step === "replied" && (
+              <a className="foot" href="/signal">오늘 밤 신호 보기 →</a>
+            )}
           </>
         ) : (
           <h1>지금은 체험을 할 수 없습니다</h1>

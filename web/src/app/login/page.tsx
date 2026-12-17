@@ -70,6 +70,9 @@ export default function Login() {
             로그인
           </Button>
         </form>
+        {/* / serves a standalone HTML document, not an App Router page. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="foot" href="/">← 처음 화면</a>
       </main>
     </>
   );

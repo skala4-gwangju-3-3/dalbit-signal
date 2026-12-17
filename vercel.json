@@ -26,7 +26,7 @@
       "permanent": false
     },
     {
-      "source": "/ops/:path(signal|system|print/qr)",
+      "source": "/ops/:path(signal|system|duty|print/qr)",
       "missing": [{ "type": "cookie", "key": "dalbit_session" }],
       "destination": "/login?next=%2Fops%2F:path",
       "permanent": false
