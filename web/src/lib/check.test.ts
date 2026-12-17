@@ -13,10 +13,20 @@ import {
   remaining,
   interval,
   receivedAt,
+  periodEnd,
   lastWeek,
   signalHour,
 } from "./time";
 import { formatNumber, formatUnits } from "./number";
+
+test("수집 기간은 서울 자정을 넘을 때 끝 날짜를 밝힌다", () => {
+  const now = "2026-12-31T15:01:00Z";
+  const start = "2026-12-30T15:00:00Z";
+  expect(periodEnd(start, "2026-12-31T15:00:00Z", now)).toBe("오늘 00:00");
+  expect(periodEnd(now, now, now)).toBe("00:01");
+  expect(periodEnd("2026-12-29T15:00:00Z", start, now)).toBe("어제 00:00");
+});
+
 const schemas = parse(readFileSync("../contracts/openapi.yaml", "utf8"))
   .components.schemas;
 test("접수 시각은 서버의 한국 날짜를 기준으로 연말 자정을 구분한다", () => {

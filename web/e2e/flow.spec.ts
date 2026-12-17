@@ -35,7 +35,7 @@ async function approve(p: Page, keyboard = false) {
     } else await l.click();
   };
   await press(p.locator(".record").filter({ hasText: "SS2-K7QM" }));
-  await press(button(p, "열람"));
+  await press(button(p, "열람 확인"));
   await press(button(p, "조치 완료"));
   await press(button(p, "정리함"));
   await expect(p.getByRole("dialog")).toHaveCount(0);
@@ -50,10 +50,10 @@ async function approve(p: Page, keyboard = false) {
     await box.fill(
       (await box.inputValue()).replace("고맙습니다", "감사합니다"),
     );
-  await press(button(p, "승인"));
+  await press(button(p, "회신 승인"));
   const dialog = p.getByRole("dialog");
   await expect(dialog).toContainText("신고자에게 이 글이 나갑니다");
-  await press(dialog.getByRole("button", { name: "승인" }));
+  await press(dialog.getByRole("button", { name: "회신 승인" }));
   await expect(dialog).toHaveCount(0);
   await expect(p.locator(".details .reply")).toContainText("감사합니다");
 }
@@ -85,7 +85,7 @@ test("주민 접수 후 열린 운영 화면의 처리할 것에 새 신고가 �
   await ops.goto("/ops");
   const active = ops.locator('.queue [aria-pressed="true"]');
   await expect(active).toHaveText("처리할 것 0");
-  await expect(ops.locator(".queue-empty")).toContainText("지금 처리할 신고가 없어요");
+  await expect(ops.locator(".queue-empty")).toContainText("아직 들어온 신고가 없습니다");
   await page.getByRole("textbox").fill(text);
   await button(page, "보내기").click();
   await expect(page.locator(".receipt-code")).toContainText("SS2-K7QM");
@@ -124,15 +124,15 @@ test("E04 승인 뒤 회신 도착과 폴링 정지", async ({ page: p, context 
 });
 test("E05 가게 제한과 10초 되돌리기", async ({ page: p }) => {
   await p.goto("/m?mock=merchant");
-  await button(p, "열람").first().click();
+  await button(p, "열람 확인").first().click();
   const undo = button(p, "되돌리기");
   await expect(undo).toBeVisible();
   await expect(
-    p.getByRole("button", { name: /승인|숨기기|고치기/ }),
+    p.getByRole("button", { name: /회신 승인|신고 숨기기|분류 고치기/ }),
   ).toHaveCount(0);
   await undo.click();
   await expect(undo).toHaveCount(0);
-  await button(p, "열람").first().click();
+  await button(p, "열람 확인").first().click();
   await expect(undo).toBeVisible();
   await p.waitForTimeout(8800);
   await expect(undo).toBeVisible();
@@ -206,9 +206,13 @@ test("E09 오류 5종과 오프라인 재전송 키", async ({ page: p }) => {
 });
 test("E10 빈 목록과 분모 0", async ({ page: p }) => {
   await p.goto("/ops?mock=empty");
-  await expect(p.getByText("지금 처리할 신고가 없어요", {exact:true})).toBeVisible();
+  await expect(p.getByText("아직 들어온 신고가 없습니다", {exact:true})).toBeVisible();
+  await expect(p.locator(".queue-empty a")).toHaveAttribute("href", /\/ops\/print\/qr\?area=.+/);
   await expect(p.locator(".ratios")).toContainText("—집계 대상 없음");
   await expect(p.locator("body")).not.toContainText(/Infinity|NaN/);
+  await p.goto("/m?mock=empty");
+  await expect(p.locator(".first-report")).toContainText("아직 들어온 신고가 없습니다");
+  await expect(p.locator(".first-report a")).toHaveCount(0);
   await p.evaluate(() =>
     localStorage.setItem("dalbit.mock.role", JSON.stringify("merchant")),
   );

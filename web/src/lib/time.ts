@@ -40,6 +40,14 @@ export function formatTime(
       : "";
   return `${prefix}${md.format(d)}(${weekday.format(d)})${mode === "full" ? " " + time : ""}`;
 }
+export function periodEnd(
+  from: string,
+  to: string,
+  now = new Date().toISOString(),
+) {
+  const end = formatTime(to, "relative", now);
+  return day(from) !== day(to) && day(to) === day(now) ? `오늘 ${end}` : end;
+}
 export const clock = (iso?: string | null) => formatTime(iso, "clock");
 export const dateTime = (iso?: string | null) => formatTime(iso, "full");
 export const receivedAt = (iso: string, now: string) =>

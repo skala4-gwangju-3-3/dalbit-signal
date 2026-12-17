@@ -54,20 +54,20 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   // M-07 가게에게 없는 것: 승인·숨기기·고치기·가리기 단추 없음
   await r.getByRole("button", { name: new RegExp(code) }).click();
   await expect(shop.getByRole("heading", { name: new RegExp(code) })).toBeVisible();
-  await expect(shop.getByRole("button", { name: /^(승인|숨기기|고치기|가리기|초안 만들기)$/ })).toHaveCount(0);
+  await expect(shop.getByRole("button", { name: /^(회신 승인|신고 숨기기|분류 고치기|개인정보 가리기|초안 만들기)$/ })).toHaveCount(0);
   await expect(shop.getByText(/확신도/)).toHaveCount(0);
   // M-10: 휴대폰은 상세만 보이므로 '목록으로'로 돌아간다
   await btn(shop, "목록으로").click();
-  await r.getByRole("button", { name: /^\s*열람\s*$/ }).click();
+  await r.getByRole("button", { name: /^\s*열람 확인\s*$/ }).click();
   const undo = r.getByRole("button", { name: /^\s*되돌리기\s*$/ });
   const done = r.getByRole("button", { name: /^\s*조치 완료\s*$/ });
   await expect(done).toBeVisible();
   const tUndo = Date.now();
   await expect(undo, "열람 직후 되돌리기(M-05)").toBeVisible();
   await undo.click();
-  await expect(r.getByRole("button", { name: /^\s*열람\s*$/ }), "되돌리면 다시 열람").toBeVisible();
+  await expect(r.getByRole("button", { name: /^\s*열람 확인\s*$/ }), "되돌리면 다시 열람 확인").toBeVisible();
   note("열람→되돌리기 완료 ms", Date.now() - tUndo);
-  await r.getByRole("button", { name: /^\s*열람\s*$/ }).click();
+  await r.getByRole("button", { name: /^\s*열람 확인\s*$/ }).click();
   await expect(done).toBeVisible();
   await done.click();
   const dlg = shop.getByRole("dialog", { name: /어떻게 조치했나요/ });
@@ -105,11 +105,11 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   const { page: duty } = await open(browser, "duty", "당번");
   // D-01 기본 탭(P6c 규칙): 주소에 탭이 있으면 그 탭이 먼저다
   await duty.goto("/m?tab=open");
-  await expect(btn(duty, /^진행 중 [\d,]+$/), "주소 tab=open → 진행 중").toHaveAttribute("aria-pressed", "true");
+  await expect(btn(duty, /^처리할 것 [\d,]+$/), "주소 tab=open → 처리할 것").toHaveAttribute("aria-pressed", "true");
   await expect(duty.getByRole("button", { pressed: true }), "눌린 탭은 하나").toHaveCount(1);
   // 주소에 탭이 없으면: 회신 대기가 있으면 '회신 대기', 없으면 '진행 중'. 방금 가게가 조치를 끝낸 이 신고가 회신 대기에 있으므로 '회신 대기'여야 한다.
   await duty.goto("/m");
-  for (const t of [/^확인 필요 [\d,]+$/, /^진행 중 [\d,]+$/, /^회신 대기 [\d,]+$/, /^끝남 [\d,]+$/]) await expect(btn(duty, t), String(t)).toBeVisible();
+  for (const t of [/^확인 필요 [\d,]+$/, /^처리할 것 [\d,]+$/, /^회신 대기 [\d,]+$/, /^끝남 [\d,]+$/]) await expect(btn(duty, t), String(t)).toBeVisible();
   await expect(btn(duty, /^회신 대기 [1-9][\d,]*$/), "목록 응답이 와서 회신 대기 숫자 ≥ 1").toBeVisible({ timeout: 15000 });
   await expect(btn(duty, /^회신 대기 [\d,]+$/), "기본 탭 = 회신 대기(회신 대기 ≥ 1)").toHaveAttribute("aria-pressed", "true");
   await expect(duty.getByRole("button", { pressed: true }), "눌린 탭은 하나").toHaveCount(1);
@@ -127,10 +127,10 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   note("초안 ms", Date.now() - t1);
   const mark = `(QA ${kstStamp()} 확인)`;
   await box.fill((await box.inputValue()) + " " + mark);
-  await btn(duty, /^승인$/).click();
+  await btn(duty, /^회신 승인$/).click();
   const confirm = duty.getByRole("dialog", { name: /신고자에게 이 글이 나갑니다/ });
   await expect(confirm).toContainText(mark);
-  await confirm.getByRole("button", { name: /^\s*승인\s*$/ }).click();
+  await confirm.getByRole("button", { name: /^\s*회신 승인\s*$/ }).click();
   const t2 = Date.now();
   await expect(confirm).toHaveCount(0);
   await expect(duty.getByText("회신을 보냈습니다")).toBeVisible();
@@ -156,16 +156,16 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
   const { page } = await open(browser, "duty", "당번");
   await page.goto("/m");
   // 기본 탭은 '회신 대기'일 수 있다(P6c) → 새 신고는 '진행 중' 탭을 직접 눌러 찾는다
-  await btn(page, /^진행 중 [\d,]+$/).click();
-  await expect(btn(page, /^진행 중 [\d,]+$/)).toHaveAttribute("aria-pressed", "true");
+  await btn(page, /^처리할 것 [\d,]+$/).click();
+  await expect(btn(page, /^처리할 것 [\d,]+$/)).toHaveAttribute("aria-pressed", "true");
   for (const [c, act] of [[a.code, "fix"], [b.code, "hide"]] as const) {
     const r = row(page, c);
     await expect(r).toBeVisible({ timeout: 15000 });
     await r.getByRole("button", { name: new RegExp(c) }).click();
     await expect(page.getByRole("heading", { name: new RegExp(c) })).toBeVisible();
     if (act === "fix") {
-      await btn(page, /^고치기$/).click();
-      const d = page.getByRole("dialog", { name: "고치기" });
+      await btn(page, /^분류 고치기$/).click();
+      const d = page.getByRole("dialog", { name: "분류 고치기" });
       const cat = d.getByRole("combobox", { name: "유형" });
       const now = await cat.getAttribute("data-value");
       await cat.click();
@@ -184,18 +184,18 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
       await e.getByRole("button", { name: /^\s*자치구로 넘기기\s*$/ }).click();
       await expect(e).toHaveCount(0);
       await expect(page.getByText("자치구 인계").filter({ visible: true }).first(), "상태 '자치구 인계'(D-12)").toBeVisible();
-      await expect(btn(page, /^승인$/), "인계 뒤에도 승인 단추").toBeVisible();
+      await expect(btn(page, /^회신 승인$/), "인계 뒤에도 회신 승인 단추").toBeVisible();
     } else {
-      await btn(page, /^숨기기$/).click();
-      const d = page.getByRole("dialog", { name: "숨기기" });
+      await btn(page, /^신고 숨기기$/).click();
+      const d = page.getByRole("dialog", { name: "신고 숨기기" });
       await expect(d.getByRole("combobox")).toBeVisible();
       await d.getByRole("button", { name: /^\s*저장\s*$/ }).click();
       await expect(d).toHaveCount(0);
-      await expect(btn(page, /^숨기기$/), "숨기면 처리 단추 사라짐(D-11)").toHaveCount(0);
+      await expect(btn(page, /^신고 숨기기$/), "숨기면 처리 단추 사라짐(D-11)").toHaveCount(0);
     }
     await btn(page, /^목록으로$/).click();
   }
-  await btn(page, /^진행 중 \d+/).click();
+  await btn(page, /^처리할 것 \d+/).click();
   await expect(row(page, b.code), "숨긴 신고는 목록에서 사라짐").toHaveCount(0, { timeout: 15000 });
   // 주민 쪽: 인계·숨김 안내(R-14)
   const pub = await pwRequest.newContext({ baseURL: test.info().project.use.baseURL });
@@ -257,8 +257,8 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await fitsViewport(page, drawer, "운영 서랍");
   await noHorizontalOverflow(page);
   await shot(page, "flow-roles-09-운영-서랍");
-  await drawer.getByRole("button", { name: /^\s*고치기\s*$/ }).click();
-  const fix = page.getByRole("dialog", { name: "고치기" });
+  await drawer.getByRole("button", { name: /^\s*분류 고치기\s*$/ }).click();
+  const fix = page.getByRole("dialog", { name: "분류 고치기" });
   await fix.getByRole("combobox", { name: "긴급도" }).click();
   await fix.getByRole("option").first().click();
   await fix.getByLabel("요약").fill(`QA 운영 재분류 ${kstStamp()}`);
@@ -293,7 +293,7 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   const gd = gu.getByRole("dialog", { name: "신고 상세" });
   await expect(gd.getByRole("heading", { name: new RegExp(c.code) })).toBeVisible();
   await fitsViewport(gu, gd, "자치구 서랍");
-  await expect(gd.getByRole("button", { name: /^\s*(열람|조치 완료|승인|초안 만들기|고치기|가리기|숨기기|자치구로 넘기기|진행 안내 보내기)\s*$/ })).toHaveCount(0);
+  await expect(gd.getByRole("button", { name: /^\s*(열람 확인|조치 완료|회신 승인|초안 만들기|분류 고치기|개인정보 가리기|신고 숨기기|자치구로 넘기기|진행 안내 보내기)\s*$/ })).toHaveCount(0);
   await noHorizontalOverflow(gu);
   await shot(gu, "flow-roles-10-자치구-서랍");
   const nav = await gu.getByRole("link").allInnerTexts();

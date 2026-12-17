@@ -55,7 +55,7 @@ export const hide = {
 };
 export const tab = {
   review: "확인 필요",
-  open: "진행 중",
+  open: "처리할 것",
   awaiting_reply: "회신 대기",
   done: "끝남",
   all: "전체",

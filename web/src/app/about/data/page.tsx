@@ -2,7 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
 import { formatNumber } from "@/lib/number";
-import { formatTime } from "@/lib/time";
+import { formatTime, periodEnd } from "@/lib/time";
 import { Public } from "@/components/public";
 import { Card, Wait, Table } from "@/components/ui";
 export default function About() {
@@ -21,13 +21,18 @@ export default function About() {
             <Wait q={q} />
           ) : (
             <>
-              <p>
-                운영 상권은 성수카페거리, 건대입구역, 사당역, 가로수길, 창동
-                신경제 중심지입니다. 가상 신고{" "}
-                {formatNumber(d.synthetic_report_count)}건은 성수카페거리와
-                건대입구역에만 포함됩니다. 운영 지표는 최근 15일간의 신고를
-                집계합니다. 가게 이름은 가상입니다.
-              </p>
+              <ul className="source-summary">
+                <li>
+                  운영 상권: 성수카페거리, 건대입구역, 사당역, 가로수길,{" "}
+                  <span className="unit">창동 신경제 중심지</span>
+                </li>
+                <li>
+                  가상 신고 {formatNumber(d.synthetic_report_count)}건은 성수카페거리와
+                  건대입구역에만 있습니다.{" "}
+                  <span className="unit">가게 이름은 가상입니다.</span>
+                </li>
+                <li>운영 지표는 최근 15일간의 신고를 집계합니다.</li>
+              </ul>
               <Table
                 head={[
                   { label: "자료 이름", width: "27%" },
@@ -69,7 +74,7 @@ export default function About() {
                             {formatTime(x.period_from)} ~
                           </time>
                           <time dateTime={x.period_to ?? undefined}>
-                            {x.period_to ? formatTime(x.period_to) : "—"}
+                            {x.period_to ? periodEnd(x.period_from, x.period_to) : "—"}
                           </time>
                         </>
                       )}

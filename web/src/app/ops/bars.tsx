@@ -56,7 +56,7 @@ export default function Bars({
                     </svg>
                   )}
                   <span className={i % 3 === 0 ? undefined : "sr-only"}>
-                    {label}
+                    {label}시
                   </span>
                 </div>
               );

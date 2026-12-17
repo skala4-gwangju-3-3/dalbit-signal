@@ -85,7 +85,7 @@ test("당번 탭 새로고침과 열람 후 다음 단추 포커스", async ({ p
   await expect(alerts).toHaveCSS("height", "32px");
   await expect(alerts.locator("svg")).toBeVisible();
   const row = page.locator("article").first();
-  await row.getByRole("button", { name: "열람", exact: true }).press("Enter");
+  await row.getByRole("button", { name: "열람 확인", exact: true }).press("Enter");
   await expect(
     row.getByRole("button", { name: "조치 완료", exact: true }),
   ).toBeFocused();

@@ -148,7 +148,7 @@ export function Handle({
             );
           }}
         >
-          열람
+          열람 확인
         </Button>
       ) : r.status === "acked" ? (
         <Button
@@ -339,7 +339,7 @@ export function Detail({
       {["duty", "ops"].includes(me.role) ? (
         <Review r={r} />
       ) : (
-        !masked && <p>{r.text_masked}</p>
+        !masked && <div className="excerpt">{r.text_masked}</div>
       )}
       {r.replies.approved.map((reply) => (
         <p className="reply" key={reply.approved_at}>
@@ -354,9 +354,15 @@ export function Detail({
     </div>
   );
 }
+const reviewLabels = {
+  고치기: "분류 고치기",
+  가리기: "개인정보 가리기",
+  숨기기: "신고 숨기기",
+  "자치구로 넘기기": "자치구로 넘기기",
+};
 function Review({ r }: { r: S["ReportDetail"] }) {
   const { act, params, busy, error } = useAction(r.id);
-  const [mode, set] = useState("");
+  const [mode, set] = useState<keyof typeof reviewLabels | "">("");
   const [message, write] = useState<string>();
   const [ko, translate] = useState<string>();
   const [kind, confirm] = useState<S["ReplyRequest"]["kind"]>();
@@ -368,6 +374,13 @@ function Review({ r }: { r: S["ReportDetail"] }) {
   const text = message ?? r.replies.draft?.text ?? "";
   const text_ko = ko ?? r.replies.draft?.text_ko ?? "";
   const closed = ["replied", "hidden"].includes(r.status);
+  const approvalHint = !["resolved", "escalated"].includes(r.status)
+    ? "조치가 끝나면 승인할 수 있습니다"
+    : drafting
+      ? "초안 작성이 끝나면 승인할 수 있습니다"
+      : text.trim().length < 5
+        ? "회신 글을 5자 이상 써 주세요"
+        : "";
   const areas = useQuery({
     queryKey: ["areas"],
     queryFn: getAreas,
@@ -460,7 +473,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
       {!closed && (
         <>
           <div className="row review-actions">
-            {["고치기", "가리기", "숨기기", "자치구로 넘기기"].map((m) => (
+            {keys(reviewLabels).map((m) => (
               <Button
                 key={m}
                 onClick={() => {
@@ -468,12 +481,12 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                   warn("");
                 }}
               >
-                {m}
+                {reviewLabels[m]}
               </Button>
             ))}
           </div>
           {mode && (
-            <Dialog title={mode} close={() => set("")}>
+            <Dialog title={reviewLabels[mode]} close={() => set("")}>
               <form className="stack" onSubmit={submit}>
                 {mode === "고치기" && (
                   <>
@@ -627,16 +640,14 @@ function Review({ r }: { r: S["ReportDetail"] }) {
               </Button>
               <Button
                 className="primary"
-                disabled={
-                  text.trim().length < 5 ||
-                  drafting ||
-                  !["resolved", "escalated"].includes(r.status)
-                }
+                disabled={!!approvalHint}
+                aria-describedby={approvalHint ? "approval-hint" : undefined}
                 onClick={() => confirm("final")}
               >
-                승인
+                회신 승인
               </Button>
             </div>
+            {approvalHint && <small id="approval-hint">{approvalHint}</small>}
             {kind && (
               <Dialog
                 title="신고자에게 이 글이 나갑니다"
@@ -663,7 +674,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                     confirm(undefined);
                   }}
                 >
-                  {kind === "final" ? "승인" : "진행 안내 보내기"}
+                  {kind === "final" ? "회신 승인" : "진행 안내 보내기"}
                 </Button>
               </Dialog>
             )}

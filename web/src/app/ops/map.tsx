@@ -453,7 +453,7 @@ function Zones({
                 </span>
               ))}
               <span>
-                <b aria-hidden="true">4</b>처리할 신고
+                <b aria-hidden="true" />처리할 신고
               </span>
             </div>
             <div className="row">
@@ -503,12 +503,8 @@ function Zones({
                 )}
                 {z.name.match(/\d+구역$/)?.[0] ?? z.name}
               </strong>
-              <span>
-                <b>{z.count == null ? "—" : `${formatNumber(z.count)}건`}</b>
-              </span>
-              <span>
-                <b>{formatNumber(z.open_restaurants)}곳</b>
-              </span>
+              <span>{z.count == null ? "—" : `${formatNumber(z.count)}건`}</span>
+              <span>{formatNumber(z.open_restaurants)}곳</span>
             </Button>
           </div>
         ))}

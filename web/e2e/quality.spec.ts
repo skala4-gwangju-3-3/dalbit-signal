@@ -29,6 +29,7 @@ async function ready(p: Page, path: string, selector: string) {
     await expect(p.locator("canvas").first()).toHaveAttribute("width", "900");
   if (path === "/ops" || path.startsWith("/ops?"))
     await p.locator(".bars svg").first().waitFor();
+  if (path === "/ops") await p.locator(".queue article").first().waitFor();
   await p.evaluate(() => document.fonts.ready);
 }
 const schemas = parse(readFileSync("../contracts/openapi.yaml", "utf8"))
@@ -135,7 +136,7 @@ test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
   for (const sc of ["long", "many", "empty"]) {
     await ready(p, "/m?mock=" + sc, sc === "empty" ? ".empty" : ".record");
     if (sc === "many") {
-      await expect(p.getByText(/진행 중 1,001/)).toBeVisible();
+      await expect(p.getByText(/처리할 것 1,001/)).toBeVisible();
       expect(await p.locator("article").count()).toBeLessThan(200);
     }
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(

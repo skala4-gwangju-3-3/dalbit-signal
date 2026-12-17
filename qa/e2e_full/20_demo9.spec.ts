@@ -56,7 +56,7 @@ async function demo(browser: Browser, step9: boolean) {
   await shop.goto("/m");
   const sr = row(shop, code);
   await expect(sr).toBeVisible({ timeout: 15000 });
-  await sr.getByRole("button", { name: /^\s*열람\s*$/ }).click();
+  await sr.getByRole("button", { name: /^\s*열람 확인\s*$/ }).click();
   await sr.getByRole("button", { name: /^\s*조치 완료\s*$/ }).click();
   const dlg = shop.getByRole("dialog", { name: /어떻게 조치했나요/ });
   await dlg.getByRole("button", { name: /정리함/ }).click();
@@ -81,9 +81,9 @@ async function demo(browser: Browser, step9: boolean) {
   const draft = await box.inputValue();
   const edited = draft.replace(/\S+/, word); // 첫 낱말 하나만 바꾼다
   await box.fill(edited);
-  await btn(duty, /^승인$/).click();
+  await btn(duty, /^회신 승인$/).click();
   const confirm = duty.getByRole("dialog", { name: /신고자에게 이 글이 나갑니다/ });
-  await confirm.getByRole("button", { name: /^\s*승인\s*$/ }).click();
+  await confirm.getByRole("button", { name: /^\s*회신 승인\s*$/ }).click();
   const t5 = Date.now();
   await expect(confirm).toHaveCount(0);
   await shot(duty, "flow-demo-4-당번승인");
@@ -129,13 +129,13 @@ async function demo(browser: Browser, step9: boolean) {
   const t8 = Date.now();
   await btn(t, "보내기").click();
   await expect(t.getByRole("heading", { name: /가게 역할/ })).toBeVisible({ timeout: 10000 });
-  await btn(t, "열람").click();
+  await btn(t, "열람 확인").click();
   await btn(t, "조치 완료").click();
   await expect(t.getByRole("heading", { name: /당번 역할/ })).toBeVisible({ timeout: 10000 });
   await btn(t, "초안 만들기").click();
-  await expect(btn(t, "승인")).toBeVisible({ timeout: 15000 });
+  await expect(btn(t, "회신 승인")).toBeVisible({ timeout: 15000 });
   const sdraft = await t.getByRole("textbox").first().inputValue();
-  await btn(t, "승인").click();
+  await btn(t, "회신 승인").click();
   await expect(t.getByRole("heading", { name: /주민 역할/ })).toBeVisible({ timeout: 10000 });
   await expect(t.locator("main")).toContainText(sdraft.slice(0, 10));
   note("8 체험 한 바퀴 ms", Date.now() - t8);

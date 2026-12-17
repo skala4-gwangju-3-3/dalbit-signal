@@ -245,7 +245,7 @@ async function staff() {
     await take(name + "-alerts");
     await page.locator("main summary").first().click();
     if (!live && name === "merchant") {
-      await click("가정 신호로 미리 보기");
+      await click("노랑 신호일 때 미리 보기");
       await take("preview", "main .card .badge");
     }
     if (name === "duty") {
@@ -272,14 +272,14 @@ async function staff() {
     await take(name + "-detail", ".details .timeline");
     if (name === "merchant") continue;
     for (const [action, label] of [
-      ["고치기", "edit"],
-      ["숨기기", "hide"],
-      ["가리기", "mask"],
+      ["분류 고치기", "edit"],
+      ["신고 숨기기", "hide"],
+      ["개인정보 가리기", "mask"],
       ["자치구로 넘기기", "escalate"],
     ])
       await modal(action, label);
     if (!live) {
-      await click("열람");
+      await click("열람 확인");
       await click("조치 완료");
       await take("resolve", "dialog[open]");
       await click("정리함");
@@ -287,11 +287,11 @@ async function staff() {
       await page.waitForFunction(
         () => document.querySelector(".details textarea")?.value,
       );
-      await click("승인");
+      await click("회신 승인");
       await take("approve", "dialog[open]");
       await page
         .locator("dialog[open]")
-        .getByRole("button", { name: "승인" })
+        .getByRole("button", { name: "회신 승인" })
         .click();
       await take("toast", "[data-sonner-toast]");
     }
@@ -318,11 +318,11 @@ async function resident() {
   if (await example.count()) await example.click();
   else await page.locator("textarea").fill(sample);
   for (const [action, next, name] of [
-    ["보내기", "열람", "try-shop"],
-    ["열람", "조치 완료", "try-action"],
+    ["보내기", "열람 확인", "try-shop"],
+    ["열람 확인", "조치 완료", "try-action"],
     ["조치 완료", "초안 만들기", "try-duty"],
-    ["초안 만들기", "승인", "try-draft"],
-    ["승인", "다시 체험", "try-reply"],
+    ["초안 만들기", "회신 승인", "try-draft"],
+    ["회신 승인", "다시 체험", "try-reply"],
   ]) {
     await click(action);
     await button(next).waitFor();

@@ -22,7 +22,7 @@ export default function Sandbox() {
         {
           reported: [
             "가게",
-            "열람",
+            "열람 확인",
             "ack",
             2,
             "주민이 보낸 신고를 열어 보세요.",
@@ -43,7 +43,7 @@ export default function Sandbox() {
           ],
           drafted: [
             "당번",
-            "승인",
+            "회신 승인",
             "approve",
             3,
             "답변을 확인하고 승인하세요.",

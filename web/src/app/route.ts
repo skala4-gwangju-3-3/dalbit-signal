@@ -33,8 +33,8 @@ export function GET() {
             <a class="start" href="/try">셀프 체험 <span aria-hidden="true">→</span></a>
           </div>
           <figure>
-            <img class="phone" src="/report.webp" width="390" height="520" loading="lazy" alt="주민이 신고 내용을 적고 보내는 화면">
-            <img class="board" src="/signal.webp" width="712" height="337" loading="lazy" alt="4개 구역의 저녁 6시부터 새벽 2시까지 시간대별 신호 예시">
+            <img class="phone" src="/report.webp" width="390" height="520" loading="lazy" alt="성수카페거리 1구역 주민 신고 화면과 24시간 이내 회신 안내">
+            <img class="board" src="/signal.webp" width="712" height="337" loading="lazy" alt="성수카페거리 네 구역의 저녁 6시부터 새벽 2시까지 시간별 신호와 점수">
             <figcaption>화면 예시 · 주민 신고와 오늘 밤 신호</figcaption>
           </figure>
         </div>

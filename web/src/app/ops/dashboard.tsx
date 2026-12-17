@@ -10,7 +10,7 @@ import { areaOptions, shortZone } from "@/lib/ops-labels";
 import { MetaList } from "@/components/meta-list";
 import { interval, clock, duration, lastWeek, formatTime } from "@/lib/time";
 import { formatNumber, formatUnits } from "@/lib/number";
-import { Staff, ReportCard, useReports } from "@/components/staff";
+import { Staff, ReportCard, FirstReport, useReports } from "@/components/staff";
 import { queues } from "@/lib/reports";
 import { Select } from "@/components/ui/select";
 import { List } from "@/components/list";
@@ -268,6 +268,19 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
     q.data?.items.filter((x) => area === "all" || x.area_id === area) ?? [];
   const lists = queues(rows, zone?.id ?? "", kind);
   const visible = lists[queue];
+  // Check the full queue only when excluding synthetic reports left this area empty.
+  const unfiltered = useReports(
+    me,
+    { include_synthetic: true },
+    true,
+    !synthetic && !!q.data && !rows.length,
+  );
+  const total = synthetic ? q.data : unfiltered.data;
+  const noReports =
+    !rows.length &&
+    total &&
+    total.items.length >= total.counts.all &&
+    !total.items.some((x) => area === "all" || x.area_id === area);
   const ready = !!q.data && (!query.has("zone") || !!places.data);
   const pending =
     h.isPending || q.isPending || metrics.isPending || places.isPending;
@@ -385,13 +398,23 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             <ReportList
               key={[area, zone?.id, kind, queue, synthetic].join(":")}
               empty={
-                queue === "pending" && !visible.length ? (
+                noReports ? (
+                  <FirstReport area={me.role === "ops" ? area : undefined} />
+                ) : queue === "pending" && !visible.length ? (
                   <div className="queue-empty">
                     <EmptyState>지금 처리할 신고가 없어요</EmptyState>
                     <Button onClick={() => selectQueue("all")}>
                       전체 보기
                     </Button>
                   </div>
+                ) : !visible.length ? (
+                  <EmptyState>
+                    {queue === "escalated"
+                      ? "자치구로 넘긴 신고가 없습니다"
+                      : queue === "replied"
+                        ? "회신을 마친 신고가 없습니다"
+                        : "조건에 맞는 신고가 없습니다"}
+                  </EmptyState>
                 ) : undefined
               }
               items={visible}
@@ -459,6 +482,10 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           {metrics.data && (
             <MetaList
               items={[
+                [
+                  "범위",
+                  places.data && `상권 ${formatNumber(places.data.areas.length)}곳 합계`,
+                ],
                 [
                   "기간",
                   `최근 ${formatNumber(Math.ceil((Date.parse(metrics.data.to) - Date.parse(metrics.data.from)) / 86400000))}일`,
@@ -691,7 +718,7 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
           )}
         </div>
         {spots.length ? (
-          <div className="spot-list">{spots.slice(0, 3)}</div>
+          <div className="spot-list">{spots.slice(0, 5)}</div>
         ) : (
           <small>반복된 신고가 없습니다</small>
         )}

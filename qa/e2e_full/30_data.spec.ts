@@ -69,7 +69,7 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
         processed: cardRatio(m.processed),
         reply24: cardRatio(m.reply_within_24h),
         cats: Object.fromEntries(m.by_category.map((x: { category: string; count: number }) => [CAT[x.category] ?? x.category, x.count])),
-        hours: Object.fromEntries(m.by_hour.map((x: { hour: number; count: number }) => [String(x.hour), x.count])),
+        hours: Object.fromEntries(m.by_hour.map((x: { hour: number; count: number }) => [`${x.hour}시`, x.count])),
       };
       return [ui, want];
     }, `화면 지표 = API (include_synthetic=${inc})`);
@@ -122,9 +122,9 @@ test("[DATA-05][D-01] 당번 탭 숫자 = counts = 탭별 목록 줄 수", async
   const api = await staffApi("duty");
   const { page } = await open(browser, "duty", "당번");
   await page.goto("/m");
-  await expect(btn(page, /^진행 중 \d+/)).toBeVisible({ timeout: 20000 });
+  await expect(btn(page, /^처리할 것 \d+/)).toBeVisible({ timeout: 20000 });
   await sleep(1500);
-  const tabs = { review: /^확인 필요 \d+/, open: /^진행 중 \d+/, awaiting_reply: /^회신 대기 \d+/, done: /^끝남 \d+/ } as const;
+  const tabs = { review: /^확인 필요 \d+/, open: /^처리할 것 \d+/, awaiting_reply: /^회신 대기 \d+/, done: /^끝남 \d+/ } as const;
   await settle(async () => {
     // 같은 순간: 화면이 다음에 받는 목록 응답의 counts 와 그 응답이 그린 탭 숫자를 비교한다(다른 작업자가 계속 신고를 만들어도 경쟁 없음)
     const resp = await page.waitForResponse((r) => /\/api\/v1\/reports\?/.test(r.url()) && r.request().method() === "GET" && r.ok(), { timeout: 15000 });

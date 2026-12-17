@@ -56,7 +56,7 @@ test("[M-03][M-06] '열람' 두 번 눌러도 오류 알림·500 없음", async 
   await expect(row).toBeVisible({ timeout: 15000 });
   const acks: number[] = [];
   page.on("response", (r) => r.url().endsWith("/ack") && acks.push(r.status()));
-  await row.getByRole("button", { name: /^열람$/ }).dblclick();
+  await row.getByRole("button", { name: /^열람 확인$/ }).dblclick();
   await expect(row.getByRole("button", { name: /^조치 완료$/ })).toBeVisible();
   await page.waitForTimeout(1500);
   test.info().annotations.push({ type: "열람 요청 상태", description: acks.join(",") });
@@ -98,7 +98,7 @@ test("[M-10][D-01] /m 새로고침: 탭·선택이 정상 기본값으로(깨짐
   const tabsShown = !opened || !test.info().project.use.isMobile;
   if (tabsShown) {
     await expect(done, "새로고침 뒤 탭 유지").toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: /^(확인 필요|진행 중|회신 대기|끝남) [\d,]+$/, pressed: true })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^(확인 필요|처리할 것|회신 대기|끝남) [\d,]+$/, pressed: true })).toHaveCount(1);
   }
   if (opened) await expect(back, "새로고침 뒤 상세 유지").toBeVisible();
   await noBadText(page);
@@ -110,7 +110,7 @@ test("[M-10][D-01] /m 새로고침: 탭·선택이 정상 기본값으로(깨짐
     await expect(page).not.toHaveURL(reportParam);
     await expect(back, "상세 닫힘").toHaveCount(0);
     await expect(done, "상세를 닫아도 탭 유지").toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("button", { name: /^(확인 필요|진행 중|회신 대기|끝남) [\d,]+$/, pressed: true }), "눌린 탭은 하나").toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^(확인 필요|처리할 것|회신 대기|끝남) [\d,]+$/, pressed: true }), "눌린 탭은 하나").toHaveCount(1);
   }
   await page.goBack();
   backs++;
@@ -188,7 +188,7 @@ test("[P-02][DEMO-08] /try 진행 중 새로고침: 깨짐 없음(체험 1회)",
   const go = page.locator("button.primary.big");
   await go.click();
   // 시작되면 다음 할 일이 가게 '열람'이 된다
-  await expect(page.getByRole("button", { name: /열람/ })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("button", { name: /열람 확인/ })).toBeVisible({ timeout: 15000 });
   await shot(page, "70-체험-2단계");
   await page.reload();
   await expect(page.locator("main")).toBeVisible();

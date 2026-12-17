@@ -189,7 +189,10 @@ function Form({
           void send();
         }}
       >
-        <h1>{t("무슨 일이 있나요?")}</h1>
+        <div>
+          <h1>{t("무슨 일이 있나요?")}</h1>
+          <small>{t("상인회 당번이 확인하고 24시간 안에 답합니다")}</small>
+        </div>
         <TextArea
           suffix={t("자 남음")}
           label={t("신고 내용")}

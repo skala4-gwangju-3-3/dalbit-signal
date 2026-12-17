@@ -264,11 +264,11 @@ async function check() {
     if (await button("예시 문장 넣기").count()) await click("예시 문장 넣기");
     else await page.locator("textarea").fill("가게 앞 음악 소리가 너무 커요.");
     for (const [action, next, name] of [
-      ["보내기", "열람", "try-shop"],
-      ["열람", "조치 완료", "try-action"],
+      ["보내기", "열람 확인", "try-shop"],
+      ["열람 확인", "조치 완료", "try-action"],
       ["조치 완료", "초안 만들기", "try-duty"],
-      ["초안 만들기", "승인", "try-draft"],
-      ["승인", "다시 체험", "try-reply"],
+      ["초안 만들기", "회신 승인", "try-draft"],
+      ["회신 승인", "다시 체험", "try-reply"],
     ]) {
       await click(action);
       await button(next).waitFor();
@@ -397,7 +397,7 @@ async function check() {
     await scan(role + "-alerts");
     await page.locator("summary").first().click();
     if (!live && shop) {
-      await click("가정 신호로 미리 보기");
+      await click("노랑 신호일 때 미리 보기");
       await page.getByText("가정값").waitFor();
       await scan("actions");
     }
@@ -408,9 +408,9 @@ async function check() {
     await scan(role + "-detail", ".details .timeline");
   }
   for (const [name, text] of [
-    ["edit", "고치기"],
-    ["mask", "가리기"],
-    ["hide", "숨기기"],
+    ["edit", "분류 고치기"],
+    ["mask", "개인정보 가리기"],
+    ["hide", "신고 숨기기"],
     ["escalate", "자치구로 넘기기"],
   ]) {
     await click(text);
@@ -421,14 +421,14 @@ async function check() {
     await close();
   }
   if (live) return;
-  await click("열람");
+  await click("열람 확인");
   await click("조치 완료");
   await scan("resolve", "dialog");
   await click("정리함");
   await click("초안 만들기");
-  await button("승인").click();
+  await button("회신 승인").click();
   await scan("approve", "dialog");
-  await click("승인", page.getByRole("dialog"));
+  await click("회신 승인", page.getByRole("dialog"));
   await scan("toast", "[data-sonner-toast]");
 }
 try {

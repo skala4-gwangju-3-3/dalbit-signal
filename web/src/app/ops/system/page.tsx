@@ -103,8 +103,8 @@ function System({ ms }: { ms: number }) {
               <p>{formatNumber(d.ai.today_calls)}회</p>
               <MetaList
                 items={[
-                  ["캐시", formatNumber(d.ai.cache_hits_today)],
-                  ["대체", formatNumber(d.ai.fallback_today)],
+                  ["다시 쓴 답", `${formatNumber(d.ai.cache_hits_today)}회`],
+                  ["규칙으로 처리", `${formatNumber(d.ai.fallback_today)}회`],
                 ]}
               />
             </Card>
@@ -151,7 +151,7 @@ function System({ ms }: { ms: number }) {
                     time(x.last_data_time)
                   ),
                   collectionStatus(x),
-                  formatNumber(x.fail_streak),
+                  `${formatNumber(x.fail_streak)}회`,
                 ])}
               />
             </Card>

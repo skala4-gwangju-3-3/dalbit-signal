@@ -6,7 +6,7 @@ import { api, csrf, result } from "@/lib/api/client";
 import { type S, tab, notice } from "@/lib/labels";
 import { interval, receivedAt } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
-import { Staff, ReportCard, useReports } from "@/components/staff";
+import { Staff, ReportCard, FirstReport, useReports } from "@/components/staff";
 import { List } from "@/components/list";
 import { Detail, Handle } from "@/components/detail";
 import {
@@ -188,7 +188,7 @@ function Actions({ me }: { me: S["Me"] }) {
         <h2>예방 조치</h2>
         {me.demo_mode && (
           <Button aria-pressed={preview} onClick={() => show(!preview)}>
-            {preview ? "가정 끄기" : "가정 신호로 미리 보기"}
+            {preview ? "미리 보기 끄기" : "노랑 신호일 때 미리 보기"}
           </Button>
         )}
       </div>
@@ -350,6 +350,8 @@ function Inbox({ me }: { me: S["Me"] }) {
           {q.data &&
             (shop ? (
               <ShopQueue data={q.data} id={id} select={select} me={me} />
+            ) : counts?.all === 0 ? (
+              <FirstReport />
             ) : (
               <List
                 items={q.data.items}
@@ -364,7 +366,7 @@ function Inbox({ me }: { me: S["Me"] }) {
               />
             ))}
         </div>
-        {(id || (q.data && !q.error)) && (
+        {(id || (q.data && !q.error && (shop || counts?.all !== 0))) && (
           <Card className="details">
             {id ? (
               <>

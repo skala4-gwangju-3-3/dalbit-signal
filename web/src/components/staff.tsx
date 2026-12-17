@@ -13,7 +13,20 @@ import { type S, category, status, urgency } from "@/lib/labels";
 import { areas, shortZone } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { loadReports, nextStep, type ReportFilter } from "@/lib/reports";
-import { Badge, Brand, Button, Countdown, Wait, ErrorState } from "./ui";
+import { Badge, Brand, Button, Countdown, Wait, EmptyState, ErrorState } from "./ui";
+export function FirstReport({ area }: { area?: string }) {
+  return (
+    <div className="queue-empty first-report">
+      <EmptyState>아직 들어온 신고가 없습니다</EmptyState>
+      <small>QR 안내판을 붙이면 여기에 신고가 쌓입니다</small>
+      {area && (
+        <a className="btn" href={`/ops/print/qr?area=${encodeURIComponent(area)}`}>
+          QR 인쇄
+        </a>
+      )}
+    </div>
+  );
+}
 export function Staff({
   allow,
   children,
@@ -213,7 +226,7 @@ export function ReportCard({
         </small>
         {step && r.deadlines[step].state !== "done" && (
           <span>
-            {{ ack: "열람", action: "조치", reply: "회신" }[step]}{" "}
+            {{ ack: "열람", action: "조치", reply: "회신" }[step]} 기한{" "}
             <Countdown deadline={r.deadlines[step]} />
           </span>
         )}
@@ -221,11 +234,17 @@ export function ReportCard({
     </Button>
   );
 }
-export function useReports(me: S["Me"], filter: ReportFilter, ops = false) {
+export function useReports(
+  me: S["Me"],
+  filter: ReportFilter,
+  ops = false,
+  enabled = true,
+) {
   const client = useQueryClient();
   const queryKey = ["reports", me.user_id, filter];
   return useQuery({
     queryKey,
+    enabled,
     placeholderData: ops ? undefined : keepPreviousData,
     queryFn: ({ signal }) => {
       const prev = client.getQueryData<S["ReportList"]>(queryKey);

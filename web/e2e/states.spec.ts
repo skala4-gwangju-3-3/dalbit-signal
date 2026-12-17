@@ -172,14 +172,19 @@ test("접수 중단, 느린 응답, 500 오류와 글 복구", async ({ page: p 
 });
 test("가게 가정값은 완료 불가", async ({ page: p }) => {
   await p.goto("/m?mock=merchant");
-  await p.getByText("가정 신호로 미리 보기").click();
+  await p.getByText("노랑 신호일 때 미리 보기").click();
   await expect(p.getByText("가정값")).toBeVisible();
   await expect(p.getByText("했어요")).toBeDisabled();
+  await p.getByRole("button", { name: "미리 보기 끄기" }).click();
+  await expect(p.getByText("가정값")).toHaveCount(0);
 });
 test("기본 문안·회신 거절·직접 가리기·진행 안내", async ({ page: p }) => {
   await p.goto("/m?mock=ai_fallback");
   await p.locator(".record").first().click();
-  await p.getByText("가리기", { exact: true }).click();
+  const approve = p.getByRole("button", { name: "회신 승인", exact: true });
+  await expect(approve).toBeDisabled();
+  await expect(approve).toHaveAccessibleDescription("조치가 끝나면 승인할 수 있습니다");
+  await p.getByText("개인정보 가리기", { exact: true }).click();
   const mask = p.getByRole("dialog").locator("textarea");
   await mask.selectText();
   await p.getByText("저장", { exact: true }).click();
@@ -259,7 +264,7 @@ test("체험 흐름", async ({ page: p }) => {
   await p.getByRole("button", { name: "예시 문장 넣기" }).click();
   await expect(p.locator("textarea")).not.toHaveValue("");
   await p.locator("textarea").fill("너무 시끄러워요");
-  for (const name of ["보내기", "열람", "조치 완료", "초안 만들기", "승인"])
+  for (const name of ["보내기", "열람 확인", "조치 완료", "초안 만들기", "회신 승인"])
     await p.getByRole("button", { name, exact: true }).click();
   await expect(p.getByText("다시 체험")).toBeVisible();
   await expect(p.locator('[aria-current="step"]')).toContainText(
@@ -335,7 +340,7 @@ test("구역 목록 필터와 자치구 읽기 전용", async ({ page: p }) => {
     p.getByText("지도 대신 구역 목록을 보여 드립니다."),
   ).toBeVisible();
   await p.locator(".zone").first().click();
-  await expect(p.getByText("신고가 없습니다")).toBeVisible();
+  await expect(p.getByText("자치구로 넘긴 신고가 없습니다")).toBeVisible();
   await p.getByText("구역 선택 해제").click();
   await p.locator("article .record").first().click();
   await expect(p.getByRole("dialog")).toContainText("처리 기록");

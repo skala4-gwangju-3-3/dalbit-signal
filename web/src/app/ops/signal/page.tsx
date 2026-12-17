@@ -526,7 +526,7 @@ function Invoice({ cell }: { cell: S["SignalCell"] }) {
     population: pop.match(/^['‘"]([^'’"]+)['’"]/)?.[1] ?? pop,
     residential: components.residential.input.replace(
       /(?: · )?(?:주거 )?비율 ([\d.]+)/,
-      (_, n) => ` (비율 ${Number(n).toFixed(2)})`,
+      (_, n) => ` (주거 비율 ${Number(n).toFixed(2)})`,
     ),
     noise: components.noise.input,
   };
@@ -575,6 +575,11 @@ function Invoice({ cell }: { cell: S["SignalCell"] }) {
                             .map(
                               (s) =>
                                 `${s.id} · ${s.distance_m === 0 ? "구역 안" : formatNumber(s.distance_m) + "m"} · 평균 ${s.avg_db}dB`,
+                            )
+                            .concat(
+                              cell.sensors_excluded
+                                ? ["자료 출처 기준: 값이 멈춘 센서 제외"]
+                                : [],
                             )
                             .join(", ")
                         : undefined
@@ -651,7 +656,7 @@ function Comparison({
     return [1, 2, 3]
       .flatMap((n) => {
         const count = d.details.filter((x) => x.delta === n * sign).length;
-        return count ? [`${n}단계 ${count}`] : [];
+        return count ? [`${n}단계 ${formatNumber(count)}칸`] : [];
       })
       .join(", ");
   }
@@ -660,10 +665,9 @@ function Comparison({
       {d.total > 0 ? (
         <>
           <Card>
-            {/* All five columns, including the hour, are comparable short values. */}
             <Table
               head={["시각", "인구 예측", "실제 혼잡", "결과", "차이"].map(
-                (label) => ({ label, align: "center", width: "20%" }),
+                (label) => ({ label, width: "20%" }),
               )}
               rows={d.details.map((x) => [
                 x.hour + "시",
@@ -689,7 +693,7 @@ function Comparison({
           </Card>
           <Card>
             <h2>
-              서울시 인구 예측 <small>15시 저장</small>
+              서울시 인구 예측 <small>15시에 받은 예측</small>
             </h2>
             <MetaList
               summary

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MetaList } from "@/components/meta-list";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { getAreas } from "@/lib/api/client";
+import { keys } from "@/lib/labels";
 import { areaOptions } from "@/lib/ops-labels";
 import { Select } from "@/components/ui/select";
 import { Staff } from "@/components/staff";
@@ -105,7 +106,10 @@ function Posters({ sheet, verified }: { sheet: Sheet } & Verify) {
 }
 function Print() {
   const q = useQuery({ queryKey: ["areas"], queryFn: getAreas });
-  const [area, setArea] = useState<keyof typeof areaOptions>("all");
+  const [area, setArea] = useState<keyof typeof areaOptions>(() => {
+    const requested = new URLSearchParams(location.search).get("area");
+    return keys(areaOptions).find((id) => id === requested) ?? "all";
+  });
   const [selected, select] = useState<string>();
   const [checked, update] = useState<Set<string>>(() => new Set());
   const verified = useCallback(
@@ -167,9 +171,9 @@ function Print() {
               ["벽 부착용", `${zones.length}장`],
               ["탁상용", `${desks.length}장`],
               [
-                "주소 확인",
+                "연결 확인",
                 <span key="checked" aria-live="polite">
-                  {count}/{zones.length}
+                  {zones.length}곳 중 {count}곳
                 </span>,
               ],
             ]}
