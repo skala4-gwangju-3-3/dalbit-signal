@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   Wait,
+  Wordmark,
   EmptyState,
   ErrorState,
   Dialog,
@@ -66,7 +67,7 @@ function Code({ zone, verified }: { zone: Zone } & Verify) {
   }, [url, attempt, verified]);
   return (
     <section className="poster">
-      <b>달빛신호등</b>
+      <Wordmark />
       <h2>{zone.name}</h2>
       <p>휴대폰 카메라로 찍어 불편을 알려 주세요.</p>
       <canvas ref={ref} aria-label={zone.name + " 신고 QR"} />

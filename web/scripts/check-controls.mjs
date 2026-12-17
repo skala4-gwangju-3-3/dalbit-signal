@@ -20,7 +20,7 @@ export async function checkSelect(page, label, name, widths, out, rows) {
       .evaluateAll((items) =>
         items.some(
           (el) =>
-            el.offsetHeight !== (innerWidth <= 640 ? 44 : 32) ||
+            el.offsetHeight !== (matchMedia("(max-width:1199px), (any-pointer:coarse)").matches ? 44 : 32) ||
             el.scrollWidth > el.clientWidth,
         ),
       );
@@ -112,10 +112,14 @@ export async function desktop(page, name, out, rows) {
       for (const chart of document.querySelectorAll(
         ".metrics .bars:not(.categories)",
       )) {
-        const cells = [...chart.querySelectorAll(":scope > div > svg")];
+        // Each hour has a slot, but only positive counts render an SVG.
+        const slots = [...chart.querySelectorAll(":scope > div[role=img]")];
+        const bars = [...chart.querySelectorAll(":scope > div > svg")];
         if (
-          cells.length !== 24 ||
-          new Set(cells.map((c) => c.getBoundingClientRect().top)).size !== 1
+          slots.length !== 24 ||
+          new Set(slots.map((c) => c.getBoundingClientRect().top)).size !== 1 ||
+          new Set(slots.map((c) => c.getBoundingClientRect().left)).size !== 24 ||
+          new Set(bars.map((c) => c.getBoundingClientRect().bottom)).size > 1
         )
           issues.push({ type: "hour-rows" });
       }

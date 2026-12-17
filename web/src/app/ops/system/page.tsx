@@ -134,7 +134,7 @@ function System({ ms }: { ms: number }) {
                   "마지막 수집",
                   "자료 시각",
                   "상태",
-                  "연속 실패",
+                  { label: "연속 실패", align: "end" },
                 ]}
                 rows={d.collector.map((x) => [
                   x.area_id ? (
@@ -160,7 +160,7 @@ function System({ ms }: { ms: number }) {
               <Table
                 head={[{ label: "작업", width: "36%" }, "마지막 실행", "결과"]}
                 rows={d.cron.map((x) => [
-                  systems[x.job] ?? x.job,
+                  systems[x.job] ?? "기타 예약 작업",
                   time(x.last_run_at),
                   <Badge
                     key="result"

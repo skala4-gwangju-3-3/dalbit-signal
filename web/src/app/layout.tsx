@@ -9,7 +9,7 @@ export const metadata = {
   description: "우리 동네 밤 불편 신고와 처리 소식",
   robots: { index: false, follow: false },
 };
-export const viewport = { viewportFit: "cover", themeColor: "#1E2A4A" };
+export const viewport = { viewportFit: "cover", themeColor: "#0f1320" };
 
 export default async function RootLayout({
   children,

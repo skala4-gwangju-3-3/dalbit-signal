@@ -72,9 +72,22 @@ def _jwks() -> jwt.PyJWKClient:
     return _jwk_client
 
 
+# Supabase 토큰의 iat·nbf·exp 는 발급 서버 시계 기준이다. 우리 서버 시계가 몇 초만
+# 늦어도 방금 받은 토큰이 '아직 유효하지 않음'(ImmatureSignatureError)으로 거부돼
+# 로그인 직후 401 이 난다(12/17 로컬 시계 2초 늦음으로 실제 재현). 시계 오차만 허용한다.
+JWT_LEEWAY_S = 30
+
+
 def _verify_sync(token: str) -> dict[str, Any]:
     key = _jwks().get_signing_key_from_jwt(token)
-    return jwt.decode(token, key.key, algorithms=["ES256", "RS256"], audience="authenticated", options={"require": ["exp", "sub"]})
+    return jwt.decode(
+        token,
+        key.key,
+        algorithms=["ES256", "RS256"],
+        audience="authenticated",
+        options={"require": ["exp", "sub"]},
+        leeway=JWT_LEEWAY_S,
+    )
 
 
 async def verify_jwt(token: str) -> dict[str, Any] | None:

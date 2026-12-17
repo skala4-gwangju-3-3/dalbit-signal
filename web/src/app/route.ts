@@ -9,7 +9,7 @@ export function GET() {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1e2a4a">
+  <meta name="theme-color" content="#0f1320">
   <meta name="robots" content="noindex,nofollow">
   <title>달빛신호등 · 우리 동네 밤 불편 신고</title>
   <link rel="icon" href="/icon.svg">
@@ -25,17 +25,17 @@ export function GET() {
     <header>
       <div class="inner">
         <div class="mast">
-          <div class="sign"><img src="/icon.svg" width="20" height="32" alt="">야간 상권 불편 신고</div>
+          <div class="sign"><img src="/mark.svg" width="20" height="32" alt=""><span><span class="moon">달빛</span>신호등</span></div>
           <a href="/login">직원 로그인</a>
         </div>
         <div class="intro">
           <div>
-            <h1>달빛신호등</h1>
+            <h1><span class="moon">달빛</span>신호등</h1>
             <p>주민이 골목에서 겪은 불편을 신고하면<br>가게와 상인회 당번이 조치하고 답을 드립니다.</p>
             <a class="start" href="/try">셀프 체험 <span aria-hidden="true">→</span></a>
           </div>
           <figure>
-            <img class="phone" src="/report.webp" width="390" height="520" loading="lazy" alt="성수카페거리 1구역 주민 신고 화면과 24시간 이내 회신 안내">
+            <img class="phone" src="/report.webp" width="780" height="1040" loading="lazy" alt="성수카페거리 2구역 주민 신고 화면과 24시간 이내 회신 안내">
             <img class="board" src="/signal.webp" width="712" height="337" loading="lazy" alt="성수카페거리 네 구역의 저녁 6시부터 새벽 2시까지 시간별 신호와 점수">
             <figcaption>화면 예시 · 주민 신고와 오늘 밤 신호</figcaption>
           </figure>

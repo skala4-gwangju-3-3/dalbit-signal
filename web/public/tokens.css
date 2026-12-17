@@ -5,6 +5,9 @@
   --ink: #111827;
   --muted: #4b5563;
   --brand: #1e2a4a;
+  --night: #0f1320;
+  --moon: #f1e8c8;
+  --moon-ink: #786022;
   --green: #1f9d55;
   --yellow: #e0a100;
   --red: #d92d20;
@@ -19,3 +22,4 @@
   --tap: 44px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
+.moon { color: var(--moon); }

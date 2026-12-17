@@ -5,6 +5,15 @@ import { formatNumber } from "@/lib/number";
 import { formatTime, periodEnd } from "@/lib/time";
 import { Public } from "@/components/public";
 import { Card, Wait, Table } from "@/components/ui";
+
+// Keep both the provider and the model version in the privacy notice.
+const services: Record<string, string> = {
+  "Jev jev-1.14.0 (TypeSafe)": "타입세이프 Jev 1.14.0",
+  "Jev 1.14 (TypeSafe)": "타입세이프 Jev 1.14",
+  "gpt-6-luna (OpenAI)": "오픈AI GPT-6 루나",
+  "OpenAI gpt-6-luna": "오픈AI GPT-6 루나",
+};
+
 export default function About() {
   const q = useQuery({
     queryKey: ["sources"],
@@ -101,7 +110,7 @@ export default function About() {
                   <h2>AI로 보내는 것</h2>
                   {d.ai_services.map((a) => (
                     <div className="ai-service" key={a.name}>
-                      <b>{a.name}</b>
+                      <b>{services[a.name] ?? a.name}</b>
                       <ul>
                         {a.purpose.split(/,\s*/).map((item) => (
                           <li key={item}>{item.replaceAll("·", ", ")}</li>

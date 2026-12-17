@@ -194,10 +194,28 @@ export function measure() {
           add("align", cell, [align(head), align(cell)]);
         const boxes = tableText.get(cell) || [];
         if (!boxes.length) continue;
+        // Baseline-aligned rows share their first line, not the center of
+        // the whole cell (which can also contain a secondary source note).
         const top = Math.min(...boxes.map((b) => b.top)),
           bottom = Math.max(...boxes.map((b) => b.bottom));
-        if (isRow) centers.push((top + bottom) / 2);
-        if (cell.innerText.trim().length <= 20 && lines(boxes).length > 1)
+        const button = cell.querySelector("button.cell");
+        if (isRow) {
+          if (button) centers.push(mid(rect(button)));
+          else if (css(cell).verticalAlign === "baseline") centers.push(lines(boxes)[0].y);
+          else centers.push((top + bottom) / 2);
+        }
+        // Check each independent line in a metric card or collection period.
+        const fields = cell.querySelectorAll(
+          isRow ? ":scope > .period > *" : ":scope > :is(.ratio-value,.period) > *",
+        );
+        if (fields.length) {
+          for (const field of fields)
+            if (lines(glyphs.get(field) ?? []).length > 1) add("short-cell", field);
+        } else if (cell.matches(".basis td") && cell.querySelector("small")) {
+          const noteTop = rect(cell.querySelector("small")).top;
+          const primary = boxes.filter((b) => b.y < noteTop);
+          if (lines(primary).length > 1 && primary.length <= 20) add("short-cell", cell);
+        } else if (cell.innerText.trim().length <= 20 && lines(boxes).length > 1)
           add("short-cell", cell);
       }
       const delta = Math.max(...centers) - Math.min(...centers);
@@ -212,7 +230,21 @@ export function measure() {
     const s = css(el),
       r = rect(el);
     if (el.matches("select")) add("native-select", el);
-    if (
+    if (el.matches(".proof .enlarge")) {
+      // The entire poster is the preview trigger, not just its label.
+      const proof = el.closest(".proof");
+      if (
+        Math.abs(r.width - proof.clientWidth) > 1 ||
+        Math.abs(r.height - proof.clientHeight) > 1
+      )
+        add("control-size", el, [r.width, r.height]);
+    } else if (el.matches(".matrix .cell")) {
+      // Heatmap buttons fill the available row. Check minimum target size
+      // and uniform height within a row rather than a toolbar preset.
+      const first = el.closest("tr").querySelector("button.cell");
+      if (r.height < 44 || Math.abs(r.height - rect(first).height) > 1)
+        add("control-size", el, r.height);
+    } else if (
       !el.matches(".record:not(.zone), [data-sonner-toast] button") &&
       ![32, 36, 44, 48].includes(r.height)
     )

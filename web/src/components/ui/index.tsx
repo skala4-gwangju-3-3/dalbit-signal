@@ -32,17 +32,7 @@ export function Card({ children, ...props }: ComponentProps<"section">) {
     </section>
   );
 }
-export function Brand({ children }: Partial<Child>) {
-  return (
-    <header className="nav noPrint">
-      <strong className="brand">
-        <i aria-hidden="true" />
-        달빛신호등
-      </strong>
-      {children}
-    </header>
-  );
-}
+export { Brand, Wordmark } from "./brand";
 export function Badge({ children, tone = "" }: Child & { tone?: string }) {
   return <span className={"badge " + tone}>{children}</span>;
 }
@@ -94,7 +84,7 @@ export function Skeleton() {
   }, []);
   return show ? (
     <div role="status" className="skeleton">
-      <span>불러오는 중</span>
+      <span>불러오는 중…</span>
       <i />
       <i />
       <i />

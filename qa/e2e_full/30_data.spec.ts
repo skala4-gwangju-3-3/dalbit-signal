@@ -33,6 +33,14 @@ async function bars(p: Page, name: string): Promise<Record<string, number>> {
   // 막대 숫자도 쉼표가 붙을 수 있다 → 숫자로 바꿔 API count 와 비교
   return Object.fromEntries(items.map(([k, v]) => [k, num(v)]));
 }
+/** 시간대 막대(P10): 24칸 모두 role=img, aria-label 'N시 M건'. 숫자 글자는 최고점 하나뿐이라 aria-label 로 읽는다 */
+async function hourBars(p: Page, name: string): Promise<Record<string, number>> {
+  const sec = p.locator("section").filter({ has: p.getByRole("heading", { name, exact: true }) }).last();
+  const labels = await sec.locator('[role="img"][aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
+  return Object.fromEntries(
+    labels.map((l) => /^(\d{1,2})시 ([\d,]+)건$/.exec(l)).filter((m): m is RegExpExecArray => !!m).map((m) => [`${m[1]}시`, num(m[2])]),
+  );
+}
 /** /ops 지표 카드(P6d): 큰 값은 정수 %, 보조 글은 'N건 중 M건'. 분모 0이면 '—'·'집계 대상 없음' */
 async function ratioOnPage(p: Page, name: string) {
   const card = p.locator(".ratio").filter({ has: p.getByText(name, { exact: true }) }).first();
@@ -62,7 +70,7 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
         processed: await ratioOnPage(page, "처리율"),
         reply24: await ratioOnPage(page, "24시간 안 회신"),
         cats: await bars(page, "유형별 신고"),
-        hours: await bars(page, "시간대별 신고"),
+        hours: await hourBars(page, "시간대별 신고"),
       };
       const m = await metrics(inc);
       const want = {

@@ -667,7 +667,7 @@ function Comparison({
           <Card>
             <Table
               head={["시각", "인구 예측", "실제 혼잡", "결과", "차이"].map(
-                (label) => ({ label, width: "20%" }),
+                (label) => ({ label, align: "center" as const }),
               )}
               rows={d.details.map((x) => [
                 x.hour + "시",

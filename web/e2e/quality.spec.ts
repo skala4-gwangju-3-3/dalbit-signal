@@ -16,6 +16,7 @@ const routes: [string, string, string][] = [
   ["duty", "/m", "article .record"],
   ["merchant", "/m?mock=merchant", "article .handle button"],
   ["ops", "/ops", ".zone"],
+  ["roster", "/ops/duty", ".week-grid"],
   ["signal", "/ops/signal", ".basis"],
   ["system", "/ops/system", "table"],
   ["print", "/ops/print/qr", "canvas"],
@@ -59,6 +60,10 @@ for (const [name, path, selector] of routes)
         errors.push(m.text().split("?")[0].slice(0, 180));
     });
     await ready(p, path, selector);
+    const brand = p.locator(name === "home" ? ".sign" : ".nav .brand");
+    await expect(brand).toHaveText("달빛신호등");
+    await expect(brand.locator(".moon")).toHaveText("달빛");
+    await expect(brand.locator(".moon")).toHaveCSS("color", "rgb(241, 232, 200)");
     if (name === "home") {
       await expect(p).toHaveURL("/");
       await expect(p.locator("h1")).toHaveText("달빛신호등");
@@ -71,9 +76,9 @@ for (const [name, path, selector] of routes)
       await expect(p.locator(".zone").filter({ hasText: "(임시)" })).toHaveCount(0);
     }
     mkdirSync("test-results/screens", { recursive: true });
-    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
+    for (const width of [360, 390, 768, 1024, 1280, 1366, 1440]) {
       const height =
-        width === 360 ? 640 : width === 1280 ? 720 : width === 1440 ? 789 : 844;
+        width === 360 ? 640 : width === 1280 ? 720 : width === 1366 ? 768 : width === 1440 ? 789 : 844;
       await p.setViewportSize({ width, height });
       await p.evaluate(() => document.fonts.ready);
       const size = await p.evaluate(() => {
@@ -129,7 +134,9 @@ for (const [name, path, selector] of routes)
           .toEqual([]);
       }
     }
-    expect(await p.locator("body").innerText()).not.toMatch(codePattern);
+    const body = await p.locator("body").innerText();
+    expect(body).not.toMatch(codePattern);
+    expect(body).not.toMatch(/(?<!\/)\bdalbit-[a-z-]+|\b(?:undefined|null|NaN|Invalid Date)\b|\(\s*\)/);
     expect(errors).toEqual([]);
   });
 test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {

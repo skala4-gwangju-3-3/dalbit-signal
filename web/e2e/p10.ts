@@ -284,7 +284,7 @@ async function widths(page: Page) {
   const { measureLines } = await import(
     resolve(__dirname, "../scripts/measure-lines.mjs")
   );
-  for (const width of [390, 768, 1024, 1440]) {
+  for (const width of [390, 768, 1024, 1366, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -480,6 +480,7 @@ export function p10Tests() {
     await expect(button(page, "알림 켜기")).toBeVisible();
     await expect(page.getByText("지금 당번 김당번")).toBeVisible();
     await expect(page.getByText("내일 02:00~06:00 당번 없음")).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 844 });
     await button(page, "현황 공유").click();
     await expect(
       page.getByText("복사했어요. 단톡방에 붙여 넣으세요"),

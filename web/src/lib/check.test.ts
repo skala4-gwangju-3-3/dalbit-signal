@@ -66,6 +66,10 @@ test("모든 사용자 라벨이 계약에 맞는다", () => {
     for (const code of schemas[k].properties[name].enum)
       expect(map).toHaveProperty(code);
 });
+test("알림과 교대 예약 작업은 한국어로 표시한다", () => {
+  expect(ops.systems["dalbit-push"]).toBe("알림 발송");
+  expect(ops.systems["dalbit-roster"]).toBe("당번 교대");
+});
 test("한국 시각", () => {
   expect(dateTime("2026-12-19T12:40:00Z")).toBe("12월 19일(토) 21:40");
   expect(clock("2026-12-18T15:00:00Z")).toBe("00:00");

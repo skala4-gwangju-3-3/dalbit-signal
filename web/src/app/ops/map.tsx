@@ -177,9 +177,9 @@ function AllAreas({
         <Table
           head={[
             { label: "상권", width: "31%" },
-            "처리할 신고",
+            { label: "처리할 신고", align: "end" },
             "신호",
-            "음식점",
+            { label: "음식점", align: "end" },
           ]}
           rows={all.map((a, i) => {
             const count = rows?.filter(

@@ -10,7 +10,7 @@ import { readOnly } from "./ui-readonly.mjs";
 
 const live = process.argv.includes("--live");
 const out = process.env.UI_OUT || `test-results/ui-${live ? "live" : "mock"}`;
-const widths = [360, 390, 768, 1024, 1440];
+const widths = [360, 390, 768, 1024, 1366, 1440];
 const rows = [];
 let stage = "build",
   app,
@@ -74,7 +74,7 @@ async function take(name, selector) {
   for (const width of widths) {
     await page.setViewportSize({
       width,
-      height: width === 360 ? 640 : width === 1440 ? 789 : 844,
+      height: width === 360 ? 640 : width === 1366 ? 768 : width === 1440 ? 789 : 844,
     });
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -159,8 +159,7 @@ async function staff() {
   const prev = await codes();
   const oldZones = await page.locator(".zones").elementHandle();
   await area.click();
-  await page.keyboard.press("End");
-  await page.keyboard.press("Enter");
+  await page.getByRole("option", { name: "건대입구역", exact: true }).click();
   await page
     .getByRole("combobox", { name: "상권" })
     .filter({ hasText: "건대" })
@@ -187,6 +186,7 @@ async function staff() {
   if (!(await page.locator(".more[open]").count()))
     await page.locator(".more summary").click();
   await modal("이 기기를 팀 기기로", "device-dialog");
+  await page.getByRole("button", { name: /^전체 [\d,]+$/ }).click();
   await page.locator("article .record[data-demo]").first().click();
   await take("drawer", "dialog .timeline");
   await page.locator(".time-tools summary").click();
@@ -234,7 +234,12 @@ async function staff() {
   if (await button("파일 기준일 안내").count())
     await modal("파일 기준일 안내", "file-date");
   await open("print", "/ops/print/qr", 'canvas[width="900"]', "ops");
-  await page.locator(".poster small").last().filter({ hasText: /./ }).waitFor();
+  // A successful BarcodeDetector check has no warning badge.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".poster canvas")].every(
+      (canvas) => canvas.width === 900 && canvas.height === 900,
+    ),
+  );
   await take("print");
   for (const role of ["merchant1", "duty"]) {
     const name = role === "duty" ? "duty" : "merchant";

@@ -10,13 +10,13 @@ body {
 }
 .mock { text-align: center; background: var(--y-bg); color: var(--y-text); }
 .inner { width: min(100% - 2 * var(--edge), 1040px); margin: auto; }
-header { background: var(--brand); color: white; padding-top: env(safe-area-inset-top); }
+header { background: var(--night); color: white; padding-top: env(safe-area-inset-top); }
 .mast, .intro, .signal, footer, .sign, a, li {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .mast { border-bottom: 1px solid #ffffff40; padding-block: 8px; }
 .sign, a, small, footer { font-size: 14px; }
-.sign { font-weight: 600; }
+.sign { font-weight: 750; font-size: 20px; gap: 8px; letter-spacing: -.02em; white-space: nowrap; }
 ul li::before { content: ""; width: 10px; height: 10px; display: block; border-radius: 50%; }
 a { min-height: 44px; width: fit-content; color: inherit; font-weight: 650; text-underline-offset: 4px; white-space: nowrap; touch-action: manipulation; }
 a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }

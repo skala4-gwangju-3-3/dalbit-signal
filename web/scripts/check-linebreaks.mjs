@@ -15,7 +15,7 @@ const port = live ? 3000 : Number(process.env.LINEBREAK_PORT || 3000);
 const origin = deployed ? production : `http://localhost:${port}`;
 const output = process.env.LINEBREAK_OUT || "test-results/lines";
 mkdirSync(output, { recursive: true });
-const widths = [360, 390, 768, 1024, 1440];
+const widths = [360, 390, 768, 1024, 1366, 1440];
 const results = [];
 const sessions = new Map();
 const cache = new Map();
@@ -199,7 +199,7 @@ async function scan(name, ready) {
     stage = name + " " + width;
     await page.setViewportSize({
       width,
-      height: width === 360 ? 640 : width === 1440 ? 789 : 844,
+      height: width === 360 ? 640 : width === 1366 ? 768 : width === 1440 ? 789 : 844,
     });
     await page.evaluate(async () => {
       window.scrollTo(0, 0);
@@ -315,6 +315,7 @@ async function check() {
       await scan("status-" + sc);
     }
     for (const [name, path, ready] of [
+      ["not-found", "/missing-page", "main h1"],
       ["ops-empty", "/ops?mock=empty", ".ratios"],
       ["duty-empty", "/m?mock=empty", ".empty"],
       ["denied", "/ops?mock=merchant", ".problem"],
