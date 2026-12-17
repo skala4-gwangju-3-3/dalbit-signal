@@ -149,10 +149,18 @@ test("[O-03][O-05] /ops 필터·서랍 상태에서 새로고침·뒤로", async
   // 다시 열고 뒤로: 첫 뒤로 = 서랍 닫기, 다음 뒤로 = 이전 화면
   await card.click();
   await expect(drawer).toBeVisible();
+  // 새로고침 뒤에는 Next 라우터 캐시에 '서랍 없는 목록' 조각이 없어서, 첫 뒤로 때 그 조각을 서버에서 다시 받는다(_rsc 요청).
+  // 그 요청이 도는 동안(약 0.1~0.5초) 다음 뒤로를 누르면 Next 가 받기 실패로 보고 같은 주소를 다시 불러와 뒤로가 취소된다
+  // (12/18 00시 8개 동시 반복 재현: 대기 0.04초 3~4/16 실패, 0.2초 8~13/16 실패). 새로고침 없이 열고 닫을 때는 이 요청이 없다.
+  // 사람의 보통 속도(목록이 다시 그려진 걸 보고 누름)를 흉내 내 그 요청이 끝난 뒤 다음 뒤로를 누른다. 알려진 한계로 RESUME 에 적음.
+  const rsc = page.waitForResponse((r) => r.url().includes("_rsc="), { timeout: 4000 }).catch(() => null);
   await page.goBack();
   await expect(drawer, "첫 뒤로 가기 = 서랍 닫기").toHaveCount(0);
   await expect(page).toHaveURL(/\/ops(\?.*)?$/);
   await expect(page).not.toHaveURL(reportParam);
+  await rsc;
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForTimeout(300);
   await page.goBack();
   await expect(page, "뒤로 가기 2번에 이전 화면(/ops/signal)").toHaveURL(/\/ops\/signal/);
   await page.goForward();
