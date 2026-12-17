@@ -209,10 +209,14 @@ function Form({
           hint={
             <>
               <span className="hint-sentence">
-                {t("이름·전화번호는 쓰지 않아도 됩니다.")}
+                {t("이름·연락처는 쓰지 않아도 됩니다.")}
               </span>
-              {(language === "ko" || language === "en") && " "}
-              <span className="hint-sentence">{t("쓰면 가려서 저장합니다.")}</span>
+              <span className="hint-sentence">
+                {t("전화번호 등은 자동으로 가립니다.")}
+              </span>
+              <span className="hint-sentence">
+                {t("당번이 이름을 발견하면 직접 가립니다.")}
+              </span>
             </>
           }
           issue={

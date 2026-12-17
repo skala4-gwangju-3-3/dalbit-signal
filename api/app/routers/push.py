@@ -86,7 +86,7 @@ async def remove_push_subscription(body: PushEndpointIn, request: Request, p: Pr
 @router.post("/api/v1/push/test")
 async def send_test_push(request: Request, p: Principal = require_roles(*STAFF)):
     await enforce_db(request, "pushtest", 10, 600, ident=f"u:{p.user_id}")
-    return json_response(await push.send_to_user(p.user_id))
+    return json_response(await push.send_to_user(p.user_id, p.role))
 
 
 def _open_path(public_code: str, t: str, open_path: str | None) -> str:

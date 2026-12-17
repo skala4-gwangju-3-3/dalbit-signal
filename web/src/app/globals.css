@@ -225,8 +225,7 @@ textarea[aria-invalid="true"] {
   font-weight: 400;
 }
 .hint-sentence {
-  display: inline-block;
-  max-width: 100%;
+  display: block;
 }
 .field small:empty {
   display: none;

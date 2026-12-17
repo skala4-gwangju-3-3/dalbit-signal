@@ -154,8 +154,10 @@ def resident_payload(public_code: str, open_path: str | None, kind: str) -> dict
     return {"title": "회신이 왔어요", "body": f"신고 {public_code}", "url": open_path or "/", "tag": f"reply-{public_code}-{kind}"}
 
 
-def test_payload() -> dict[str, str]:
-    return {"title": "알림 시험", "body": "이 기기로 달빛신호등 알림이 옵니다", "url": "/m", "tag": f"test-{int(time.time())}"}
+def test_payload(role: str = "duty") -> dict[str, str]:
+    # 누르면 그 역할의 첫 화면으로(운영·자치구가 /m 을 열면 권한 안내가 떴다)
+    url = "/ops" if role in ("ops", "gu") else "/m"
+    return {"title": "알림 시험", "body": "이 기기로 달빛신호등 알림이 옵니다", "url": url, "tag": f"test-{int(time.time())}"}
 
 
 def urgency_of(kind: str, urgent_report: bool = False) -> str:
@@ -356,7 +358,7 @@ async def push_now(report_ids: Iterable[UUID | str]) -> None:
         log.warning("push_now skipped: %s", type(e).__name__)
 
 
-async def send_to_user(user_id: UUID) -> dict[str, int]:
+async def send_to_user(user_id: UUID, role: str = "duty") -> dict[str, int]:
     """시험 알림: 내 기기 전부에 한 번."""
     async with db.tx() as conn:
         devs = await (await conn.execute("select id as sid, endpoint, p256dh, auth from app.push_subscriptions where user_id = %s", (user_id,))).fetchall()
@@ -364,7 +366,7 @@ async def send_to_user(user_id: UUID) -> dict[str, int]:
         return {"devices": len(devs), "sent": 0}
     k = keys()
     assert k is not None
-    pl = test_payload()
+    pl = test_payload(role)
     results = await send_messages([{**d, "payload": pl, "urgency": "normal", "ttl": 600} for d in devs], k)
     async with db.tx() as conn:
         stats = await apply_results(conn, results)

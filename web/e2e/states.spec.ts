@@ -303,15 +303,28 @@ test("화면 아래쪽 선택칸은 위로 열고, 글자 검색·창 크기 변
 
 test("주민 언어와 요청 lang", async ({ page: p }) => {
   await p.goto(report);
-  for (const [code, title] of [
-    ["ja", "何がありましたか？"],
-    ["zh", "发生了什么事？"],
-    ["en", "What happened?"],
-  ]) {
+  const hint = p.locator(".hint-sentence");
+  await expect(hint).toHaveText([
+    "이름·연락처는 쓰지 않아도 됩니다.",
+    "전화번호 등은 자동으로 가립니다.",
+    "당번이 이름을 발견하면 직접 가립니다.",
+  ]);
+  for (const [code, title, ...sentences] of [
+    ["ja", "何がありましたか？", /氏名.*連絡先/, /電話番号.*自動/, /氏名.*当番/],
+    ["zh", "发生了什么事？", /姓名.*联系方式/, /自动.*电话号码/, /值班人员.*姓名/],
+    [
+      "en",
+      "What happened?",
+      /name.*contact details/,
+      /automatically.*phone numbers/,
+      /duty officer.*names/,
+    ],
+  ] as const) {
     await p.getByRole("combobox").click();
     await p.locator(`[role=option][data-value=${code}]`).click();
     await expect(p.getByRole("heading")).toHaveText(title);
     await expect(p.locator("html")).toHaveAttribute("lang", code);
+    await expect(hint).toHaveText(sentences);
   }
   await p.locator("textarea").fill("Too loud");
   const post = p.waitForRequest((r) => r.url().endsWith("/public/reports"));

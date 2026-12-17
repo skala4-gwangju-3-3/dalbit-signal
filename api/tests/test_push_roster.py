@@ -634,3 +634,11 @@ def test_demo_reset_roster_makes_stage_phone_current_duty(client):
     for r in out["rows"]:
         assert r["u"] == out["dd"]["primary"] and r["b"] == out["dd"]["backup"]
         assert r["ends_at"] - r["starts_at"] == timedelta(hours=8)
+
+
+def test_test_payload_opens_role_home():
+    from app.domain.push.service import test_payload
+    assert test_payload("ops")["url"] == "/ops"
+    assert test_payload("gu")["url"] == "/ops"
+    assert test_payload("duty")["url"] == "/m"
+    assert test_payload("merchant")["url"] == "/m"

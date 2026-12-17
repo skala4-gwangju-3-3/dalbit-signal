@@ -7,6 +7,29 @@ import { formatTime, periodEnd } from "@/lib/time";
 import { Public } from "@/components/public";
 import { Card, Wait, Table } from "@/components/ui";
 
+// The API and contract fixture describe the same fields in different words.
+// Only clarify known phrases; keep new disclosures from the server intact.
+function privacyText(text: string) {
+  switch (text) {
+    case "개인정보를 가린 신고 글(원문은 저장하지 않음)":
+    case "가린 신고 글":
+    case "개인정보를 정규식으로 가린 신고 글":
+    case "전화번호 등 개인정보를 가린 신고 글":
+      return "전화번호 등을 자동으로 가린 신고 글";
+    case "신고 원문":
+      return "전화번호 등을 가리기 전 신고 글의 별도 사본";
+    case "신고자 이름·연락처·IP 원본(IP는 해시로만 24시간)":
+      return "신고자 이름과 연락처는 별도로 받지 않습니다. 신고 횟수 제한에는 IP 원본 대신 해시값을 씁니다.";
+    case "이름·연락처":
+      return "신고자 이름과 연락처는 별도로 받지 않습니다.";
+    case "개인정보를 가린 신고 글과 신고 유형":
+    case "가린 신고 글 요약과 처리 결과 코드. 회신은 사람이 승인한다":
+      return "전화번호 등을 자동으로 가린 신고 글과 작성 언어. 회신 초안을 만들 때는 신고 유형과 조치 결과도 보냅니다. 회신은 사람이 승인합니다.";
+    default:
+      return text.replaceAll("·", ", ");
+  }
+}
+
 function Provider({ name, id }: { name: string; id: string | null }) {
   // One inline flow inside the flex link. Keep each comma with its code.
   const text = id ? `${name} ${id}` : name;
@@ -102,12 +125,27 @@ export default function About() {
                   ),
                 ])}
               />
+              <div>
+                <h2>신고 글의 개인정보</h2>
+                <p>
+                  전화번호, 주민번호, 이메일, 차량번호, 계좌번호는 형식을 인식하면
+                  자동으로 가립니다.
+                </p>
+                <p>
+                  이름은 자동으로 가리지 않아 서버에 저장되거나 AI에 전송될 수 있습니다.
+                  AI가 개인정보로 의심하면 당번이 확인해 가립니다.
+                </p>
+                <p>
+                  작성 중인 글은 이 브라우저에 임시 저장합니다. 접수 후에는 임시
+                  저장한 글을 지우고 내 신고 조회 주소를 남깁니다.
+                </p>
+              </div>
               <div className="three privacy">
                 {[d.stored, d.not_stored].map((a, i) => (
                   <Card key={i}>
-                    <h2>{i ? "저장하지 않는 것" : "저장하는 것"}</h2>
+                    <h2>{i ? "서버에 저장하지 않는 것" : "서버에 저장하는 것"}</h2>
                     {a.map((t) => (
-                      <p key={t}>{t.replaceAll("·", ", ")}</p>
+                      <p key={t}>{privacyText(t)}</p>
                     ))}
                   </Card>
                 ))}
@@ -121,7 +159,7 @@ export default function About() {
                           <li key={item}>{item.replaceAll("·", ", ")}</li>
                         ))}
                       </ul>
-                      <small>전송 내용: {a.sends}</small>
+                      <small>전송 내용: {privacyText(a.sends)}</small>
                     </div>
                   ))}
                 </Card>
