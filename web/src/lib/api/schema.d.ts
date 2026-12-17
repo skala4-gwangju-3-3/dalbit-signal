@@ -465,6 +465,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/push/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 웹 푸시 설정(켜짐 여부·VAPID 공개 키) */
+        get: operations["getPushConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 이 기기를 내 알림 받을 곳으로 등록(같은 endpoint면 주인·키를 갱신) */
+        post: operations["addPushSubscription"];
+        /** 이 기기 알림 끄기(로그아웃 전에도 부른다). 없으면 그대로 204 */
+        delete: operations["removePushSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 내 기기들에 시험 알림 한 번 */
+        post: operations["sendTestPush"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/reports/{public_code}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 주민이 이 신고 한 건의 회신 알림을 받겠다고 등록(이름·전화 없음) */
+        post: operations["addReportPush"];
+        /** 이 신고의 회신 알림 끄기 */
+        delete: operations["removeReportPush"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 상권별 지금 당번·다음 당번·앞으로 12시간 안 빈 시간 */
+        get: operations["getDutyNow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/duty/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 당번표(기간 안 근무 칸)와 고를 수 있는 당번 목록 */
+        get: operations["getDutyRoster"];
+        /** 한 상권의 [from, to) 안 근무 칸을 통째로 바꾼다(겹치면 422) */
+        put: operations["putDutyRoster"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 관리자 단톡방에 붙여 넣을 현황 요약(숫자만, 신고 글·개인정보 없음) */
+        get: operations["getOpsBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/areas": {
         parameters: {
             query?: never;
@@ -735,6 +857,23 @@ export interface paths {
         put?: never;
         /** AI 분류가 안 된 신고 챙기기(1분마다, 최대 20건) */
         post: operations["internalClassifyPending"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/internal/push/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 웹 푸시 보내기(pg_cron 20초마다, 보낼 알림이 있을 때만). 만든 지 30분 넘은 미발송 알림은 건너뜀 */
+        post: operations["internalPushDispatch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1260,15 +1399,137 @@ export interface components {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "new_report" | "ack_overdue" | "action_overdue" | "reply_due_4h" | "reply_due_1h" | "escalated" | "zone_alert" | "review_needed";
+            kind: "new_report" | "ack_overdue" | "action_overdue" | "reply_due_4h" | "reply_due_1h" | "escalated" | "zone_alert" | "review_needed" | "shift_start" | "handover" | "duty_gap";
             /** Format: uuid */
             report_id: string | null;
             public_code: string | null;
             zone_name: string | null;
+            area_id: components["schemas"]["AreaId"] | null;
+            /** @description handover 면 넘겨받은 미처리 건수 */
+            count: number | null;
+            /**
+             * Format: date-time
+             * @description shift_start·duty_gap 의 시작 시각
+             */
+            starts_at: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             read_at: string | null;
+        };
+        PushConfig: {
+            /** @description 서버 스위치와 키가 모두 있을 때만 true */
+            enabled: boolean;
+            /** @description applicationServerKey 로 쓰는 base64url 공개 키 */
+            vapid_public_key: string | null;
+        };
+        PushSubscriptionIn: {
+            /**
+             * Format: uri
+             * @description https 만. 브라우저 푸시 서비스 주소만 받는다(FCM·Mozilla·Apple·Windows)
+             */
+            endpoint: string;
+            keys: {
+                p256dh: string;
+                auth: string;
+            };
+            /** @description 주민 전용. 알림을 누르면 열 경로(/s/{code}?t=… 만 허용) */
+            open_path?: string | null;
+        };
+        PushEndpointIn: {
+            endpoint: string;
+        };
+        PushSendResult: {
+            devices: number;
+            sent: number;
+        };
+        RosterShift: {
+            /** Format: int64 */
+            id: number;
+            area_id: components["schemas"]["AreaId"];
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: uuid */
+            user_id: string;
+            user_name: string;
+            /** Format: uuid */
+            backup_user_id: string | null;
+            backup_user_name: string | null;
+        };
+        DutyPerson: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            area_ids: components["schemas"]["AreaId"][];
+            /** @description 알림 켠 기기 수(0이면 화면에 '알림 꺼짐') */
+            push_devices: number;
+        };
+        DutyRoster: {
+            area_id: components["schemas"]["AreaId"];
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            items: components["schemas"]["RosterShift"][];
+            people: components["schemas"]["DutyPerson"][];
+            /** Format: date-time */
+            server_time: string;
+        };
+        DutyRosterPut: {
+            area_id: components["schemas"]["AreaId"];
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description from 뒤 최대 8일
+             */
+            to: string;
+            shifts: {
+                /** Format: date-time */
+                starts_at: string;
+                /**
+                 * Format: date-time
+                 * @description starts_at 뒤 15분~24시간
+                 */
+                ends_at: string;
+                /** Format: uuid */
+                user_id: string;
+                /** Format: uuid */
+                backup_user_id?: string | null;
+            }[];
+        };
+        DutyGap: {
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+        };
+        DutyNowArea: {
+            area_id: components["schemas"]["AreaId"];
+            area_name: string;
+            /** @description 앞뒤 7일 안에 근무 칸이 하나라도 있으면 true. false면 당번 전원에게 알림 */
+            roster_used: boolean;
+            current: components["schemas"]["RosterShift"] | null;
+            next: components["schemas"]["RosterShift"] | null;
+            /** @description 지금부터 12시간 안, 18:00~06:00(KST) 중 근무 칸이 없는 시간 */
+            gaps: components["schemas"]["DutyGap"][];
+            /** @enum {string} */
+            me_on_duty: "primary" | "backup" | "none";
+        };
+        DutyNow: {
+            items: components["schemas"]["DutyNowArea"][];
+            /** Format: date-time */
+            server_time: string;
+        };
+        OpsBrief: {
+            /** @description 여러 줄 요약. 신고 글·이름·전화 없음 */
+            text: string;
+            /** @description 운영 화면 주소 */
+            url: string;
+            /** Format: date-time */
+            generated_at: string;
         };
         NotificationList: {
             items: components["schemas"]["Notification"][];
@@ -1590,6 +1851,16 @@ export interface components {
             /** @description daily_15가 이미 있으면 true(덮어쓰지 않음) */
             already_frozen: boolean;
             took_ms: number;
+        };
+        PushDispatchResult: {
+            enabled: boolean;
+            /** @description 이번에 맡은 알림 행 수(직원 알림 + 주민 회신 알림) */
+            claimed: number;
+            devices?: number;
+            sent: number;
+            /** @description 404·410 이라 지운 기기 수 */
+            gone?: number;
+            failed?: number;
         };
         ClassifyPendingResult: {
             picked: number;
@@ -2368,6 +2639,267 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getPushConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["PublicShort"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushConfig"];
+                };
+            };
+        };
+    };
+    addPushSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 쿠키 인증 변경 요청에 필수. Bearer 인증이면 생략 가능 */
+                "X-Requested-With": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    removePushSubscription: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 쿠키 인증 변경 요청에 필수. Bearer 인증이면 생략 가능 */
+                "X-Requested-With": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushEndpointIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    sendTestPush: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 쿠키 인증 변경 요청에 필수. Bearer 인증이면 생략 가능 */
+                "X-Requested-With": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    addReportPush: {
+        parameters: {
+            query: {
+                t: string;
+            };
+            header?: never;
+            path: {
+                public_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    removeReportPush: {
+        parameters: {
+            query: {
+                t: string;
+            };
+            header?: never;
+            path: {
+                public_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushEndpointIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDutyNow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["PrivateNoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DutyNow"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    getDutyRoster: {
+        parameters: {
+            query: {
+                area_id: components["schemas"]["AreaId"];
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["PrivateNoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DutyRoster"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    putDutyRoster: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 쿠키 인증 변경 요청에 필수. Bearer 인증이면 생략 가능 */
+                "X-Requested-With": components["parameters"]["CsrfHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DutyRosterPut"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DutyRoster"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    getOpsBrief: {
+        parameters: {
+            query?: {
+                area_id?: components["schemas"]["AreaId"] | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["PrivateNoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsBrief"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listAreas: {
         parameters: {
             query?: never;
@@ -2772,6 +3304,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassifyPendingResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    internalPushDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDispatchResult"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

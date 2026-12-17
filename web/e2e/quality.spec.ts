@@ -13,7 +13,7 @@ const routes: [string, string, string][] = [
   ["status", status, ".steps"],
   ["about", "/about/data", "table"],
   ["login", "/login", "input"],
-  ["duty", "/m", ".record"],
+  ["duty", "/m", "article .record"],
   ["merchant", "/m?mock=merchant", "article .handle button"],
   ["ops", "/ops", ".zone"],
   ["signal", "/ops/signal", ".basis"],
@@ -134,7 +134,7 @@ for (const [name, path, selector] of routes)
   });
 test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
   for (const sc of ["long", "many", "empty"]) {
-    await ready(p, "/m?mock=" + sc, sc === "empty" ? ".empty" : ".record");
+    await ready(p, "/m?mock=" + sc, sc === "empty" ? ".empty" : "article .record");
     if (sc === "many") {
       await expect(p.getByText(/처리할 것 1,001/)).toBeVisible();
       expect(await p.locator("article").count()).toBeLessThan(200);
@@ -165,7 +165,7 @@ test("당번 목록 200건에서도 탭 높이 유지", async ({ page: p }) => {
 });
 test("운영 200건 선택 응답 시간", async ({ page: p }) => {
   await p.setViewportSize({ width: 1440, height: 789 });
-  await ready(p, "/ops?mock=large", ".record");
+  await ready(p, "/ops?mock=large", "article .record");
   await expect(p.locator("article")).toHaveCount(200);
   const duration = await p.evaluate(
     () =>

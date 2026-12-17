@@ -22,7 +22,7 @@ export default function Login() {
       );
       const next = new URLSearchParams(location.search).get("next") || "";
       location.assign(
-        /^\/(m|ops(?:\/(?:print\/qr|signal|system))?)(\?|$)/.test(next)
+        /^\/(m|ops(?:\/(?:print\/qr|signal|system|duty))?)(\?|$)/.test(next)
           ? next
           : ["merchant", "duty"].includes(me.role)
             ? "/m"

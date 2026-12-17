@@ -13,6 +13,8 @@ export function GET() {
   <meta name="robots" content="noindex,nofollow">
   <title>달빛신호등 · 우리 동네 밤 불편 신고</title>
   <link rel="icon" href="/icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="/home.css">

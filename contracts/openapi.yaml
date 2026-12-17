@@ -694,6 +694,242 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/v1/public/push/config:
+    get:
+      tags: [public]
+      operationId: getPushConfig
+      x-roles: [public]
+      summary: 웹 푸시 설정(켜짐 여부·VAPID 공개 키)
+      security: []
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PublicShort'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushConfig' }
+
+  /api/v1/push/subscriptions:
+    post:
+      tags: [staff]
+      operationId: addPushSubscription
+      x-roles: [merchant, duty, ops, gu]
+      summary: 이 기기를 내 알림 받을 곳으로 등록(같은 endpoint면 주인·키를 갱신)
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushSubscriptionIn' }
+      responses:
+        '204':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      tags: [staff]
+      operationId: removePushSubscription
+      x-roles: [merchant, duty, ops, gu]
+      summary: 이 기기 알림 끄기(로그아웃 전에도 부른다). 없으면 그대로 204
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushEndpointIn' }
+      responses:
+        '204':
+          description: OK
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/v1/push/test:
+    post:
+      tags: [staff]
+      operationId: sendTestPush
+      x-roles: [merchant, duty, ops, gu]
+      summary: 내 기기들에 시험 알림 한 번
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushSendResult' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/v1/public/reports/{public_code}/push:
+    post:
+      tags: [public]
+      operationId: addReportPush
+      x-roles: [public]
+      summary: 주민이 이 신고 한 건의 회신 알림을 받겠다고 등록(이름·전화 없음)
+      security: []
+      parameters:
+        - in: path
+          name: public_code
+          required: true
+          schema: { type: string }
+        - in: query
+          name: t
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushSubscriptionIn' }
+      responses:
+        '204':
+          description: OK
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+    delete:
+      tags: [public]
+      operationId: removeReportPush
+      x-roles: [public]
+      summary: 이 신고의 회신 알림 끄기
+      security: []
+      parameters:
+        - in: path
+          name: public_code
+          required: true
+          schema: { type: string }
+        - in: query
+          name: t
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushEndpointIn' }
+      responses:
+        '204':
+          description: OK
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/duty/now:
+    get:
+      tags: [staff]
+      operationId: getDutyNow
+      x-roles: [merchant, duty, ops, gu]
+      summary: 상권별 지금 당번·다음 당번·앞으로 12시간 안 빈 시간
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DutyNow' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/v1/duty/roster:
+    get:
+      tags: [staff]
+      operationId: getDutyRoster
+      x-roles: [duty, ops, gu]
+      summary: 당번표(기간 안 근무 칸)와 고를 수 있는 당번 목록
+      parameters:
+        - in: query
+          name: area_id
+          required: true
+          schema: { $ref: '#/components/schemas/AreaId' }
+        - in: query
+          name: from
+          required: true
+          schema: { type: string, format: date-time }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DutyRoster' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    put:
+      tags: [staff]
+      operationId: putDutyRoster
+      x-roles: [ops]
+      summary: 한 상권의 [from, to) 안 근무 칸을 통째로 바꾼다(겹치면 422)
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DutyRosterPut' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DutyRoster' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+
+  /api/v1/ops/brief:
+    get:
+      tags: [staff]
+      operationId: getOpsBrief
+      x-roles: [ops, gu]
+      summary: 관리자 단톡방에 붙여 넣을 현황 요약(숫자만, 신고 글·개인정보 없음)
+      parameters:
+        - in: query
+          name: area_id
+          schema:
+            oneOf:
+              - { $ref: '#/components/schemas/AreaId' }
+              - { type: string, const: all }
+      responses:
+        '200':
+          description: OK
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/PrivateNoStore'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpsBrief' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/v1/areas:
     get:
       tags: [staff]
@@ -1079,6 +1315,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ClassifyPendingResult' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
+  /api/internal/push/dispatch:
+    post:
+      tags: [internal]
+      operationId: internalPushDispatch
+      x-roles: [internal]
+      summary: 웹 푸시 보내기(pg_cron 20초마다, 보낼 알림이 있을 때만). 만든 지 30분 넘은 미발송 알림은 건너뜀
+      security:
+        - internalSecret: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDispatchResult' }
         '401':
           $ref: '#/components/responses/Unauthenticated'
 
@@ -1884,17 +2137,159 @@ components:
     Notification:
       type: object
       additionalProperties: false
-      required: [id, kind, report_id, public_code, zone_name, created_at, read_at]
+      required: [id, kind, report_id, public_code, zone_name, area_id, count, starts_at, created_at, read_at]
       properties:
         id: { type: integer, format: int64 }
         kind:
           type: string
-          enum: [new_report, ack_overdue, action_overdue, reply_due_4h, reply_due_1h, escalated, zone_alert, review_needed]
+          enum: [new_report, ack_overdue, action_overdue, reply_due_4h, reply_due_1h, escalated, zone_alert, review_needed, shift_start, handover, duty_gap]
         report_id: { type: [string, 'null'], format: uuid }
         public_code: { type: [string, 'null'] }
         zone_name: { type: [string, 'null'] }
+        area_id: { oneOf: [ { $ref: '#/components/schemas/AreaId' }, { type: 'null' } ] }
+        count: { type: [integer, 'null'], description: handover 면 넘겨받은 미처리 건수 }
+        starts_at: { type: [string, 'null'], format: date-time, description: shift_start·duty_gap 의 시작 시각 }
         created_at: { type: string, format: date-time }
         read_at: { type: [string, 'null'], format: date-time }
+    PushConfig:
+      type: object
+      additionalProperties: false
+      required: [enabled, vapid_public_key]
+      properties:
+        enabled: { type: boolean, description: 서버 스위치와 키가 모두 있을 때만 true }
+        vapid_public_key: { type: [string, 'null'], description: applicationServerKey 로 쓰는 base64url 공개 키 }
+    PushSubscriptionIn:
+      type: object
+      additionalProperties: false
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          maxLength: 1000
+          description: https 만. 브라우저 푸시 서비스 주소만 받는다(FCM·Mozilla·Apple·Windows)
+        keys:
+          type: object
+          additionalProperties: false
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string, maxLength: 200 }
+            auth: { type: string, maxLength: 100 }
+        open_path:
+          type: [string, 'null']
+          maxLength: 300
+          description: 주민 전용. 알림을 누르면 열 경로(/s/{code}?t=… 만 허용)
+    PushEndpointIn:
+      type: object
+      additionalProperties: false
+      required: [endpoint]
+      properties:
+        endpoint: { type: string, maxLength: 1000 }
+    PushSendResult:
+      type: object
+      additionalProperties: false
+      required: [devices, sent]
+      properties:
+        devices: { type: integer, minimum: 0 }
+        sent: { type: integer, minimum: 0 }
+    RosterShift:
+      type: object
+      additionalProperties: false
+      required: [id, area_id, starts_at, ends_at, user_id, user_name, backup_user_id, backup_user_name]
+      properties:
+        id: { type: integer, format: int64 }
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        user_id: { type: string, format: uuid }
+        user_name: { type: string }
+        backup_user_id: { type: [string, 'null'], format: uuid }
+        backup_user_name: { type: [string, 'null'] }
+    DutyPerson:
+      type: object
+      additionalProperties: false
+      required: [user_id, display_name, area_ids, push_devices]
+      properties:
+        user_id: { type: string, format: uuid }
+        display_name: { type: string }
+        area_ids:
+          type: array
+          items: { $ref: '#/components/schemas/AreaId' }
+        push_devices: { type: integer, minimum: 0, description: 알림 켠 기기 수(0이면 화면에 '알림 꺼짐') }
+    DutyRoster:
+      type: object
+      additionalProperties: false
+      required: [area_id, from, to, items, people, server_time]
+      properties:
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/RosterShift' }
+        people:
+          type: array
+          items: { $ref: '#/components/schemas/DutyPerson' }
+        server_time: { type: string, format: date-time }
+    DutyRosterPut:
+      type: object
+      additionalProperties: false
+      required: [area_id, from, to, shifts]
+      properties:
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time, description: from 뒤 최대 8일 }
+        shifts:
+          type: array
+          maxItems: 60
+          items:
+            type: object
+            additionalProperties: false
+            required: [starts_at, ends_at, user_id]
+            properties:
+              starts_at: { type: string, format: date-time }
+              ends_at: { type: string, format: date-time, description: starts_at 뒤 15분~24시간 }
+              user_id: { type: string, format: uuid }
+              backup_user_id: { type: [string, 'null'], format: uuid }
+    DutyGap:
+      type: object
+      additionalProperties: false
+      required: [starts_at, ends_at]
+      properties:
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+    DutyNowArea:
+      type: object
+      additionalProperties: false
+      required: [area_id, area_name, roster_used, current, next, gaps, me_on_duty]
+      properties:
+        area_id: { $ref: '#/components/schemas/AreaId' }
+        area_name: { type: string }
+        roster_used: { type: boolean, description: 앞뒤 7일 안에 근무 칸이 하나라도 있으면 true. false면 당번 전원에게 알림 }
+        current: { oneOf: [ { $ref: '#/components/schemas/RosterShift' }, { type: 'null' } ] }
+        next: { oneOf: [ { $ref: '#/components/schemas/RosterShift' }, { type: 'null' } ] }
+        gaps:
+          type: array
+          description: 지금부터 12시간 안, 18:00~06:00(KST) 중 근무 칸이 없는 시간
+          items: { $ref: '#/components/schemas/DutyGap' }
+        me_on_duty: { type: string, enum: [primary, backup, none] }
+    DutyNow:
+      type: object
+      additionalProperties: false
+      required: [items, server_time]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DutyNowArea' }
+        server_time: { type: string, format: date-time }
+    OpsBrief:
+      type: object
+      additionalProperties: false
+      required: [text, url, generated_at]
+      properties:
+        text: { type: string, maxLength: 600, description: 여러 줄 요약. 신고 글·이름·전화 없음 }
+        url: { type: string, description: 운영 화면 주소 }
+        generated_at: { type: string, format: date-time }
     NotificationList:
       type: object
       additionalProperties: false
@@ -2356,6 +2751,17 @@ components:
         cells_written: { type: integer }
         already_frozen: { type: boolean, description: daily_15가 이미 있으면 true(덮어쓰지 않음) }
         took_ms: { type: integer }
+    PushDispatchResult:
+      type: object
+      additionalProperties: false
+      required: [enabled, claimed, sent]
+      properties:
+        enabled: { type: boolean }
+        claimed: { type: integer, minimum: 0, description: 이번에 맡은 알림 행 수(직원 알림 + 주민 회신 알림) }
+        devices: { type: integer, minimum: 0 }
+        sent: { type: integer, minimum: 0 }
+        gone: { type: integer, minimum: 0, description: 404·410 이라 지운 기기 수 }
+        failed: { type: integer, minimum: 0 }
     ClassifyPendingResult:
       type: object
       additionalProperties: false

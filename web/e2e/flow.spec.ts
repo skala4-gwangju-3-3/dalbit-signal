@@ -34,7 +34,7 @@ async function approve(p: Page, keyboard = false) {
       await p.keyboard.press("Enter");
     } else await l.click();
   };
-  await press(p.locator(".record").filter({ hasText: "SS2-K7QM" }));
+  await press(p.locator("article .record").filter({ hasText: "SS2-K7QM" }));
   await press(button(p, "열람 확인"));
   await press(button(p, "조치 완료"));
   await press(button(p, "정리함"));

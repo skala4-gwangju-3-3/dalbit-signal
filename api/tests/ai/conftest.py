@@ -7,6 +7,7 @@ import string
 from pathlib import Path
 from urllib.parse import quote
 
+import psycopg
 import pytest
 import pytest_asyncio
 
@@ -68,6 +69,17 @@ async def make_report(dbp):
     # 미처리 신고를 집어 가므로, 기본을 1분 전으로 두면 시험이 refine_report 하기 전에 운영 서버가 먼저 처리해
     # 'already'가 나왔다(P6i·P8 게이트 간헐 실패). 나이가 필요한 묶음 시험만 minutes_ago 를 따로 준다.
     async def _make(text: str, category: str = "noise", urgency: str = "normal", lang: str = "ko", zone_id: str | None = None, minutes_ago: int = 0):
+        for attempt in range(5):  # 번호 4자리가 운영의 기존 신고와 우연히 겹치면(reports_public_code_key) 다른 번호로 다시
+            try:
+                rid = await _insert(text, category, urgency, lang, zone_id, minutes_ago)
+                break
+            except psycopg.errors.UniqueViolation:
+                if attempt == 4:
+                    raise
+        ids.append(rid)
+        return rid
+
+    async def _insert(text: str, category: str, urgency: str, lang: str, zone_id: str | None, minutes_ago: int):
         async with db.tx() as conn:
             cur = await conn.execute("select id, area_id from app.zones where area_id = 'kondae' order by id limit 1" if zone_id is None else "select id, area_id from app.zones where id = %s",
                                      () if zone_id is None else (zone_id,))
@@ -80,9 +92,7 @@ async def make_report(dbp):
                 "now() - make_interval(mins => %s) from app.due_times(now(), %s::app.urgency) d returning id",
                 (code, z["id"], z["area_id"], lang, text, category, urgency, category, urgency, minutes_ago, urgency),
             )
-            rid = (await cur.fetchone())["id"]
-        ids.append(rid)
-        return rid
+            return (await cur.fetchone())["id"]
 
     yield _make
     if ids:

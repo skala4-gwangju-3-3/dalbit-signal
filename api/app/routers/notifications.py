@@ -17,7 +17,8 @@ router = APIRouter()
 def _target(p: Principal) -> tuple[str, list[Any]]:
     if p.role == "merchant":
         return "(n.target_store_id = %s or n.target_user_id = %s)", [p.store_id, p.user_id]
-    return "(n.target_role = %s or n.target_user_id = %s)", [p.role, p.user_id]
+    # 당번 교대·빈 시간 알림(신고 없음)은 맡은 상권 것만
+    return "(n.target_role = %s or n.target_user_id = %s) and (n.report_id is not null or n.area_id is null or n.area_id = any(%s))", [p.role, p.user_id, list(p.area_ids or [])]
 
 
 @router.get("/api/v1/notifications")
@@ -29,7 +30,10 @@ async def list_notifications(request: Request, since: datetime | None = None, p:
         " and (r.id is null or (r.archived_at is null and not r.is_sandbox and r.status <> 'hidden'))"
     )
     async with db.tx() as conn:
-        sql = "select n.id, n.kind, n.report_id, r.public_code, z.name as zone_name, n.created_at, n.read_at" + base
+        sql = (
+            "select n.id, n.kind, n.report_id, r.public_code, z.name as zone_name, coalesce(n.area_id, r.area_id) as area_id,"
+            " n.count, n.starts_at, n.created_at, n.read_at" + base
+        )
         params = list(tp)
         if since is not None:
             sql += " and n.created_at > %s"
@@ -40,7 +44,8 @@ async def list_notifications(request: Request, since: datetime | None = None, p:
         unread = (await cur.fetchone() or {"c": 0})["c"]
     items = [
         {"id": int(n["id"]), "kind": n["kind"], "report_id": str(n["report_id"]) if n["report_id"] else None, "public_code": n["public_code"],
-         "zone_name": n["zone_name"], "created_at": iso(n["created_at"]), "read_at": iso(n["read_at"])}
+         "zone_name": n["zone_name"], "area_id": n["area_id"], "count": n["count"], "starts_at": iso(n["starts_at"]),
+         "created_at": iso(n["created_at"]), "read_at": iso(n["read_at"])}
         for n in rows
     ]
     return json_response({"items": items, "unread": unread, "server_time": iso(datetime.now(UTC))}, cache=PRIVATE_NO_STORE)

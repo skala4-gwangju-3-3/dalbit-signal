@@ -171,7 +171,7 @@ async function open(role, path, ready) {
   await page.locator(ready).first().waitFor();
   if (path === "/ops/system")
     await page
-      .getByText(/^서비스 (정상|일부 저하)/)
+      .locator(".stats .health").filter({ hasText: /^(정상|일부 저하)$/ })
       .first()
       .waitFor();
   if (ready === ".zone") {
@@ -325,6 +325,11 @@ async function check() {
       await scan(name);
     }
   }
+  await open(ops, "/ops/duty", ".week-grid");
+  await scan("roster");
+  await click("근무 추가");
+  await scan("roster-editor", "dialog .shift-form");
+  await close();
   await open(ops, "/ops/system", "table");
   await scan("system");
   await open(ops, "/ops/print/qr", 'canvas[width="900"]');
@@ -361,10 +366,14 @@ async function check() {
   await page.locator(".bars svg").first().waitFor();
   await button("최근 7일 리포트").waitFor();
   await scan("ops");
+  await page.locator(".notifications summary").click();
+  await scan("ops-alerts", ".notice-panel");
+  await page.keyboard.press("Escape");
 
   await click("최근 7일 리포트");
   await scan("week", "dialog table");
   await close();
+  await page.getByRole("button", { name: /^전체 [\d,]+$/ }).click();
   await page.locator("article .record[data-demo]").first().click();
   await scan("drawer", "dialog .timeline");
   await page.locator(".time-tools summary").click();
@@ -403,7 +412,7 @@ async function check() {
     }
     const record = live
       ? page.locator("article .record").first()
-      : page.locator(".record").filter({ hasText: "SS2-K7QM" });
+      : page.locator("article .record").filter({ hasText: "SS2-K7QM" });
     await record.click();
     await scan(role + "-detail", ".details .timeline");
   }

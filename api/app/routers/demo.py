@@ -31,6 +31,7 @@ from app.core.ratelimit import enforce_db
 from app.domain.ai.intake import mask_pii_regex, normalize, rule_classify
 from app.domain.ai.templates import default_reply, validate_reply
 from app.domain.demo import synthetic
+from app.domain.push import service as push
 from app.routers.public_reports import STATUS_SQL, build_public_status
 from app.routers.staff_reports import load_detail
 
@@ -61,6 +62,48 @@ async def require_demo_on() -> None:
 
 def _ops(): # noqa: ANN202
     return require_roles("ops", hide_as_404=True)
+
+
+DEMO_ROSTER_AREAS = ["seongsu-cafe", "kondae"]
+DEMO_ROSTER_HOURS = 8
+
+
+async def rebuild_demo_roster(conn: Any, actor: UUID | None) -> int:
+    """성수·건대의 '지금부터 8시간' 근무 칸을 무대 휴대폰 당번(settings.demo_duty.primary)=주, backup=예비로 다시 만든다.
+    겹치는 칸은 잘라 낸다(앞 칸은 지금에서 끝, 뒤 칸은 8시간 뒤부터). 계정이 없으면 건드리지 않는다."""
+    dd = await appsettings.get("demo_duty", {}) or {}
+    primary, backup = dd.get("primary"), dd.get("backup")
+    if not primary:
+        return 0
+    cur = await conn.execute("select user_id from app.profiles where user_id = any(%s::uuid[]) and role = 'duty' and active", ([primary, backup or primary],))
+    ok = {str(r["user_id"]) for r in await cur.fetchall()}
+    if primary not in ok:
+        return 0
+    backup = backup if backup in ok and backup != primary else None
+    t0 = datetime.now(UTC).replace(second=0, microsecond=0)
+    t1 = t0 + timedelta(hours=DEMO_ROSTER_HOURS)
+    a = DEMO_ROSTER_AREAS
+    cur = await conn.execute("select count(*)::int as n from app.duty_roster where area_id = any(%s) and starts_at < %s and ends_at > %s", (a, t1, t0))
+    before = (await cur.fetchone() or {"n": 0})["n"]
+    await conn.execute(
+        "insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id, created_at) "
+        "select area_id, %s, ends_at, user_id, backup_user_id, created_at from app.duty_roster where area_id = any(%s) and starts_at < %s and ends_at > %s",
+        (t1, a, t0, t1),
+    )
+    await conn.execute("update app.duty_roster set ends_at = %s where area_id = any(%s) and starts_at < %s and ends_at > %s", (t0, a, t0, t0))
+    await conn.execute("update app.duty_roster set starts_at = %s where area_id = any(%s) and starts_at >= %s and starts_at < %s and ends_at > %s", (t1, a, t0, t1, t1))
+    await conn.execute("delete from app.duty_roster where area_id = any(%s) and starts_at >= %s and ends_at <= %s", (a, t0, t1))
+    await conn.execute("delete from app.duty_roster where area_id = any(%s) and ends_at - starts_at < interval '1 minute'", (a,))
+    async with conn.cursor() as c2:
+        await c2.executemany(
+            "insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id) values (%s, %s, %s, %s, %s)",
+            [(x, t0, t1, primary, backup) for x in a],
+        )
+        await c2.executemany(
+            "insert into app.roster_changes (area_id, from_at, to_at, actor_id, reason, before_n, after_n) values (%s, %s, %s, %s, 'demo_reset', %s, 1)",
+            [(x, t0, t1, actor, before) for x in a],
+        )
+    return len(a)
 
 
 @router.post("/api/v1/demo/reset")
@@ -115,6 +158,7 @@ async def demo_reset(request: Request, p: Principal = _ops()):
                 (urg, code, text, summary, cat, urg, cat, urg),
             )
             ids.append(str((await cur.fetchone())["id"]))  # type: ignore[index]
+        await rebuild_demo_roster(conn, p.user_id)
     body = {"archived": archived, "demo_case_ids": ids, "synthetic_count": syn, "rate_limits_cleared": cleared, "took_ms": int((time.perf_counter() - t0) * 1000)}
     return json_response(body, cache=PRIVATE_NO_STORE)
 
@@ -132,6 +176,7 @@ async def demo_age(rid: RidPath, body: AgeRequest, request: Request, p: Principa
         if "not_demo_case" in str(e):
             raise ApiError(409, "CONFLICT_STATE", "시연 신고만 시간을 옮길 수 있어요.") from None
         raise ApiError(404, "NOT_FOUND") from None
+    await push.push_now([rid])  # +20·+24시간 기한 알림·자치구 인계를 바로
     return json_response(d, cache=PRIVATE_NO_STORE)
 
 

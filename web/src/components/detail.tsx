@@ -29,6 +29,7 @@ import {
   TextArea,
 } from "./ui";
 import { Labels, ReportLocation } from "./staff";
+import { updateView } from "@/lib/view";
 export function useAction(id: string) {
   const client = useQueryClient();
   const [busy, set] = useState(false);
@@ -254,6 +255,12 @@ export function Detail({
   const r = q.data;
   const merchant = me.role === "merchant";
   const masked = merchant && r?.is_flagged;
+  const missing = q.error instanceof Problem && q.error.status === 404;
+  useEffect(() => {
+    if (missing && new URLSearchParams(location.search).get("report") === id)
+      updateView({ report: undefined });
+  }, [id, missing]);
+  if (missing) return null;
   if (!r || (q.error instanceof Problem && q.error.status === 403))
     return <Wait q={q} />;
   return (

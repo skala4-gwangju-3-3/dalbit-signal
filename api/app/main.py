@@ -45,7 +45,9 @@ ROUTER_MODULES = [
     "signals",
     "actions",
     "metrics",
-    "ops",
+    "ops",  # ops/status, ops/brief
+    "push",  # 웹 푸시 설정·기기 등록·시험·주민 회신 알림
+    "duty",  # 당번표·지금 당번
     "demo",
     "internal",  # classify-pending
     "internal_data",  # collect, signals/recompute

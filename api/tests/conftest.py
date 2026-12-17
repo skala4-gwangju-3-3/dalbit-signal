@@ -27,6 +27,14 @@ for _f in (".env", "generated.env", "demo_accounts.env"):
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("AI_MODE", "mock")
 os.environ.setdefault("AI_ENV", "ci")
+# 웹 푸시: 시험용 VAPID 키를 새로 만들어 쓰고(운영 키를 쓰지 않는다), 실제 푸시 서비스로는 보내지 않는다(PUSH_DRY_RUN).
+from app.domain.push.webpush import generate_vapid_keys  # noqa: E402
+
+_priv, _pub = generate_vapid_keys()
+os.environ["WEB_PUSH_VAPID_PRIVATE_KEY"] = _priv
+os.environ["WEB_PUSH_VAPID_PUBLIC_KEY"] = _pub
+os.environ["WEB_PUSH_SUBJECT"] = "https://dalbit-signal.vercel.app/test"
+os.environ["PUSH_DRY_RUN"] = "1"
 
 HAVE_DB = bool(os.environ.get("SUPABASE_POOLER_HOST") and os.environ.get("SUPABASE_DB_PASSWORD"))
 needs_db = pytest.mark.skipif(not HAVE_DB, reason="비밀 파일(.env)이 없어 실제 Supabase 통합 시험을 건너뜀(CI 대체: 단위 시험만)")

@@ -82,6 +82,9 @@ export const notice = {
   escalated: "자치구 인계",
   zone_alert: "구역 경보",
   review_needed: "확인 필요",
+  shift_start: "곧 당번 시작",
+  handover: "넘겨받은 미처리",
+  duty_gap: "당번 빈 시간",
 };
 export const reason = {
   required: "필수 항목입니다",

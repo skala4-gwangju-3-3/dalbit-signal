@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import APIRouter, Request
 
 from app.core import appsettings, db
-from app.core.areas import AREA_ORDER
+from app.core.areas import AREA_ORDER, is_area, known
 from app.core.auth import Principal, require_roles
+from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
 from app.core.ratelimit import blocked_mem_count
 
@@ -91,3 +92,99 @@ async def get_ops_status(request: Request, p: Principal = require_roles("ops")):
         "server_time": iso(now),
     }
     return json_response(body, cache=PRIVATE_NO_STORE)
+
+
+# ---- 현황 요약(단톡방에 붙여 넣기) ---------------------------------------------
+WEEK_KO = "월화수목금토일"
+KST = timezone(timedelta(hours=9))
+BRIEF_MAX = 600
+
+
+def night_start(now: datetime) -> datetime:
+    """가장 최근 18:00(KST). 18시 뒤면 오늘 18:00, 그 전(06시 전 새벽 포함)이면 어제 18:00."""
+    k = now.astimezone(KST)
+    start = k.replace(hour=18, minute=0, second=0, microsecond=0)
+    if k < start:
+        start -= timedelta(days=1)
+    return start.astimezone(UTC)
+
+
+def _hm(t: datetime) -> str:
+    return t.astimezone(KST).strftime("%H:%M")
+
+
+def brief_text(now: datetime, since: datetime, counts: dict[str, int], duty_parts: list[str], levels: dict[str, int] | None, url: str) -> str:
+    k = now.astimezone(KST)
+    s = since.astimezone(KST)
+    since_label = ("" if s.date() == k.date() else "어제 ") + s.strftime("%H:%M")
+    lines = [
+        f"달빛신호등 운영 현황 · {k.month}/{k.day}({WEEK_KO[k.weekday()]}) {k.strftime('%H:%M')}",
+        f"{since_label}부터 신고 {counts['total']}건 · 처리 {counts['done']} · 대기 {counts['waiting']} · 기한 지남 {counts['overdue']}",
+        "지금 당번 · " + (" · ".join(duty_parts) if duty_parts else "근무표 없음(당번 전원에게 알림)"),
+    ]
+    if levels is None:
+        lines.append("신호 · 자료 없음")
+    else:
+        sig = [f"{name} {levels[key]}구역" for key, name in (("red", "빨강"), ("yellow", "노랑")) if levels.get(key)]
+        lines.append("신호 · " + (" · ".join(sig) if sig else "모두 초록"))
+    tail = f"자세히 보기 {url}"
+    text = "\n".join(lines + [tail])
+    if len(text) > BRIEF_MAX:  # 당번 줄을 줄인다(상권이 많을 때)
+        room = BRIEF_MAX - (len(text) - len(lines[2])) - 1
+        lines[2] = lines[2][: max(room, 10)] + "…"
+        text = "\n".join(lines + [tail])
+    return text[:BRIEF_MAX]
+
+
+@router.get("/api/v1/ops/brief")
+async def get_ops_brief(request: Request, area_id: str = "all", p: Principal = require_roles("ops", "gu")):
+    if area_id != "all" and not is_area(area_id):
+        raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "area_id", "reason": "invalid_value"}])
+    if area_id != "all" and area_id not in (p.area_ids or []):
+        raise ApiError(403, "FORBIDDEN", "맡은 상권이 아니에요.")
+    scope = [area_id] if area_id != "all" else known(p.area_ids)
+    now = datetime.now(UTC)
+    since = night_start(now)
+    k = now.astimezone(KST)
+    night_date = (k - timedelta(days=1)).date() if k.hour < 6 else k.date()
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "select count(*)::int as total,"
+            " count(*) filter (where v.effective_status in ('replied','escalated'))::int as done,"
+            " count(*) filter (where v.effective_status in ('received','assigned','acked','resolved'))::int as waiting,"
+            " count(*) filter (where v.effective_status in ('received','assigned','acked','resolved') and"
+            "   ((r.acked_at is null and v.eff_now > r.ack_due_at) or (r.resolved_at is null and v.eff_now > r.action_due_at)))::int as overdue"
+            " from app.reports r join app.v_report_state v on v.id = r.id"
+            " where r.area_id = any(%s) and r.created_at >= %s and r.archived_at is null and not r.is_sandbox and not r.is_synthetic"
+            " and not r.is_test and r.status <> 'hidden'",
+            (scope, since),
+        )
+        counts = await cur.fetchone() or {"total": 0, "done": 0, "waiting": 0, "overdue": 0}
+        cur = await conn.execute(
+            "select a.id, a.name, app.roster_used(a.id, %s) as used, pu.display_name as user_name, d.starts_at, d.ends_at"
+            " from app.areas a left join lateral (select * from app.duty_roster x where x.area_id = a.id and x.starts_at <= %s and x.ends_at > %s"
+            "   order by x.starts_at desc limit 1) d on true left join app.profiles pu on pu.user_id = d.user_id"
+            " where a.id = any(%s) order by array_position(%s::text[], a.id)",
+            (now, now, now, scope, AREA_ORDER),
+        )
+        duty_parts: list[str] = []
+        for a in await cur.fetchall():
+            if not a["used"]:
+                continue
+            duty_parts.append(f"{a['name']} {a['user_name']}({_hm(a['starts_at'])}~{_hm(a['ends_at'])})" if a["user_name"] else f"{a['name']} 비어 있음")
+        # 신호: 지금 시각 칸(없으면 오늘 밤 가장 높은 단계), 구역마다 실시간 계산이 있으면 그것을
+        cur = await conn.execute(
+            "select distinct on (s.zone_id) s.zone_id, s.level::text as level from app.signals s"
+            " where s.area_id = any(%s) and s.target_date = %s and (s.hour = %s or not exists (select 1 from app.signals y"
+            "   where y.area_id = s.area_id and y.target_date = s.target_date and y.hour = %s))"
+            " order by s.zone_id, (s.hour = %s) desc, (s.run = 'live') desc, s.level desc, s.computed_at desc",
+            (scope, night_date, k.hour, k.hour, k.hour),
+        )
+        sig = await cur.fetchall()
+    levels = None
+    if sig:
+        levels = {"red": sum(1 for x in sig if x["level"] == "red"), "yellow": sum(1 for x in sig if x["level"] == "yellow")}
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    url = (f"https://{host}" if host.endswith(".vercel.app") else str(request.base_url).rstrip("/")) + "/ops"
+    text = brief_text(now, since, counts, duty_parts, levels, url)
+    return json_response({"text": text, "url": url, "generated_at": iso(now)}, cache=PRIVATE_NO_STORE)

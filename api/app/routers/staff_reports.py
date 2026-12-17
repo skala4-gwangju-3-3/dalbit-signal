@@ -14,6 +14,7 @@ from app.core.auth import DUTY_OPS, STAFF, Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
 from app.core.ratelimit import enforce_db, mem_hit, rl_headers
+from app.domain.push import service as push
 from app.domain.reports import view
 
 log = logging.getLogger("dalbit.staff")
@@ -458,7 +459,14 @@ async def approve_reply(rid: RidPath, body: ReplyRequest, request: Request, p: P
                 (new_status, m["id"]),
             )
             await add_event(conn, m["id"], "replied" if kind == "final" else "progress_replied", p, {"kind": kind, "group": len(members) > 1})
+            # 주민이 이 신고의 회신 알림을 켰으면 한 번만(같은 신고·같은 종류는 다시 안 보냄)
+            await conn.execute(
+                "insert into app.resident_pushes (report_id, kind) select %s, %s"
+                " where exists (select 1 from app.push_subscriptions s where s.report_id = %s) on conflict do nothing",
+                (m["id"], kind, m["id"]),
+            )
         d = await load_detail(conn, rid, p)
+    await push.push_now([m["id"] for m in members])
     return json_response(d, cache=PRIVATE_NO_STORE)
 
 
@@ -484,6 +492,7 @@ async def escalate_report(rid: RidPath, body: ReasonRequest, request: Request, p
         await add_event(conn, rid, "escalated", p, {"reason": body.reason, "manual": True})
         await conn.execute("select app.notify(%s, 'escalated', 'gu')", (rid,))
         d = await load_detail(conn, rid, p)
+    await push.push_now([rid])  # 자치구 기기
     return json_response(d, cache=PRIVATE_NO_STORE)
 
 

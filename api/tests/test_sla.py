@@ -55,8 +55,11 @@ def test_night_rule_counts_from_nine_when_enabled(conn):
     assert on[1] == off[1]  # 회신 기한은 언제나 접수 + 24시간
 
 
-def count_notifs(conn, rid: str, kind: str) -> int:
-    return conn.execute("select count(*) from app.notifications where report_id = %s and kind = %s and voided_at is null", (rid, kind)).fetchone()[0]  # type: ignore[index]
+def count_notifs(conn, rid: str, kind: str, role: str | None = None) -> int:
+    q = "select count(*) from app.notifications where report_id = %s and kind = %s and voided_at is null"
+    if role is None:
+        return conn.execute(q, (rid, kind)).fetchone()[0]  # type: ignore[index]
+    return conn.execute(q + " and target_role = %s", (rid, kind, role)).fetchone()[0]  # type: ignore[index]
 
 
 def test_sla_tick_notifies_once_and_escalates_after_24h(conn):
@@ -65,11 +68,13 @@ def test_sla_tick_notifies_once_and_escalates_after_24h(conn):
     conn.execute("select app.sla_tick(%s, %s)", (rid, base + timedelta(minutes=29)))
     assert count_notifs(conn, rid, "ack_overdue") == 0
     conn.execute("select app.sla_tick(%s, %s)", (rid, base + timedelta(minutes=31)))
-    conn.execute("select app.sla_tick(%s, %s)", (rid, base + timedelta(minutes=32)))  # 두 번 돌려도 1건
-    assert count_notifs(conn, rid, "ack_overdue") == 1
+    conn.execute("select app.sla_tick(%s, %s)", (rid, base + timedelta(minutes=32)))  # 두 번 돌려도 대상마다 1건
+    # P10(0093): 열람 기한 지남은 당번과 운영 둘 다에게(대상마다 한 줄)
+    assert count_notifs(conn, rid, "ack_overdue", "duty") == 1 and count_notifs(conn, rid, "ack_overdue", "ops") == 1
+    assert count_notifs(conn, rid, "ack_overdue") == 2
     conn.execute("select app.sla_tick(%s, %s)", (rid, base + timedelta(hours=24, minutes=1)))
     st = conn.execute("select status::text from app.reports where id = %s", (rid,)).fetchone()[0]  # type: ignore[index]
-    assert st == "escalated" and count_notifs(conn, rid, "escalated") == 1
+    assert st == "escalated" and count_notifs(conn, rid, "escalated", "gu") == 1 and count_notifs(conn, rid, "escalated", "ops") == 1
     ev = [r[0] for r in conn.execute("select type from app.report_events where report_id = %s", (rid,))]
     assert "auto_escalated" in ev
 

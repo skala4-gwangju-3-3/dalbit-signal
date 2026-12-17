@@ -1,0 +1,177 @@
+"use client";
+import { useState, useRef, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { api, csrf, result } from "@/lib/api/client";
+import { type S, notice } from "@/lib/labels";
+import { areas } from "@/lib/ops-labels";
+import { interval, receivedAt } from "@/lib/time";
+import { formatNumber } from "@/lib/number";
+import { Button, ErrorState } from "./ui";
+
+export function Alerts({
+  me,
+  select,
+}: {
+  me: S["Me"];
+  select: (id: string) => void;
+}) {
+  const router = useRouter();
+  const q = useQuery({
+    queryKey: ["alerts", me.user_id],
+    queryFn: () => result(api.GET("/api/v1/notifications")),
+    refetchInterval: interval(
+      me.role === "ops" || me.role === "gu" ? me.poll.ops_ms : me.poll.staff_ms,
+    ),
+  });
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function dismiss(event: Event) {
+      const el = panel.current;
+      if (
+        el?.open &&
+        event.target instanceof Node &&
+        !el.contains(event.target)
+      )
+        el.open = false;
+    }
+    document.addEventListener("click", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("click", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, []);
+  const audio = useRef<AudioContext | null>(null);
+  const last = useRef<number | undefined>(undefined);
+  const [error, fail] = useState<unknown>();
+  useEffect(() => {
+    function arm() {
+      if (window.AudioContext) {
+        audio.current = new AudioContext();
+        void audio.current.resume();
+      }
+    }
+    window.addEventListener("click", arm, { once: true });
+    return () => {
+      window.removeEventListener("click", arm);
+      void audio.current?.close();
+    };
+  }, []);
+  useEffect(() => {
+    if (!q.data) return;
+    document.title =
+      (q.data.unread ? `(${formatNumber(q.data.unread)}) ` : "") + "달빛신호등";
+    const newest = Math.max(
+      0,
+      ...q.data.items.filter((n) => n.kind === "new_report").map((n) => n.id),
+    );
+    const ctx = audio.current;
+    if (last.current !== undefined && newest > last.current && ctx) {
+      for (const offset of [0, 0.24]) {
+        const tone = ctx.createOscillator();
+        const gain = ctx.createGain();
+        gain.gain.value = 0.12;
+        tone.frequency.value = 440;
+        tone.connect(gain).connect(ctx.destination);
+        tone.start(ctx.currentTime + offset);
+        tone.stop(ctx.currentTime + offset + 0.12);
+      }
+      navigator.vibrate?.([120, 120, 120]);
+    }
+    last.current = newest;
+  }, [q.data]);
+  if (!q.data)
+    return q.error ? (
+      <Button className="alert-retry" onClick={() => q.refetch()}>
+        알림 재시도
+      </Button>
+    ) : (
+      <small className="notice-pending">알림 확인 중…</small>
+    );
+  return (
+    <details
+      ref={panel}
+      className="notifications"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && e.currentTarget.open) {
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary
+        className="btn"
+        aria-live="polite"
+        aria-label={`안 읽은 알림 ${formatNumber(q.data.unread)}건`}
+      >
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M10 2v1.5M5 9a5 5 0 0 1 10 0c0 3 1 4 2 5.5H3C4 13 5 12 5 9ZM8 17a2.5 2.5 0 0 0 4 0" />
+        </svg>
+        알림 {formatNumber(q.data.unread)}건
+      </summary>
+      <div className="notice-panel">
+        {!q.data.items.length && <small>새 알림이 없습니다</small>}
+        {q.data.items.map((n) => (
+          <Button
+            className="record"
+            key={n.id}
+            data-read={!!n.read_at}
+            aria-description={n.read_at ? "읽음" : "안 읽음"}
+            onClick={async () => {
+              if (panel.current) {
+                panel.current.open = false;
+                panel.current.querySelector("summary")?.focus();
+              }
+              fail(null);
+              if (n.report_id) select(n.report_id);
+              try {
+                await result(
+                  api.POST("/api/v1/notifications/{nid}/read", {
+                    params: { path: { nid: n.id }, header: csrf },
+                  }),
+                );
+                if (!n.report_id && me.role !== "merchant") {
+                  router.push(
+                    "/ops/duty" + (n.area_id ? `?area=${n.area_id}` : ""),
+                  );
+                  return;
+                }
+                await q.refetch();
+              } catch (e) {
+                fail(e);
+                if (panel.current) panel.current.open = true;
+              }
+            }}
+          >
+            <span>
+              {notice[n.kind]}
+              {n.count != null && ` ${formatNumber(n.count)}건`}
+              {n.starts_at &&
+                ` · ${receivedAt(n.starts_at, q.data!.server_time)}`}
+            </span>
+            <time dateTime={n.created_at}>
+              {receivedAt(n.created_at, q.data!.server_time)}
+            </time>
+            <small>
+              {[n.zone_name || (n.area_id && areas[n.area_id]), n.public_code]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+          </Button>
+        ))}
+        {error != null && <ErrorState error={error} />}
+      </div>
+    </details>
+  );
+}

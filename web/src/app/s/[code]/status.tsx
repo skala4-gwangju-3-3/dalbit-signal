@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
@@ -16,6 +17,7 @@ import {
   Card,
 } from "@/components/ui";
 const poll = (p: S["PublicReportStatus"]) => p.poll_after_ms;
+const Push = dynamic(() => import("@/components/push"), { ssr: false });
 export default function Status({
   code,
   token,
@@ -108,6 +110,9 @@ function Receipt({
       </div>
       <small>{p.zone_name} · <span className="unit">{p.public_code}</span></small>
       <StepBar report={p} t={t} />
+      {p.status !== "replied" && p.status !== "hidden" && (
+        <Push target={{ code: p.public_code, token }} />
+      )}
       {p.status === "escalated" ? (
         <Banner tone="yellow">
           {t("24시간 안에 답을 드리지 못해 자치구 담당에게 넘겼습니다.")}

@@ -180,7 +180,7 @@ test("가게 가정값은 완료 불가", async ({ page: p }) => {
 });
 test("기본 문안·회신 거절·직접 가리기·진행 안내", async ({ page: p }) => {
   await p.goto("/m?mock=ai_fallback");
-  await p.locator(".record").first().click();
+  await p.locator("article .record").first().click();
   const approve = p.getByRole("button", { name: "회신 승인", exact: true });
   await expect(approve).toBeDisabled();
   await expect(approve).toHaveAccessibleDescription("조치가 끝나면 승인할 수 있습니다");

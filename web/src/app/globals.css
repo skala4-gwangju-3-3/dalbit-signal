@@ -564,6 +564,7 @@ details:not(.more,.help,.notifications) > summary:before {content:"";width:7px;h
 details[open]:not(.more,.help,.notifications)>summary:before { transform:rotate(45deg) }
 details { padding:4px 12px; }
 .notifications {position:relative;flex:none;padding:0;border:0;background:none;}
+.notice-pending {display:flex;align-items:center;min-height:var(--sm);}
 .tasks > .row:first-child {align-items:flex-start;flex-wrap:nowrap;}
 .notifications summary.btn {display:flex;width:fit-content;height:var(--sm);line-height:1.35;gap:6px;}
 .notice-panel {
@@ -573,9 +574,11 @@ details { padding:4px 12px; }
 }
 .notice-panel > small {display:block;padding:12px;}
 .notice-panel button {
-  display:grid; grid-template-columns:auto 1fr auto; gap:12px;
-  width:100%; height:48px; text-align:left; border:none; border-radius:0;
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 8px;
+  width:100%; min-height:48px; text-align:left; border:none; border-radius:0;
 }
+.notice-panel button[data-read=false] {font-weight:700;background:#f4f7ff;}
+.notice-panel button.record small {grid-column:1/-1;white-space:normal;}
 .notice-panel button + button {border-top:1px solid var(--line);}
 .notice-panel button[data-read=true] {font-weight:400;color:var(--muted);}
 .notice-panel button:is(:hover,:focus-visible) {background:var(--surface);outline-offset:-2px;}
@@ -908,7 +911,7 @@ body:has(dialog[open]) .report-scroll {
 .hour-chart svg {grid-row:2;align-self:end;min-height:3px;}
 .hour-chart rect {clip-path:inset(0 round 2px 2px 0 0) fill-box;}
 .hour-chart span {grid-row:3;}
-.hour-chart .bars > div:first-child span {justify-self:start;}
+.hour-chart .bars > span:first-of-type {justify-self:start;}
 .hotspots > .spot-list .spot:nth-child(n+4) {display:none;}
 @media (min-width:1700px) {
   .hour-chart {max-height:264px;}
@@ -917,8 +920,7 @@ body:has(dialog[open]) .report-scroll {
   .hotspots > .spot-list .spot:nth-child(n+4) {display:grid;}
 }
 .bars .peak {grid-row:1;min-width:max-content;line-height:16px;}
-.hour-chart .bars > div:first-child .peak {justify-self:start;}
-.hour-chart .bars > div:last-child .peak {justify-self:end;}
+ .hour-chart .bars > span {justify-self:center;align-self:center;}
 .bars.categories {grid-template-columns:72px minmax(0,1fr) max-content;grid-auto-rows:22px;gap:0 8px;margin-top:4px;}
 .categories > div,.spot,.zone-hit,.record.zone,.zone-head {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;}
 .categories b,.spot b {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
@@ -1088,9 +1090,16 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
 }
 @media (width < 600px) {
  .system :is(th,td) {padding:4px 2px;font-size:13px;height:62px;text-wrap:balance;}
- .system td .health {white-space:normal;font-size:13px;}
+ .system td .health {white-space:nowrap;font-size:13px;}
+ .system-tables > :first-child :is(table,tbody) {display:block;}
+ .system-tables > :first-child thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+ .system-tables > :first-child tr {display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:10px 0;}
+ .system-tables > :first-child tr + tr {border-top:1px solid var(--line);}
+ .system-tables > :first-child td {height:auto;border:0;text-align:start;}
+ .system-tables > :first-child td:first-child {grid-column:1/-1;font-weight:650;}
+ .system-tables > :first-child td:not(:first-child)::before {content:attr(data-label);display:block;color:var(--muted);}
  .system td .health::before {flex:none;margin-right:3px;width:7px;height:7px;}
- .collector-name span {display:block;color:var(--muted);}
+ .collector-name span {color:var(--muted);}
  .system .file-date button {min-width:44px;}
 }
 .report-heading {display:grid;gap:8px;}
@@ -1319,11 +1328,17 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
  .ops:not(.signal-page) .toolbar > :first-child {display:contents;}
  .ops:not(.signal-page) .toolbar .select {justify-self:end;}
  .overview .toolbar .refresh-status {grid-column:1/-1;}
- .ops:not(.signal-page) .toolbar .tools {justify-self:end;justify-content:end;}
- .ops .toolbar .tools:has(> :is(button,.report-placeholder)):has(.more) {
-   grid-column:1 / -1;width:100%;display:grid;grid-template-columns:repeat(2,1fr);
+ .overview .toolbar .tools {
+   grid-column:1 / -1;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
  }
- .tools:has(> button) .more {width:100%;}
+ .overview .tools .more,.overview .tools .notifications summary {width:100%;}
+ .overview .tools :is(.notifications,.notice-pending,.alert-retry) {grid-column:2;}
+ .overview .tools .notifications:only-child {grid-row:1;}
+ .overview .toolbar .tools:has(> .row:first-child .more) {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+ .overview .tools .row:first-child ~ :is(.notifications,.notice-pending,.alert-retry) {grid-column:3;}
+ .overview .tools .row:first-child .menu {left:0;right:auto;}
+ .overview .tools .notifications summary {padding-inline:6px;}
+ .overview .tools .menu {width:max-content;min-width:100%;}
 
  .ops .toolbar .tools:not(:empty) {min-height:32px;}
 }
@@ -1413,6 +1428,8 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
 @media (width < 900px) {
  /* Keep the queue in place even before the delayed skeleton appears. */
  .area-panel {order:-1;--map-panel-height:668px;}
+ /* With no SDK, reserve only the zone list instead of collapsing a map-sized gap. */
+ .area-panel[data-map="false"]:not([data-area="all"]) {--map-panel-height:348px;}
  .area-panel[data-area="all"] {--map-panel-height:550px;}
  .area-panel:not(:has(.zones, .area-summary, .problem, .empty)) {min-height:var(--map-panel-height);}
 }
@@ -1473,7 +1490,7 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
 @media (min-width:768px) {
  .problem button {align-self:flex-start;}
 }
-.inbox .tabs {margin-inline:-4px;}
+@media (min-width:1024px) { .inbox .tabs {margin-inline:-4px;} }
 .tasks .health,.alert-retry {flex:none;}
 .tasks > .row .health {min-height:var(--sm);}
 @media (min-width:1024px) and (height < 720px) {
@@ -1536,6 +1553,10 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
 .score-scale i {display:block;position:relative;transform:translate(-50%,-5px);width:5px;height:17px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px white;}
 .score-scale span {white-space:nowrap;position:absolute;top:13px;transform:translateX(-50%);}
 .score-scale span::before {content:"";position:absolute;left:50%;top:-6px;width:1px;height:5px;background:var(--muted);}
+.score-scale span:last-child {transform:translateX(-100%);}
+.score-scale span:last-child::before {left:auto;right:0;}
+.score-scale span:first-of-type {transform:none;}
+.score-scale span:first-of-type::before {left:0;}
 @media (min-width:1700px) {
  .nav:has(nav) ~ .signal-page {max-width:1760px;}
  body:has(.signal-page) .nav:has(nav) {padding-inline:max(var(--edge),(100% - 1712px)/2);}
@@ -1625,6 +1646,42 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
  .sheet-group > header.row {row-gap:2px;}
  .sheet-group > header small {font-size:13px;}
  .proof:has(.desk) {grid-column:1/-1;}
+}
+/* Push settings share the account row when there is room. */
+.push-control {display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;}
+.phone .push-control {padding:12px;background:var(--surface);border-radius:var(--radius);}
+.phone .push-control button {min-height:44px;}
+.nav .push-control {color:white;justify-content:end;}
+.nav .push-control strong {color:#94edc3;}
+.nav .push-control button {padding-inline:9px;}
+.nav:has(.push-control) {grid-template-columns:auto 1fr auto auto;}
+.nav:has(.push-control span) {grid-template-columns:auto 1fr auto;}
+.nav .push-control:has(span) {grid-column:1/-1;grid-row:2;justify-content:center;}
+.nav .account button {flex:none;}
+.nav nav {flex-wrap:wrap;overflow:visible;}
+@media (width < 1024px) {
+  .nav:has(.push-control) {grid-template-columns:auto 1fr auto;}
+  .nav .push-control:has(span) {grid-row:3;}
+  .nav:has(.push-control span) .account {grid-column:2/-1;}
+}
+@media (width < 640px) {
+  .nav:has(.push-control) {grid-template-columns:auto 1fr;}
+  .nav .push-control {grid-column:1/-1;grid-row:3;justify-content:center;}
+  .nav nav {row-gap:12px;}
+}
+.duty-strip {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;color:var(--brand);background:#eaf0fa;border-radius:8px;padding:8px 12px;font-size:14px;}
+.duty-strip > span:not(:first-child)::before {content:"·";margin-right:12px;}
+.duty-strip a,.duty-strip:is(a) {text-decoration:underline;text-underline-offset:3px;}
+.duty-strip a:hover,.duty-strip:is(a):hover {text-decoration-thickness:2px;}
+.duty-strip > a:first-of-type {margin-left:auto;}
+.gap-label {border-radius:5px;padding:2px 8px;background:var(--y-bg);color:var(--y-text);font-weight:650;}
+@media (width < 768px) {
+  .duty-strip > a:first-of-type {margin-left:0;}
+  .duty-strip > a {min-height:44px;display:flex;align-items:center;}
+}
+@media (min-width:1200px) and (min-height:640px) {
+  .overview > .duty-strip {padding-block:4px;}
+  .overview:has(.duty-strip) :is(.area-panel,.metrics) {overflow:auto;}
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-sonner-toaster],

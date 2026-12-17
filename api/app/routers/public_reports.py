@@ -20,6 +20,7 @@ from app.core.errors import ApiError
 from app.core.http import CROCKFORD, device_hash, iso, json_response, key_hash, no_content, status_token, token_ok
 from app.core.ratelimit import enforce_db, enforce_mem, report_limits, rl_headers
 from app.domain.ai.intake import detect_emergency, mask_pii_regex, normalize, rule_classify
+from app.domain.push import service as push
 
 log = logging.getLogger("dalbit.reports")
 router = APIRouter()
@@ -173,6 +174,7 @@ async def create_report(
         if not z["accepting"]:
             raise ApiError(409, "CONFLICT_STATE", "지금은 신고를 받지 않는 구역이에요.")
         raise ApiError(500, "INTERNAL")
+    await push.push_now([row["id"]])  # 커밋 뒤 최대 4초(가게·당번·운영 기기). 실패해도 접수 응답은 그대로
     return _with_did(json_response(_create_body(row["public_code"], row["created_at"], row["reply_due_at"], row["emergency_notice"]), 201), request, new_did)
 
 

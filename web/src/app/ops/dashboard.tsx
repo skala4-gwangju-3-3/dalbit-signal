@@ -3,7 +3,10 @@ import { useView, updateView } from "@/lib/view";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useRef, useEffect, useSyncExternalStore } from "react";
-import MapPanel from "./map-loader";
+import MapPanel, { canShowMap } from "./map-loader";
+import { Alerts } from "@/components/alerts";
+import { AreaDuty } from "@/components/duty";
+import Share from "./share";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
 import { type S, category, keys } from "@/lib/labels";
 import { areaOptions, shortZone } from "@/lib/ops-labels";
@@ -245,6 +248,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   const selectQueue = (status: string) => updateView({ status, gu: undefined });
   const synthetic = query.get("synthetic") !== "0";
   const demo = me.role === "ops" && me.demo_mode;
+  const mapEnabled = canShowMap(me);
   const q = useReports(me, { include_synthetic: synthetic }, true);
   const metrics = useQuery({
     queryKey: ["metrics", synthetic],
@@ -340,8 +344,11 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             <PeriodReport now={q.data?.server_time ?? me.server_time} />
           )}
           {demo && <Demo />}
+          {me.role !== "duty" && <Share area={area} />}
+          <Alerts me={me} select={inspect} />
         </div>
       </div>
+      {area !== "all" && <AreaDuty me={me} area={area} />}
       {outage && (
         <ErrorState
           error={q.error}
@@ -429,9 +436,10 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             />
           )}
         </section>
-        <section className="panel stack area-panel" data-area={area}>
+        <section className="panel stack area-panel" data-area={area} data-map={mapEnabled}>
           <MapPanel
             key={area}
+            enabled={mapEnabled}
             area={a}
             all={area === "all" ? places.data?.areas : undefined}
             chooseArea={chooseArea}

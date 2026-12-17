@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""시연 계정 6개(가게 3·당번 1·운영 1·자치구 1)를 Supabase Auth에 만들고 app.profiles에 역할을 넣는다. 멱등.
+"""시연 계정 8개(가게 3·당번 3·운영 1·자치구 1)를 Supabase Auth에 만들고 app.profiles에 역할을 넣는다. 멱등.
+P10: 당번 2명(duty2·duty3, 성수·건대 담당) 추가 + 이번 주 밤 근무 칸(성수·건대) + 시연 초기화용 settings.demo_duty.
 
 - 서비스 키(SUPABASE_SERVICE_ROLE_KEY)는 이 스크립트 실행 때만 쓴다(배포 환경에 넣지 않는다).
 - 비밀번호는 새로 무작위로 만들어 R/본선준비/비밀/demo_accounts.env(권한 600, 저장소 밖)에만 쓴다. 화면에 찍지 않는다.
@@ -11,11 +12,13 @@ import os
 import secrets
 import stat
 import sys
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
 
 import httpx
 import psycopg
+from psycopg.types.json import Jsonb
 
 SECRETS = Path(os.environ.get("DALBIT_SECRETS", "<local>/secrets"))
 ACCOUNTS = [
@@ -25,7 +28,14 @@ ACCOUNTS = [
     ("duty", "duty", None, "당번"),
     ("ops", "ops", None, "상인회 운영"),
     ("gu", "gu", None, "자치구 담당"),
+    ("duty2", "duty", None, "박당번"),  # 가상 이름. 성수·건대 담당(P10 당번표)
+    ("duty3", "duty", None, "최당번"),
 ]
+AREAS = {"duty2": ["seongsu-cafe", "kondae"], "duty3": ["seongsu-cafe", "kondae"]}  # 없으면 표 기본값(운영 상권 전체)
+ROSTER_AREAS = ("seongsu-cafe", "kondae")
+# 밤 근무 칸(KST): (시작 시, 길이 시간, 주, 예비) — 예비는 다음 칸 사람으로 돌린다
+NIGHT_SHIFTS = ((18, 4, "duty", "duty2"), (22, 4, "duty2", "duty3"), (2, 4, "duty3", "duty"))
+KST = timezone(timedelta(hours=9))
 DOMAIN = "dalbit-signal.vercel.app"
 
 
@@ -55,6 +65,7 @@ def main() -> int:
                 k, _, v = line.partition("=")
                 saved[k] = v
     client = httpx.Client(timeout=20)
+    uids: dict[str, str] = {}
     users = client.get(f"{url}/auth/v1/admin/users", params={"per_page": 1000}, headers=hdr).json().get("users", [])
     by_email = {u["email"]: u for u in users}
     with psycopg.connect(dsn) as conn:
@@ -86,12 +97,49 @@ def main() -> int:
                 "on conflict (user_id) do update set role = excluded.role, store_id = excluded.store_id, display_name = excluded.display_name, active = true",
                 (uid, role, store_id, name),
             )
+            if key in AREAS:
+                conn.execute("update app.profiles set area_ids = %s where user_id = %s", (AREAS[key], uid))
+            uids[key] = str(uid)
             print(f"[{key}] {role} 준비됨")
+        # 시연 초기화(POST /api/v1/demo/reset)가 '지금부터 8시간' 칸을 만들 때 쓰는 주·예비(무대 휴대폰 = duty)
+        conn.execute(
+            "insert into app.settings (key, value, note) values ('demo_duty', %s, '시연 초기화 근무 칸: 주 당번·예비 당번 user_id') "
+            "on conflict (key) do update set value = excluded.value, updated_at = now()",
+            (Jsonb({"primary": uids["duty"], "backup": uids["duty2"]}),),
+        )
+        n = seed_roster(conn, uids)
+        print(f"근무 칸 {n}개 넣음(겹치는 칸이 이미 있으면 건너뜀)")
         conn.commit()
     out_file.write_text("\n".join(f"{k}={v}" for k, v in saved.items()) + "\n")
     os.chmod(out_file, stat.S_IRUSR | stat.S_IWUSR)
     print("비밀번호는 demo_accounts.env(권한 600)에만 있다.")
     return 0
+
+
+def seed_roster(conn: psycopg.Connection, uids: dict[str, str], today: date | None = None) -> int:
+    """이번 주 밤(어제 밤 ~ 7일 뒤 밤) 성수·건대 근무 칸. 같은 상권에 겹치는 칸이 있으면 넣지 않는다(멱등)."""
+    today = today or datetime.now(KST).date()
+    n = 0
+    for d in range(-1, 8):
+        day = today + timedelta(days=d)
+        for hour, length, who, backup in NIGHT_SHIFTS:
+            base = day if hour >= 12 else day + timedelta(days=1)  # 02시 칸은 그 밤의 다음 날
+            start = datetime(base.year, base.month, base.day, hour, tzinfo=KST)
+            end = start + timedelta(hours=length)
+            for area in ROSTER_AREAS:
+                cur = conn.execute(
+                    "insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id) select %s, %s, %s, %s, %s "
+                    "where not exists (select 1 from app.duty_roster x where x.area_id = %s and x.starts_at < %s and x.ends_at > %s)",
+                    (area, start, end, uids[who], uids[backup], area, end, start),
+                )
+                n += cur.rowcount
+    day0 = datetime(today.year, today.month, today.day, tzinfo=KST)
+    for area in ROSTER_AREAS:
+        conn.execute(
+            "insert into app.roster_changes (area_id, from_at, to_at, reason, before_n, after_n) values (%s, %s, %s, 'seed', 0, %s)",
+            (area, day0 - timedelta(days=1), day0 + timedelta(days=9), n // 2),
+        )
+    return n
 
 
 if __name__ == "__main__":

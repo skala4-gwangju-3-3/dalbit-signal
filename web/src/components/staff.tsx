@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import { type S, category, status, urgency } from "@/lib/labels";
@@ -14,6 +15,7 @@ import { areas, shortZone } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { loadReports, nextStep, type ReportFilter } from "@/lib/reports";
 import { Badge, Brand, Button, Countdown, Wait, EmptyState, ErrorState } from "./ui";
+const Push = dynamic(() => import("./push"), { ssr: false });
 export function FirstReport({ area }: { area?: string }) {
   return (
     <div className="queue-empty first-report">
@@ -41,8 +43,17 @@ export function Staff({
   const me = q.data;
   const path = usePathname();
   const [busy, set] = useState(false);
+  const [changing, setChanging] = useState(false);
   async function logout() {
+    if (!me || changing) return;
     set(true);
+    try {
+      const { disable } = await import("@/lib/push");
+      await disable({ user: me.user_id }, true);
+    } catch {
+      // A failed device cleanup must never prevent sign-out.
+      toast("알림 해제를 확인하지 못했어요. 기기 설정에서 알림을 확인해 주세요.");
+    }
     try {
       await result(
         api.POST("/api/v1/auth/logout", { params: { header: csrf } }),
@@ -79,6 +90,11 @@ export function Staff({
               >
                 오늘 밤 신호
               </a>
+              {me.role !== "merchant" && (
+                <a href="/ops/duty" aria-current={path === "/ops/duty" ? "page" : undefined}>
+                  당번표
+                </a>
+              )}
               {me.role === "ops" && (
                 <>
                   <a
@@ -96,9 +112,10 @@ export function Staff({
                 </>
               )}
             </nav>
+            <Push target={{ user: me.user_id }} locked={busy} onBusy={setChanging} />
             <div className="account">
               <span className="user">{me.display_name}</span>
-              <Button onClick={logout} busy={busy}>
+              <Button onClick={logout} busy={busy} disabled={changing}>
                 로그아웃
               </Button>
             </div>

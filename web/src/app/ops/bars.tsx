@@ -15,6 +15,7 @@ export default function Bars({
     String(hour),
     counts.get(String(hour)) ?? 0,
   ]);
+  const peak = series.findIndex(([, n]) => n === max);
   return (
     <section className={categories ? undefined : "hour-chart"}>
       <h3>{name}</h3>
@@ -41,11 +42,14 @@ export default function Bars({
           <div className="bars">
             {series.map(([label, n], i) => {
               const title = `${label}시 ${formatNumber(n)}건`;
-              const peak =
-                n === max && i === series.findIndex((x) => x[1] === max);
               return (
-                <div key={label} role="img" aria-label={title} title={title}>
-                  <b className={peak ? "peak" : "sr-only"}>{formatNumber(n)}</b>
+                <div
+                  key={label}
+                  role="img"
+                  aria-label={title}
+                  title={title}
+                  style={{ gridColumn: i + 1 }}
+                >
                   {n > 0 && (
                     <svg
                       style={{ height: `${(100 * n) / max}%` }}
@@ -55,12 +59,34 @@ export default function Bars({
                       <rect width="100%" height="100%" fill="currentColor" />
                     </svg>
                   )}
-                  <span className={i % 3 === 0 ? undefined : "sr-only"}>
-                    {label}시
-                  </span>
                 </div>
               );
             })}
+            {series.map(
+              ([label], i) =>
+                i % 3 === 0 && (
+                  <span
+                    key={label}
+                    aria-hidden="true"
+                    style={{ gridColumn: i + 1 }}
+                  >
+                    {label}시
+                  </span>
+                ),
+            )}
+            {peak >= 0 && (
+              <b
+                className="peak"
+                aria-hidden="true"
+                style={{
+                  gridColumn: peak + 1,
+                  justifySelf:
+                    peak === 0 ? "start" : peak === 23 ? "end" : "center",
+                }}
+              >
+                {formatNumber(max)}
+              </b>
+            )}
           </div>
         )
       ) : (

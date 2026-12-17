@@ -57,20 +57,24 @@ export type MapProps = {
   rows?: S["ReportCore"][];
 };
 export type MapState = "waiting" | "failed" | "ready";
+export function canShowMap(me: S["Me"]) {
+  return (
+    me.features.map &&
+    !!appKey &&
+    typeof location !== "undefined" &&
+    ["http://localhost:3000", "https://dalbit-signal.vercel.app"].includes(
+      location.origin,
+    )
+  );
+}
 // Start the SDK after the staff shell paints, in parallel with its data.
 export default function MapPanel({
   area,
   nonce,
+  enabled,
   children,
   ...props
-}: MapProps & { area?: S["Area"]; nonce: string; children: ReactNode }) {
-  const enabled =
-    props.me.features.map &&
-    appKey &&
-    typeof location !== "undefined" &&
-    ["http://localhost:3000", "https://dalbit-signal.vercel.app"].includes(
-      location.origin,
-    );
+}: MapProps & { area?: S["Area"]; nonce: string; enabled: boolean; children: ReactNode }) {
   const [state, set] = useState<MapState>("waiting");
   const [loader, setLoader] = useState<typeof sdk>();
   useEffect(() => {

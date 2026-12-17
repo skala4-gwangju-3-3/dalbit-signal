@@ -81,7 +81,7 @@ const transitions: Record<string, S["ReportEvent"]["type"]> = {
   hideReport: "hidden",
   demoAgeReport: "demo_aged",
 };
-export const handlers = routes.map(({ path, method, id, roles }) =>
+const contractHandlers = routes.map(({ path, method, id, roles }) =>
   http[method === "get" ? "get" : "post"](
     "*" + path,
     async ({ request, params }) => {
@@ -387,3 +387,31 @@ export const handlers = routes.map(({ path, method, id, roles }) =>
     },
   ),
 );
+
+// The development worker owns the root scope; never replace it with a real push registration.
+export const handlers = [
+  http.get("*/api/v1/public/push/config", () => json({ enabled: false, vapid_public_key: null })),
+  http.get("*/api/v1/duty/now", () => {
+    const me = fixture<"Me">("me_ops");
+    return json({
+      server_time: me.server_time,
+      items: fixture<"AreaList">("areas").areas
+        .filter((a) => me.area_ids.includes(a.id))
+        .map((a) => ({
+          area_id: a.id,
+          area_name: a.name,
+          roster_used: false,
+          current: null,
+          next: null,
+          gaps: [],
+          me_on_duty: "none",
+        })),
+    });
+  }),
+  http.get("*/api/v1/duty/roster", ({ request }) => json({
+    ...Object.fromEntries(new URL(request.url).searchParams), items: [], people: [],
+    server_time: fixture<"Me">("me_ops").server_time,
+  })),
+  http.get("*/api/v1/ops/brief", () => json({ text: "목 자료 · 야간 상권 현황", url: "/ops", generated_at: fixture<"Me">("me_ops").server_time })),
+  ...contractHandlers,
+];
