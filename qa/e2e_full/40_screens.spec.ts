@@ -235,7 +235,8 @@ test("[O-14][O-16][O-18] /ops/signal: 탭 aria-pressed·상권 select·날짜가
     await expect(tabs.nth(i)).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('.tabs [aria-pressed="true"]')).toHaveCount(1);
     await page.waitForLoadState("networkidle").catch(() => {});
-    if (i > 0) expect.soft(await page.locator("main").innerText(), `탭 '${names[i]}'이 내용을 바꾼다`).not.toBe(before);
+    // networkidle 직후 한 번만 비교하면 다시 그리기 전 글을 읽을 수 있다(12/17 m390 1회 재현) → 바뀔 때까지 기다린다.
+    if (i > 0) await expect.soft.poll(() => page.locator("main").innerText(), { message: `탭 '${names[i]}'이 내용을 바꾼다`, timeout: 8000 }).not.toBe(before);
     await noBadText(page);
     await noHorizontalOverflow(page);
     await shot(page, `40-신호-탭${i}`);

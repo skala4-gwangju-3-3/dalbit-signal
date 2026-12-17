@@ -4,7 +4,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from conftest import area_ids_db, new_report, report_id, sql, validate_response
+from conftest import QA_TAG, area_ids_db, new_report, report_id, sql, validate_response
 
 NOPE = str(uuid.uuid4())
 
@@ -86,7 +86,14 @@ def test_api26_p8_five_areas_twenty_zones_from_db(api):
         validate_response("getSignalCompare", 200, r.json())
         first_zone = next(z["id"] for z in zones if z["area_id"] == a)
         r = api("ops").get(f"/api/v1/reports?zone={first_zone}")
-        assert r.status_code == 200 and r.json()["items"] == [], a  # 새 상권은 가상 신고를 넣지 않았다(0건)
+        assert r.status_code == 200, a
+        # 새 상권은 가상 신고를 넣지 않았다(0건). 같은 때 도는 화면 시험(10_roles [P8] 사당역 QR 신고)이
+        # 만든 [QA시험] 신고는 잠깐 보일 수 있으니 뺀다(12/17 P10·P11 동시 QA에서 1건씩 재현).
+        ids = [i["id"] for i in r.json()["items"]]
+        rows = sql("select id, is_test, text_masked from app.reports where id = any(%s::uuid[])", (ids,)) if ids else []
+        assert len(rows) == len(ids), a
+        real = [x["id"] for x in rows if not x["is_test"] and not x["text_masked"].startswith(QA_TAG)]
+        assert real == [], a
 
 
 # ---- API-27 signals board -----------------------------------------------------
