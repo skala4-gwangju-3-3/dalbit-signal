@@ -658,6 +658,7 @@ th {
   text-wrap: pretty;
 }
 .sources td {font-size:14px;}
+.sources .provider {text-wrap:balance;}
 .source-summary {list-style:disc;padding-left:1.3em;display:grid;gap:4px;}
 .period time {white-space:normal;}
 .sources td:first-child small {display:block;font-size:13px;margin-top:2px;}
@@ -1700,11 +1701,17 @@ body [data-sonner-toaster][data-x-position="center"] {
 .nav .push-control {color:white;justify-content:end;}
 .nav .push-control strong {color:#94edc3;}
 .nav .push-control button {padding-inline:9px;}
+.nav .push-control[data-denied] {flex-wrap:nowrap;}
+.nav .push-control[data-denied] button {flex:none;}
 .nav:has(.push-control) {grid-template-columns:auto 1fr auto auto;}
 .nav:has(.push-control span) {grid-template-columns:auto 1fr auto;}
 .nav .push-control:has(span) {grid-column:1/-1;grid-row:2;justify-content:center;}
 .nav .account button {flex:none;}
 .nav nav {flex-wrap:wrap;overflow:visible;}
+@media (min-width:1200px) {
+  .nav:has(.push-control[data-denied]) {grid-template-columns:auto 1fr auto auto;}
+  .nav .push-control[data-denied] {grid-area:auto;}
+}
 @media (width < 1024px) {
   .nav:has(.push-control) {grid-template-columns:auto 1fr auto;}
   .nav .push-control:has(span) {grid-row:3;}
@@ -1715,8 +1722,36 @@ body [data-sonner-toaster][data-x-position="center"] {
   .nav .push-control {grid-column:1/-1;grid-row:3;justify-content:center;}
   .nav nav {row-gap:12px;}
 }
-.duty-strip {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;color:var(--brand);background:#eaf0fa;border-radius:8px;padding:8px 12px;font-size:14px;}
-.duty-strip > span:not(:first-child)::before {content:"·";margin-right:12px;}
+/* Dots live in the gap, outside each item's box. At a new row the gap
+   is outside the padding edge, so the leading dot is never painted. */
+.meta-parts,.duty-strip {
+  --part-gap:16px;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px var(--part-gap);
+  overflow:clip;
+}
+:is(.meta-parts,.duty-strip) > span:not(:first-child) {position:relative;}
+:is(.meta-parts,.duty-strip) > span:not(:first-child)::before {
+  content:"";
+  position:absolute;
+  inset-inline-start:calc(var(--part-gap) / -2 - 1px);
+  top:calc(50% - 1px);
+  width:2px;
+  height:2px;
+  border-radius:50%;
+  background:currentColor;
+}
+.duty-strip {
+  --part-gap:24px;
+  color:var(--brand);
+  background:#eaf0fa;
+  border-radius:8px;
+  border-inline:8px solid transparent;
+  padding:8px 4px;
+  font-size:14px;
+}
 .duty-strip a,.duty-strip:is(a) {text-decoration:underline;text-underline-offset:3px;}
 .duty-strip a:hover,.duty-strip:is(a):hover {text-decoration-thickness:2px;}
 .duty-strip > a:first-of-type {margin-left:auto;}

@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Toaster, toast } from "sonner";
@@ -16,6 +16,7 @@ import { interval, receivedAt } from "@/lib/time";
 import { loadReports, nextStep, type ReportFilter } from "@/lib/reports";
 import { Badge, Brand, Button, Countdown, Wait, EmptyState, ErrorState } from "./ui";
 const Push = dynamic(() => import("./push"), { ssr: false });
+export const PushNotice = createContext("");
 export function FirstReport({ area }: { area?: string }) {
   return (
     <div className="queue-empty first-report">
@@ -44,6 +45,7 @@ export function Staff({
   const path = usePathname();
   const [busy, set] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [pushNotice, setPushNotice] = useState("");
   async function logout() {
     if (!me || changing) return;
     set(true);
@@ -112,7 +114,12 @@ export function Staff({
                 </>
               )}
             </nav>
-            <Push target={{ user: me.user_id }} locked={busy} onBusy={setChanging} />
+            <Push
+              target={{ user: me.user_id }}
+              locked={busy}
+              onBusy={setChanging}
+              onNotice={setPushNotice}
+            />
             <div className="account">
               <span className="user">{me.display_name}</span>
               <Button onClick={logout} busy={busy} disabled={changing}>
@@ -131,7 +138,7 @@ export function Staff({
           <ErrorState error={new Problem(403)} />
         </main>
       ) : (
-        children(me)
+        <PushNotice.Provider value={pushNotice}>{children(me)}</PushNotice.Provider>
       )}
     </>
   );

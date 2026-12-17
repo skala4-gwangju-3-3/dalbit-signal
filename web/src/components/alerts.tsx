@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect } from "react";
+import { useContext, useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api, csrf, result } from "@/lib/api/client";
@@ -8,6 +8,7 @@ import { areas } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import { Button, ErrorState } from "./ui";
+import { PushNotice } from "./staff";
 
 export function Alerts({
   me,
@@ -17,6 +18,7 @@ export function Alerts({
   select: (id: string) => void;
 }) {
   const router = useRouter();
+  const pushNotice = useContext(PushNotice);
   const q = useQuery({
     queryKey: ["alerts", me.user_id],
     queryFn: () => result(api.GET("/api/v1/notifications")),
@@ -121,6 +123,7 @@ export function Alerts({
         알림 {formatNumber(q.data.unread)}건
       </summary>
       <div className="notice-panel">
+        {pushNotice && <small>{pushNotice}</small>}
         {!q.data.items.length && <small>새 알림이 없습니다</small>}
         {q.data.items.map((n) => (
           <Button
@@ -154,19 +157,20 @@ export function Alerts({
               }
             }}
           >
-            <span>
-              {notice[n.kind]}
-              {n.count != null && ` ${formatNumber(n.count)}건`}
-              {n.starts_at &&
-                ` · ${receivedAt(n.starts_at, q.data!.server_time)}`}
+            <span className="meta-parts">
+              <span>
+                {notice[n.kind]}
+                {n.count != null && ` ${formatNumber(n.count)}건`}
+              </span>
+              {n.starts_at && <span>{receivedAt(n.starts_at, q.data!.server_time)}</span>}
             </span>
             <time dateTime={n.created_at}>
               {receivedAt(n.created_at, q.data!.server_time)}
             </time>
-            <small>
+            <small className="meta-parts">
               {[n.zone_name || (n.area_id && areas[n.area_id]), n.public_code]
                 .filter(Boolean)
-                .join(" · ")}
+                .map((part) => <span key={part}>{part}</span>)}
             </small>
           </Button>
         ))}

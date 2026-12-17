@@ -12,6 +12,14 @@ export const areaOptions = { ...areas, all: "전체 상권" };
 export const shortZone = (name: string) =>
   name.replace(/^창동 신경제 중심지 /, `${areas.changdong} `);
 export const axes = { population: "인구", residential: "주거", noise: "소음" };
+// The public API and the contract fixture use different provider prefixes.
+export function aiServiceName(name: string) {
+  const jev = /^(?:Jev )?jev[ -](\d+(?:\.\d+)+)(?: \(TypeSafe\))?$/i.exec(name);
+  if (jev) return `Jev ${jev[1]} (TypeSafe)`;
+  if (/^(?:OpenAI )?gpt-6-luna(?: \(OpenAI\))?$/i.test(name))
+    return "GPT-6 luna (OpenAI)";
+  return name;
+}
 export const systems: Record<string, string> = {
   ppltn: "실시간 인구",
   citydata: "도시 데이터",

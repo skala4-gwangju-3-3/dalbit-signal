@@ -2,17 +2,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
 import { formatNumber } from "@/lib/number";
+import { aiServiceName } from "@/lib/ops-labels";
 import { formatTime, periodEnd } from "@/lib/time";
 import { Public } from "@/components/public";
 import { Card, Wait, Table } from "@/components/ui";
 
-// Keep both the provider and the model version in the privacy notice.
-const services: Record<string, string> = {
-  "Jev jev-1.14.0 (TypeSafe)": "타입세이프 Jev 1.14.0",
-  "Jev 1.14 (TypeSafe)": "타입세이프 Jev 1.14",
-  "gpt-6-luna (OpenAI)": "오픈AI GPT-6 루나",
-  "OpenAI gpt-6-luna": "오픈AI GPT-6 루나",
-};
+function Provider({ name, id }: { name: string; id: string | null }) {
+  // One inline flow inside the flex link. Keep each comma with its code.
+  const text = id ? `${name} ${id}` : name;
+  return (
+    <span className="provider">
+      {text.match(/[^\s,]+,?|\s+|,/g)?.map((part, i) =>
+        part.trim() ? <span className="unit" key={i}>{part}</span> : part,
+      )}
+    </span>
+  );
+}
 
 export default function About() {
   const q = useQuery({
@@ -52,7 +57,7 @@ export default function About() {
                 cards
                 rows={d.sources.map((x) => [
                   <div key={x.id}>
-                    <b>{x.name}</b>
+                    <b>{x.name.replaceAll("·", ", ")}</b>
                     {x.attribution && (
                       <small>
                         출처: <span>{x.attribution}</span>
@@ -61,12 +66,12 @@ export default function About() {
                   </div>,
                   x.url?.startsWith("https://") ? (
                     <a key={x.id} href={x.url} target="_blank" rel="noreferrer">
-                      {x.provider} {x.dataset_id}
+                      <Provider name={x.provider} id={x.dataset_id} />
                     </a>
                   ) : (
-                    x.provider
+                    <Provider key={x.id} name={x.provider} id={x.dataset_id} />
                   ),
-                  x.use.replace(/\s*\([SP]\d+\)/g, ""),
+                  x.use.replace(/\s*\([SP]\d+\)/g, "").replaceAll("·", ", "),
                   x.period_from ? (
                     <div key={x.id} className="period">
                       {x.period_to &&
@@ -110,7 +115,7 @@ export default function About() {
                   <h2>AI로 보내는 것</h2>
                   {d.ai_services.map((a) => (
                     <div className="ai-service" key={a.name}>
-                      <b>{services[a.name] ?? a.name}</b>
+                      <b>{aiServiceName(a.name)}</b>
                       <ul>
                         {a.purpose.split(/,\s*/).map((item) => (
                           <li key={item}>{item.replaceAll("·", ", ")}</li>

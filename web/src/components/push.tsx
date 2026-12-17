@@ -4,15 +4,19 @@ import { api, csrf, result } from "@/lib/api/client";
 import { enable, disable, pushState, owner, type Target } from "@/lib/push";
 import { useResource } from "@/lib/resource";
 import { formatNumber } from "@/lib/number";
+import { load, store } from "@/lib/time";
 import { Button } from "./ui";
 
 const config = () => result(api.GET("/api/v1/public/push/config"));
+const dismissedKey = "dalbit.push.staffDeniedDismissed";
+const deniedNotice = "알림이 꺼졌어요. 브라우저 설정에서 허용하세요.";
 type PushProps = {
   target: Target;
   onBusy?: (busy: boolean) => void;
+  onNotice?: (message: string) => void;
   locked?: boolean;
 };
-export default function Push({ target, onBusy, locked }: PushProps) {
+export default function Push({ target, onBusy, onNotice, locked }: PushProps) {
   const user = "user" in target;
   const id = owner(target);
   const { data } = useResource(config);
@@ -22,18 +26,29 @@ export default function Push({ target, onBusy, locked }: PushProps) {
   );
   const [busy, set] = useState(false);
   const [message, say] = useState("");
+  const [dismissed, dismiss] = useState(() => user && load<boolean>(dismissedKey, false));
+  const denied = data?.enabled && data.vapid_public_key && state === "denied";
   useEffect(() => {
+    onNotice?.(denied ? deniedNotice : "");
+  }, [denied, onNotice]);
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (user && (!event.key || event.key === dismissedKey))
+        dismiss(load(dismissedKey, false));
+      refetch();
+    }
     window.addEventListener("focus", refetch);
-    window.addEventListener("storage", refetch);
+    window.addEventListener("storage", sync);
     return () => {
       window.removeEventListener("focus", refetch);
-      window.removeEventListener("storage", refetch);
+      window.removeEventListener("storage", sync);
     };
-  }, [refetch]);
+  }, [refetch, user]);
   if (
     !data?.enabled ||
     !data.vapid_public_key ||
     !state ||
+    (user && denied && dismissed) ||
     (!user && state === "unsupported")
   )
     return null;
@@ -70,7 +85,12 @@ export default function Push({ target, onBusy, locked }: PushProps) {
   }
   const disabled = busy || locked;
   return (
-    <div className="push-control" aria-live="polite" aria-busy={busy}>
+    <div
+      className="push-control"
+      data-denied={denied || undefined}
+      aria-live="polite"
+      aria-busy={busy}
+    >
       {state === "install" ? (
         <span>
           {user
@@ -80,9 +100,20 @@ export default function Push({ target, onBusy, locked }: PushProps) {
       ) : state === "unsupported" ? (
         <span>이 브라우저는 알림을 지원하지 않아요.</span>
       ) : state === "denied" ? (
-        <span>
-          알림이 차단됐어요. 브라우저의 사이트 설정에서 알림을 허용해 주세요.
-        </span>
+        <>
+          <span>{deniedNotice}</span>
+          {user && (
+            <Button
+              aria-label="알림 안내 닫기"
+              onClick={() => {
+                store(dismissedKey, true);
+                dismiss(true);
+              }}
+            >
+              닫기
+            </Button>
+          )}
+        </>
       ) : state === "on" ? (
         <>
           <strong>{user ? "알림 켜짐" : "회신이 오면 알려 드릴게요"}</strong>
@@ -105,7 +136,7 @@ export default function Push({ target, onBusy, locked }: PushProps) {
           </Button>
         </>
       )}
-      {message && <span>{message}</span>}
+      {!denied && message && <span>{message}</span>}
     </div>
   );
 }

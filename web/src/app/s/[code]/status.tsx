@@ -108,7 +108,10 @@ function Receipt({
         <h1>{t("내 신고")}</h1>
         {selector}
       </div>
-      <small>{p.zone_name} · <span className="unit">{p.public_code}</span></small>
+      <small className="meta-parts">
+        <span>{p.zone_name}</span>
+        <span className="unit">{p.public_code}</span>
+      </small>
       <StepBar report={p} t={t} />
       {p.status !== "replied" && p.status !== "hidden" && (
         <Push target={{ code: p.public_code, token }} />
@@ -125,9 +128,9 @@ function Receipt({
         p.status !== "replied" && (
           <Card>
             <h2>{t("회신 기한")}</h2>
-            <p>
+            <p className="meta-parts">
               <span className="unit">{date(p.reply_due_at)}{t("까지")}</span>{" "}
-              <span className="unit">· {left}</span>
+              <span className="unit">{left}</span>
             </p>
           </Card>
         )

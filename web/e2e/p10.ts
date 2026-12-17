@@ -39,15 +39,15 @@ const button = (page: Page, name: string) =>
 
 // All requests terminate here, even on a deployed build. Never use a staff session,
 // a real push service, or a real roster. Only the third future week accepts mock PUTs.
-async function intercept(page: Page, role: S["Role"] = "ops") {
+async function intercept(page: Page, role: S["Role"] = "ops", denied = false) {
   const context = page.context();
   await context.grantPermissions(["notifications"]);
-  await context.addInitScript(() => {
+  await context.addInitScript((denied) => {
     // Headless Chromium can report a denied OS surface despite the browser grant.
     // Keep requestPermission and the Permissions API real; simulate the OS surface.
     Object.defineProperty(Notification, "permission", {
       configurable: true,
-      value: "default",
+      value: denied ? "denied" : "default",
     });
     const original = window.fetch;
     window.fetch = (input, init) => {
@@ -101,7 +101,7 @@ async function intercept(page: Page, role: S["Role"] = "ops") {
         writeText: async (text: string) => sessionStorage.setItem("copy", text),
       },
     });
-  });
+  }, denied);
   const writes: { path: string; method: string; body: unknown }[] = [];
   const read = new Set<number>();
   const state = {
@@ -141,6 +141,17 @@ async function intercept(page: Page, role: S["Role"] = "ops") {
         role: state.role,
         features: { ...me.features, map: false, report_narrative: false },
       });
+    }
+    if (path === "/public/data-sources") {
+      const data = fixture<S["DataSourceList"]>("data_sources");
+      const permits = data.sources.find((x) => x.id === "permits")!;
+      permits.name = "일반음식점 인허가 정보(성동·광진·동작·관악·서초·강남·도봉·노원구)";
+      permits.dataset_id = "OA-18655, OA-18656 외 LOCALDATA_072404 구별 6종";
+      data.sources.find((x) => x.id === "places")!.use =
+        "운영 상권 5곳 경계(성수카페거리·건대입구역·사당역·가로수길·창동 신경제 중심지)";
+      data.ai_services[0].name = "Jev jev-1.14.0 (TypeSafe)";
+      data.ai_services[1].name = "gpt-6-luna (OpenAI)";
+      return json(data);
     }
     if (path === "/public/push/config")
       return json({
@@ -284,7 +295,7 @@ async function widths(page: Page) {
   const { measureLines } = await import(
     resolve(__dirname, "../scripts/measure-lines.mjs")
   );
-  for (const width of [390, 768, 1024, 1366, 1440]) {
+  for (const width of [360, 390, 768, 1024, 1366, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -432,7 +443,7 @@ export function p10Tests() {
       Object.defineProperty(Notification, "permission", { value: "denied" });
       dispatchEvent(new Event("focus"));
     });
-    await expect(page.getByText(/알림이 차단됐어요/)).toBeVisible();
+    await expect(page.locator(".nav .push-control").getByText(/알림이 꺼졌어요/)).toBeVisible();
     await page.evaluate(() => {
       Object.defineProperty(window, "PushManager", { value: undefined });
       dispatchEvent(new Event("focus"));
@@ -448,6 +459,76 @@ export function p10Tests() {
     await page.reload();
     await config;
     await expect(page.locator(".push-control")).toHaveCount(0);
+  });
+
+  test("P12 줄 경계 검사: 구분점과 코드, 숫자만 갈라진 경우", async ({ page }) => {
+    const { measureLines } = await import(resolve(__dirname, "../scripts/measure-lines.mjs"));
+    await page.setContent(`
+      <style>
+        p { width: 4ch; font: 16px monospace; word-break: break-all }
+        div { display: flex; flex-wrap: wrap; width: 50px }
+        div span { flex: none; width: 40px }
+        div span + span::before { content: "·" }
+      </style>
+      <p>abc· abc</p><p>abc ·abc</p><div><span>A</span><span>B</span></div>
+      <p>OA-<span>18655</span></p><p>LOCALDATA_072404</p><p>15084084</p>
+      <p>1508<br>4084</p><p>1508 4084</p><p>A·B</p>
+    `);
+    const { issues } = await page.evaluate(measureLines) as { issues: { kind: string }[] };
+    expect(issues.map((issue) => issue.kind).sort()).toEqual(["g", "g", "g", "h", "h", "h", "h"]);
+  });
+
+  test("P12 긴 제공처의 자료 번호와 AI 원표기", async ({ page }) => {
+    await intercept(page);
+    await page.goto("/about/data");
+    await expect(page.locator(".ai-service b")).toHaveText([
+      "Jev 1.14.0 (TypeSafe)",
+      "GPT-6 luna (OpenAI)",
+    ]);
+    await expect(page.getByRole("link", { name: /OA-18655/ })).toHaveText(
+      "서울 열린데이터광장 OA-18655, OA-18656 외 LOCALDATA_072404 구별 6종",
+    );
+    await widths(page);
+  });
+
+  test("P12 차단 안내만 기기에 숨기고 알림함에서 권한을 확인한다", async ({ page }) => {
+    const state = await intercept(page, "ops", true);
+    await page.goto("/ops");
+    const close = button(page, "알림 안내 닫기");
+    const panel = page.locator(".notice-panel");
+    await expect(close).toBeVisible();
+    await expect(page.locator(".duty-strip")).toContainText("다음 22:00");
+    await expect(page.locator(".bars svg").first()).toBeVisible();
+    await widths(page);
+    for (const [width, height] of [[360, 640], [390, 844], [1366, 768], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const layout = await page.locator(".push-control span").evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return { lines: range.getClientRects().length, height: document.documentElement.scrollHeight };
+      });
+      expect(layout.lines).toBe(1);
+      if (width >= 1366) expect(layout.height).toBe(height);
+    }
+    await close.click();
+    await expect(close).toHaveCount(0);
+    await page.reload();
+    await page.locator(".notifications summary").click();
+    await expect(panel).toContainText("브라우저 설정에서 허용하세요");
+    await expect(close).toHaveCount(0);
+    state.role = "merchant";
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/m");
+    await page.locator(".notifications summary").click();
+    await expect(panel).toContainText("알림이 꺼졌어요");
+    await expect(close).toHaveCount(0);
+    await page.evaluate(() => {
+      Object.defineProperty(Notification, "permission", { value: "granted" });
+      dispatchEvent(new Event("focus"));
+    });
+    await expect(button(page, "알림 켜기")).toBeVisible();
+    await expect(panel).not.toContainText("알림이 꺼졌어요");
+    expect(state.writes).toEqual([]);
   });
 
   test("P10 자치구 공유 취소는 오류나 복사 없이 끝난다", async ({ page }) => {

@@ -153,7 +153,8 @@ function Assignment({
         </>
       ) : (
         <>
-          <strong>{area_name} · 지금 근무 아님</strong>
+          <strong>{area_name}</strong>
+          <span>지금 근무 아님</span>
           {upcoming && <span>다음 근무 {nextLabel(upcoming.starts_at)}</span>}
         </>
       )}

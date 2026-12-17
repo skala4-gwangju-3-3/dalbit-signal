@@ -66,6 +66,13 @@ test("모든 사용자 라벨이 계약에 맞는다", () => {
     for (const code of schemas[k].properties[name].enum)
       expect(map).toHaveProperty(code);
 });
+test("AI 제공자와 모델의 원래 표기와 버전을 보존한다", () => {
+  expect(ops.aiServiceName("Jev jev-1.14.0 (TypeSafe)")).toBe("Jev 1.14.0 (TypeSafe)");
+  expect(ops.aiServiceName("Jev 1.14 (TypeSafe)")).toBe("Jev 1.14 (TypeSafe)");
+  for (const name of ["OpenAI gpt-6-luna", "gpt-6-luna (OpenAI)"])
+    expect(ops.aiServiceName(name)).toBe("GPT-6 luna (OpenAI)");
+  expect(ops.aiServiceName("다른 모델 (제공자)")).toBe("다른 모델 (제공자)");
+});
 test("알림과 교대 예약 작업은 한국어로 표시한다", () => {
   expect(ops.systems["dalbit-push"]).toBe("알림 발송");
   expect(ops.systems["dalbit-roster"]).toBe("당번 교대");

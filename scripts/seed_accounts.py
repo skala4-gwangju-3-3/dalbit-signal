@@ -25,7 +25,7 @@ ACCOUNTS = [
     ("merchant1", "merchant", 0, "성수 2구역 가게 A"),
     ("merchant2", "merchant", 1, "성수 2구역 가게 B"),
     ("merchant3", "merchant", 2, "성수 2구역 가게 C"),
-    ("duty", "duty", None, "당번"),
+    ("duty", "duty", None, "김당번"),  # 12/17 '당번' → '김당번'(당번표에 '당번 당번'으로 보이던 것)
     ("ops", "ops", None, "상인회 운영"),
     ("gu", "gu", None, "자치구 담당"),
     ("duty2", "duty", None, "박당번"),  # 가상 이름. 성수·건대 담당(P10 당번표)
