@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { isActive } from "@/lib/reports";
 import { placeLabels } from "./pins";
+import { estimated, estimatedNote, simplify } from "./outline";
 import "./map.css";
 const sensorName = (excluded: boolean) =>
   excluded ? "소음 센서 (제외)" : "소음 센서";
@@ -28,6 +29,18 @@ function polygons(g: S["GeoJsonGeometry"]) {
   ) as number[][][][];
   return polys.map((poly) =>
     poly.map((ring) => ring.map(([lng, lat]) => point({ lat, lng }))),
+  );
+}
+function outline(g: S["GeoJsonGeometry"], area: string) {
+  if (g.type === "Point") return [];
+  if (!estimated.has(area)) return polygons(g);
+  const polys = (
+    g.type === "Polygon" ? [g.coordinates] : g.coordinates
+  ) as number[][][][];
+  return polys.map((poly) =>
+    poly.map((ring) =>
+      simplify(ring).map(([lng, lat]) => point({ lat, lng })),
+    ),
   );
 }
 type ZoneMarker = {
@@ -131,13 +144,14 @@ function AllAreas({
       const buttons = all.map((a) => {
         const choose = () => chooseArea(a.id);
         bounds.extend(point(a.center));
-        for (const path of polygons(a.geom)) {
+        for (const path of outline(a.geom, a.id)) {
           path[0].forEach((p) => bounds.extend(p));
           const shape = new k.Polygon({
             map,
             path,
             strokeColor: "#1e2a4a",
-            strokeWeight: 1,
+            strokeWeight: estimated.has(a.id) ? 1.5 : 1,
+            strokeStyle: estimated.has(a.id) ? "shortdash" : "solid",
             strokeOpacity: 0.55,
             fillColor: "#1e2a4a",
             fillOpacity: 0.25,
@@ -231,6 +245,7 @@ function Zones({
   const host = useRef<HTMLDivElement>(null);
   const markers = useRef(new Map<string, ZoneMarker>());
   const query = { area: a.id };
+  const guess = estimated.has(a.id);
   const signal = useQuery(publicSignal(a.id, me.poll.signal_ms));
   const board = useQuery({
     queryKey: ["live", a.id],
@@ -272,7 +287,8 @@ function Zones({
       const k = kakao.maps;
       const map = new k.Map(el, { center: point(a.center), level: 4 });
       const bounds = new k.LatLngBounds();
-      const boundary = polygons(a.geom);
+      const boundary = outline(a.geom, a.id);
+      const guess = estimated.has(a.id);
       if (boundary.length) {
         const { lat, lng } = a.center;
         const outer = [
@@ -294,8 +310,9 @@ function Zones({
         new k.Polygon({
           path,
           map,
-          strokeWeight: 1,
-          strokeOpacity: 0.45,
+          strokeWeight: guess ? 2 : 1,
+          strokeStyle: guess ? "shortdash" : "solid",
+          strokeOpacity: guess ? 0.8 : 0.45,
           strokeColor: "#1e2a4a",
           fillOpacity: 0,
           zIndex: 1,
@@ -441,10 +458,19 @@ function Zones({
           ) : (
             <small>{signal.error ? "확인 필요" : "확인 중"}</small>
           )}
-          {zones.some((z) => z.is_provisional) && (
+          {(guess || zones.some((z) => z.is_provisional)) && (
             <details className="help">
               <summary aria-label="구역 경계 안내">ⓘ</summary>
-              <p>구역 경계는 현장 확인 전 임시 경계입니다.</p>
+              {guess && (
+                <p>
+                  점선은 {estimatedNote}입니다. 골목 도로명 영업 중
+                  일반음식점 점마다 20m 둘레를 합쳐 만들어, 점 모양을 따라
+                  물렁한 윤곽이 됩니다.
+                </p>
+              )}
+              {zones.some((z) => z.is_provisional) && (
+                <p>구역 경계는 현장 확인 전 임시 경계입니다.</p>
+              )}
             </details>
           )}
         </div>
@@ -468,6 +494,12 @@ function Zones({
               <span>
                 <b aria-hidden="true" />처리할 민원
               </span>
+              {guess && (
+                <span>
+                  <u aria-hidden="true" className="dash-key" />
+                  {estimatedNote}
+                </span>
+              )}
             </div>
             <div className="row">
               <label>
@@ -492,6 +524,12 @@ function Zones({
       )}
       {state === "failed" && (
         <small>지도 대신 구역 목록을 보여 드립니다.</small>
+      )}
+      {rows && rows.length > 0 && !rows.some((r) => isActive(r.status)) && (
+        <small className="map-note">
+          지금 처리할 민원은 0건이에요. 이 상권 민원 {formatNumber(rows.length)}
+          건은 모두 회신했거나 지자체로 넘겼어요.
+        </small>
       )}
       <div className="zones">
         <div className="zone-head" aria-hidden="true">
