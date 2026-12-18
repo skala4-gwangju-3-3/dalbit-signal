@@ -1,0 +1,37 @@
+.choices {
+  display: grid;
+  gap: 10px;
+}
+
+.choices > :is(button, a) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1px solid #bbc4d4;
+  border-radius: var(--radius);
+  text-align: left;
+  text-decoration: none;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.choices strong { font-size: 18px; }
+.choices small { grid-column: 1; font-weight: 400; text-wrap: balance; }
+.choices > :is(button, a)::before {
+  content: "";
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  margin-right: 3px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+
+.choices > :is(button, a):is(:hover, :focus-visible) {
+  background: var(--surface);
+  border-color: var(--brand);
+}

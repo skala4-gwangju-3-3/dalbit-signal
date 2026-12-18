@@ -170,9 +170,16 @@ export default function Sandbox() {
               {label}
             </Button>
             {s?.step === "replied" && (
-              <div className="row between">
+              <div className={styles.next}>
+                <div>
+                  <p>24시간 안에 회신이 없으면 자치구로 넘어가요.</p>
+                  <a href="/guest?role=gu">자치구 화면 보기</a>
+                </div>
+                <div>
+                  <p>상권 전체 신호는 운영 화면에서 봐요.</p>
+                  <a href="/guest?role=ops">상인회 운영 화면 보기</a>
+                </div>
                 <a className="foot" href="/signal">오늘 밤 신호 보기 →</a>
-                <a className="foot" href="/guest">운영 상황판 둘러보기 →</a>
               </div>
             )}
           </>

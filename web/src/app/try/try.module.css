@@ -11,3 +11,12 @@
 
 .notice p + p { margin-top: 8px; }
 .notice span { display: inline-block; max-width: 100%; }
+
+.next > div {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  text-wrap: balance;
+}
+
+.next a { display: inline-flex; align-items: center; min-height: var(--tap); }

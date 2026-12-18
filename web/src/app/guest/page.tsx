@@ -1,64 +1,92 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { api, csrf, Problem, result } from "@/lib/api/client";
-import { Button } from "@/components/ui";
+import { Brand, Button } from "@/components/ui";
+import Loading from "./loading";
+import { guestRoles } from "./roles";
+import styles from "./guest.module.css";
 
-// Remounts (including Strict Mode) share the pending cookie exchange, not its result.
-let pending: Promise<unknown> | undefined;
-function enter() {
-  return (pending ??= result(
-    api.POST("/api/v1/auth/guest", {
-      headers: csrf,
-      signal: AbortSignal.timeout(15000),
-    }),
-  ).finally(() => {
-    pending = undefined;
-  }));
-}
+type Choice = (typeof guestRoles)[number];
 
 export default function Guest() {
-  const router = useRouter();
+  const requested = useSearchParams().get("role");
+  const [choice, select] = useState<Choice>();
+  const selected = choice ?? guestRoles.find((item) => item.role === requested);
+  if (selected) return <Enter key={selected.role} choice={selected} />;
+  return (
+    <>
+      <Brand />
+      <main className="phone stack">
+        <h1>어떤 역할로 둘러볼까요?</h1>
+        <div className={styles.choices}>
+          <a href="/try">
+            <strong>주민</strong>
+            <small>신고하고 처리 과정을 확인해요.</small>
+          </a>
+          {guestRoles.map((item) => (
+            <Button key={item.role} onClick={() => select(item)}>
+              <strong>{item.name}</strong>
+              <small>{item.description}</small>
+            </Button>
+          ))}
+        </div>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="foot" href="/">← 처음 화면</a>
+      </main>
+    </>
+  );
+}
+
+function Enter({ choice }: { choice: Choice }) {
+  // Strict Mode replays the effect; share only this selection's cookie exchange.
+  const pending = useRef<Promise<unknown> | null>(null);
   const [reason, fail] = useState("");
   useEffect(() => {
     if (reason) return;
     let active = true;
-    enter().then(
+    pending.current ??= result(
+      api.POST("/api/v1/auth/guest", {
+        body: { role: choice.role },
+        headers: csrf,
+        signal: AbortSignal.timeout(15000),
+      }),
+    );
+    pending.current.then(
       () => {
-        if (active) router.replace("/ops");
+        // The fragment carries the loading line across the document change.
+        if (active) window.location.replace(`${choice.path}#guest-opening`);
       },
       (error) => {
         if (!active) return;
+        pending.current = null;
         const status = error instanceof Problem && error.status;
         fail(
           status === 429
             ? "요청이 많아요. 잠시 뒤 다시 시도해 주세요."
             : status === 404
               ? "지금은 둘러보기를 운영하지 않아요."
-              : "운영 화면을 열지 못했어요. 연결을 확인해 주세요.",
+              : "화면을 열지 못했어요. 연결을 확인해 주세요.",
         );
       },
     );
     return () => {
       active = false;
     };
-  }, [router, reason]);
+  }, [choice, reason]);
+  if (!reason) return <Loading />;
   return (
-    <main className="phone stack">
-      {!reason ? (
-        <p role="status">운영 화면을 여는 중…</p>
-      ) : (
-        <>
-          <p role="alert">{reason}</p>
-          <Button className="primary big" onClick={() => fail("")}>
-            다시 시도
-          </Button>
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-          <a className="foot" href="/">
-            ← 처음 화면
-          </a>
-        </>
-      )}
-    </main>
+    <>
+      <Brand />
+      <main className="phone stack">
+        <p role="alert">{reason}</p>
+        <Button className="primary big" onClick={() => fail("")}>
+          다시 시도
+        </Button>
+        <a className="foot" href="/guest">역할 바꾸기</a>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a className="foot" href="/">← 처음 화면</a>
+      </main>
+    </>
   );
 }
