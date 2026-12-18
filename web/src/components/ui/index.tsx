@@ -9,6 +9,9 @@ import {
   type ReactNode,
   type ComponentProps,
 } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { guestRoles } from "@/app/guest/roles";
+import guestStyles from "@/app/guest/bar.module.css";
 import { type S, level, events, step, reason } from "@/lib/labels";
 import { clock, receivedAt, duration, remaining } from "@/lib/time";
 import { Problem } from "@/lib/api/client";
@@ -20,15 +23,43 @@ export const GuestSession = createContext<{
 
 export function GuestBar() {
   const guest = useContext(GuestSession);
+  // Staff owns the query and re-renders this bar when the session arrives.
+  const session = useContext(QueryClientContext)?.getQueryState<S["Me"]>(["me"]);
+  useEffect(() => {
+    if (guest && location.hash === "#guest-opening")
+      history.replaceState(history.state, "", location.pathname + location.search);
+  }, [guest]);
+  if (session?.status === "pending")
+    return (
+      <div id="guest-opening" className={`wrap ${guestStyles.opening}`}>
+        <p className="skeleton" role="status">열고 있어요…</p>
+      </div>
+    );
   if (!guest) return null;
+  const me = session?.data;
+  const choice = guestRoles.find((item) => item.role === me?.role);
   return (
-    <aside className="guest-bar noPrint" aria-label="둘러보기">
+    <aside className={`guest-bar noPrint ${guestStyles.bar}`} aria-label="둘러보기">
       <p>
         <strong>둘러보기 중 · 보기 전용입니다.</strong>{" "}
-        <span>처리·회신은 직원 로그인 뒤 할 수 있어요.</span>
+        처리·회신은 직원 로그인 뒤 할 수 있어요.
+        {choice && (
+          <span>
+            <b>{choice.name}</b> · {choice.description}
+          </span>
+        )}
       </p>
-      <Button disabled={guest.busy} onClick={() => guest.logout("/login")}>직원 로그인</Button>
-      <Button disabled={guest.busy} onClick={() => guest.logout("/")}>나가기</Button>
+      <div className={guestStyles.actions}>
+        <Button disabled={guest.busy} onClick={() => window.location.replace("/guest")}>
+          역할 바꾸기
+        </Button>
+        <Button disabled={guest.busy} onClick={() => guest.logout("/login")}>
+          직원 로그인
+        </Button>
+        <Button disabled={guest.busy} onClick={() => guest.logout("/")}>
+          나가기
+        </Button>
+      </div>
     </aside>
   );
 }

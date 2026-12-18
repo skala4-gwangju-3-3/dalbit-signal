@@ -1,0 +1,21 @@
+.opening { display: none; }
+/* Only the handoff from /guest, until Staff's delayed skeleton appears. */
+.opening:target:has(~ main:empty) { display: block; order: 1; }
+.opening:target ~ main:empty { display: none; }
+
+.bar {
+  flex-wrap: wrap;
+  text-align: center;
+}
+
+.bar p { line-height: 1.4; }
+.bar p > span { display: block; }
+.bar .actions { display: flex; gap: inherit; }
+
+dialog[open]:has(.bar) {
+  scroll-padding-top: calc(116px + env(safe-area-inset-top));
+}
+
+@media (max-width: 720px) {
+  html:has(.bar) { scroll-padding-top: calc(116px + env(safe-area-inset-top)); }
+}

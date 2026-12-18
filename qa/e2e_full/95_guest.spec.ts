@@ -1,119 +1,157 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { asGuest, bar, checkScreen, guestPath, roles, test, type Role } from "./helpers_guest";
 
-async function locked(button: Locator) {
-  await expect(button).toBeVisible();
-  await expect(button).toHaveJSProperty("disabled", true);
-  await expect(button).toHaveAttribute("aria-disabled", "true");
-  await expect(button).toHaveAttribute("title", "보기 전용");
+async function dashboardReady(page: Page) {
+  // 신고와 지표보다 늦게 뜨는 지도 또는 대체 목록도 준비된 뒤에 캡처한다.
+  await expect(page.locator(".metrics .ratios")).toBeVisible();
+  await expect(page.locator(".zones .zone-hit, .area-summary button").first()).toBeVisible();
+  await expect(page.locator(".queue .record, .queue .empty").first()).toBeVisible();
 }
 
-// Both projects (m390, d1440) start with an empty cookie jar. Never seed a report.
-test("첫 화면에서 보기 전용 운영 상황판을 둘러보고 나간다", async ({
-  page,
-}) => {
-  const writes: string[] = [],
-    errors: string[] = [],
-    auth: string[] = [];
-  await page.route("**/*", async (route) => {
-    const req = route.request();
-    if (/^(POST|PUT|PATCH|DELETE)$/.test(req.method())) {
-      const path = new URL(req.url()).pathname;
-      if (
-        req.method() === "POST" &&
-        /^\/api\/v1\/auth\/(guest|logout)$/.test(path)
-      ) {
-        auth.push(path);
-      } else {
-        writes.push(`${req.method()} ${path}`);
-        return route.abort();
-      }
-    }
-    await route.continue();
+// 원격에서는 한 번 진입한 뒤 같은 페이지를 두 폭으로 확인한다. 로그아웃도 보내지 않는다.
+test("@guest-smoke 운영 상황판 한 세션", async ({ page, auth }) => {
+  await page.goto("/guest?role=ops");
+  await expect(page).toHaveURL("/ops");
+  await expect(bar(page)).toContainText("보기 전용");
+  await dashboardReady(page);
+  await checkScreen(page, "ops-entry");
+  if (page.viewportSize()!.width === 1440) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkScreen(page, "ops-entry-mobile");
+  }
+  expect(auth).toEqual([guestPath]);
+});
+
+const menus = {
+  merchant: ["/m", "/ops/signal"],
+  duty: ["/m", "/ops", "/ops/signal", "/ops/duty"],
+  ops: ["/ops", "/ops/signal", "/ops/duty", "/ops/system"],
+  gu: ["/ops", "/ops/signal", "/ops/duty"],
+};
+
+async function detail(page: Page, role: Role, inbox: boolean) {
+  const list = page.locator(inbox ? ".inbox" : ".queue");
+  await list.locator(".record:visible").first().click();
+  const panel = inbox ? page.locator(".details") : page.getByRole("dialog", { name: "신고 상세" });
+  await expect(panel.locator(".report-heading")).toBeVisible();
+  if (!inbox) await expect(panel.locator(".guest-bar")).toBeVisible();
+  if (role !== "merchant") await expect(panel.locator(".classification")).toBeVisible();
+  expect.soft(await panel.locator(".time-tools").count(), "시간 이동 도구").toBe(0);
+  expect.soft(await panel.getByText(/시간 이동 \+|신고자 화면 열기/).count(), "시간 이동·신고자 화면").toBe(0);
+  if (role === "gu") await expect(panel.locator(".handle, .review-actions")).toHaveCount(0);
+  await expect(panel.locator(".handle button:enabled, .review-actions button:enabled")).toHaveCount(0);
+  const writes = panel.locator("button").filter({
+    hasText: /열람 확인|조치 완료|분류 고치기|개인정보 가리기|신고 숨기기|자치구로 넘기기|초안 만들기|회신 승인|진행 안내 보내기/,
   });
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("response", (r) => {
-    if (r.status() >= 400)
-      errors.push(`${r.status()} ${new URL(r.url()).pathname}`);
-  });
-  await page.goto("/");
-  await page.getByRole("link", { name: /운영 상황판 둘러보기/ }).click();
-  await expect(page).toHaveURL(/\/ops$/);
-  const bar = page.getByRole("complementary", { name: "둘러보기" });
-  await expect(bar).toBeVisible();
-  await expect(bar).toContainText(
-    "둘러보기 중 · 보기 전용입니다. 처리·회신은 직원 로그인 뒤 할 수 있어요.",
-  );
-  await expect(page.locator(".account .user")).toHaveText(
-    "둘러보기(보기 전용)",
-  );
-  for (const name of ["알림 켜기", "시험 알림"])
-    await locked(page.getByRole("button", { name }));
-  const records = page.locator(".queue .record");
-  await expect(records.first()).toBeVisible();
-  expect(await records.count()).toBeGreaterThan(0);
-  await expect(page.locator(".metrics .ratios")).toBeVisible();
-  const more = page.locator(".tools .more summary");
-  if (await more.isVisible()) {
-    await more.click();
-    await locked(page.getByRole("button", { name: "시험 자료 초기화" }));
-    await locked(page.getByRole("button", { name: "이 기기를 팀 기기로" }));
-    await more.click();
+  if (role === "gu") await expect(writes).toHaveCount(0);
+  for (const button of await writes.all()) {
+    await expect(button).toHaveJSProperty("disabled", true);
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+  }
+  const focusable = panel.locator('[readonly]:not([disabled]):not([tabindex="-1"])');
+  expect.soft(await focusable.count(), "포커스 가능한 읽기 전용 입력칸").toBe(0);
+  await checkScreen(page, `${role}-${inbox ? "inbox" : "ops"}-detail`);
+  await panel.getByRole("button", { name: inbox ? "목록으로" : "닫기" }).click();
+  await expect(panel.locator(".report-heading")).toHaveCount(0);
+}
+
+async function reports(page: Page, role: Role, inbox: boolean) {
+  const label = `${role}-${inbox ? "inbox" : "ops"}`;
+  const list = page.locator(inbox ? ".inbox" : ".queue");
+  if (inbox) {
+    await expect(page.locator("h1")).toHaveText(role === "merchant" ? "가게 · 신고 처리" : "당번 · 신고 처리");
+  } else {
+    await dashboardReady(page);
+    await expect(list.locator('.tabs [aria-pressed="true"]')).toContainText(role === "gu" ? "자치구 인계" : "처리할 것");
   }
   await page.locator(".notifications summary").click();
-  const read = page.getByRole("button", { name: "읽음 처리" }).first();
-  if (await read.isVisible()) await locked(read);
+  await expect(page.locator(".notice-panel")).toBeVisible();
+  await checkScreen(page, `${label}-alerts`);
+  await expect(page.locator(".notifications button:enabled").filter({ hasText: "읽음 처리" })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await records.first().click();
-  const drawer = page.getByRole("dialog", { name: "신고 상세" });
-  await expect(drawer.locator(".classification")).toBeVisible();
-  await expect(drawer.locator(".guest-bar")).toBeVisible();
-  for (const name of [
-    "분류 고치기",
-    "개인정보 가리기",
-    "신고 숨기기",
-    "자치구로 넘기기",
-    "초안 만들기",
-    "회신 승인",
-  ])
-    await locked(drawer.getByRole("button", { name, exact: true }));
-  await expect(drawer.locator(".handle button:enabled")).toHaveCount(0);
-  const age = drawer.locator(".time-tools summary");
-  if (await age.isVisible()) {
-    await age.click();
-    for (const button of await drawer.locator(".age button").all())
-      await locked(button);
+  if (role === "merchant") {
+    await expect(list.getByText("오늘 할 일")).toBeVisible();
+    const actions = list.locator(".prevention");
+    if (await actions.isVisible())
+      await expect(actions.getByText(/예정된 예방 조치가 없습니다|했어요/).first()).toBeVisible();
+    const enabled = list.locator(".handle button:enabled, .prevention button:enabled");
+    expect.soft(await enabled.filter({ hasText: /열람 확인|조치 완료|했어요/ }).count(), "활성 쓰기 버튼").toBe(0);
+    await checkScreen(page, label);
+    if (await list.locator(".history summary").isVisible()) {
+      await list.locator(".history summary").click();
+      await checkScreen(page, `${label}-history`);
+    }
+    await detail(page, role, inbox);
+    return;
   }
-  await drawer.getByRole("button", { name: "닫기" }).click();
-  await expect(drawer).toHaveCount(0);
+  const names = inbox ? ["회신 대기", "처리할 것", "확인 필요", "끝남"] :
+    role === "gu" ? ["자치구 인계", "처리할 것", "회신 완료", "전체"] : ["처리할 것", "자치구 인계", "회신 완료", "전체"];
+  let opened = false;
+  await expect(list.locator(".tabs button")).toHaveCount(names.length);
+  // 비어 있는 큐는 건너뛰고 기존 신고 한 건만 연다. 신고를 만들지 않는다.
+  for (const name of names) {
+    const tab = list.locator(".tabs button").filter({ hasText: name });
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-pressed", "true");
+    await expect(list.locator('[aria-busy="true"]')).toHaveCount(0);
+    await expect(list.locator(".record, .empty").first()).toBeVisible();
+    await checkScreen(page, `${label}-${name}`);
+    if (!opened && await list.locator(".record").count()) {
+      await detail(page, role, inbox);
+      opened = true;
+    }
+  }
+  expect.soft(opened, `${label} 상세를 열 신고 없음`).toBe(true);
+}
 
-  for (const [path, ready] of [
-    ["signal", ".matrix .cell"],
-    ["system", ".system-tables"],
-    ["duty", ".week-grid"],
-  ]) {
-    await page.locator(`nav a[href="/ops/${path}"]`).click();
-    await expect(page).toHaveURL(new RegExp(`/ops/${path}$`));
-    await expect(bar).toBeVisible();
+async function signals(page: Page, role: Role, compare: boolean) {
+  await expect(page.locator(".signal-page .tabs")).toBeVisible();
+  const tabs = page.locator(".signal-page .tabs button");
+  const labels = ["15시 예보", "지금"];
+  if (compare) labels.push("예보 대 실제");
+  await expect(tabs).toHaveText(labels);
+  for (const tab of await tabs.all()) {
+    const name = await tab.innerText();
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-pressed", "true");
+    const ready = name === "예보 대 실제" ? ".compare" : ".matrix .cell, .signal-page .empty";
     await expect(page.locator(ready).first()).toBeVisible();
-    await expect(page.locator(".problem")).toHaveCount(0);
+    await checkScreen(page, `${role}-signal-${name}`);
   }
-  await locked(page.getByRole("button", { name: "근무 추가", exact: true }));
-  await page.getByRole("link", { name: "QR 인쇄" }).click();
-  await expect(
-    page.getByText("QR 인쇄는 직원 계정에서만 할 수 있어요."),
-  ).toBeVisible();
-  await expect(page.locator("canvas")).toHaveCount(0);
-  await bar.getByRole("button", { name: "나가기" }).click();
-  await expect(page).toHaveURL("/");
-  await page.goto("/ops");
-  await expect(page).toHaveURL(/\/login(?:\?|$)/);
-  await expect(
-    page.getByRole("heading", { name: "직원 로그인" }),
-  ).toBeVisible();
-  expect(auth).toEqual(["/api/v1/auth/guest", "/api/v1/auth/logout"]);
-  expect(writes).toEqual([]);
-  expect(errors).toEqual([]);
-});
+}
+
+for (const role of Object.keys(roles) as Role[]) {
+  test(`${roles[role].name} · 새로고침과 모든 메뉴`, async ({ page, auth }) => {
+    await asGuest(page, role, () => page.goto(`/guest?role=${role}`));
+    const [me] = await Promise.all([page.waitForResponse("**/api/v1/me"), page.reload()]);
+    const data = await me.json();
+    expect([data.role, data.read_only]).toEqual([role, true]);
+    await expect(bar(page)).toBeVisible();
+    await expect(page.locator(".account .user")).toHaveText("둘러보기(보기 전용)");
+    const nav = page.getByRole("navigation", { name: "직원 메뉴" });
+    const links = await nav.locator("a").evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+    expect.soft(links.sort(), "권한별 메뉴").toEqual([...menus[role]].sort());
+    for (const path of menus[role]) {
+      await test.step(path, async () => {
+        if (path !== roles[role].home) await nav.locator(`a[href="${path}"]`).click();
+        await expect(page).toHaveURL(path);
+        await expect(bar(page)).toContainText("보기 전용");
+        const change = bar(page).getByText("역할 바꾸기", { exact: true });
+        expect.soft(await change.isVisible(), `${path} 역할 바꾸기`).toBe(true);
+        expect.soft(await page.getByText(roles[role].guide).first().isVisible(), `${path} 역할별 안내`).toBe(true);
+        const hidden = page.locator("button:visible").filter({ hasText: /알림 켜기|시험 알림|시험 자료 초기화|이 기기를 팀 기기로/ });
+        expect.soft(await hidden.count(), `${path} 직원 전용 버튼`).toBe(0);
+        if (path === "/m" || path === "/ops") return reports(page, role, path === "/m");
+        if (path === "/ops/signal") return signals(page, role, data.features.compare);
+        if (path === "/ops/duty") {
+          await expect(page.locator(".week-grid")).toBeVisible();
+          expect.soft(await page.getByText(/알림 켜짐|알림 꺼짐/).count(), "당번표 알림 상태").toBe(0);
+          await expect(page.locator(".week-grid button:enabled")).toHaveCount(0);
+          if (role === "ops") await expect(page.getByRole("button", { name: /근무 추가/ }).first()).toBeDisabled();
+        } else await expect(page.locator(".system-tables")).toBeVisible();
+        await checkScreen(page, `${role}-${path.split("/").pop()}`);
+      });
+    }
+    expect(auth).toEqual([guestPath]);
+  });
+}

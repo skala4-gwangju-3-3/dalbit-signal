@@ -107,10 +107,7 @@ test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", asy
     for (const value of ["124건", "122건 중 115건", "120건 중 110건"])
       await expect(table).toContainText(value);
     const checked = scenario === "enabled";
-    for (const text of [
-      "요약",
-      "신고 124건을 접수했습니다.",
-    ])
+    for (const text of ["요약", "신고 124건을 접수했습니다."])
       await expect(dialog.getByText(text)).toHaveCount(checked ? 1 : 0);
     expect(await p.evaluate(() => document.documentElement.scrollHeight)).toBe(
       height,
@@ -183,7 +180,9 @@ test("기본 문안·회신 거절·직접 가리기·진행 안내", async ({ p
   await p.locator("article .record").first().click();
   const approve = p.getByRole("button", { name: "회신 승인", exact: true });
   await expect(approve).toBeDisabled();
-  await expect(approve).toHaveAccessibleDescription("조치가 끝나면 승인할 수 있습니다");
+  await expect(approve).toHaveAccessibleDescription(
+    "조치가 끝나면 승인할 수 있습니다",
+  );
   await p.getByText("개인정보 가리기", { exact: true }).click();
   const mask = p.getByRole("dialog").locator("textarea");
   await mask.selectText();
@@ -241,7 +240,8 @@ test("오늘 예보가 비었을 때만 실시간 신호로 안내", async ({ pa
     p.getByRole("button", { name: "지금", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(p.locator(".basis .sensor-note")).toHaveAttribute(
-    "title", /^.+ · \d+m · 평균 [\d.]+dB/,
+    "title",
+    /^.+ · \d+m · 평균 [\d.]+dB/,
   );
   await expect(live).toHaveCount(0);
 });
@@ -264,19 +264,29 @@ test("체험 흐름", async ({ page: p }) => {
   await p.getByRole("button", { name: "예시 문장 넣기" }).click();
   await expect(p.locator("textarea")).not.toHaveValue("");
   await p.locator("textarea").fill("너무 시끄러워요");
-  for (const name of ["보내기", "열람 확인", "조치 완료", "초안 만들기", "회신 승인"])
+  for (const name of [
+    "보내기",
+    "열람 확인",
+    "조치 완료",
+    "초안 만들기",
+    "회신 승인",
+  ])
     await p.getByRole("button", { name, exact: true }).click();
   await expect(p.getByText("다시 체험")).toBeVisible();
   await expect(p.locator('[aria-current="step"]')).toContainText(
     "주민이 회신 받음",
   );
-  await expect(p.getByRole("link", { name: /오늘 밤 신호 보기/ })).toHaveAttribute("href", "/signal");
-  await p.getByRole("link", { name: /운영 상황판 둘러보기/ }).click();
+  await expect(
+    p.getByRole("link", { name: /오늘 밤 신호 보기/ }),
+  ).toHaveAttribute("href", "/signal");
+  await p.getByRole("link", { name: /상인회 운영 화면 보기/ }).click();
   await expect(p).toHaveURL(/\/ops$/);
-  await expect(p.getByRole("button", { name: "시험 알림" })).toBeDisabled();
+  await expect(p.getByRole("button", { name: "시험 알림" })).toHaveCount(0);
   await p.getByRole("button", { name: "직원 로그인" }).click();
   await expect(p).toHaveURL(/\/login$/);
-  await expect(p.getByRole("link", { name: /로그인 없이 둘러보기/ })).toHaveAttribute("href", "/guest");
+  await expect(
+    p.getByRole("link", { name: /역할 골라 둘러보기/ }),
+  ).toHaveAttribute("href", "/guest");
 });
 test("화면 아래쪽 선택칸은 위로 열고, 글자 검색·창 크기 변경을 지원한다", async ({
   page: p,
@@ -317,8 +327,20 @@ test("주민 언어와 요청 lang", async ({ page: p }) => {
     "당번이 이름을 발견하면 직접 가립니다.",
   ]);
   for (const [code, title, ...sentences] of [
-    ["ja", "何がありましたか？", /氏名.*連絡先/, /電話番号.*自動/, /氏名.*当番/],
-    ["zh", "发生了什么事？", /姓名.*联系方式/, /自动.*电话号码/, /值班人员.*姓名/],
+    [
+      "ja",
+      "何がありましたか？",
+      /氏名.*連絡先/,
+      /電話番号.*自動/,
+      /氏名.*当番/,
+    ],
+    [
+      "zh",
+      "发生了什么事？",
+      /姓名.*联系方式/,
+      /自动.*电话号码/,
+      /值班人员.*姓名/,
+    ],
     [
       "en",
       "What happened?",
@@ -355,7 +377,9 @@ test("서랍 중간에 취소하고 다시 열기", async ({ page: p }) => {
 });
 test("구역 목록 필터와 자치구 읽기 전용", async ({ page: p }) => {
   await p.goto("/ops?mock=gu");
-  await expect(p.getByRole("button", { name: /^자치구 인계 [\d,]+$/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    p.getByRole("button", { name: /^자치구 인계 [\d,]+$/ }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(
     p.getByText("지도 대신 구역 목록을 보여 드립니다."),
   ).toBeVisible();

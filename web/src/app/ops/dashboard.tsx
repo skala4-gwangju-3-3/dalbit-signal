@@ -248,7 +248,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   const kind = keys(types).find((k) => k === query.get("category")) ?? "all";
   const selectQueue = (status: string) => updateView({ status, gu: undefined });
   const synthetic = query.get("synthetic") !== "0";
-  const demo = me.role === "ops" && me.demo_mode;
+  const demo = !me.read_only && me.role === "ops" && me.demo_mode;
   const mapEnabled = canShowMap(me);
   const q = useReports(me, { include_synthetic: synthetic }, true);
   const metrics = useQuery({
@@ -312,7 +312,10 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
     ? formatNumber(metrics.data.synthetic_count)
     : "—";
   return (
-    <main className="ops overview">
+    <main
+      className="ops overview"
+      data-guest-gu={(me.read_only && me.role === "gu") || undefined}
+    >
       <div className="row between toolbar">
         <div className="row">
           <h1>운영 현황</h1>
@@ -345,7 +348,9 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             <PeriodReport now={q.data?.server_time ?? me.server_time} />
           )}
           {demo && <Demo />}
-          {me.role !== "duty" && <Share area={area} />}
+          {me.role !== "duty" && (
+            <Share key={me.read_only ? area : undefined} area={area} />
+          )}
           <Alerts me={me} select={inspect} />
         </div>
       </div>
@@ -407,7 +412,9 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
               key={[area, zone?.id, kind, queue, synthetic].join(":")}
               empty={
                 noReports ? (
-                  <FirstReport area={me.role === "ops" ? area : undefined} />
+                  <FirstReport
+                    area={!me.read_only && me.role === "ops" ? area : undefined}
+                  />
                 ) : queue === "pending" && !visible.length ? (
                   <div className="queue-empty">
                     <EmptyState>지금 처리할 신고가 없어요</EmptyState>
