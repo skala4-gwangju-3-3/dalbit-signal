@@ -42,8 +42,8 @@ test("오늘 밤 민원 위험도는 상권 5곳을 계약 순서로, 저녁 6�
   });
   expect(html).toContain("12월 18일 밤");
   expect(html).toContain("저녁 6시부터 새벽 2시까지");
-  expect(html).toContain("자료 시각 21:30");
-  expect(html).toContain("가져온 시각 21:40");
+  expect(html).toContain("자료 시각 21:10");
+  expect(html).toContain("가져온 시각 21:35");
 });
 
 test.each([

@@ -54,7 +54,25 @@ export default function Login() {
             </a>
           </div>
         </section>
-        <form className="stack" onSubmit={submit}>
+        <form
+          className="stack"
+          onSubmit={submit}
+          onInvalidCapture={(e) => {
+            // 브라우저 기본 영어 안내 대신 한국어 안내를 쓴다.
+            const el = e.target as HTMLInputElement;
+            const name = el.name === "email" ? "이메일" : "비밀번호";
+            el.setCustomValidity(
+              el.validity.valueMissing
+                ? `${name}을 입력해 주세요`
+                : el.validity.typeMismatch
+                  ? "이메일 형식이 맞지 않아요. 예: name@example.com"
+                  : el.validity.tooShort
+                    ? "비밀번호는 8자 이상이에요"
+                    : "",
+            );
+          }}
+          onInputCapture={(e) => (e.target as HTMLInputElement).setCustomValidity("")}
+        >
           <Field
             label="이메일"
             name="email"

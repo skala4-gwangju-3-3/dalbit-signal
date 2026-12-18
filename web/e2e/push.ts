@@ -529,7 +529,10 @@ export function p10Tests() {
     }
     await close.click();
     await expect(close).toHaveCount(0);
+    // 닫은 뒤에도 머리줄 알림 설정 단추는 남는다.
+    await expect(page.locator("details.push-pop summary")).toBeVisible();
     await page.reload();
+    await expect(page.locator("details.push-pop summary")).toBeVisible();
     await page.locator(".notifications summary").click();
     await expect(panel).toContainText("브라우저 설정에서 허용하세요");
     await expect(close).toHaveCount(0);
