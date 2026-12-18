@@ -173,7 +173,10 @@ export function Alerts({
                 {receivedAt(n.created_at, q.data!.server_time)}
               </time>
               <small className="meta-parts">
-                {[n.zone_name || (n.area_id && areas[n.area_id]), n.public_code]
+                {[
+                  n.zone_name || (n.area_id && areas[n.area_id]),
+                  me.read_only ? null : n.public_code,
+                ]
                   .filter(Boolean)
                   .map((part) => <span key={part}>{part}</span>)}
               </small>
