@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core import appsettings, db
 from app.core.areas import visible_ids
 from app.core.errors import ApiError
-from app.core.http import CROCKFORD, device_hash, iso, json_response, key_hash, no_content, status_token, token_ok
+from app.core.http import CROCKFORD, client_ip, device_hash, iso, json_response, key_hash, no_content, status_token, token_ok
 from app.core.ratelimit import enforce_db, enforce_mem, report_limits, rl_headers
 from app.domain.ai.intake import detect_emergency, mask_pii_regex, normalize, rule_classify
 from app.domain.mail import service as mail
@@ -132,14 +132,23 @@ async def create_report(
             raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "reply_email", "reason": "invalid_value"}])
         if body.reply_email_consent is not True:
             raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "reply_email_consent", "reason": "required"}])
-        if limits:  # 같은 이메일로 하루 5건까지(팀 기기는 한도 없음). 주소 대신 해시로 센다
-            async with db.tx() as conn:
-                cur = await conn.execute(
-                    "select allowed from app.rl_hit(%s, %s, %s)", (f"mail:{key_hash(email.lower())}", 86400, mail.EMAIL_DAILY_LIMIT)
-                )
-                hit = await cur.fetchone()
-            if hit is not None and not hit["allowed"]:
-                email = None  # 넘으면 민원은 그대로 받고 메일만 보내지 않는다(남이 그 주소로 먼저 채워도 진짜 민원이 막히지 않게)
+    # 메일 한도(팀 기기는 없음): 같은 이메일 하루 5건, 같은 IP 한 시간 60건. 주소·IP 대신 해시로 센다.
+    # 넘으면 민원은 그대로 받고 메일만 보내지 않는다(남이 그 주소로 먼저 채워도 진짜 민원이 막히지 않게).
+    mail_limits = (
+        [(f"mail:{key_hash(email.lower())}", 86400, mail.EMAIL_DAILY_LIMIT), (f"mailip:{key_hash(client_ip(request))}", 3600, mail.EMAIL_IP_HOURLY_LIMIT)]
+        if email and limits else []
+    )
+
+    async def mail_ok(conn: Any) -> bool:
+        """민원이 실제로 접수된 뒤에만 센다(잘못된 QR·한도에 걸린 요청으로 남의 주소 한도를 채우지 못하게)."""
+        if not mail_limits:
+            return True
+        cur = await conn.execute(
+            "select coalesce(bool_and(r.allowed), true) as ok from (values (%s,%s,%s),(%s,%s,%s)) as v(k, w, l),"
+            " lateral app.rl_hit(v.k, v.w::int, v.l::int) as r",
+            [x for lim in mail_limits for x in lim],
+        )
+        return bool((await cur.fetchone())["ok"])
 
     shown = await visible_ids()  # 스위치 꺼짐이면 새 6곳 QR로는 접수하지 않는다(없는 QR과 같은 404)
     blocked_retry: int | None = None
@@ -169,10 +178,21 @@ async def create_report(
                     replay = await cur.fetchone()
                     # 첫 응답을 못 받고 이메일을 적어 다시 보낸 경우: 같은 민원에 주소만 더한다(이미 있으면 그대로) → 접수증의 메일 안내가 거짓이 되지 않는다
                     if replay is not None and email and bytes(replay["idem_body_hash"] or b"") == body_hash:
-                        await conn.execute(
-                            "insert into app.report_contacts (report_id, email) values (%s, %s) on conflict (report_id) do update set email = excluded.email, consent_at = now()",
-                            (replay["id"], email),
-                        )
+                        saved = 0
+                        if await mail_ok(conn):
+                            # 지우는 날은 처음 접수한 때부터 센다(접수 30일·최종 회신 7일). 이미 지난 민원·숨긴 민원에는 주소를 다시 넣지 않는다
+                            cur = await conn.execute(
+                                "insert into app.report_contacts (report_id, email, purge_at)"
+                                " select r.id, %s, x.purge_at from app.reports r, lateral (select least(r.created_at + interval '30 days',"
+                                "   coalesce((select min(f.approved_at) from app.replies f where f.report_id = r.id and f.approved_at is not null"
+                                "              and coalesce(f.approved_kind, 'final') = 'final') + interval '7 days', 'infinity'::timestamptz)) as purge_at) x"
+                                " where r.id = %s and r.status <> 'hidden' and x.purge_at > now()"
+                                " on conflict (report_id) do update set email = excluded.email, consent_at = now()",
+                                (email, replay["id"]),
+                            )
+                            saved = cur.rowcount
+                        if not saved:
+                            email = None
                 if blocked_retry is None and replay is None:
                     cur = await conn.execute(
                         INSERT_SQL,
@@ -183,7 +203,10 @@ async def create_report(
                     )
                     row = await cur.fetchone()
                     if row is not None and email:  # 같은 트랜잭션: 접수와 주소 저장이 함께 되거나 함께 안 된다
-                        await conn.execute("insert into app.report_contacts (report_id, email) values (%s, %s)", (row["id"], email))
+                        if await mail_ok(conn):
+                            await conn.execute("insert into app.report_contacts (report_id, email) values (%s, %s)", (row["id"], email))
+                        else:
+                            email = None
             break
         except psycopg.errors.UniqueViolation as e:
             name = e.diag.constraint_name or ""
@@ -325,8 +348,8 @@ def build_public_status(r: dict[str, Any], poll: dict[str, Any], now: datetime) 
 
 @router.get("/api/v1/public/reports/{public_code}")
 async def get_public_report(public_code: str, request: Request, t: str | None = None, if_none_match: Annotated[str | None, Header()] = None):
+    _check_code_token(public_code, t)  # 토큰이 먼저: 접수번호만 아는 남이 한도를 채워 진짜 민원인을 막지 못하게
     enforce_mem(request, "rstatus", 60, 60, per="device", fallback=public_code)
-    _check_code_token(public_code, t)
     async with db.tx() as conn:
         cur = await conn.execute(STATUS_SQL, (public_code,))
         r = await cur.fetchone()
@@ -346,8 +369,8 @@ async def get_public_report(public_code: str, request: Request, t: str | None = 
 
 @router.post("/api/v1/public/reports/{public_code}/feedback")
 async def send_feedback(public_code: str, body: FeedbackRequest, request: Request, t: str | None = None):
-    await enforce_db(request, "feedback", 10, 600, per="device", fallback=public_code)  # POST 한도는 DB로 센다
     _check_code_token(public_code, t)
+    await enforce_db(request, "feedback", 10, 600, per="device", fallback=public_code)  # POST 한도는 DB로 센다
     async with db.tx() as conn:
         cur = await conn.execute(
             "with u as (update app.reports set feedback_score = %s, feedback_at = now() "
