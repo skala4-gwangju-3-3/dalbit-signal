@@ -193,3 +193,5 @@
   .limit { display: block; }
   .page :global(.unit) { display: inline-block; max-width: 100%; white-space: normal; }
 }
+
+@media (width < 520px) { .ref { display: none; } }

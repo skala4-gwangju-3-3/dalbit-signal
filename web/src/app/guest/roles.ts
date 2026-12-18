@@ -17,7 +17,7 @@ export const guestRoles = [
   {
     role: "ops",
     name: "운영",
-    description: "상생지원단 일 전부에 근무표·시연 관리·지자체 이관 목록까지 봐요.",
+    description: "상생지원단이 하는 일과 근무표·시연 관리·지자체 이관 목록을 함께 봐요.",
     path: "/ops",
   },
 ] as const satisfies {

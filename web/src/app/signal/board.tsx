@@ -116,7 +116,7 @@ function Area({ id, query, hours, now, hidden }: Row & Schedule & { hidden: bool
             <td key={hour} aria-label={`${hour}시 ${cell ? `${level[cell.level]} ${score}` : "예측 없음"}`}
               aria-current={current ? "time" : undefined}>
               <span className={styles.hour} aria-hidden="true">{hour}시{current && " 지금"}</span>
-              {!pattern && isPastHour(hours, now, hour) && <span className={styles.past} aria-hidden="true">지난 시각(참고)</span>}
+              {!pattern && isPastHour(hours, now, hour) && <span className={styles.past} aria-hidden="true">지난 시각<span className={styles.ref}>(참고)</span></span>}
               {cell ? (
                 <span className={`${styles.score} ${cell.level}`}>
                   <span>{level[cell.level]}</span>

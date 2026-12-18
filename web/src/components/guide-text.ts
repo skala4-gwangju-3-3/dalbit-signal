@@ -23,8 +23,8 @@ export function staffGuide(path: string, role: string): GuideText {
           : path === "/m"
             ? role === "duty" || role === "merchant"
               ? "맡은 가게의 민원을 확인하고 회신을 승인·지자체 이관해요."
-              : "상생지원단 일 전부에 근무표·시연 관리·지자체 이관 목록까지 봐요."
-            : "상생지원단 일 전부에 근무표·시연 관리·지자체 이관 목록까지 봐요.";
+              : "상생지원단이 하는 일과 근무표·시연 관리·지자체 이관 목록을 함께 봐요."
+            : "상생지원단이 하는 일과 근무표·시연 관리·지자체 이관 목록을 함께 봐요.";
   return { lines: [`지금은 ${name} 화면입니다.`, here, readOnly], guest: true };
 }
 

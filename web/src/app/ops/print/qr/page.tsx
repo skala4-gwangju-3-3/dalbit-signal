@@ -47,7 +47,7 @@ function Preview() {
           />
           <path d="M5 5h1v1H5zM19 5h1v1h-1zM5 19h1v1H5zM11 2h3v3h-1v2h-2zM11 9h2v2h3v2h-5zM2 11h3v2H2zM7 11h2v3H7zM18 11h5v2h-3v2h-2zM11 15h2v4h-2zM15 15h2v3h3v2h-5zM21 16h2v3h-2zM11 21h3v2h-3zM17 21h2v2h-2zM21 21h2v2h-2z" />
         </svg>
-        <p>위급하면 112·119로 먼저 신고하세요.</p>
+        <p>위급하면 112·119로 먼저 전화하세요.</p>
       </figure>
     </main>
   );
@@ -110,7 +110,7 @@ function Code({ zone, verified }: { zone: Zone } & Verify) {
         <wbr />
         {zone.qr_token}
       </a>
-      <p>위급하면 112·119로 먼저 신고하세요.</p>
+      <p>위급하면 112·119로 먼저 전화하세요.</p>
       {(needsCheck || error != null) && (
         <small className="noPrint">
           <Badge tone="warning">주소 확인 필요</Badge>
