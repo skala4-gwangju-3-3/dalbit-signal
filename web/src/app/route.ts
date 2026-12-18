@@ -95,11 +95,11 @@ export function GET() {
         <div class="actions">
           <div>
             <a class="btn primary" href="#howto" aria-describedby="howto-note">사용법 영상 보기</a>
-            <p id="howto-note">민원인·처리반·지자체가 어떻게 쓰는지 짧게 보여 드려요</p>
+            <p id="howto-note"><span>민원인·처리반·지자체가</span> <span>쓰는 모습을</span> <span>짧게 보여 드려요</span></p>
           </div>
           <div>
             <a class="btn" href="/guest" aria-describedby="role-note">화면별로 둘러보기</a>
-            <p id="role-note">가게·처리반·운영(지자체 이관 포함) 화면을 골라 봐요 (보기 전용)</p>
+            <p id="role-note"><span>가게·처리반·운영 화면을</span> <span>골라 봐요</span> <span>(보기 전용)</span></p>
           </div>
         </div>
       </div>
