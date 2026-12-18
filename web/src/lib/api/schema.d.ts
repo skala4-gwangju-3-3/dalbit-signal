@@ -1589,8 +1589,11 @@ export interface components {
             pop_source_name: string | null;
             /** @description 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null */
             pop_note: string | null;
-            /** @example POI068 */
-            poi_code: string;
+            /**
+             * @description 서울시 실시간 장소 코드. 달빛야장 1기 6곳은 없어 null
+             * @example POI068
+             */
+            poi_code: string | null;
             center: components["schemas"]["LatLng"];
             geom: components["schemas"]["GeoJsonGeometry"];
             /** @description OA-21285 영역 파일 등 */

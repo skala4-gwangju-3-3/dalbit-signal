@@ -2377,7 +2377,7 @@ components:
         pop_note:
           type: [string, 'null']
           description: 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null
-        poi_code: { type: string, examples: [POI068] }
+        poi_code: { type: [string, 'null'], examples: [POI068], description: '서울시 실시간 장소 코드. 달빛야장 1기 6곳은 없어 null' }
         center: { $ref: '#/components/schemas/LatLng' }
         geom: { $ref: '#/components/schemas/GeoJsonGeometry' }
         geom_source: { type: string, description: 'OA-21285 영역 파일 등' }
