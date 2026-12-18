@@ -21,7 +21,7 @@ from psycopg.types.json import Jsonb
 
 from app.adapters import kma, seoul
 from app.core import appsettings, db
-from app.core.areas import AREA_ORDER
+from app.core.areas import YAJANG_IDS, visible_ids
 from app.domain.collect import replay
 
 log = logging.getLogger("dalbit.collect")
@@ -118,16 +118,25 @@ async def save_forecast(conn: Any, nx: int, ny: int, now: datetime, rows: list[d
     )
 
 
-async def _read_state() -> tuple[list[dict[str, Any]], dict[tuple[str, str], dict[str, Any]]]:
+async def _read_state_grids() -> tuple[list[dict[str, Any]], dict[tuple[str, str], dict[str, Any]], list[dict[str, Any]]]:
+    """(서울시를 부를 상권, 수집 상태, 기상청 격자용 상권). 서울시 실시간 장소가 있는 상권(자기 자신)만 부른다 — 새 6곳은 빌려 쓰거나 평소 패턴이라 호출하지 않는다."""
+    ids = await visible_ids()  # 스위치 꺼짐이면 새 6곳은 수집·격자에서 모두 빠진다
     async with db.tx() as conn:
         cur = await conn.execute(
             "select a.id, a.citydata_area_nm as place, extensions.st_y(a.center) as lat, extensions.st_x(a.center) as lng "
             "from app.areas a where a.id = any(%(ids)s) order by array_position(%(ids)s::text[], a.id)",
-            {"ids": AREA_ORDER},
+            {"ids": ids},
         )
-        areas = await cur.fetchall()
+        grid_areas = [a for a in await cur.fetchall() if a["lat"] is not None and a["lng"] is not None]
+        areas = [a for a in grid_areas if a["place"] is not None and a["id"] not in YAJANG_IDS]
         cur = await conn.execute("select source, area_id, last_fetched_at, last_data_time, fail_streak from app.collector_state")
         states = {(r["source"], r["area_id"]): r for r in await cur.fetchall()}
+    return areas, states, grid_areas
+
+
+async def _read_state() -> tuple[list[dict[str, Any]], dict[tuple[str, str], dict[str, Any]]]:
+    """(서울시를 부를 상권, 수집 상태). 격자용 상권이 더 필요하면 _read_state_grids."""
+    areas, states, _grids = await _read_state_grids()
     return areas, states
 
 
@@ -145,7 +154,7 @@ async def run(
     now = now or datetime.now(seoul.KST)
     mode = mode or await data_mode()
     want = due_sources(sources)
-    areas, states = await _read_state()
+    areas, states, grid_areas = await _read_state_grids()
 
     ok = failed = skipped = 0
     # (source, area_id, coroutine)
@@ -195,7 +204,7 @@ async def run(
         elif not force_kma and st and st["last_fetched_at"] and now - st["last_fetched_at"] < KMA_EVERY:
             skipped += 1
         else:
-            kma_grids = area_grids(areas)  # 상권마다 맞는 격자(같은 격자는 한 번)
+            kma_grids = area_grids(grid_areas)  # 상권마다 맞는 격자(같은 격자는 한 번)
             for nx, ny in kma_grids:
                 jobs.append(("kma", f"{nx},{ny}", kma.fetch_forecast(nx, ny, now, client)))
 

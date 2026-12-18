@@ -163,19 +163,21 @@ def make_reason(
     noise_db: float | None,
     weather_text: str,
     assumed: bool,
+    pop_source: str | None = None,
 ) -> str:
+    src = f"({pop_source} 값)" if pop_source else ""  # 빌려 쓰는 상권: 출처를 근거에 붙인다
     parts: list[str] = []
     if assumed:
         parts.append("가정값")
     parts.append(f"{WEEKDAY_KO[weekday]} {hour}시 {LEVEL_KO[level]}({score:g}점)")
     if assumed and pop_label:
-        parts.append(f"인구 '{pop_label}'(가정값)" if basis == "forecast" else f"인구 '{pop_label}'")
+        parts.append(f"인구 '{pop_label}'(가정값)" if basis == "forecast" else f"인구 '{pop_label}'{src}")
     elif basis == "forecast":
-        parts.append(f"인구 '{pop_label}' 예측")
+        parts.append(f"인구 '{pop_label}' 예측{src}")
     elif basis == "typical_weekday":
-        parts.append(f"인구 '{pop_label}' 평소 기준")
+        parts.append(f"인구 '{pop_label}' 평소 기준{src}")
     elif basis == "typical_all":
-        parts.append(f"인구 '{pop_label}' 모은 밤 {typical_days}일 평균")
+        parts.append(f"인구 '{pop_label}' 모은 밤 {typical_days}일 평균{src}")
     else:
         parts.append("인구 자료 없음")
     parts.append(f"주택가 {ADJACENCY_KO[adjacency]}" if has_ratio else "주거 비율 자료 없음")

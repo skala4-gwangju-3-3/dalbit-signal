@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app.core import appsettings, db
+from app.core.areas import visible_ids
 from app.core.errors import ApiError
 from app.core.http import PUBLIC_SHORT, iso, json_response
 from app.core.ratelimit import enforce_mem
@@ -47,11 +48,12 @@ async def get_public_zone(qr_token: str, request: Request):
     enforce_mem(request, "zone", 600, 600)
     if not QR_RE.match(qr_token):
         raise ApiError(404, "INVALID_QR")
+    shown = await visible_ids()  # 스위치 꺼짐이면 새 6곳 QR은 없는 QR과 같다
     async with db.tx() as conn:
         cur = await conn.execute(
             "select z.id as zone_id, z.name as zone_name, a.id as area_id, a.name as area_name, z.accepting "
-            "from app.zones z join app.areas a on a.id = z.area_id where z.qr_token = %s",
-            (qr_token,),
+            "from app.zones z join app.areas a on a.id = z.area_id where z.qr_token = %s and z.area_id = any(%s)",
+            (qr_token, shown),
         )
         row = await cur.fetchone()
     if row is None:

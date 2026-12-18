@@ -6,16 +6,15 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from app.core import appsettings, db
-from app.core.areas import AREA_IDS
+from app.core.areas import visible_ids
 from app.core.errors import ApiError
 from app.domain.collect import service as collect_service
 from app.domain.collect.freshness import freshness as calc_freshness
-from app.domain.signal import board, compare, engine, inputs, store
+from app.domain.signal import board, compare, engine, inputs, pop, store
 from app.domain.signal.engine import KST, night_date
 from app.domain.signal.rule_v1 import WhatIf, merged_cfg
 
 LIVE_MAX_AGE = timedelta(minutes=15)  # 저장된 live가 이보다 오래면 읽을 때 새로 계산(저장은 안 함)
-ALL_AREAS = list(AREA_IDS)  # 운영 상권(app/core/areas.py 한 곳에서 읽는다)
 
 
 async def load_cfg() -> dict[str, Any]:
@@ -26,7 +25,8 @@ async def recompute(run: str, target: date | None, areas: list[str] | None, *, n
     t0 = time.perf_counter()
     now = now or datetime.now(KST)
     cfg = await load_cfg()
-    area_ids = areas or ALL_AREAS
+    shown = await visible_ids()  # 스위치 꺼짐이면 새 6곳은 재계산에서 빠진다(app/core/areas.py 한 곳에서 읽는다)
+    area_ids = [a for a in areas if a in shown] if areas else shown
     tonight = night_date(now)
     day = target or tonight
     if run == "daily_15" and day != tonight:
@@ -87,6 +87,7 @@ async def get_board(area_id: str, day: date | None, run: str, wi: WhatIf, *, now
         names = await inputs.load_area_names(conn, area_id)
         if names is None:
             raise ApiError(404, "NOT_FOUND")
+        pop_fields = await pop.fields_now(conn, area_id, now)
         cells, parts, computed_at = await _cells_for(conn, area_id, day, run, wi, cfg, now)
     fresh = calc_freshness(
         mode=mode, last_fetched_at=parts["last_fetched_at"], fail_streak=parts["fail_streak"], latest_source=parts["source"], now=now
@@ -104,6 +105,7 @@ async def get_board(area_id: str, day: date | None, run: str, wi: WhatIf, *, now
         what_if=wi,
         zones=names[1],
         cells=cells,
+        pop_fields=pop_fields,
     )
 
 
@@ -116,6 +118,7 @@ async def get_public(area_id: str, *, now: datetime | None = None) -> dict[str, 
         names = await inputs.load_area_names(conn, area_id)
         if names is None:
             raise ApiError(404, "NOT_FOUND")
+        pop_fields = await pop.fields_now(conn, area_id, now)
         cells, parts, _ = await _cells_for(conn, area_id, day, "live", WhatIf(), cfg, now)
     fresh = calc_freshness(
         mode=mode, last_fetched_at=parts["last_fetched_at"], fail_streak=parts["fail_streak"], latest_source=parts["source"], now=now
@@ -130,6 +133,7 @@ async def get_public(area_id: str, *, now: datetime | None = None) -> dict[str, 
         freshness=fresh,
         cells=cells,
         now_hour=now.astimezone(KST).hour,
+        pop_fields=pop_fields,
     )
 
 

@@ -1,6 +1,9 @@
 import Queries from "@/components/queries";
 import { Brand } from "@/components/ui/brand";
+import { keys } from "@/lib/labels";
+import { areas, yajangSources } from "@/lib/ops-labels";
 import Board from "./board";
+import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
 
 export const metadata = { title: "오늘 밤 신호 · 달빛신호등" };
@@ -12,17 +15,6 @@ export default function Signal() {
         <a href="/login">직원 로그인</a>
       </Brand>
       <main className={`wrap stack ${styles.page}`}>
-        <div>
-          <h1>오늘 밤 신호</h1>
-          <p className="guide">
-            서울시 실시간 인구 예측과 날씨로, 상권마다{" "}
-            <span className="unit">저녁 6시부터 새벽 6시까지</span>{" "}
-            <span className="unit">밤 불편 위험을 미리 계산합니다.</span>
-          </p>
-          <small>
-            상권 칸은 그 시각 <span className="unit">점수가 가장 높은 구역의 값입니다.</span>
-          </small>
-        </div>
         <Queries>
           <Board />
         </Queries>
@@ -61,6 +53,35 @@ export default function Signal() {
           </p>
           <a className="foot" href="/about/data">쓰는 데이터와 출처 보기 →</a>
         </div>
+        <section className={styles.reference}>
+          <h2 className={styles.heading}>달빛야장별 인구 기준</h2>
+          <table aria-label="달빛야장별 인구 기준">
+            <thead>
+              <tr>
+                <th scope="col">달빛야장 6곳</th>
+                <th scope="col">인구 기준</th>
+                <th scope="col">표시 방식</th>
+              </tr>
+            </thead>
+            <tbody>
+              {keys(yajangSources).map((id) => {
+                const source = yajangSources[id];
+                return (
+                  <tr key={id}>
+                    <th scope="row">{areas[id]}</th>
+                    <td>{source ?? "11월 생활인구"}</td>
+                    <td>{source ? (
+                      <><span className="unit">실시간 ·</span> <span className="unit">인근 장소 값</span></>
+                    ) : (
+                      <>평소 패턴<span className={styles.limit}>(실시간 인구 장소 없음)</span></>
+                    )}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <PatternSource />
+        </section>
         <footer className="row">
           <a className="btn primary" href="/try">신고부터 회신까지 체험하기 →</a>
           {/* / serves a standalone HTML document, not an App Router page. */}

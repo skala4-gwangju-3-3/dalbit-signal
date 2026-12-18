@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from app.core.areas import AreaId, is_area
+from app.core.areas import AreaId, ensure_visible, is_visible
 from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.domain.signal import service
@@ -23,7 +23,7 @@ STAFF = require_roles("merchant", "duty", "ops", "gu")
 
 @router.get("/api/v1/public/signal")
 async def get_public_signal(area: str) -> JSONResponse:
-    if not is_area(area):
+    if not await is_visible(area):
         raise ApiError(404, "NOT_FOUND")
     body = await service.get_public(area)
     return JSONResponse(body, headers={"Cache-Control": PUBLIC_SHORT})
@@ -39,6 +39,7 @@ async def get_signal_board(
     wi_precip: bool | None = None,
     p: Principal = STAFF,
 ) -> JSONResponse:
+    await ensure_visible(area)
     wi = WhatIf(congest=wi_congest, temp_c=wi_temp_c, precip=wi_precip)
     body = await service.get_board(area, date, run, wi)
     return JSONResponse(body, headers={"Cache-Control": PRIVATE_SHORT})
@@ -46,5 +47,6 @@ async def get_signal_board(
 
 @router.get("/api/v1/signals/compare")
 async def get_signal_compare(area: AreaId, date: date, p: Principal = STAFF) -> JSONResponse:
+    await ensure_visible(area)
     body = await service.get_compare(area, date)
     return JSONResponse(body, headers={"Cache-Control": "private, no-store"})

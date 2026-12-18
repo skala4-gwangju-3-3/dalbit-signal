@@ -84,5 +84,8 @@
       "level": "green",
       "score": 6
     }
-  ]
+  ],
+  "pop_mode": "live",
+  "pop_source_name": null,
+  "pop_note": null
 }
