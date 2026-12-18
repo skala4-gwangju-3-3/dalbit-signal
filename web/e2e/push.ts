@@ -514,12 +514,17 @@ export function p10Tests() {
     await widths(page);
     for (const [width, height] of [[360, 640], [390, 844], [1366, 768], [1440, 900]]) {
       await page.setViewportSize({ width, height });
-      const layout = await page.locator(".push-control span").evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return { lines: range.getClientRects().length, height: document.documentElement.scrollHeight };
+      const layout = await page.evaluate(() => {
+        const sum = document.querySelector(".push-control summary")!.getBoundingClientRect();
+        const pan = document.querySelector(".push-panel")!.getBoundingClientRect();
+        return {
+          sum: sum.height, row: sum.bottom, panelIn: pan.left >= 0 && pan.right <= innerWidth,
+          height: document.documentElement.scrollHeight,
+        };
       });
-      expect(layout.lines).toBe(1);
+      expect(layout.sum).toBeLessThan(44);
+      expect(layout.row).toBeLessThan(80); // 알림 단추는 머리줄 첫 줄에 있다
+      expect(layout.panelIn).toBe(true);
       if (width >= 1366) expect(layout.height).toBe(height);
     }
     await close.click();
@@ -573,6 +578,9 @@ export function p10Tests() {
     await page.goto("/ops");
     await openPush(page);
     await expect(button(page, "알림 켜기")).toBeVisible();
+    // 팝오버는 아래 단추를 가리므로 확인 뒤 닫는다.
+    await page.keyboard.press("Escape");
+    await expect(page.locator("details.push-pop")).not.toHaveAttribute("open", "");
     await expect(page.getByText("지금 처리반 김처리반")).toBeVisible();
     await expect(page.getByText("내일 02:00~06:00 처리반 없음")).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 844 });

@@ -2043,7 +2043,7 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
   .nav.nav.nav:has(nav):has(.push-control) > nav {grid-column:1/-1;grid-row:2;}
 }
 /* 직원 화면 알림창(토스트): 오른쪽 위, 흰 바탕·네 변 1px 테두리·남보라 글자. 긴급만 빨강 점. 모바일은 위쪽 가운데·폭 가득. */
-.toasts {position:fixed;z-index:60;top:calc(64px + env(safe-area-inset-top));right:var(--edge);width:min(360px,100vw - 2 * var(--edge));display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+.toasts {position:fixed;z-index:60;bottom:calc(12px + env(safe-area-inset-bottom));right:var(--edge);width:min(360px,100vw - 2 * var(--edge));display:flex;flex-direction:column;gap:8px;pointer-events:none;}
 .toast, .toast-more {pointer-events:auto;background:white;color:#2c3f6e;border:1px solid #2c3f6e;border-radius:10px;}
 .toast {display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;min-height:48px;}
 .toast-dot {flex:none;width:8px;height:8px;border-radius:50%;background:var(--red,#c62828);}
@@ -2052,11 +2052,11 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .toast .toast-x {flex:none;width:44px;height:44px;min-height:0;padding:0;border:0;background:none;color:inherit;font-size:16px;}
 .toast-more {align-self:flex-end;min-height:32px;padding:0 12px;font:inherit;font-size:14px;font-weight:600;}
 @media (width < 640px) {
-  .toasts {top:calc(8px + env(safe-area-inset-top));left:var(--edge);right:var(--edge);width:auto;}
+  .toasts {bottom:calc(12px + env(safe-area-inset-bottom));left:var(--edge);right:var(--edge);width:auto;}
 }
 @media (prefers-reduced-motion: no-preference) {
   .toast {animation:toast-in 160ms ease-out;}
-  @keyframes toast-in {from {opacity:0;transform:translateY(-6px);} to {opacity:1;transform:none;}}
+  @keyframes toast-in {from {opacity:0;transform:translateY(6px);} to {opacity:1;transform:none;}}
 }
 .toast .toast-where {display:block;font-size:13px;font-weight:400;}
 /* 직원 머리줄 알림 설정: 어떤 상태에서도 같은 크기의 단추 하나(머리줄은 한 줄 고정). 점: 켜짐=민트 채움, 꺼짐=빈 테두리. */
@@ -2071,3 +2071,8 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .push-panel p {margin:0;font-size:14px;}
 .push-panel .push-actions {display:flex;gap:8px;flex-wrap:wrap;}
 .nav .push-panel button {color:var(--ink);background:white;}
+@media (width < 640px) {
+  .nav:has(.push-menu) {position:relative;}
+  .nav .push-menu, .nav .push-pop, .nav .push-pop[open] {position:static;}
+  .push-panel {left:8px;right:8px;width:auto;}
+}
