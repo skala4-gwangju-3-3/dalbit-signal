@@ -1,11 +1,12 @@
 /* ⓘ 안내창이 화면 밖으로 나가지 않게 한다.
    globals.css의 .help 규칙보다 구체적으로 써서, 불러오는 순서와 상관없이 이 규칙이 이긴다. */
-@media (max-width: 640px) {
+@media (width <= 640px) {
   /* 좁은 폰: ⓘ 오른쪽 끝에 맞추면 왼쪽이 잘린다. 화면 폭에 맞춰 ⓘ 바로 아래에 편다. */
   details.help:has(> p) { position: static; }
-  details.help > p { top: auto; left: 16px; right: 16px; width: auto; margin-top: 6px; }
+  /* :has()를 모르는 브라우저에서는 위 규칙과 함께 빠져 원래 모양으로 돌아가게 같은 조건을 건다. */
+  details.help:has(> p) > p { top: auto; left: 16px; right: 16px; width: auto; margin-top: 6px; }
 }
-@media (min-width: 641px) and (max-width: 960px) {
+@media (640px < width <= 960px) {
   /* 태블릿: ⓘ 왼쪽 끝에 맞추면 오른쪽이 잘린다. 오른쪽 끝에 맞춘다. */
   details.help .why-body { left: auto; right: 0; }
 }
