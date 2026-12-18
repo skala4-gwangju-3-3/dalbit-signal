@@ -39,10 +39,12 @@ export function GET() {
   <link rel="icon" href="/icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preload" as="image" href="/home-ops.webp" type="image/webp" media="(min-width: 960px)" fetchpriority="high">
+  <link rel="preload" as="image" href="/device/ops-small.webp" imagesrcset="/device/ops-small.webp 1x, /device/ops.webp 2x" type="image/webp" media="(min-width: 960px)" fetchpriority="high">
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/home-device.css">
+  <script defer src="/home-device.js"></script>
 </head>
 <body>
   ${mock ? '<div class="mock" role="note">목 자료</div>' : ""}
@@ -69,12 +71,25 @@ export function GET() {
           </div>
           <p class="note">로그인 없이 · 주민·가게·당번·상인회·자치구</p>
         </div>
-        <figure class="shots">
-          <div class="win">
-            <div class="winbar"><span>상인회 운영 화면 · 성수카페거리 · 둘러보기 모드</span></div>
-            <img class="ops" src="/home-ops.webp" width="1400" height="884" loading="eager" fetchpriority="high" decoding="async" alt="상인회 운영 화면: 성수카페거리 구역별 지도, 처리할 신고 목록, 전체 상권 지표">
+        <figure class="shots" aria-label="성수카페거리 운영 현황과 주민 신고·회신 과정">
+          <div class="devices">
+            <picture class="tablet">
+              <source media="(width < 960px)" srcset="/device/ops-small.webp">
+              <img class="ops" src="/device/ops-small.webp" srcset="/device/ops.webp 2x" width="1400" height="875" loading="eager" fetchpriority="high" decoding="async" alt="상인회 운영 현황: 성수카페거리 신고 목록과 구역별 지도, 전체 상권 지표">
+            </picture>
+            <div class="phone">
+              <div class="phone-screen">
+                <img src="/device/report-small.webp" srcset="/device/report.webp 2x" width="390" height="844" loading="eager" fetchpriority="high" decoding="async" alt="주민 신고: 성수카페거리 2구역 신고 내용 입력란과 보내기 버튼">
+                <img data-src="/device/duty.webp" width="780" height="1688" aria-hidden="true" alt="당번 신고 처리: 소음 신고 내용과 회신 승인 버튼">
+                <img data-src="/device/reply.webp" width="780" height="1688" aria-hidden="true" alt="주민의 내 신고: 처리 단계와 음악 소리를 줄였다는 회신">
+              </div>
+            </div>
           </div>
-          <div class="phone"><img class="report" src="/home-report.webp" width="780" height="1488" loading="eager" decoding="async" alt="주민 신고 화면: 불편한 점을 적어 보내는 입력 칸"></div>
+          <div class="device-steps" role="group" aria-label="휴대폰 화면 선택">
+            <button type="button" aria-label="1단계: 주민 신고" aria-current="step">주민 신고</button>
+            <button type="button" aria-label="2단계: 당번 회신">당번 회신</button>
+            <button type="button" aria-label="3단계: 주민 확인">주민 확인</button>
+          </div>
           <figcaption>운영 화면과 주민 신고 화면 · 둘러보기의 가상 신고 자료</figcaption>
         </figure>
       </div>
