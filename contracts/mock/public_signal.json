@@ -9,6 +9,20 @@
   "data_time": "2026-12-18T21:10:00+09:00",
   "rule_version": "v1",
   "reason": "금 21시 초록(31점) · 인구 '보통' · 주택가 한 블록 · 소음 센서 1대 평균 51dB · 흐림 3℃",
+  "night_hours": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
   "hours": [
     {
       "hour": 18,
@@ -54,6 +68,21 @@
       "hour": 2,
       "level": "green",
       "score": 9
+    },
+    {
+      "hour": 3,
+      "level": "green",
+      "score": 8
+    },
+    {
+      "hour": 4,
+      "level": "green",
+      "score": 7
+    },
+    {
+      "hour": 5,
+      "level": "green",
+      "score": 6
     }
   ]
 }

@@ -1811,7 +1811,7 @@ components:
     PublicSignal:
       type: object
       additionalProperties: false
-      required: [area_id, area_name, date, run, level_now, freshness, fetched_at, data_time, rule_version, hours]
+      required: [area_id, area_name, date, run, level_now, freshness, fetched_at, data_time, rule_version, night_hours, hours]
       properties:
         area_id: { $ref: '#/components/schemas/AreaId' }
         area_name: { type: string }
@@ -1829,8 +1829,13 @@ components:
           description: 서울시 자료 기준 시각(PPLTN_TIME). 보통 수집보다 15~30분 이르다
         rule_version: { type: string, examples: ['v1'] }
         reason: { type: string, maxLength: 160 }
+        night_hours:
+          type: array
+          items: { type: integer, minimum: 0, maximum: 23 }
+          description: 오늘 밤에 보여 줄 모든 시간대(기본 18~05시, 18시부터 06시 전까지 12칸). hours에 없는 시각은 서울시 인구 예측이 닿지 않은 칸이라 '예측 없음'으로 보여 준다
         hours:
           type: array
+          description: 예측이 있는 시각만. 같은 시각에 점수가 가장 높은 구역의 값
           items:
             type: object
             additionalProperties: false
@@ -2500,7 +2505,7 @@ components:
         hours:
           type: array
           items: { type: integer, minimum: 0, maximum: 23 }
-          description: 보여 줄 시간대(기본 18~02시)
+          description: 보여 줄 시간대(기본 18~05시, 서울시 야간경제 18~06시 12칸)
         cells:
           type: array
           items: { $ref: '#/components/schemas/SignalCell' }

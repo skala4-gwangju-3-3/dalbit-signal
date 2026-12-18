@@ -8,7 +8,8 @@ import { clock } from "../../lib/time";
 import styles from "./signal.module.css";
 
 type Signal = S["PublicSignal"];
-const hours = [18, 19, 20, 21, 22, 23, 0, 1, 2];
+// 서울시 야간경제 18~06시. 서버 응답의 night_hours가 있으면 그것을 쓰고, 없을 때만 이 값을 쓴다.
+const nightHours = [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5];
 const seoulHour = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Seoul",
   hour: "numeric",
@@ -16,10 +17,9 @@ const seoulHour = new Intl.DateTimeFormat("en-US", {
 });
 
 // level_now is a snapshot. Use its query receipt time, not the render clock.
-function badgeTime(updatedAt: number) {
+function badgeTime(updatedAt: number, hours: number[]) {
   const hour = Number(seoulHour.format(updatedAt));
-  if (hours.includes(hour)) return "지금";
-  return hour < 6 ? "2시" : "저녁 6시";
+  return hours.includes(hour) ? "지금" : "저녁 6시";
 }
 
 const ids = keys(areas);
@@ -47,10 +47,10 @@ function Times({ signals }: { signals: Signal[] }) {
   );
 }
 
-function Reason({ text }: { text: string }) {
+function Reason({ text, span }: { text: string; span: number }) {
   const parts = text.split(" · ");
   return (
-    <td colSpan={hours.length + 1} className={styles.reason} aria-label={text}>
+    <td colSpan={span + 1} className={styles.reason} aria-label={text}>
       <span aria-hidden="true">
         {parts.map((part, i) => (
           <Fragment key={i}>
@@ -65,7 +65,7 @@ function Reason({ text }: { text: string }) {
   );
 }
 
-function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> }) {
+function Area({ id, query, hours }: { id: S["AreaId"]; query: UseQueryResult<Signal>; hours: number[] }) {
   const { isError, refetch } = query;
   const data = isError ? undefined : query.data;
   const name = data?.area_name ?? (id === "changdong" ? "창동 신경제 중심지" : areas[id]);
@@ -78,7 +78,7 @@ function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> })
             {name}
             {ready && (
               <span className={`badge ${data.level_now}`}>
-                {badgeTime(query.dataUpdatedAt)} {level[data.level_now]}
+                {badgeTime(query.dataUpdatedAt, hours)} {level[data.level_now]}
               </span>
             )}
             {data && data.freshness !== "fresh" && (ready || data.freshness !== "missing") && (
@@ -92,14 +92,19 @@ function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> })
           const cell = data.hours.find((entry) => entry.hour === hour);
           const score = cell?.score.toFixed(1);
           return (
-            <td key={hour} aria-label={`${hour}시 ${cell ? `${level[cell.level]} ${score}` : "자료 없음"}`}>
+            <td key={hour} aria-label={`${hour}시 ${cell ? `${level[cell.level]} ${score}` : "예측 없음"}`}>
               <span className={styles.hour} aria-hidden="true">{hour}시</span>
               {cell ? (
                 <span className={`${styles.score} ${cell.level}`}>
                   <span>{level[cell.level]}</span>
                   <b>{score}</b>
                 </span>
-              ) : "—"}
+              ) : (
+                <span className={`${styles.score} ${styles.none}`}>
+                  <span>예측</span>
+                  <b>없음</b>
+                </span>
+              )}
             </td>
           );
         }) : (
@@ -112,19 +117,22 @@ function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> })
           </td>
         )}
       </tr>
-      {data?.reason && <tr><Reason text={data.reason} /></tr>}
+      {data?.reason && <tr><Reason text={data.reason} span={hours.length} /></tr>}
     </tbody>
   );
 }
 
 export default function Board() {
   const rows = useQueries({ queries });
+  const loaded = rows.flatMap((row) => (row.isSuccess ? [row.data] : []));
+  const hours = loaded.find((signal) => signal.night_hours.length > 0)?.night_hours ?? nightHours;
+  const noForecast = loaded.some((signal) => signal.hours.length > 0 && hours.some((h) => !signal.hours.some((x) => x.hour === h)));
   return (
     <div>
       {rows.every((row) => row.isPending) ? (
         <div aria-hidden="true" className={`${styles.times} ${styles.placeholder}`} />
       ) : (
-        <Times signals={rows.flatMap((row) => row.isSuccess ? [row.data] : [])} />
+        <Times signals={loaded} />
       )}
       <table className={styles.board} aria-label="오늘 밤 신호">
         <thead>
@@ -133,8 +141,14 @@ export default function Board() {
             {hours.map((hour) => <th scope="col" key={hour}>{hour}시</th>)}
           </tr>
         </thead>
-        {rows.map((query, i) => <Area key={ids[i]} id={ids[i]} query={query} />)}
+        {rows.map((query, i) => <Area key={ids[i]} id={ids[i]} query={query} hours={hours} />)}
       </table>
+      {noForecast && (
+        <p className={styles.note}>
+          <span className="unit">회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.</span>{" "}
+          <span className="unit">10분마다 새 자료로 다시 계산해 채웁니다.</span>
+        </p>
+      )}
     </div>
   );
 }

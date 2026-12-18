@@ -94,6 +94,13 @@
       "scenario": "default"
     },
     {
+      "operationId": "getPublicSignal",
+      "status": 200,
+      "file": "public_signal_noforecast.json",
+      "schema": "PublicSignal",
+      "scenario": "noforecast"
+    },
+    {
       "operationId": "getDataSources",
       "status": 200,
       "file": "data_sources.json",

@@ -314,7 +314,7 @@ function Signal({ me }: { me: S["Me"] }) {
     </main>
   );
 }
-// On a phone four zone columns fit without truncating any of the nine hours.
+// On a phone four zone columns fit without truncating any of the twelve hours.
 const compact = () =>
   matchMedia("(max-width: 719px), (1024px <= width < 1200px)");
 function watchWidth(notify: () => void) {
@@ -361,14 +361,16 @@ function Board({
         </div>
       </Card>
     );
-  const peak = b.cells.reduce((best, x) => (x.score > best.score ? x : best));
-  const tied = b.cells.filter((x) => x.score === peak.score).length - 1;
+  // A cell with no population forecast is shown grey and kept out of the summary so it never reads as a green night.
+  const scored = b.cells.filter((x) => x.forecast_basis !== "none");
+  const peak = scored.reduce((best, x) => (x.score > best.score ? x : best), scored[0] ?? cell);
+  const tied = scored.filter((x) => x.score === peak.score).length - 1;
   const peakZone = zones[b.zones.findIndex((z) => z.id === peak.zone_id)];
-  const redCount = b.cells.filter((x) => x.level === "red").length;
+  const redCount = scored.filter((x) => x.level === "red").length;
   const zoneIndex = b.zones.findIndex((z) => z.id === cell.zone_id);
   const zone = zones[zoneIndex];
   const areaPrefix = b.zones[zoneIndex]?.name.slice(0, -zone.length);
-  const yellowCount = b.cells.filter((x) => x.level === "yellow").length;
+  const yellowCount = scored.filter((x) => x.level === "yellow").length;
   return (
     <div className={b.assumed ? "signals hatch" : "signals"}>
       <Card className="matrix">
@@ -408,13 +410,17 @@ function Board({
                       <td key={key}>
                         {x ? (
                           <Button
-                            className={"cell " + x.level}
-                            aria-label={`${z.name} ${h}시 ${level[x.level]} ${x.score.toFixed(1)}점`}
+                            className={"cell " + (x.forecast_basis === "none" ? "none" : x.level)}
+                            aria-label={
+                              x.forecast_basis === "none"
+                                ? `${z.name} ${h}시 예측 없음`
+                                : `${z.name} ${h}시 ${level[x.level]} ${x.score.toFixed(1)}점`
+                            }
                             aria-pressed={cell === x}
                             onClick={() => pick(z.id + ":" + h)}
                           >
                             <i aria-hidden="true" />
-                            <strong>{x.score.toFixed(1)}점</strong>
+                            <strong>{x.forecast_basis === "none" ? "예측 없음" : `${x.score.toFixed(1)}점`}</strong>
                           </Button>
                         ) : (
                           "—"
@@ -449,7 +455,14 @@ function Board({
           {children}
         </div>
         <p>
-          <SignalLight small value={cell.level} score={cell.score} />
+          {cell.forecast_basis === "none" ? (
+            <>
+              <span className="unit">인구 예측이 아직 없어 신호를 내지 않습니다.</span>{" "}
+              <span className="unit">아래 점수는 주거·소음만의 참고값입니다.</span>
+            </>
+          ) : (
+            <SignalLight small value={cell.level} score={cell.score} />
+          )}
         </p>
         <Invoice cell={cell} />
         <Scale score={cell.score} thresholds={b.thresholds} />
