@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, csrf, Problem, result } from "@/lib/api/client";
 import { Brand, Button } from "@/components/ui";
@@ -9,7 +9,10 @@ import styles from "./guest.module.css";
 
 type Choice = (typeof guestRoles)[number];
 
+const never = () => () => {};
 export default function Guest() {
+  // Cards rendered by the server ignore clicks until hydration; keep them disabled until then.
+  const hydrated = useSyncExternalStore(never, () => true, () => false);
   const requested = useSearchParams().get("role");
   const [choice, select] = useState<Choice>();
   const selected = choice ?? guestRoles.find((item) => item.role === requested);
@@ -25,7 +28,7 @@ export default function Guest() {
             <small>신고하고 처리 과정을 확인해요.</small>
           </a>
           {guestRoles.map((item) => (
-            <Button key={item.role} onClick={() => select(item)}>
+            <Button key={item.role} disabled={!hydrated} onClick={() => select(item)}>
               <strong>{item.name}</strong>
               <small>{item.description}</small>
             </Button>
