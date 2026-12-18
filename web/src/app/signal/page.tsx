@@ -16,7 +16,7 @@ export default function Signal() {
           <h1>오늘 밤 신호</h1>
           <p className="guide">
             서울시 실시간 인구 예측과 날씨로, 상권마다{" "}
-            <span className="unit">저녁 6시부터 새벽 2시까지</span>{" "}
+            <span className="unit">저녁 6시부터 새벽 6시까지</span>{" "}
             <span className="unit">밤 불편 위험을 미리 계산합니다.</span>
           </p>
           <small>

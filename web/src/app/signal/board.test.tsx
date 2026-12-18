@@ -31,14 +31,14 @@ async function render(scenarios: Record<string, string> = {}) {
   return html;
 }
 
-test("오늘 밤 신호는 상권 5곳을 계약 순서로, 저녁부터 새벽까지 9칸씩 그린다", async () => {
+test("오늘 밤 신호는 상권 5곳을 계약 순서로, 저녁 6시부터 새벽 6시 전까지 12칸씩 그린다", async () => {
   const html = await render();
   expect(Array.from(html.matchAll(/data-area="([^"]+)"/g), (m) => m[1])).toEqual(ids);
   const names = ["성수카페거리", "건대입구역", "사당역", "가로수길", "창동 신경제 중심지"];
   html.split("<tbody").slice(1).forEach((row, i) => {
     expect(row).toContain(names[i]);
     expect(Array.from(row.matchAll(/aria-label="(\d+)시 초록 \d+\.\d"/g), (m) => +m[1]))
-      .toEqual([18, 19, 20, 21, 22, 23, 0, 1, 2]);
+      .toEqual([18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5]);
   });
   expect(html).toContain("12월 18일 밤");
   expect(html).toContain("자료 시각 21:10");
@@ -47,7 +47,7 @@ test("오늘 밤 신호는 상권 5곳을 계약 순서로, 저녁부터 새벽�
 
 test.each([
   ["18:00", "지금"], ["23:59", "지금"], ["00:00", "지금"], ["02:59", "지금"],
-  ["03:00", "2시"], ["05:59", "2시"],
+  ["03:00", "지금"], ["05:59", "지금"],
   ["06:00", "저녁 6시"], ["17:59", "저녁 6시"],
 ])("한국 시각 %s에 받은 신호의 배지: %s 초록", async (time, label) => {
   const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse(`2026-12-18T${time}:00+09:00`));
@@ -63,7 +63,7 @@ test.each([
 test("이유는 구분점 사이를 한 조각씩 그리고 표 셀에는 원문 전체를 읽어 준다", async () => {
   const html = await render();
   const parts = ["금 21시 초록(31점)", "인구 &#x27;보통&#x27;", "주택가 한 블록", "소음 센서 1대 평균 51dB", "흐림 3℃"];
-  const cell = html.match(/<td colSpan="10"[^>]*>.*?<\/td>/i)?.[0] ?? "";
+  const cell = html.match(/<td colSpan="13"[^>]*>.*?<\/td>/i)?.[0] ?? "";
   expect(cell).toContain(`aria-label="${parts.join(" · ")}"`);
   expect(cell).toContain('aria-hidden="true"');
   expect(cell.replace(/<[^>]*>/g, "")).toBe(parts.join(" · "));
@@ -74,7 +74,7 @@ test("사당역 조회만 실패하면 네 상권은 유지하고 사당역만 �
   const html = await render({ sadang: "error" });
   expect(html.match(/불러오지 못했어요/g)).toHaveLength(1);
   expect(html).toContain('aria-label="사당역 다시 시도"');
-  expect(html.match(/<td aria-label=/g)).toHaveLength(36);
+  expect(html.match(/<td aria-label=/g)).toHaveLength(48);
 });
 
 test("빈 시간표는 점수 대신 자료 없음, 지연과 재생은 각각 표시한다", async () => {
@@ -82,5 +82,16 @@ test("빈 시간표는 점수 대신 자료 없음, 지연과 재생은 각각 �
   expect(html).toContain("자료 없음");
   expect(html).toContain("직전 수집분 사용");
   expect(html).toContain("재생 자료");
-  expect(html.match(/<td aria-label=/g)).toHaveLength(36);
+  expect(html.match(/<td aria-label=/g)).toHaveLength(48);
+});
+
+test("03~05시 예측이 없으면 거짓 초록 대신 회색 '예측 없음' 칸과 이유를 보인다", async () => {
+  const html = await render({ "seongsu-cafe": "noforecast" });
+  const row = html.split("<tbody")[1];
+  expect(Array.from(row.matchAll(/aria-label="(\d+)시 초록 \d+\.\d"/g), (m) => +m[1]))
+    .toEqual([18, 19, 20, 21, 22, 23, 0, 1, 2]);
+  expect(Array.from(row.matchAll(/aria-label="(\d+)시 예측 없음"/g), (m) => +m[1])).toEqual([3, 4, 5]);
+  expect(row.match(/<span>예측<\/span><b>없음<\/b>/g)).toHaveLength(3);
+  expect(html).toContain("회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.");
+  expect((await render())).not.toContain("회색 칸은");
 });

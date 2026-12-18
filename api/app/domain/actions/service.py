@@ -39,7 +39,7 @@ async def create_for_date(conn: AsyncConnection[Any], day: date, zone_id: str | 
     params: list[tuple[Any, ...]] = []
     for rows in by_zone.values():
         # 한 구역에서 가장 높은 칸 하나를 근거로 쓴다(신호 칸마다 중복 지시가 쏟아지지 않게)
-        sig_rows = sorted({r["hour"]: r for r in rows}.values(), key=lambda r: (r["hour"] < 6, r["hour"]))  # 밤 순서(18시→02시)
+        sig_rows = sorted({r["hour"]: r for r in rows}.values(), key=lambda r: (r["hour"] < 6, r["hour"]))  # 밤 순서(18시→05시)
         best = rules.worst_signal(sig_rows)
         if best is None:
             continue

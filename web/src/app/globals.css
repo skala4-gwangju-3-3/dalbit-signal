@@ -955,6 +955,7 @@ body:has(dialog[open]) .report-scroll {
 .zone-head span:first-child {text-align:left;}
 .record.zone {height:36px;white-space:nowrap;border-radius:4px;border-bottom-color:var(--line);}
 .zone strong {display:flex;gap:6px;align-items:center;}
+.cell.none {--lit:var(--muted);background:var(--line);color:var(--muted);}
 .zone .light,.cell i {display:inline-block;width:9px;height:9px;border:0;padding:0;border-radius:50%;background:var(--lit)}
 .record.zone > span {font-weight:400;}
 .map {min-height:250px; border-radius:8px;isolation:isolate;}
@@ -1897,4 +1898,13 @@ body:has(.drawer[open] .guest-bar) > .guest-bar {visibility:hidden;}
   .desk canvas {
     width: 68mm;
   }
+}
+/* 구역별 신호 표: 12시간(18~05시) 열이 한 줄에 들어가도록 넓은 화면에서는 점을 빼고 글자를 줄인다. 단계는 칸 색과 접근성 이름이 말해 준다. */
+@media (min-width:720px) and (max-width:1023px), (min-width:1200px) {
+  .matrix .cell {gap:0;padding-inline:0;font-size:clamp(12px,.95vw,15px);}
+  .matrix .cell i {display:none;}
+}
+.matrix .cell.none strong {display:block;min-width:0;white-space:normal;text-align:center;line-height:1.25;font-weight:550;}
+@media (min-width:1200px) {
+  .matrix .cell.none strong {font-size:clamp(11px,.8vw,13px);}
 }

@@ -201,11 +201,11 @@ def test_board_cells_cover_all_zones_and_hours():
     zones = [ZONE, ZoneInfo("KD-1", "kondae", "건대 1구역", "apart", 0.794, None, None, 0)]
     inp = SignalInputs(cfg=CFG, areas={"seongsu-cafe": _area(), "kondae": AreaInputs("kondae", "건대입구역")}, zones=zones, noise=NOISE)
     cells = engine.compute_cells(inp, ["seongsu-cafe", "kondae"], FRI)
-    assert len(cells) == 2 * 9
-    assert [c["hour"] for c in cells[:9]] == [18, 19, 20, 21, 22, 23, 0, 1, 2]
+    assert len(cells) == 2 * 12
+    assert [c["hour"] for c in cells[:12]] == [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5]
     assert {c["zone_id"] for c in cells} == {"SS-2", "KD-1"}
     only = engine.compute_cells(inp, ["kondae"], FRI)
-    assert len(only) == 9
+    assert len(only) == 12
 
 
 def test_reason_is_capped_at_160():
@@ -214,3 +214,54 @@ def test_reason_is_capped_at_160():
         has_ratio=True, sensor_count=1, noise_db=60.0, weather_text="아주 긴 날씨 설명 " * 30, assumed=True,
     )  # fmt: skip
     assert len(text) <= 160 and text.endswith("…")
+
+
+# ---- 18~06시 12칸(이슈 #6) ----------------------------------------------------------
+def test_default_hours_are_twelve_cells_18_to_06():
+    assert CFG["hours"] == [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5]
+
+
+def test_hours_3_to_5_belong_to_previous_night_and_next_calendar_day():
+    for h in (3, 4, 5):
+        assert engine.target_datetime(FRI, h) == datetime(2026, 12, 19, h, 0, tzinfo=KST)
+    assert engine.night_date(datetime(2026, 12, 19, 5, 59, tzinfo=KST)) == FRI  # 05시는 전날 밤
+    assert engine.night_date(datetime(2026, 12, 19, 6, 0, tzinfo=KST)) == date(2026, 12, 19)  # 06시부터 다음 밤
+    cell = engine.compute_cell(ZONE, _area("보통", hour=4), FRI, 4, CFG, NOISE)
+    assert cell["reason"].startswith("토 4시 ")  # 금요일 밤의 04시는 토요일 새벽
+
+
+def test_late_boost_covers_small_hours_and_stops_at_noon_cells():
+    for h in (23, 0, 3, 5):
+        assert r.residential_score(0.5, "adjacent", h, CFG) == pytest.approx(60.0)
+    assert r.residential_score(0.5, "adjacent", 22, CFG) == pytest.approx(50.0)
+
+
+def test_cell_without_population_forecast_is_marked_none_not_green():
+    a = _area(None)  # 인구 예측 줄 없음, 평소 기준도 없음
+    cell = engine.compute_cell(ZONE, a, FRI, 4, CFG, NOISE)
+    assert cell["forecast_basis"] == "none"
+
+
+def test_public_summary_skips_cells_without_forecast_and_lists_all_night_hours():
+    from app.domain.signal import board
+
+    def c(h, basis, score=20.0):
+        return {"zone_id": "SS-2", "hour": h, "level": "green", "score": score, "reason": f"{h}시", "forecast_basis": basis}
+
+    cells = [c(h, "forecast" if h < 3 or h >= 18 else "none") for h in CFG["hours"]]
+    out = board.build_public(
+        area_id="seongsu-cafe", area_name="성수카페거리", target_date=FRI, cfg=CFG, fetched_at=None, data_time=None,
+        freshness="fresh", cells=cells, now_hour=4,
+    )  # fmt: skip
+    assert out["night_hours"] == [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5]
+    assert [h["hour"] for h in out["hours"]] == [18, 19, 20, 21, 22, 23, 0, 1, 2]  # 03~05시는 거짓 초록 대신 빠진다
+    assert out["reason"] == "2시"  # 지금(04시) 칸이 없으면 앞선 가장 가까운 칸
+
+
+def test_pick_now_hour_over_twelve_cells():
+    from app.domain.signal.board import pick_now_hour
+
+    full = CFG["hours"]
+    assert [pick_now_hour(h, full) for h in (18, 23, 0, 3, 5)] == [18, 23, 0, 3, 5]
+    assert pick_now_hour(6, full) == 18 and pick_now_hour(12, full) == 18 and pick_now_hour(17, full) == 18
+    assert pick_now_hour(5, [18, 19, 0, 1]) == 1

@@ -1173,6 +1173,9 @@ export interface components {
             /** @example v1 */
             rule_version: string;
             reason?: string;
+            /** @description 오늘 밤에 보여 줄 모든 시간대(기본 18~05시, 18시부터 06시 전까지 12칸). hours에 없는 시각은 서울시 인구 예측이 닿지 않은 칸이라 '예측 없음'으로 보여 준다 */
+            night_hours: number[];
+            /** @description 예측이 있는 시각만. 같은 시각에 점수가 가장 높은 구역의 값 */
             hours: {
                 hour: number;
                 level: components["schemas"]["SignalLevel"];
@@ -1672,7 +1675,7 @@ export interface components {
                 id: components["schemas"]["ZoneId"];
                 name: string;
             }[];
-            /** @description 보여 줄 시간대(기본 18~02시) */
+            /** @description 보여 줄 시간대(기본 18~05시, 서울시 야간경제 18~06시 12칸) */
             hours: number[];
             cells: components["schemas"]["SignalCell"][];
         };
