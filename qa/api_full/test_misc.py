@@ -90,12 +90,12 @@ def test_api26_five_areas_twenty_zones_from_db(api):
         first_zone = next(z["id"] for z in zones if z["area_id"] == a)
         r = api("ops").get(f"/api/v1/reports?zone={first_zone}")
         assert r.status_code == 200, a
-        # 새 상권은 가상 신고를 넣지 않았다(0건). 같은 때 도는 화면 시험(10_roles 사당역 QR 신고)이
+        # 새 상권에 실제 신고는 없다(1기 6곳은 가상 신고 47건이 있어 is_synthetic은 뺀다). 같은 때 도는 화면 시험(10_roles 사당역 QR 신고)이
         # 만든 [QA시험] 신고는 잠깐 보일 수 있으니 뺀다(12/17 다른 시험과 동시에 돌릴 때 1건씩 재현).
         ids = [i["id"] for i in r.json()["items"]]
-        rows = sql("select id, is_test, text_masked from app.reports where id = any(%s::uuid[])", (ids,)) if ids else []
+        rows = sql("select id, is_test, is_synthetic, text_masked from app.reports where id = any(%s::uuid[])", (ids,)) if ids else []
         assert len(rows) == len(ids), a
-        real = [x["id"] for x in rows if not x["is_test"] and not x["text_masked"].startswith(QA_TAG)]
+        real = [x["id"] for x in rows if not x["is_test"] and not x["is_synthetic"] and not x["text_masked"].startswith(QA_TAG)]
         assert real == [], a
 
 
