@@ -1,0 +1,3 @@
+/* 전체 상권 표: 긴 머리글과 '평소 패턴 · 실시간 아님'이 옆 칸과 겹치지 않게 두 줄로 푼다. */
+.area-summary table th,
+.area-summary td small { white-space: normal; line-height: 1.25; }

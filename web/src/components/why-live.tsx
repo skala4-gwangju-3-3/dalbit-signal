@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { areas, yajangSources, type YajangId } from "../lib/ops-labels";
+import "./why-live.css";
 
 const rows = (Object.keys(yajangSources) as YajangId[]).map((id) => ({
   id,
