@@ -22,6 +22,7 @@ import {
 import { nightDates, comparison, subtotal } from "@/lib/signal";
 import { formatNumber, formatUnits } from "@/lib/number";
 import { Select } from "@/components/ui/select";
+import { WarmNight, warmNight } from "./warm-night";
 import { Staff, AreaSelect } from "@/components/staff";
 import {
   Button,
@@ -302,6 +303,7 @@ function Signal({ me }: { me: S["Me"] }) {
                   </Button>
                 )}
                 <Button onClick={() => show("계산식 보기")}>계산식 보기</Button>
+                {me.features.what_if && <WarmNight on={wi?.wi_congest === "붐빔" && wi.wi_temp_c === 20 && !wi.wi_precip} apply={() => { change(run); assume({ ...warmNight }); }} />}
               </div>
             </Board>
           ) : (

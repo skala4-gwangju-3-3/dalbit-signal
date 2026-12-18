@@ -1989,3 +1989,6 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 @media (width < 720px) {
   h1 + a[href="/try"], .sources td a {display:inline-flex;align-items:center;min-height:44px;}
 }
+
+/* 따뜻한 금요일 밤 가정 안내 (ops/signal/warm-night.tsx) */
+.warm-note {flex-basis:100%; text-align:right;}
