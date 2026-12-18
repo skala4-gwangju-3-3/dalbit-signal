@@ -125,7 +125,7 @@ async function demo(browser: Browser, step9: boolean) {
   await t.goto("/#howto");
   const video = t.locator("#howto-video");
   await expect(video).toBeVisible({ timeout: 15000 });
-  await expect(video).toHaveAttribute("src", "/media/howto-resident.mp4");
+  await expect(video).toHaveAttribute("src", "/media/howto-resident.mp4?v=0621");
   note("8 사용법 영상 칸", "있음");
   await t.goto("/try");
   await expect(t).toHaveURL(/\/#howto$/);
