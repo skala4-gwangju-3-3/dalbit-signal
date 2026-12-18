@@ -1,6 +1,6 @@
 -- 0100_reply_email — 민원인 회신 메일 (2026-12-19)
 -- 민원인이 접수할 때 적은 이메일(선택)로 접수 확인·진행 안내·최종 회신·지자체 이관을 보낸다.
--- 원칙: 더하기만 한다(옛 API 코드가 그대로 동작). 멱등(if not exists / or replace / on conflict). 되돌리기: supabase/rollback/0100_reply_email_down.sql
+-- 원칙: 더하기만 한다(옛 API 코드가 그대로 동작). 멱등(if not exists / or replace / on conflict). 되돌리기: supabase/rollback/0100_reply_email_off.sql → 40초 뒤 0100_reply_email_down.sql
 --   * 스위치: app.settings features.reply_email (기본 false). 꺼져 있으면 API 가 연락처를 저장하지 않아 두 표는 비어 있고 트리거는 아무 일도 안 한다.
 --   * 새 표: report_contacts(이메일 — 개인정보는 이 표에만), mail_outbox(보낼 메일 대기. 주소·본문 없음)
 --   * 트리거: 연락처 저장 → '접수 확인', 회신 승인 → '진행 안내'·'최종 회신', 상태가 지자체 이관으로 → '지자체 이관' 대기를 넣는다

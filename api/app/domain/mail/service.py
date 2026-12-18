@@ -343,18 +343,22 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
     failed = broken + [(int(r["id"]), int(r["attempts"]), str(res)[:80]) for r, res in zip(rows, results, strict=True) if res is not None]
     gone = [i for i in ids if i not in {int(r["id"]) for r in found}]  # 주소가 지워졌거나 숨긴·보관된 민원
     async with db.tx() as conn:
+        # state = 'sending' 일 때만 적는다: 5분 넘게 멈췄다가 늦게 끝난 발송이, 그 사이 다시 맡은 쪽의 결과를 덮지 않게
         if sent:
-            await conn.execute("update app.mail_outbox set state = 'done', sent_at = now(), last_error = null where id = any(%s)", (sent,))
+            await conn.execute(
+                "update app.mail_outbox set state = 'done', sent_at = now(), last_error = null where id = any(%s) and state = 'sending'", (sent,)
+            )
         if gone:
-            await conn.execute("update app.mail_outbox set state = 'skipped' where id = any(%s)", (gone,))
+            await conn.execute("update app.mail_outbox set state = 'skipped' where id = any(%s) and state = 'sending'", (gone,))
         for oid, attempts, err in failed:
             if err == "Budget":  # 시도한 것이 아니다 → 횟수를 되돌리고 바로 다시
-                await conn.execute("update app.mail_outbox set state = null, attempts = attempts - 1 where id = %s", (oid,))
+                await conn.execute("update app.mail_outbox set state = null, attempts = attempts - 1 where id = %s and state = 'sending'", (oid,))
             elif attempts >= MAX_ATTEMPTS:
-                await conn.execute("update app.mail_outbox set state = 'failed', last_error = %s where id = %s", (err, oid))
+                await conn.execute("update app.mail_outbox set state = 'failed', last_error = %s where id = %s and state = 'sending'", (err, oid))
             else:
                 await conn.execute(
-                    "update app.mail_outbox set state = null, last_error = %s, next_try_at = now() + make_interval(mins => %s) where id = %s",
+                    "update app.mail_outbox set state = null, last_error = %s, next_try_at = now() + make_interval(mins => %s)"
+                    " where id = %s and state = 'sending'",
                     (err, RETRY_MIN[min(attempts, len(RETRY_MIN)) - 1], oid),
                 )
     if failed:
@@ -363,6 +367,7 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
 
 
 _pause_until = 0.0  # 이 시각(monotonic)까지는 요청 안에서 보내지 않는다(인스턴스 메모리)
+_running: set[asyncio.Task[Any]] = set()  # 응답 뒤에도 끝까지 가야 하는 발송(루프는 태스크를 약하게만 잡는다)
 
 
 async def send_now(report_ids: Iterable[UUID | str]) -> None:
@@ -374,10 +379,13 @@ async def send_now(report_ids: Iterable[UUID | str]) -> None:
             return
         # shield: 시간이 넘어 응답을 먼저 돌려줘도 발송은 끝까지 가서 결과를 적는다(중간에 끊으면 '보내는 중'으로 남아 5분 뒤 한 번 더 간다)
         task = asyncio.ensure_future(dispatch(ids, budget_s=IMMEDIATE_BUDGET_S))
-        task.add_done_callback(lambda t: t.cancelled() or t.exception())
+        _running.add(task)
+        task.add_done_callback(lambda t: (_running.discard(t), t.cancelled() or t.exception()))
         res = await asyncio.wait_for(asyncio.shield(task), timeout=IMMEDIATE_BUDGET_S + SMTP_TIMEOUT_S)
         if res.get("failed") and not res.get("sent"):
             _pause_until = time.monotonic() + PAUSE_AFTER_FAIL_S
+    except TimeoutError:  # 느릴 뿐 실패가 아니다: 발송은 뒤에서 끝까지 간다. 쉬지 않는다
+        log.warning("mail send_now slow: answered first")
     except Exception as e:  # noqa: BLE001
         _pause_until = time.monotonic() + PAUSE_AFTER_FAIL_S
         log.warning("mail send_now skipped: %s", type(e).__name__)

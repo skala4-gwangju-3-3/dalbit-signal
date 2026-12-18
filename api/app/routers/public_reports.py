@@ -170,7 +170,7 @@ async def create_report(
                     # 첫 응답을 못 받고 이메일을 적어 다시 보낸 경우: 같은 민원에 주소만 더한다(이미 있으면 그대로) → 접수증의 메일 안내가 거짓이 되지 않는다
                     if replay is not None and email and bytes(replay["idem_body_hash"] or b"") == body_hash:
                         await conn.execute(
-                            "insert into app.report_contacts (report_id, email) values (%s, %s) on conflict (report_id) do update set email = excluded.email",
+                            "insert into app.report_contacts (report_id, email) values (%s, %s) on conflict (report_id) do update set email = excluded.email, consent_at = now()",
                             (replay["id"], email),
                         )
                 if blocked_retry is None and replay is None:
