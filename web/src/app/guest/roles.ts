@@ -1,6 +1,6 @@
 import type { S } from "@/lib/labels";
 
-// 민원인 카드는 로그인 세션 없이 /try(연습 체험)로 간다. 다른 네 역할과 다르게 움직이므로 설명에 밝힌다.
+// 민원인 카드는 로그인 세션 없이 /try(연습 체험)로 간다. 다른 역할과 다르게 움직이므로 설명에 밝힌다.
 export const residentRole = {
   name: "민원인",
   description: "연습 체험 — 실제 가게로 가지 않아요. 민원부터 회신까지 해 봐요.",
@@ -23,13 +23,7 @@ export const guestRoles = [
   {
     role: "ops",
     name: "운영",
-    description: "상권 신호와 모든 민원을 한눈에 봐요.",
-    path: "/ops",
-  },
-  {
-    role: "gu",
-    name: "지자체",
-    description: "24시간 안에 회신이 없는 민원을 넘겨받아요.",
+    description: "상권 현황·근무표와 지자체 이관 목록까지 봐요.",
     path: "/ops",
   },
 ] as const satisfies {

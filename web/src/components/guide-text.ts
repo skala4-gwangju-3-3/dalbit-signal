@@ -7,7 +7,7 @@ const roleName = {
   merchant: "가게 사장",
   duty: "처리반",
   ops: "운영",
-  gu: "지자체",
+  gu: "운영", // 옛 세션 호환: 지자체 계정도 운영 화면으로 보여 준다
 } as const;
 
 // 직원 화면(둘러보기 모드)별 안내 문구. 역할 문구는 guest/roles.ts와 같은 사실만 쓴다.
@@ -24,9 +24,7 @@ export function staffGuide(path: string, role: string): GuideText {
             ? role === "duty"
               ? "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요."
               : "받은 민원을 열람하고 오늘 조치를 확인해요."
-            : role === "gu"
-              ? "24시간 안에 회신이 없는 민원을 넘겨받아요."
-              : "상권 신호와 모든 민원을 한눈에 봐요.";
+            : "상권 현황·근무표와 지자체 이관 목록까지 봐요.";
   return { lines: [`지금은 ${name} 화면입니다.`, here, readOnly], guest: true };
 }
 

@@ -39,10 +39,9 @@ test("둘러보기(게스트) 직원 화면에만 안내 버튼이 있다", () =
 });
 
 test("직원 화면 문구는 역할과 보기 전용을 알려 준다", () => {
-  const gu = staffGuide("/ops", "gu").lines.join(" ");
-  expect(gu).toContain("지자체");
-  expect(gu).toContain("24시간 안에 회신이 없는 민원");
-  expect(gu).toContain("보기 전용");
+  const ops = staffGuide("/ops", "ops").lines.join(" ");
+  expect(ops).toContain("지자체 이관 목록");
+  expect(ops).toContain("보기 전용");
   expect(staffGuide("/m", "duty").lines[1]).toBe(
     "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요.",
   );

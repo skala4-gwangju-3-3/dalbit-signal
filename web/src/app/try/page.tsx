@@ -208,7 +208,7 @@ export default function Sandbox() {
                 <div className={styles.next}>
                   <div>
                     <p>24시간 안에 회신하지 못하면 지자체 이관 목록에 올라가요.</p>
-                    <a href="/guest?role=gu">지자체 역할로 둘러보기</a>
+                    <a href="/guest?role=gu">운영 화면에서 지자체 이관 목록 보기</a>
                   </div>
                   <div>
                     <p>상권 전체 신호는 운영 화면에서 봐요.</p>
