@@ -38,7 +38,7 @@ from app.domain.ai.pipeline import decide_review  # noqa: E402
 from app.domain.ai.templates import contains_marker, default_reply, validate_reply  # noqa: E402
 
 R = HERE.parents[2]
-COST_FILE = Path(os.environ.get("AI_COST_LEDGER") or R / "본선준비" / "야간개발" / "ai_cost.jsonl")  # 장부 파일(저장소 밖)
+COST_FILE = Path(os.environ.get("AI_COST_LEDGER") or R / "data" / "ai_cost.jsonl")  # 장부 파일(저장소 밖)
 STAGE = "P3_BE_eval"
 HARD_STOP = 4.5
 SAFE = ("쓰러", "숨을", "피를", "싸움", "패싸움", "주먹", "불꽃", "타는", "가스", "밀치", "빠질", "collapsed", "진입로")

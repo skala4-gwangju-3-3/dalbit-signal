@@ -12,7 +12,7 @@ from app.adapters import jev, openai
 from app.adapters.jev import AiCallError, JevResult
 
 # 비교 시험 스크립트(저장소 밖). 없으면 그 시험은 건너뛴다.
-RUN_COMPARE = Path(os.environ.get("DALBIT_AI_COMPARE") or Path(__file__).resolve().parents[4] / "본선준비" / "개발계획" / "ai_시험" / "run_compare.py")
+RUN_COMPARE = Path(os.environ.get("DALBIT_AI_COMPARE") or Path(__file__).resolve().parents[4] / "ai_시험" / "run_compare.py")
 
 
 def _install(monkeypatch, module, handler):

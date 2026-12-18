@@ -19,7 +19,7 @@ from urllib.parse import quote
 HERE = Path(__file__).resolve().parent
 R = HERE.parents[1]
 # 장부 파일: AI_COST_LEDGER(API가 쓰는 것과 같은 변수). 상태 파일은 장부와 같은 폴더에 둔다.
-LEDGER = Path(os.environ.get("AI_COST_LEDGER") or R / "본선준비" / "야간개발" / "ai_cost.jsonl")
+LEDGER = Path(os.environ.get("AI_COST_LEDGER") or R / "data" / "ai_cost.jsonl")
 STATE = Path(os.environ.get("AI_LEDGER_STATE") or LEDGER.parent / "ai_ledger_sync.state.json")
 ENV_FILE = Path(os.environ.get("DALBIT_SECRETS") or HERE.parent / ".env")  # 비밀 파일(.env)
 NEEDED = ("SUPABASE_PROJECT_REF", "SUPABASE_DB_PASSWORD", "SUPABASE_POOLER_HOST")

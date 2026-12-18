@@ -25,7 +25,7 @@ import sys
 APP = pathlib.Path(__file__).resolve().parents[1]
 R = APP.parent
 DOC = APP / "docs" / "사전개발_기록.md"
-DEFAULT_SRC = pathlib.Path(os.environ.get("DALBIT_DATA_DIR") or R / "본선준비" / "데이터" / "수집")  # 수집 원자료(저장소 밖)
+DEFAULT_SRC = pathlib.Path(os.environ.get("DALBIT_DATA_DIR") or R / "data" / "raw")  # 수집 원자료(저장소 밖)
 KST = dt.timezone(dt.timedelta(hours=9))
 START, END = "<!-- AUTO:START -->", "<!-- AUTO:END -->"
 
