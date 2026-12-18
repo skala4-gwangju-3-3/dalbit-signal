@@ -227,17 +227,15 @@ export function Staff({
             {hint.pk > 0 && <span />}
           </div>
         )}
-        {view && (
+        {view && !navGuest && (
           <div
             className="account"
             style={!me && !navGuest && hint?.aw ? { minWidth: hint.aw } : undefined}
           >
             <span className="user">{me?.display_name}</span>
-            {!navGuest && (
-              <Button onClick={() => logout("/login")} busy={busy} disabled={!me || changing}>
-                로그아웃
-              </Button>
-            )}
+            <Button onClick={() => logout("/login")} busy={busy} disabled={!me || changing}>
+              로그아웃
+            </Button>
           </div>
         )}
       </Brand>

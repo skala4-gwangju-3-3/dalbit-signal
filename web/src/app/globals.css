@@ -1705,7 +1705,7 @@ body [data-sonner-toaster][data-x-position="center"] {
 }
 .guest-bar {
   position:sticky;top:0;z-index:20;flex:none;
-  display:flex;align-items:center;justify-content:center;gap:8px;
+  display:flex;align-items:center;justify-content:flex-start;gap:8px;
   padding:calc(6px + env(safe-area-inset-top)) 10px 6px;
   /* Not yellow: yellow means a signal level in this app. Navy continues the nav. */
   background:var(--brand);color:#fff;font-size:14px;
@@ -1714,8 +1714,7 @@ body [data-sonner-toaster][data-x-position="center"] {
 .guest-bar button:not(:disabled) {background:transparent;color:#fff;border-color:rgb(255 255 255 / .38);}
 .guest-bar button:not(:disabled):hover {background:rgb(255 255 255 / .1);}
 .guest-bar button:focus-visible {outline:2px solid #fff;outline-offset:2px;}
-html:has(.guest-bar),.drawer:has(.guest-bar) {scroll-padding-top:calc(60px + env(safe-area-inset-top));}
-.guest-bar p {text-wrap:balance;}
+html:has(.guest-bar),.drawer:has(.guest-bar) {scroll-padding-top:calc(56px + env(safe-area-inset-top));}
 .guest-bar button {flex:none;}
 .guest-bar + .nav {padding-top:8px;}
 body:has(.guest-bar) button:disabled {
@@ -1758,8 +1757,7 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 }
 @media (max-width:639px) {
   .guest-bar {gap:5px;font-size:clamp(12px,3.4vw,14px);}
-  .guest-bar button {font-size:inherit;padding-inline:6px;min-width:44px;}
-  .guest-bar strong {display:block;}
+  .guest-bar button {font-size:inherit;padding-inline:6px;min-width:44px;min-height:32px;}
 }
 @media (max-width:359px) {
   .guest-bar {padding-inline:4px;gap:4px;letter-spacing:-.025em;}

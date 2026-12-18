@@ -48,8 +48,10 @@ const yajangAreas = (list: S["AreaList"]) => {
   return list;
 };
 const stateKey = "dalbit.mock.reports";
+// 둘러보기 역할은 /guest에서 고른 값을 따른다(시험용 목; 없으면 운영).
 const guestMe = () => ({
   ...fixture<"Me">("me_ops"),
+  role: load<S["Role"]>("dalbit.mock.guest", "ops"),
   display_name: "둘러보기(보기 전용)",
   read_only: true,
 });
@@ -463,7 +465,9 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
 
 // The development worker owns the root scope; never replace it with a real push registration.
 export const handlers = [
-  http.post("*/api/v1/auth/guest", () => {
+  http.post("*/api/v1/auth/guest", async ({ request }) => {
+    const body = (await request.json().catch(() => null)) as { role?: S["Role"] } | null;
+    store("dalbit.mock.guest", body?.role ?? "ops");
     store("dalbit.mock.role", "guest");
     return json(guestMe());
   }),

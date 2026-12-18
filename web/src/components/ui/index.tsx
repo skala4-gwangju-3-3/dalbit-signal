@@ -40,27 +40,30 @@ export function GuestBar() {
     <>
       {bar && (
         <aside className={`guest-bar noPrint ${guestStyles.bar}`} aria-label="둘러보기">
-          <p>
-            <strong className={guestStyles.tag}>둘러보기 중 · 보기 전용</strong>{" "}
-            {choice && (
-              <span className={guestStyles.role}>
-                <b>{choice.name}</b>
-                <span className={guestStyles.desc}> · {choice.description}</span>
-              </span>
-            )}{" "}
-            <span className={guestStyles.note}>처리·회신은 직원 로그인 뒤에 할 수 있어요.</span>
-          </p>
-          <div className={guestStyles.actions}>
-            <Button disabled={guest?.busy} onClick={() => guest && window.location.replace("/guest")}>
-              역할 바꾸기
-            </Button>
-            <Button disabled={guest?.busy} onClick={() => guest?.logout("/login")}>
-              직원 로그인
-            </Button>
-            <Button disabled={guest?.busy} onClick={() => guest?.logout("/")}>
-              나가기
-            </Button>
-          </div>
+          <strong className={guestStyles.tag}>데모 체험</strong>
+          {choice ? (
+            <button
+              type="button"
+              className={guestStyles.role}
+              aria-label="역할 바꾸기"
+              disabled={guest?.busy}
+              onClick={() => guest && window.location.replace("/guest")}
+            >
+              {choice.name} 화면 <span aria-hidden="true">▾</span>
+            </button>
+          ) : (
+            <span className={guestStyles.role} aria-hidden="true" />
+          )}
+          {choice && <span className={guestStyles.desc}>{choice.description}</span>}
+          <span className={guestStyles.note}>처리·회신은 직원만 할 수 있어요</span>
+          <button
+            type="button"
+            className={guestStyles.home}
+            disabled={guest?.busy}
+            onClick={() => guest?.logout("/")}
+          >
+            처음으로
+          </button>
         </aside>
       )}
       {pending && (
