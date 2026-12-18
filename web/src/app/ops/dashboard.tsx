@@ -364,7 +364,10 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         </div>
         <div className="row tools">
           {me.features.report_narrative && (
-            <PeriodReport now={q.data?.server_time ?? me.server_time} />
+            <PeriodReport
+              now={q.data?.server_time ?? me.server_time}
+              places={places.data?.areas.length}
+            />
           )}
           {demo && <Demo />}
           {me.role !== "duty" && (
@@ -496,7 +499,16 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         </section>
         <section className="panel stack metrics">
           <div className="row between">
-            <h2>전체 상권 지표</h2>
+            <h2>
+              {places.data ? `상권 ${formatNumber(places.data.areas.length)}곳 합계` : "전체 상권"}
+              {metrics.data && (
+                <>
+                  {" · 최근 "}
+                  {formatNumber(Math.ceil((Date.parse(metrics.data.to) - Date.parse(metrics.data.from)) / 86400000))}
+                  {"일"}
+                </>
+              )}
+            </h2>
             <div className="row synthetic">
               <label>
                 <input
@@ -523,14 +535,6 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           {metrics.data && (
             <MetaList
               items={[
-                [
-                  "범위",
-                  places.data && `상권 ${formatNumber(places.data.areas.length)}곳 합계`,
-                ],
-                [
-                  "기간",
-                  `최근 ${formatNumber(Math.ceil((Date.parse(metrics.data.to) - Date.parse(metrics.data.from)) / 86400000))}일`,
-                ],
                 ["신고", `${formatNumber(metrics.data.received)}건`],
               ]}
             />
@@ -572,7 +576,7 @@ function Missing({ reason = "집계 자료 없음" }: { reason?: string }) {
     </div>
   );
 }
-function PeriodReport({ now }: { now: string }) {
+function PeriodReport({ now, places }: { now: string; places?: number }) {
   const [open, setOpen] = useState(false);
   const query = lastWeek(now);
   const { data, error } = useQuery({
@@ -608,7 +612,12 @@ function PeriodReport({ now }: { now: string }) {
           <MetaList
             items={[
               ["기간", "7일"],
-              ["범위", "전체 상권"],
+              [
+                "범위",
+                places
+                  ? `상권 ${formatNumber(places)}곳 합계 (고른 상권과 상관없음)`
+                  : "전체 상권",
+              ],
               [
                 "가상 신고",
                 metrics.include_synthetic
@@ -753,7 +762,9 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
       />
       <section className="hotspots">
         <div className="row between">
-          <h3>반복 지점</h3>
+          <h3>
+            반복 지점 <small>전체 상권 기준</small>
+          </h3>
           {spots.length > 3 && (
             <Button onClick={() => show(true)}>전체 보기</Button>
           )}

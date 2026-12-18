@@ -989,6 +989,7 @@ body:has(dialog[open]) .report-scroll {
   translate: var(--offset, 0 0);
 }
 .pin-anchor .pin {display:block;pointer-events:auto;}
+.pin-anchor[data-hidden] {visibility:hidden;pointer-events:none;}
 button.pin {
   width: max-content;
   max-width: none;
@@ -1735,12 +1736,6 @@ body:has(.guest-bar) button:disabled {
   .guest-bar ~ .overview .tools > button {padding-inline:6px;}
   .share-fallback {order:1;width:100%;}
 }
-/* The backdrop makes the page header inert; keep the same exits in the drawer. */
-.drawer:has(.guest-bar) {padding:0 0 calc(24px + env(safe-area-inset-bottom));}
-.drawer .guest-bar {order:-1;}
-.drawer .guest-bar strong {display:block;}
-.drawer:has(.guest-bar) > .stack > :not(.guest-bar) {margin-inline:var(--edge);}
-body:has(.drawer[open] .guest-bar) > .guest-bar {visibility:hidden;}
 .guest-notice {
   position:fixed;z-index:30;bottom:24px;inset-inline:12px;margin:auto;
   max-width:360px;background:var(--night);color:white;border-radius:var(--radius);
@@ -1975,7 +1970,6 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
   position:sticky;top:0;z-index:25;background:var(--bg,#fff);
   padding-block:10px;border-bottom:1px solid var(--line);
 }
-.drawer:has(.guest-bar) > .stack > .row.between:first-child {margin-inline:0;padding-inline:var(--edge);}
 .duty-strips {display:flex;flex-wrap:wrap;gap:6px;}
 .duty-strips > .duty-strip {flex:1 1 280px;}
 

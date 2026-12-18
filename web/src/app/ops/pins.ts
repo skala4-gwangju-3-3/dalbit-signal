@@ -20,6 +20,7 @@ export function placeLabels(map: HTMLElement) {
   pins.sort((a, b) => Number(a.label) - Number(b.label));
   for (const { node, box, label } of pins) {
     const { x, y, width, height } = box;
+    node.removeAttribute("data-hidden");
     if (!width || !height) continue;
     if (
       box.right < view.left ||
@@ -63,6 +64,13 @@ export function placeLabels(map: HTMLElement) {
           target = new DOMRect(left, top, width, height);
         }
       }
+    }
+    // 빈자리가 없으면 겹쳐 그리지 않고 이름표를 숨긴다(표에서 같은 상권을 고를 수 있다).
+    if (label && best === Infinity && map.classList.contains("city-map")) {
+      node.dataset.hidden = "";
+      node.style.removeProperty("--offset");
+      node.style.removeProperty("--length");
+      continue;
     }
     (label ? placed : dots).push(target);
     const dx = target.x - x;
