@@ -209,7 +209,7 @@ export interface paths {
         /**
          * 심사용 둘러보기(비밀번호 없이 보기 전용 운영 화면)
          * @description 대회 규칙 '시연 URL은 로그인 없이 바로 사용'을 위해 비밀번호 없이 보기 전용 쿠키를 심는다.
-         *     역할은 ops, `read_only: true`. GET 말고 바꾸는 요청은 로그아웃 빼고 모두 403 FORBIDDEN.
+         *     역할은 본문 role(기본 ops), `read_only: true`. GET 말고 바꾸는 요청은 로그아웃 빼고 모두 403 FORBIDDEN.
          *     QR 토큰은 주지 않는다. 같은 IP 120회/10분 넘으면 429. features.guest_view=false 면 404.
          */
         post: operations["guestLogin"];
@@ -1295,7 +1295,7 @@ export interface components {
             group_size: number;
             is_demo_case: boolean;
             demo_shift_min: number;
-            /** @description is_demo_case이고 ops 역할일 때만. 신고자 화면 주소 */
+            /** @description is_demo_case이고 ops 역할일 때만(둘러보기 read_only 에는 항상 null). 신고자 화면 주소 */
             demo_status_path?: string | null;
             is_synthetic: boolean;
             lang: components["schemas"]["Lang"];
@@ -2294,7 +2294,18 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description 둘러볼 역할. merchant 는 시연 가게 A 의 신고만, duty 는 성수·건대, ops·gu 는 전 상권. 본문이 없으면 ops.
+                     * @default ops
+                     * @enum {string}
+                     */
+                    role?: "merchant" | "duty" | "ops" | "gu";
+                };
+            };
+        };
         responses: {
             /** @description 둘러보기 쿠키를 심음 */
             200: {
