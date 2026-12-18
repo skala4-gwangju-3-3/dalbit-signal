@@ -30,7 +30,7 @@ async function open(viewport, role, origin = baseURL) {
          url.pathname === "/api/v1/auth/guest")) return route.continue();
     return route.abort();
   });
-  if (role && process.env.MOCK_SW && role === "처리반") {
+  if (role && process.env.MOCK_SW && role === "상생지원단") {
     // Mock mode only has an ops guest; the mock API picks the duty fixture from this key.
     await page.addInitScript(() => localStorage.setItem("dalbit.mock.role", JSON.stringify("duty")));
     await page.goto("/m");
@@ -122,7 +122,7 @@ async function operations() {
 }
 
 async function duty() {
-  const page = await open(phone, "처리반");
+  const page = await open(phone, "상생지원단");
   const example = fixture("report_detail");
   const reports = page.locator("article .record")
     .filter({ hasText: example.zone_name })

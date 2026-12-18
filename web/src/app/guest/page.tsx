@@ -10,24 +10,41 @@ import styles from "./guest.module.css";
 
 type Choice = Omit<(typeof guestRoles)[number], "path"> & { path: string };
 
-const gotoHandoff = { ...guestRoles.find((item) => item.role === "ops")!, path: "/ops?status=escalated" };
+const gotoHandoff = {
+  ...guestRoles.find((item) => item.role === "ops")!,
+  path: "/ops?status=escalated",
+};
 const never = () => () => {};
 export default function Guest() {
   // Cards rendered by the server ignore clicks until hydration; keep them disabled until then.
-  const hydrated = useSyncExternalStore(never, () => true, () => false);
+  const hydrated = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
   const requested = useSearchParams().get("role");
   const [choice, select] = useState<Choice>();
   // 옛 링크(?role=gu): 지자체는 운영에 합쳐졌다. 운영 둘러보기 + 지자체 이관 탭으로 보낸다.
-  const found = choice ?? (requested === "gu" ? gotoHandoff : guestRoles.find((item) => item.role === (requested === "merchant" ? "duty" : requested)));
+  const found =
+    choice ??
+    (requested === "gu"
+      ? gotoHandoff
+      : guestRoles.find(
+          (item) =>
+            item.role === (requested === "merchant" ? "duty" : requested),
+        ));
   // 오늘 밤 민원 위험도에서 온 운영 역할은 신호 화면으로 바로 간다.
-  const toSignal = useSearchParams().get("to") === "signal" && found?.role === "ops";
-  const selected = found && toSignal ? { ...found, path: "/ops/signal" } : found;
+  const toSignal =
+    useSearchParams().get("to") === "signal" && found?.role === "ops";
+  const selected =
+    found && toSignal ? { ...found, path: "/ops/signal" } : found;
   // 직원으로 로그인한 채 둘러보기 링크를 누르면 보기 전용 세션이 직원 로그인을 덮어쓴다. 먼저 묻는다.
   const signed = useSigned();
   const [confirmed, confirm] = useState(false);
   if (selected) {
     if (signed === "checking") return <Loading />;
-    if (signed !== "none" && !confirmed) return <SignedIn signed={signed} go={() => confirm(true)} />;
+    if (signed !== "none" && !confirmed)
+      return <SignedIn signed={signed} go={() => confirm(true)} />;
     return <Enter key={selected.path} choice={selected} />;
   }
   return (
@@ -37,7 +54,8 @@ export default function Guest() {
         <h1>화면별로 둘러보기</h1>
         <p>
           보고 싶은 사람의 화면을 고르세요. 로그인 없이 보기 전용으로 열려요.
-          위쪽 띠에서 지금 화면 이름(예: 상생지원단 화면 ▾)을 누르면 다른 역할로 바꿀 수 있어요.
+          위쪽 띠에서 지금 화면 이름(예: 상생지원단 화면 ▾)을 누르면 다른 역할로
+          바꿀 수 있어요.
         </p>
         <div className={styles.choices}>
           <a href={residentRole.path}>
@@ -45,14 +63,20 @@ export default function Guest() {
             <small>{residentRole.description}</small>
           </a>
           {guestRoles.map((item) => (
-            <Button key={item.role} disabled={!hydrated} onClick={() => select(item)}>
+            <Button
+              key={item.role}
+              disabled={!hydrated}
+              onClick={() => select(item)}
+            >
               <strong>{item.name}</strong>
               <small>{item.description}</small>
             </Button>
           ))}
         </div>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a className="foot" href="/">← 처음 화면</a>
+        <a className="foot" href="/">
+          ← 처음 화면
+        </a>
       </main>
     </>
   );
@@ -64,18 +88,36 @@ function useSigned(): Signed {
   const [signed, set] = useState<Signed>("checking");
   useEffect(() => {
     let live = true;
-    result(api.GET("/api/v1/me", { signal: AbortSignal.timeout(8000) })).then(
-      (me) => {
-        if (!live) return;
-        const staff = me && me.read_only !== true;
-        set(
-          staff
-            ? { name: me.display_name, home: me.role === "merchant" || me.role === "duty" ? "/m" : "/ops" }
-            : "none",
-        );
-      },
-      () => live && set("none"),
-    );
+    // 공용 api 클라이언트는 401이면 로그인으로 보내므로, 둘러보기 확인은 직접 묻는다
+    fetch("/api/v1/me", {
+      credentials: "include",
+      signal: AbortSignal.timeout(8000),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          me: {
+            read_only?: boolean;
+            display_name: string;
+            role: string;
+          } | null,
+        ) => {
+          if (!live) return;
+          const staff = me && me.read_only !== true;
+          set(
+            staff
+              ? {
+                  name: me.display_name,
+                  home:
+                    me.role === "merchant" || me.role === "duty"
+                      ? "/m"
+                      : "/ops",
+                }
+              : "none",
+          );
+        },
+        () => live && set("none"),
+      );
     return () => {
       live = false;
     };
@@ -83,15 +125,21 @@ function useSigned(): Signed {
   return signed;
 }
 
-function SignedIn({ signed, go }: { signed: { name: string; home: string }; go: () => void }) {
+function SignedIn({
+  signed,
+  go,
+}: {
+  signed: { name: string; home: string };
+  go: () => void;
+}) {
   return (
     <>
       <Brand />
       <main className="phone stack">
         <h1>직원 계정으로 로그인돼 있어요</h1>
         <p>
-          지금 {signed.name} 계정으로 로그인돼 있어요. 둘러보기(보기 전용)로 바꾸면 이 로그인이 풀리고
-          처리 단추를 쓸 수 없어요.
+          지금 {signed.name} 계정으로 로그인돼 있어요. 둘러보기(보기 전용)로
+          바꾸면 이 로그인이 풀리고 처리 단추를 쓸 수 없어요.
         </p>
         <a className="btn primary big" href={signed.home}>
           내 화면으로 돌아가기
@@ -123,7 +171,14 @@ function Enter({ choice }: { choice: Choice }) {
         // The fragment carries the loading line across the document change.
         if (!active) return;
         // 이동한 첫 화면부터 둘러보기 띠·메뉴 자리를 잡도록 표시 힌트를 남긴다.
-        rememberNav({ role: choice.role, guest: true, pw: 0, ph: 0, aw: 0, pk: 0 });
+        rememberNav({
+          role: choice.role,
+          guest: true,
+          pw: 0,
+          ph: 0,
+          aw: 0,
+          pk: 0,
+        });
         window.location.replace(`${choice.path}#guest-opening`);
       },
       (error) => {
@@ -152,9 +207,13 @@ function Enter({ choice }: { choice: Choice }) {
         <Button className="primary big" onClick={() => fail("")}>
           다시 시도
         </Button>
-        <a className="foot" href="/guest">역할 바꾸기</a>
+        <a className="foot" href="/guest">
+          역할 바꾸기
+        </a>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a className="foot" href="/">← 처음 화면</a>
+        <a className="foot" href="/">
+          ← 처음 화면
+        </a>
       </main>
     </>
   );
