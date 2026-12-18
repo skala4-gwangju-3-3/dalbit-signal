@@ -19,7 +19,7 @@ test("[P-01][X-04][X-05] 메인 / : 링크(/try·/login·/about/data) 200, 넘�
   const { page } = await open(browser, null);
   await page.goto("/");
   await expect(page.locator("h1")).toBeVisible();
-  for (const path of ["/try", "/login", "/about/data"]) await expect(page.locator(`a[href="${path}"]`).first()).toBeVisible();
+  for (const path of ["/try", "/login", "/about/data"]) await expect(page.locator(`a[href="${path}"]:visible`).first()).toBeVisible(); // 390에서는 맨 위 출처 링크가 숨고 바닥 링크가 보인다
   const links = await checkLinks(page);
   test.info().annotations.push({ type: "메인 링크", description: links.join(" ") });
   await noHorizontalOverflow(page);
@@ -273,13 +273,13 @@ test("전체 상권 요약과 구역 선택은 API 순서와 개수를 따른다
   const { page } = await open(browser, "ops");
   const res = await page.request.get("/api/v1/areas");
   expect(res.status()).toBe(200);
-  const { areas }: { areas: { id: string; name: string; zones: unknown[] }[] } = await res.json();
+  const { areas }: { areas: { id: string; name: string; pop_mode: string; zones: unknown[] }[] } = await res.json();
   await page.goto("/ops");
   await expect(page.getByRole("combobox", { name: "상권" })).toHaveAttribute("data-value", "seongsu-cafe");
   await selectArea(page, "all");
   const summary = page.locator(".area-summary tbody");
   await expect(summary.locator("tr")).toHaveCount(areas.length);
-  await expect(summary.locator(".light")).toHaveCount(areas.length);
+  await expect(summary.locator(".light")).toHaveCount(areas.filter(a => a.pop_mode !== "pattern").length); // 평소 패턴 상권(상봉)은 신호 색 대신 회색 글자
   expect(await summary.locator("button").evaluateAll(bs => bs.map(b => b.getAttribute("title")))).toEqual(areas.map(a => a.name));
   await noHorizontalOverflow(page);
   await summary.getByRole("button", { name: "창동", exact: true }).click();

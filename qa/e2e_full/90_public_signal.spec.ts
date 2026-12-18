@@ -7,7 +7,7 @@ test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", 
   await expect(page).toHaveTitle("달빛신호등 · 오늘 밤 신호와 주민 신고 회신");
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/signal"),
-    page.getByRole("link", { name: "오늘 밤 신호 보기" }).click(),
+    page.getByRole("link", { name: "오늘 밤 신호", exact: true }).first().click(),
   ]);
   expect(response.status()).toBe(200);
   await expect(page).toHaveTitle("오늘 밤 신호 · 달빛신호등");
