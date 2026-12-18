@@ -741,7 +741,7 @@ async def _client(monkeypatch, feature_on: bool, role: str = "duty"):
     async def fake_tx(api_role: bool = True):
         yield object()
 
-    async def fake_summary(conn, frm, to, include_synthetic):
+    async def fake_summary(conn, frm, to, include_synthetic, *_):
         return _metrics()
 
     async def fake_auth(request):

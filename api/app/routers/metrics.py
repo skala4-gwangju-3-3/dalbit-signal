@@ -11,6 +11,7 @@ from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
 from app.domain.metrics import narrative
+from app.domain.reports.view import QA_HIDE_SQL
 
 router = APIRouter()
 CATEGORIES = ["noise", "trash", "passage", "smoking", "outdoor_area", "safety", "other"]
@@ -38,28 +39,30 @@ from app.reports r
 """ + BASE_WHERE
 
 
-async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthetic: bool) -> dict[str, Any]:
+async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthetic: bool, hide_qa: bool = False) -> dict[str, Any]:
     prm = (frm, to, include_synthetic)
-    cur = await conn.execute(SUMMARY_SQL, prm)
+    bw = BASE_WHERE + (QA_HIDE_SQL if hide_qa else "")  # 둘러보기: [QA시험] 신고 제외
+    cur = await conn.execute(SUMMARY_SQL.replace(BASE_WHERE, bw), prm)
     a = await cur.fetchone()
-    cur = await conn.execute("select r.status::text as k, count(*)::int as n from app.reports r" + BASE_WHERE + " group by 1", prm)
+    cur = await conn.execute("select r.status::text as k, count(*)::int as n from app.reports r" + bw + " group by 1", prm)
     by_status = {x["k"]: x["n"] for x in await cur.fetchall()}
-    cur = await conn.execute("select r.category::text as k, count(*)::int as n from app.reports r" + BASE_WHERE + " group by 1", prm)
+    cur = await conn.execute("select r.category::text as k, count(*)::int as n from app.reports r" + bw + " group by 1", prm)
     cats = {x["k"]: x["n"] for x in await cur.fetchall()}
     cur = await conn.execute(
-        "select extract(hour from r.created_at at time zone 'Asia/Seoul')::int as h, count(*)::int as n from app.reports r" + BASE_WHERE + " group by 1", prm
+        "select extract(hour from r.created_at at time zone 'Asia/Seoul')::int as h, count(*)::int as n from app.reports r" + bw + " group by 1", prm
     )
     hours = {x["h"]: x["n"] for x in await cur.fetchall()}
     cur = await conn.execute(
         "select r.zone_id, z.name as zone_name, r.category::text as category, count(*)::int as count from app.reports r join app.zones z on z.id = r.zone_id"
-        + BASE_WHERE + " group by 1, 2, 3 order by count desc, r.zone_id limit 5",
+        + bw + " group by 1, 2, 3 order by count desc, r.zone_id limit 5",
         prm,
     )
     hotspots = await cur.fetchall()
     zs = await appsettings.get("zone_alert", {}) or {}
     cur = await conn.execute(
         "select r.zone_id, count(*)::int as count_10m from app.reports r where r.created_at > now() - make_interval(mins => %s)"
-        " and r.archived_at is null and not r.is_sandbox and not r.is_synthetic and not r.is_test group by 1 having count(*) >= %s",
+        " and r.archived_at is null and not r.is_sandbox and not r.is_synthetic and not r.is_test"
+        + (QA_HIDE_SQL if hide_qa else "") + " group by 1 having count(*) >= %s",
         (int(zs.get("window_min", 10)), int(zs.get("threshold", 100))),
     )
     alerts = [{**x, "threshold": int(zs.get("threshold", 100))} for x in await cur.fetchall()]
@@ -96,7 +99,7 @@ async def get_metrics_summary(
     if frm >= to:
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "from", "reason": "invalid_value"}])
     async with db.tx() as conn:
-        body = await compute_summary(conn, frm, to, include_synthetic)
+        body = await compute_summary(conn, frm, to, include_synthetic, p.read_only)
     return json_response(body, cache=PRIVATE_NO_STORE)
 
 
@@ -111,7 +114,7 @@ async def get_monthly_report(request: Request, from_: date = Query(alias="from")
     frm = datetime.combine(from_, datetime.min.time(), tzinfo=UTC) - kst
     end = datetime.combine(to + timedelta(days=1), datetime.min.time(), tzinfo=UTC) - kst
     async with db.tx() as conn:
-        m = await compute_summary(conn, frm, end, True)
+        m = await compute_summary(conn, frm, end, True, p.read_only)
     # 문장은 DB 연결을 놓은 뒤에 만든다(AI를 기다리는 동안 연결을 잡고 있지 않는다). 실패하면 narrative는 null이고 표는 그대로 나간다.
     nar = await narrative.make(m, from_, to, allow_ai=not p.read_only)
     return json_response({"metrics": m, "narrative": nar.text, "narrative_checked": nar.checked, "control_area": None}, cache=PRIVATE_NO_STORE)
