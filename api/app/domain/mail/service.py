@@ -29,8 +29,11 @@ from app.core.http import status_token
 log = logging.getLogger("dalbit.mail")
 KST = timezone(timedelta(hours=9))
 
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")  # DB 제약(app.report_contacts)·웹 검사와 같은 식
-EMAIL_DAILY_LIMIT = 5  # 같은 이메일로 하루에 받는 민원 수
+# 허용 글자만 받는다(DB 제약 app.report_contacts·웹 검사와 글자 하나까지 같은 식: 시험이 세 곳을 대조한다).
+# 따옴표·쉼표·괄호·= 같은 글자를 받으면 메일 머리줄에서 주소가 갈라지거나 메일을 못 만든다.
+EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
+EMAIL_DAILY_LIMIT = 5  # 같은 이메일로 하루에 메일을 받는 민원 수(넘으면 민원은 받고 메일만 안 보낸다)
+DAILY_SEND_CAP = 300  # 하루에 보내는 메일 수 상한(보내는 계정의 하루 한도·정지를 피한다). 넘으면 대기에 남는다
 SMTP_TIMEOUT_S = 5.0
 IMMEDIATE_BUDGET_S = 4.0  # 요청 안 즉시 발송 상한(넘으면 cron 이 마저). 웹 푸시와 같은 4초라 응답이 더 늦어지지 않는다
 PAUSE_AFTER_FAIL_S = 300.0  # 즉시 발송이 통째로 실패하면(SMTP 접속 불가 등) 5분 동안은 cron 에만 맡긴다 → 접수·승인 응답이 매번 느려지지 않게
@@ -40,9 +43,9 @@ STALE_HOURS = 24  # 만든 지 하루 넘은 미발송 메일은 건너뜀
 
 
 def clean_email(value: str | None) -> str | None:
-    """앞뒤 공백을 뗀 주소. 비었거나 형식이 틀리면 None. 한글 등 ASCII 밖 글자가 든 주소는 받지 않는다(SMTPUTF8 없는 서버로는 못 보낸다)."""
+    """앞뒤 공백을 뗀 주소. 비었거나 형식이 틀리면 None. 영문·숫자와 . _ % + - 만 받는다."""
     v = (value or "").strip()
-    return v if 6 <= len(v) <= 254 and v.isascii() and EMAIL_RE.match(v) else None
+    return v if 6 <= len(v) <= 254 and EMAIL_RE.fullmatch(v) else None
 
 
 # ---- 스위치·환경 변수 ----------------------------------------------------------
@@ -276,10 +279,17 @@ def _smtp_send(msgs: list[EmailMessage], conf: tuple[str, int, str, str, str], d
 CLAIM = """
 with c as (select id from app.mail_outbox
             where ((state is null and next_try_at <= now()) or (state = 'sending' and claimed_at < now() - interval '5 minutes'))
+              and attempts < %(max)s
               and created_at > now() - make_interval(hours => %(stale)s)
               and (%(rids)s::uuid[] is null or report_id = any(%(rids)s::uuid[]))
             order by id limit %(lim)s for update skip locked)
 update app.mail_outbox o set state = 'sending', claimed_at = now(), attempts = o.attempts + 1 from c where o.id = c.id returning o.id
+"""
+# cron 때만: 다섯 번 넘게 맡았던 것은 failed, 하루 넘은 것은 skipped 로 닫는다(맡은 채 멈춘 것 포함)
+CLOSE_OLD = """
+update app.mail_outbox set state = case when attempts >= %(max)s then 'failed' else 'skipped' end
+ where (state is null or (state = 'sending' and claimed_at < now() - interval '5 minutes'))
+   and (attempts >= %(max)s or created_at <= now() - make_interval(hours => %(stale)s))
 """
 ROWS = """
 select o.id, o.kind, o.attempts, c.email, r.public_code, r.lang, r.reply_due_at, z.name as zone_name, rp.approved_text as reply_text
@@ -299,40 +309,56 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
         return {"enabled": False, "claimed": 0, "sent": 0}
     deadline = time.monotonic() + budget_s if budget_s else None
     rids = [str(x) for x in report_ids] if report_ids is not None else None
+    params = {"stale": STALE_HOURS, "rids": rids, "lim": limit, "max": MAX_ATTEMPTS}
     async with db.tx() as conn:
-        if rids is None:  # cron 때만: 오래된 미발송은 건너뜀
-            await conn.execute(
-                "update app.mail_outbox set state = 'skipped' where state is null and created_at <= now() - make_interval(hours => %s)", (STALE_HOURS,)
-            )
-        ids = [int(r["id"]) for r in await (await conn.execute(CLAIM, {"stale": STALE_HOURS, "rids": rids, "lim": limit})).fetchall()]
+        if rids is None:
+            await conn.execute(CLOSE_OLD, params)
+        cur = await conn.execute("select count(*) as n from app.mail_outbox where state = 'done' and sent_at > now() - interval '1 day'")
+        room = DAILY_SEND_CAP - int((await cur.fetchone())["n"])
+        if room <= 0:  # 하루 상한: 대기에 남겨 둔다(하루가 지나면 CLOSE_OLD 가 닫는다)
+            return {"enabled": True, "claimed": 0, "sent": 0}
+        ids = [int(r["id"]) for r in await (await conn.execute(CLAIM, {**params, "lim": min(limit, room)})).fetchall()]
     if not ids:
         return {"enabled": True, "claimed": 0, "sent": 0}
+    broken: list[tuple[int, int, str]] = []  # 메일을 만들 수 없는 행: 그 행만 실패로 닫는다(같은 묶음의 다른 메일을 막지 않게)
     try:
         async with db.tx() as conn:
-            rows = await (await conn.execute(ROWS, (ids,))).fetchall()
-        msgs = [build(r, conf[4]) for r in rows]
+            found = await (await conn.execute(ROWS, (ids,))).fetchall()
+        rows, msgs = [], []
+        for r in found:
+            try:
+                msgs.append(build(r, conf[4]))
+                rows.append(r)
+            except Exception as e:  # noqa: BLE001
+                broken.append((int(r["id"]), MAX_ATTEMPTS, type(e).__name__))
         results = await asyncio.to_thread(_smtp_send, msgs, conf, deadline) if msgs else []
-    except Exception as e:  # noqa: BLE001  만들다·보내다 깨지면 선점을 풀어 cron 이 다시 하게 한다
+    except Exception as e:  # noqa: BLE001  보내다 깨지면 선점을 풀어 1분 뒤 cron 이 다시 하게 한다(CLAIM 이 다섯 번까지만 맡는다)
         log.warning("mail dispatch failed: %s", type(e).__name__)
         async with db.tx() as conn:
-            await conn.execute("update app.mail_outbox set state = null where id = any(%s) and state = 'sending'", (ids,))
+            await conn.execute(
+                "update app.mail_outbox set state = null, next_try_at = now() + interval '1 minute' where id = any(%s) and state = 'sending'", (ids,)
+            )
         raise
     sent = [int(r["id"]) for r, res in zip(rows, results, strict=True) if res is None]
-    failed = [(int(r["id"]), int(r["attempts"]), str(res)[:80]) for r, res in zip(rows, results, strict=True) if res is not None]
-    gone = [i for i in ids if i not in {int(r["id"]) for r in rows}]  # 주소가 지워졌거나 숨긴·보관된 민원
+    failed = broken + [(int(r["id"]), int(r["attempts"]), str(res)[:80]) for r, res in zip(rows, results, strict=True) if res is not None]
+    gone = [i for i in ids if i not in {int(r["id"]) for r in found}]  # 주소가 지워졌거나 숨긴·보관된 민원
     async with db.tx() as conn:
+        # state = 'sending' 일 때만 적는다: 5분 넘게 멈췄다가 늦게 끝난 발송이, 그 사이 다시 맡은 쪽의 결과를 덮지 않게
         if sent:
-            await conn.execute("update app.mail_outbox set state = 'done', sent_at = now(), last_error = null where id = any(%s)", (sent,))
+            await conn.execute(
+                "update app.mail_outbox set state = 'done', sent_at = now(), last_error = null where id = any(%s) and state = 'sending'", (sent,)
+            )
         if gone:
-            await conn.execute("update app.mail_outbox set state = 'skipped' where id = any(%s)", (gone,))
+            await conn.execute("update app.mail_outbox set state = 'skipped' where id = any(%s) and state = 'sending'", (gone,))
         for oid, attempts, err in failed:
             if err == "Budget":  # 시도한 것이 아니다 → 횟수를 되돌리고 바로 다시
-                await conn.execute("update app.mail_outbox set state = null, attempts = attempts - 1 where id = %s", (oid,))
+                await conn.execute("update app.mail_outbox set state = null, attempts = attempts - 1 where id = %s and state = 'sending'", (oid,))
             elif attempts >= MAX_ATTEMPTS:
-                await conn.execute("update app.mail_outbox set state = 'failed', last_error = %s where id = %s", (err, oid))
+                await conn.execute("update app.mail_outbox set state = 'failed', last_error = %s where id = %s and state = 'sending'", (err, oid))
             else:
                 await conn.execute(
-                    "update app.mail_outbox set state = null, last_error = %s, next_try_at = now() + make_interval(mins => %s) where id = %s",
+                    "update app.mail_outbox set state = null, last_error = %s, next_try_at = now() + make_interval(mins => %s)"
+                    " where id = %s and state = 'sending'",
                     (err, RETRY_MIN[min(attempts, len(RETRY_MIN)) - 1], oid),
                 )
     if failed:
@@ -341,6 +367,7 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
 
 
 _pause_until = 0.0  # 이 시각(monotonic)까지는 요청 안에서 보내지 않는다(인스턴스 메모리)
+_running: set[asyncio.Task[Any]] = set()  # 응답 뒤에도 끝까지 가야 하는 발송(루프는 태스크를 약하게만 잡는다)
 
 
 async def send_now(report_ids: Iterable[UUID | str]) -> None:
@@ -350,9 +377,15 @@ async def send_now(report_ids: Iterable[UUID | str]) -> None:
         ids = [x for x in report_ids if x]
         if not ids or time.monotonic() < _pause_until or not await enabled():
             return
-        res = await asyncio.wait_for(dispatch(ids, budget_s=IMMEDIATE_BUDGET_S), timeout=IMMEDIATE_BUDGET_S + SMTP_TIMEOUT_S)
+        # shield: 시간이 넘어 응답을 먼저 돌려줘도 발송은 끝까지 가서 결과를 적는다(중간에 끊으면 '보내는 중'으로 남아 5분 뒤 한 번 더 간다)
+        task = asyncio.ensure_future(dispatch(ids, budget_s=IMMEDIATE_BUDGET_S))
+        _running.add(task)
+        task.add_done_callback(lambda t: (_running.discard(t), t.cancelled() or t.exception()))
+        res = await asyncio.wait_for(asyncio.shield(task), timeout=IMMEDIATE_BUDGET_S + SMTP_TIMEOUT_S)
         if res.get("failed") and not res.get("sent"):
             _pause_until = time.monotonic() + PAUSE_AFTER_FAIL_S
+    except TimeoutError:  # 느릴 뿐 실패가 아니다: 발송은 뒤에서 끝까지 간다. 쉬지 않는다
+        log.warning("mail send_now slow: answered first")
     except Exception as e:  # noqa: BLE001
         _pause_until = time.monotonic() + PAUSE_AFTER_FAIL_S
         log.warning("mail send_now skipped: %s", type(e).__name__)
