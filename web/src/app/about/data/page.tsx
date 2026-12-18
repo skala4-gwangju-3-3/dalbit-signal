@@ -63,7 +63,7 @@ export default function About() {
             <Wait q={q} />
           ) : (
             <>
-              {cfg.features.yajang && <WhyLive question open />}
+              {cfg.features.yajang && <WhyLive question />}
               <ul className="source-summary">
                 <li>
                   운영 상권: 성수카페거리, 건대입구역, 사당역, 가로수길,{" "}
