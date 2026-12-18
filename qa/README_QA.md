@@ -7,7 +7,7 @@
 
 | 폴더 | 무엇 | 도구 |
 |---|---|---|
-| `qa/api_full/` | openapi 작업 전수(작성 당시 41개. 이후 추가된 푸시·당번표 작업은 `test_p10_push_duty.py`가 다룬다. 정상·권한 거부·422·409·429), 데이터 정합성(DATA), 실시간(RT) | pytest + httpx + jsonschema(`api/tests/contract.py`) |
+| `qa/api_full/` | openapi 작업 전수(작성 당시 41개. 이후 추가된 푸시·당번표 작업은 `test_push_duty.py`가 다룬다. 정상·권한 거부·422·409·429), 데이터 정합성(DATA), 실시간(RT) | pytest + httpx + jsonschema(`api/tests/contract.py`) |
 | `qa/e2e_full/` | 역할별 종단, 시연 9단계, 화면 동작(대화 상자·키보드·새로고침·뒤로 가기), 화면 숫자 대조, 390·1440 | Playwright 1.66(`web/node_modules` 심볼릭 링크) |
 | `qa/trace_coverage.py` | 기능 추적표(저장소에 없는 팀 문서)의 시험 칸을 실제 시험 이름·결과로 채운다 | python |
 | `qa/e2e_prod/` | 예전 운영 종단 시험. 참고용 | Playwright |

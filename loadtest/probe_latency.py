@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """운영 지연 측정(평균 1건/초 이하, Vercel 공정 사용 규칙). probe_backend.py + AI 판정·초안 시간.
 
-사용: cd api && uv run python ../loadtest/probe_p5.py --n 40 --ai 10 --out ../loadtest/results/2026-12-16/p5_<라벨>.json
+사용: cd api && uv run python ../loadtest/probe_latency.py --n 40 --ai 10 --out ../loadtest/results/2026-12-16/tuning_<라벨>.json
 - 라운드마다: 구역·설정·신호·내 신고·접수·직원 목록·직원 신호 (7건, 1초 간격)
 - 앞 --ai 건의 접수는 이어서 classify(실제 Jev) → reply-draft(실제 luna)를 부른다.
 - 접수→분류: DB의 ai_classified_at - created_at, ai_source. 초안: reply-draft 응답 시간(클라이언트).
@@ -53,7 +53,7 @@ def main() -> int:
     base = a.base.rstrip("/")
     with psycopg.connect(conftest.session_dsn()) as conn:
         qr = conn.execute("select qr_token from app.zones where id = 'SS-2'").fetchone()[0]  # type: ignore[index]
-    c = httpx.Client(timeout=30, headers={"User-Agent": "dalbit-probe/p5"})
+    c = httpx.Client(timeout=30, headers={"User-Agent": "dalbit-probe"})
     c.cookies.jar.set_policy(http.cookiejar.DefaultCookiePolicy(allowed_domains=[]))
     last = [0.0]
     res: dict[str, list[dict]] = {}

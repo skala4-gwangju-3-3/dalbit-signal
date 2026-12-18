@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """배포 직후 첫 요청(콜드 스타트) 측정. 배포가 끝나자마자 1초 간격으로 /api/health 를 부르고,
 응답의 version이 처음으로 새 배포 값이 된 요청 = 새 인스턴스의 첫 요청으로 본다(연결은 매번 새로, TLS 포함).
-사용: python3 loadtest/cold_after_deploy.py --old dpl_XXXX --out loadtest/results/2026-12-16/p5/cold.jsonl --label after2
+사용: python3 loadtest/cold_after_deploy.py --old dpl_XXXX --out loadtest/results/2026-12-16/tuning/cold.jsonl --label after2
 주의: Vercel이 새 배포를 미리 데우거나(예열) 예약 작업(5분 수집)이 먼저 깨웠으면 첫 요청이 따뜻할 수 있다. 그 경우도 그대로 기록한다.
 """
 import argparse

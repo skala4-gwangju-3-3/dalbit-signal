@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """운영 보안 점검. 대상: 운영 주소. 요청은 평균 1건/초 이하.
 
-사용: cd api && uv run python ../qa/security/sec_check_p5.py [--ratelimit] [--cost-cap] --out ../qa/security/p5_result.json
+사용: cd api && uv run python ../qa/security/sec_check.py [--ratelimit] [--cost-cap] --out ../qa/security/result.json
 - 비밀값(시연 계정·키)은 비밀 파일에서 환경 변수로만 읽고 출력하지 않는다.
 - 만든 시험 신고([보안점검])는 끝에 is_test·보관 처리한다.
 - --ratelimit: 틀린 로그인 5회(가짜 이메일) → 6번째 429 확인, X-Forwarded-For 위조로 우회되는지 확인.

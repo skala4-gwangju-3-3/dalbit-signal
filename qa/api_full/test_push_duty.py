@@ -29,7 +29,7 @@ def _sub() -> dict:
     return {"endpoint": f"https://fcm.googleapis.com/fcm/send/qa-{uuid.uuid4().hex}", "keys": keys}
 
 
-def test_p10_push_config_public(api):
+def test_push_config_public(api):
     """설정: 키가 있으면 공개 키, 켜짐 여부 그대로."""
     r = api(None).get("/api/v1/public/push/config")
     assert r.status_code == 200
@@ -39,7 +39,7 @@ def test_p10_push_config_public(api):
         assert j["vapid_public_key"] and len(base64.urlsafe_b64decode(j["vapid_public_key"] + "==")) == 65
 
 
-def test_p10_staff_subscribe_fake_fcm_and_delete(api):
+def test_staff_subscribe_fake_fcm_and_delete(api):
     """가짜 FCM 주소 등록 → DB 1줄 → 끄기 → 0줄. 허용 목록 밖 주소는 422, 로그인 없으면 401."""
     s = _sub()
     try:
@@ -58,7 +58,7 @@ def test_p10_staff_subscribe_fake_fcm_and_delete(api):
         sql("delete from app.push_subscriptions where endpoint = %s", (s["endpoint"],))
 
 
-def test_p10_duty_now_shape(api):
+def test_duty_now_shape(api):
     """지금 당번: 상권마다 칸 사용 여부·지금·다음·빈 시간·내 당번 여부."""
     for role in ("duty", "ops", "merchant1", "gu"):
         r = api(role).get("/api/v1/duty/now")
@@ -69,7 +69,7 @@ def test_p10_duty_now_shape(api):
     assert api(None).get("/api/v1/duty/now").status_code == 401
 
 
-def test_p10_roster_put_three_weeks_ahead_then_clear(api):
+def test_roster_put_three_weeks_ahead_then_clear(api):
     """근무 칸 통째 바꾸기: 3주 뒤 한 주에만 쓰고 비운다. 겹치면 422, 운영 아니면 403."""
     frm = (datetime.now(KST) + timedelta(days=21)).replace(hour=12, minute=0, second=0, microsecond=0)
     to = frm + timedelta(days=7)
@@ -102,7 +102,7 @@ def test_p10_roster_put_three_weeks_ahead_then_clear(api):
     assert before == [], "3주 뒤 칸이 원래 비어 있어야(이번 주 칸을 건드리지 않음)"
 
 
-def test_p10_ops_brief(api):
+def test_ops_brief(api):
     """단톡방 현황 요약: 600자 이하, 신고 글 없음, 운영·자치구만."""
     for role in ("ops", "gu"):
         r = api(role).get("/api/v1/ops/brief")
@@ -114,7 +114,7 @@ def test_p10_ops_brief(api):
         assert api(role).get("/api/v1/ops/brief").status_code == 403
 
 
-def test_p10_notifications_new_fields(api):
+def test_notifications_new_fields(api):
     """알림 목록: area_id·count·starts_at 필드(계약 Notification)."""
     for role in ("ops", "duty", "merchant1", "gu"):
         r = api(role).get("/api/v1/notifications")

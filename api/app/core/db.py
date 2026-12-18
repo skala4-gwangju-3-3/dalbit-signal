@@ -1,6 +1,6 @@
 """풀러 6543(트랜잭션 모드) 접속. prepare_threshold=None, 트랜잭션마다 set local role dalbit_api.
 
-성능 조정(측정 근거 loadtest/results/2026-12-16/p5/):
+성능 조정(측정 근거 loadtest/results/2026-12-16/tuning/):
 - 풀 최대 2 → 기본 5(`DB_POOL_MAX`로 조정). Fluid compute는 한 인스턴스에 동시 요청을 모으므로 2개면 몰릴 때 연결을 기다린다.
   인스턴스 수 × 5 ≤ Supavisor 클라이언트 한도 200.
 - 왕복 줄이기: 연결은 autocommit으로 두고 `begin; set local role dalbit_api`를 한 번에 보낸다(단순 질의 1회).

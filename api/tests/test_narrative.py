@@ -542,13 +542,13 @@ class _Spy:
 async def test_live_accepts_matching_sentence_and_logs_call(monkeypatch, tmp_path):
     ledger = tmp_path / "ai_cost.jsonl"
     monkeypatch.setenv("AI_COST_LEDGER", str(ledger))
-    monkeypatch.setenv("AI_STAGE", "P5_C1")
+    monkeypatch.setenv("AI_STAGE", "report_narrative")
     spy = _Spy(monkeypatch)
     out = await nr.make(_metrics(), FROM, TO)
     assert out.checked is True and out.source == "ai" and out.text == spy.text
     assert len(spy.calls) == 1 and spy.rows == [("ci", "gpt-6-luna", True, None, 800, 120, round(800 * 0.1e-6 + 120 * 0.5e-6, 8), 1234)]
     line = json.loads(ledger.read_text(encoding="utf-8").splitlines()[0])
-    assert line["stage"] == "P5_C1" and line["model"] == "gpt-6-luna" and line["tokens_in"] == 800 and line["tokens_out"] == 120
+    assert line["stage"] == "report_narrative" and line["model"] == "gpt-6-luna" and line["tokens_in"] == 800 and line["tokens_out"] == 120
 
 
 @pytest.mark.asyncio

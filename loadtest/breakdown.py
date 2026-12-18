@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """서버 시간 분해(로컬 uvicorn 대상). 같은 GET을 동시성 c로 N번 보내 총 시간과 Server-Timing(app·db)을 모은다.
 db는 풀 연결을 얻을 때까지 기다린 시간까지 포함한다(core/db.tx Stopwatch). 사용:
-  cd api && uv run python ../loadtest/breakdown_p5.py --base http://127.0.0.1:8765 --code <번호> --t <토큰> --conc 1,10,30,60 --n 300
+  cd api && uv run python ../loadtest/breakdown.py --base http://127.0.0.1:8765 --code <번호> --t <토큰> --conc 1,10,30,60 --n 300
 """
 from __future__ import annotations
 

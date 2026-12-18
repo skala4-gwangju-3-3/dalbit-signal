@@ -28,7 +28,7 @@ async def main() -> None:
     ap.add_argument("--base", required=True)
     ap.add_argument("--n", type=int, default=15)
     ap.add_argument("--label", required=True)
-    ap.add_argument("--out", default="../loadtest/results/2026-12-16/p5/deadlock_repro.jsonl")
+    ap.add_argument("--out", default="../loadtest/results/2026-12-16/tuning/deadlock_repro.jsonl")
     a = ap.parse_args()
     with psycopg.connect(conftest.session_dsn()) as conn:
         qr = conn.execute("select qr_token from app.zones where id = 'SS-2'").fetchone()[0]  # type: ignore[index]

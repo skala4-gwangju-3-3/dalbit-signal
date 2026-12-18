@@ -68,7 +68,7 @@ def test_api26_areas_ok_qr_only_for_ops(api):
     validate_response("listAreas", 401, r.json())
 
 
-def test_api26_p8_five_areas_twenty_zones_from_db(api):
+def test_api26_five_areas_twenty_zones_from_db(api):
     """운영자에게 운영 상권 전부(DB 수)가 순서대로, 구역도 DB 수만큼. 새 상권 QR·예보 대 실제·신고 0건 목록이 정상."""
     ids = area_ids_db()
     zones = sql("select id, area_id, qr_token from app.zones where area_id = any(%s) order by id", (ids,))

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # 부하 시험(로컬 uvicorn 4워커 → 운영 Supabase). Vercel에는 걸지 않는다. AI_MODE=mock(유료 AI 호출 없음).
-#   사용: loadtest/run_k6_p5.sh <라벨> [VUS=150] [DUR_S=300]
-# 결과: loadtest/results/2026-12-16/p5/k6_<라벨>_summary.json, _out.txt, _pgstat.csv
+#   사용: loadtest/run_k6.sh <라벨> [VUS=150] [DUR_S=300]
+# 결과: loadtest/results/2026-12-16/tuning/k6_<라벨>_summary.json, _out.txt, _pgstat.csv
 # 끝나면 이번 시험 신고([부하])를 is_test·보관 처리하고, 띄운 uvicorn을 끈다(자기 프로세스만).
 set -euo pipefail
 LABEL="${1:?라벨}"; VUS="${2:-150}"; DUR_S="${3:-300}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$ROOT/loadtest/results/2026-12-16/p5"; mkdir -p "$OUT"
+OUT="$ROOT/loadtest/results/2026-12-16/tuning"; mkdir -p "$OUT"
 APP_ROOT="$ROOT"
 SECRETS_ENV="${DALBIT_SECRETS:-$APP_ROOT/.env}"   # 비밀 파일(.env) 경로. 없으면 저장소 루트의 .env
 SECRETS="$(dirname "$(realpath "$SECRETS_ENV")")"  # generated.env·demo_accounts.env 는 같은 폴더에서 찾는다
@@ -39,7 +39,7 @@ trap 'kill $PG 2>/dev/null || true; kill $UV 2>/dev/null || true; wait $UV 2>/de
 
 set +e
 BASE=http://127.0.0.1:8765 QRS="$QRS" VUS="$VUS" DUR_S="$DUR_S" k6 run --quiet \
-  --summary-export "$OUT/k6_${LABEL}_summary.json" "$ROOT/loadtest/k6_p5.js" > "$OUT/k6_${LABEL}_out.txt" 2>&1
+  --summary-export "$OUT/k6_${LABEL}_summary.json" "$ROOT/loadtest/k6_load.js" > "$OUT/k6_${LABEL}_out.txt" 2>&1
 RC=$?
 set -e
 kill $PG 2>/dev/null || true
