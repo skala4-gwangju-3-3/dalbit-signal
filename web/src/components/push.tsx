@@ -7,6 +7,7 @@ import {
   pushState,
   owner,
   kakaoOpenExternal,
+  pushConfig,
   type Target,
 } from "@/lib/push";
 import { useResource } from "@/lib/resource";
@@ -14,7 +15,7 @@ import { formatNumber } from "@/lib/number";
 import { load, store } from "@/lib/time";
 import { Button } from "./ui";
 
-const config = () => result(api.GET("/api/v1/public/push/config"));
+const config = pushConfig;
 const dismissedKey = "dalbit.push.staffDeniedDismissed";
 const deniedNotice = "알림이 꺼졌어요. 브라우저 설정에서 허용하세요.";
 type PushProps = {
