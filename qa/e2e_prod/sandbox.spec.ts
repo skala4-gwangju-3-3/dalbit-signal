@@ -23,7 +23,7 @@ test("셀프 체험: 한 화면에서 민원→열람→조치→초안→승인
   p.on("pageerror", (e) => errors.push(`pageerror ${e.message}`));
   const mark = `체험${Date.now().toString(36).slice(-5)}`;
   await p.goto("/try");
-  await expect(p.getByRole("heading", { name: "지금은 주민 역할입니다" })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "지금은 민원인 역할입니다" })).toBeVisible();
   await p.getByRole("textbox").fill(`[${mark}] 가게 앞 음악 소리가 너무 커요`);
   const t0 = Date.now();
   await button(p, "보내기").click();
@@ -37,7 +37,7 @@ test("셀프 체험: 한 화면에서 민원→열람→조치→초안→승인
   const draft = await p.getByRole("textbox").inputValue();
   expect(draft.length, "초안 글").toBeGreaterThan(5);
   await button(p, "승인").click();
-  await expect(p.getByRole("heading", { name: "지금은 주민 역할입니다" })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "지금은 민원인 역할입니다" })).toBeVisible();
   await expect(p.locator("main")).toContainText(draft.slice(0, 10));
   const totalMs = Date.now() - t0;
   test.info().annotations.push({ type: "체험 한 바퀴(보내기→회신 표시)", description: `${totalMs} ms` });

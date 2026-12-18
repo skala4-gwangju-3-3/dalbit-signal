@@ -123,7 +123,7 @@ async function demo(browser: Browser, step9: boolean) {
   // 8. /try 셀프 체험(주민→가게→당번→회신) — 실행당 /try 2번(폭 2개)
   const { page: t } = await open(browser, null, "체험");
   await t.goto("/try");
-  await expect(t.getByRole("heading", { name: /주민 역할/ })).toBeVisible({ timeout: 15000 });
+  await expect(t.getByRole("heading", { name: /민원인 역할/ })).toBeVisible({ timeout: 15000 });
   const tmark = `체험${Date.now().toString(36).slice(-6)}`;
   await t.getByRole("textbox").first().fill(`[QA시험] ${tmark} 가게 앞 음악 소리가 너무 커요`);
   const t8 = Date.now();
@@ -136,7 +136,7 @@ async function demo(browser: Browser, step9: boolean) {
   await expect(btn(t, "회신 승인")).toBeVisible({ timeout: 15000 });
   const sdraft = await t.getByRole("textbox").first().inputValue();
   await btn(t, "회신 승인").click();
-  await expect(t.getByRole("heading", { name: /주민 역할/ })).toBeVisible({ timeout: 10000 });
+  await expect(t.getByRole("heading", { name: /민원인 역할/ })).toBeVisible({ timeout: 10000 });
   await expect(t.locator("main")).toContainText(sdraft.slice(0, 10));
   note("8 체험 한 바퀴 ms", Date.now() - t8);
   // DATA-06: 체험 신고는 본 상황판(운영 목록·알림)에 안 섞인다
