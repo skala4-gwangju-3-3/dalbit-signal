@@ -1822,7 +1822,7 @@ begin
   end if;
 end $$;
 
--- §15 구역 경계 v2(2026-12-19) — 원본은 supabase/migrations/0102_zones_v2.sql (좌표 약 95KB라 여기에 복사하지 않는다). 되돌리기: supabase/rollback/0102_zones_v2_down.sql
+-- §15 구역 경계 v2(2026-12-19) — 원본은 supabase/migrations/0102a_zones_v2_geom.sql(경계만) 또는 0102b_zones_v2_geom_adj.sql(경계+주택가 거리 v2, 둘 중 하나) (좌표 약 95KB라 여기에 복사하지 않는다). 되돌리기: supabase/rollback/0102a_zones_v2_geom_down.sql / 0102b_zones_v2_geom_adj_down.sql
 -- 바뀌는 것: 5개 상권 20구역의 geom(2×2 격자 → 큰길·골목 블록 기준 경계), is_provisional=true 유지, 새 구역 밖이 된 시드 가게의 위치.
 -- 그대로인 것: id·zone_no·name·qr_token·accepting, residential_adjacency·adjacency_note(§10 8번, 0098 값). 달빛야장 6곳(yj-*)은 상권마다 구역 1개(골목 전체)라 건드리지 않는다.
 -- 새 DB 순서: §10(2×2 시드) → §11 → … → §14 → 이 절. 상권 경계(app.areas.geom)가 실제 영역(OA-21285)으로 적재된 DB에서만 0102 검사를 통과한다(bbox_placeholder 면 일부러 실패한다).
