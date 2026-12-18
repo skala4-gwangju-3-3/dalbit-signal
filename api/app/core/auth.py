@@ -186,6 +186,11 @@ async def authenticate(request: Request) -> Principal:
         if raw:
             sess = unseal_session(raw)
             if sess and sess.get("guest"):
+                from app.core import appsettings  # 순환 import 피함
+
+                # 스위치(features.guest_view)를 끄면 이미 나간 둘러보기 쿠키도 30초 안에 막힌다(남용을 보면 바로 닫을 수 있게)
+                if ((await appsettings.get("features", {})) or {}).get("guest_view", True) is False:
+                    raise ApiError(401, "UNAUTHENTICATED")
                 return _guest_auth(request, str(sess["guest"]), str(sess.get("role") or "ops"), sess.get("store"))
             if sess:
                 token, refresh, via = sess.get("at"), sess.get("rt"), "cookie"

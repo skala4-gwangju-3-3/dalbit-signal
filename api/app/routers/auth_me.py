@@ -132,6 +132,9 @@ async def guest_login(request: Request, body: GuestLoginRequest | None = None):
     """심사용 둘러보기. 대회 규칙 '시연 URL은 로그인 없이 바로 사용'에 맞춰 비밀번호 없이
     운영 상황판을 보기 전용으로 연다. 쿠키마다 다른 손님 id(속도 제한이 서로 안 섞이게),
     바꾸는 요청은 auth._guest_auth 가 전부 403. 끄려면 app.settings features.guest_view=false."""
+    # 다른 사이트의 자동 제출 폼이 근무 중인 직원의 세션 쿠키를 둘러보기로 덮어쓰지 못하게(웹은 늘 이 머리줄을 보낸다)
+    if request.headers.get("x-requested-with", "") != auth.CSRF_VALUE:
+        raise ApiError(403, "FORBIDDEN", "요청 출처를 확인할 수 없어요.")
     s = await appsettings.load_all()
     if (s.get("features") or {}).get("guest_view", True) is False:
         raise ApiError(404, "NOT_FOUND")

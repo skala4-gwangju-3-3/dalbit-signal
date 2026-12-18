@@ -55,6 +55,8 @@ def test_same_address_rule_in_api_db_and_web():
     root = Path(__file__).resolve().parents[2]
     pat = mail.EMAIL_RE.pattern
     assert f"email ~ '{pat}'" in (root / "supabase/migrations/0100_reply_email.sql").read_text(encoding="utf-8")
+    # 0101: 0100 을 처음 판으로 적용한 DB 의 제약도 같은 식으로 바꾼다
+    assert f"'{pat}'" in (root / "supabase/migrations/0101_reply_email_fix.sql").read_text(encoding="utf-8")
     assert f"const EMAIL = /{pat}/;" in (root / "web/src/lib/reply-email.ts").read_text(encoding="utf-8")
     # 받아 주는 주소는 모두 메일 머리줄에 그대로 실린다(갈라지거나 예외가 나지 않는다)
     for addr in ("a@b.co", "kim.minwon+1@example.com", "A_b%c-d@x-y.example.kr"):
@@ -225,12 +227,13 @@ def conn(monkeypatch) -> Iterator[psycopg.Connection]:
     monkeypatch.setenv("MAIL_SMTP_PASSWORD", "app-password")
     with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c:
         started = c.execute("select now() as t").fetchone()["t"]
+        c.execute("delete from app.rate_limits where key like 'mail%%'")  # 시험은 모두 같은 IP(testclient)라 IP 메일 한도가 쌓인다
         _features(c, True)
         yield c
         _features(c, False)
         c.execute("delete from app.report_contacts where consent_at >= %s", (started,))
         c.execute("update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where created_at >= %s", (started,))
-        c.execute("delete from app.rate_limits where key like 'mail:%%'")
+        c.execute("delete from app.rate_limits where key like 'mail%%'")
 
 
 @pytest.fixture
@@ -337,6 +340,31 @@ def test_resend_with_same_key_adds_address_once(conn, sent):
 
 
 @local_db
+def test_resend_does_not_bring_back_a_purged_address(conn, sent):
+    """지워진 주소는 같은 키로 다시 보내도 되살아나지 않는다(숨긴 민원·접수 30일 지난 민원). 지우는 날은 처음 접수한 때부터 센다."""
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    body = {"qr_token": _qr(conn), "text": "[QA시험] 지운 주소 되살리기", "lang": "ko", "reply_email": ADDR, "reply_email_consent": True}
+    with TestClient(app) as cl:
+        rid = _rid(conn, cl.post("/api/v1/public/reports", json=body, headers=key).json()["public_code"])
+        n = "select count(*) as n from app.report_contacts where report_id = %s"
+        # 접수 10일 뒤 다시 보냄: 주소는 남아 있고 지우는 날은 접수 30일 그대로(다시 30일이 되지 않는다)
+        conn.execute("delete from app.report_contacts where report_id = %s", (rid,))
+        conn.execute("update app.reports set created_at = now() - interval '10 days' where id = %s", (rid,))
+        assert cl.post("/api/v1/public/reports", json=body, headers=key).json().get("reply_mail") is True
+        left = conn.execute("select purge_at - now() as d from app.report_contacts where report_id = %s", (rid,)).fetchone()["d"]
+        assert 19 <= left.days <= 20
+        # 접수 31일 뒤: 다시 넣지 않는다
+        conn.execute("delete from app.report_contacts where report_id = %s", (rid,))
+        conn.execute("update app.reports set created_at = now() - interval '31 days' where id = %s", (rid,))
+        r = cl.post("/api/v1/public/reports", json=body, headers=key)
+        assert r.status_code == 200 and "reply_mail" not in r.json() and conn.execute(n, (rid,)).fetchone()["n"] == 0
+        # 숨긴 민원: 다시 넣지 않는다
+        conn.execute("update app.reports set created_at = now(), status = 'hidden', hidden_at = now() where id = %s", (rid,))
+        r = cl.post("/api/v1/public/reports", json=body, headers=key)
+        assert r.status_code == 200 and "reply_mail" not in r.json() and conn.execute(n, (rid,)).fetchone()["n"] == 0
+
+
+@local_db
 def test_switch_off_keeps_old_flow(conn, sent):
     _features(conn, False)
     r = _post(_qr(conn), "[QA시험] 회신 메일 꺼짐", reply_email=ADDR, reply_email_consent=True)
@@ -366,6 +394,27 @@ def test_same_address_daily_limit(conn, sent):
     assert [r.status_code for r in res] == [201] * (mail.EMAIL_DAILY_LIMIT + 1)
     assert [r.json().get("reply_mail", False) for r in res] == [True] * mail.EMAIL_DAILY_LIMIT + [False]
     assert len(sent) == mail.EMAIL_DAILY_LIMIT
+    assert conn.execute("select count(*) as n from app.report_contacts where report_id = %s", (_rid(conn, res[-1].json()["public_code"]),)).fetchone()["n"] == 0
+
+
+@local_db
+def test_mail_limit_counts_only_accepted_reports(conn, sent):
+    """없는 QR 로 남의 주소를 적어 보내도 그 주소의 하루 한도가 줄지 않는다(접수된 민원만 센다)."""
+    addr = f"victim-{uuid.uuid4().hex[:8]}@example.com"
+    bad = [_post("NOSUCHQR0000", f"[QA시험] 한도 채우기 {i}", reply_email=addr, reply_email_consent=True) for i in range(mail.EMAIL_DAILY_LIMIT + 2)]
+    assert {r.status_code for r in bad} == {404} and sent == []
+    r = _post(_qr(conn), "[QA시험] 진짜 민원", reply_email=addr, reply_email_consent=True)
+    assert r.status_code == 201 and r.json().get("reply_mail") is True and [m["To"] for m in sent] == [addr]
+
+
+@local_db
+def test_same_ip_hourly_mail_limit(conn, sent, monkeypatch):
+    """한 IP 에서 주소를 바꿔 가며 보내도 시간당 한도까지만 메일이 간다. 넘으면 민원은 받고 메일만 안 보낸다."""
+    monkeypatch.setattr(mail, "EMAIL_IP_HOURLY_LIMIT", 2)
+    res = [_post(_qr(conn), f"[QA시험] IP 메일 한도 {i}", reply_email=f"ip-{uuid.uuid4().hex[:8]}@example.com", reply_email_consent=True) for i in range(3)]
+    assert [r.status_code for r in res] == [201, 201, 201]
+    assert [r.json().get("reply_mail", False) for r in res] == [True, True, False]
+    assert len(sent) == 2
     assert conn.execute("select count(*) as n from app.report_contacts where report_id = %s", (_rid(conn, res[-1].json()["public_code"]),)).fetchone()["n"] == 0
 
 

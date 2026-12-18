@@ -33,6 +33,7 @@ KST = timezone(timedelta(hours=9))
 # 따옴표·쉼표·괄호·= 같은 글자를 받으면 메일 머리줄에서 주소가 갈라지거나 메일을 못 만든다.
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
 EMAIL_DAILY_LIMIT = 5  # 같은 이메일로 하루에 메일을 받는 민원 수(넘으면 민원은 받고 메일만 안 보낸다)
+EMAIL_IP_HOURLY_LIMIT = 60  # 같은 IP 에서 한 시간에 메일을 받는 민원 수(행사장은 공인 IP 하나를 같이 쓴다). 한 곳에서 하루 상한을 금방 채우지 못하게
 DAILY_SEND_CAP = 300  # 하루에 보내는 메일 수 상한(보내는 계정의 하루 한도·정지를 피한다). 넘으면 대기에 남는다
 SMTP_TIMEOUT_S = 5.0
 IMMEDIATE_BUDGET_S = 4.0  # 요청 안 즉시 발송 상한(넘으면 cron 이 마저). 웹 푸시와 같은 4초라 응답이 더 늦어지지 않는다
