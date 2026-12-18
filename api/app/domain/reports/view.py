@@ -7,7 +7,7 @@ from typing import Any
 
 from app.core.auth import Principal
 from app.core.http import iso, status_token
-from app.domain.reports.redact import summary_for
+from app.domain.reports.redact import HIDDEN_SUMMARY, pii_flagged, summary_for
 
 OPEN = ("received", "assigned", "acked")
 
@@ -52,7 +52,8 @@ def core(r: dict[str, Any], p: Principal, pii_min: float = 0.5) -> dict[str, Any
         "status": r["status"],
         "category": r["category"],
         "urgency": r["urgency"],
-        "summary_ko": summary_for(p.role, r["summary_ko"], r, pii_min),
+        # 둘러보기는 로그인 없이 열린다 → 개인정보 의심 건은 요약도 숨긴다(직원 로그인에는 그대로)
+        "summary_ko": HIDDEN_SUMMARY if p.read_only and r["summary_ko"] is not None and pii_flagged(r, pii_min) else summary_for(p.role, r["summary_ko"], r, pii_min),
         "ai_source": r["ai_source"],
         "ai_confidence": float(r["ai_confidence"]) if r["ai_confidence"] is not None else None,
         "needs_review": r["needs_review"],
@@ -171,8 +172,8 @@ def event_row(e: dict[str, Any]) -> dict[str, Any]:
 
 
 def can_see_text(p: Principal, ai_row: dict[str, Any], pii_min: float) -> bool:
-    """가게에는 개인정보 의심 글을 숨긴다(당번이 손으로 가린 뒤에 열린다)."""
-    if p.role != "merchant":
+    """가게와 둘러보기(로그인 없이 누구나 여는 보기 전용)에는 개인정보 의심 글을 숨긴다(당번이 손으로 가린 뒤에 열린다)."""
+    if p.role != "merchant" and not p.read_only:
         return True
     pii = (ai_row.get("ai_flags") or {}).get("pii")
     return not (pii is not None and float(pii) >= pii_min)

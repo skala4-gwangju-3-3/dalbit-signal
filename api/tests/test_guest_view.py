@@ -84,7 +84,8 @@ def test_guest_flow_real_db(gclient):
 
     if not os.environ.get("SESSION_ENC_KEY"):
         pytest.skip("SESSION_ENC_KEY 없음")
-    r = gclient.post("/api/v1/auth/guest")
+    assert gclient.post("/api/v1/auth/guest").status_code == 403  # 출처 머리줄 없이는 발급하지 않는다
+    r = gclient.post("/api/v1/auth/guest", headers=CSRF)
     assert r.status_code == 200, r.text
     me = r.json()
     validate_response("guestLogin", 200, me)
@@ -126,3 +127,53 @@ def test_guest_flow_real_db(gclient):
 def test_forged_guest_cookie_is_401(gclient):
     r = gclient.get("/api/v1/me", headers={"Cookie": "dalbit_session=gAAAAAforged"})
     assert r.status_code == 401
+
+
+def test_guest_does_not_see_pii_suspected_text(monkeypatch):
+    """둘러보기는 로그인 없이 누구나 연다 → 개인정보 의심 건의 글과 요약은 가게 계정처럼 숨긴다. 직원 로그인은 그대로 본다."""
+    from app.domain.reports import view
+    from app.domain.reports.redact import HIDDEN_SUMMARY
+
+    guest = auth.guest_principal(str(uuid.uuid4()))
+    staff = auth.Principal(user_id=uuid.uuid4(), role="ops", display_name="운영")
+    flagged, clean = {"ai_flags": {"pii": 0.9}}, {"ai_flags": {"pii": 0.1}}
+    assert view.can_see_text(guest, flagged, 0.5) is False and view.can_see_text(guest, clean, 0.5) is True
+    assert view.can_see_text(staff, flagged, 0.5) is True
+    from collections import defaultdict
+
+    row = defaultdict(lambda: None, {"is_demo_case": False, "group_size": 1, "summary_ko": "김○○ 씨가 가게 앞에서 소리를 질러요", "ai_flags": {"pii": 0.9}})
+    monkeypatch.setattr(view, "deadline", lambda *a: None)  # 기한 계산은 이 시험과 무관
+    assert view.core(row, guest)["summary_ko"] == HIDDEN_SUMMARY
+    assert view.core(row, staff)["summary_ko"] == row["summary_ko"]
+    assert view.core(defaultdict(lambda: None, {**row, "ai_flags": {"pii": 0.1}}), guest)["summary_ko"] == row["summary_ko"]
+
+
+def test_guest_cookie_stops_working_when_switch_is_off(monkeypatch):
+    """features.guest_view 를 끄면 이미 나간 둘러보기 쿠키도 막힌다(새 발급만 막으면 12시간 동안 닫을 방법이 없다)."""
+    import asyncio
+
+    from app.core import appsettings
+
+    monkeypatch.setenv("SESSION_ENC_KEY", "test-session-key")
+    raw = auth.seal_guest(str(uuid.uuid4()))
+
+    class Req:
+        method, headers, cookies = "GET", {}, {auth.COOKIE_NAME: raw}
+
+        class url:  # noqa: N801
+            path = "/api/v1/me"
+
+        def __init__(self):
+            self.state = type("S", (), {})()
+
+    async def feats(on):
+        async def get(key, default=None):
+            return {"guest_view": on} if key == "features" else default
+
+        monkeypatch.setattr(appsettings, "get", get)
+        return await auth.authenticate(Req())
+
+    assert asyncio.run(feats(True)).read_only is True
+    with pytest.raises(ApiError) as e:
+        asyncio.run(feats(False))
+    assert e.value.status == 401

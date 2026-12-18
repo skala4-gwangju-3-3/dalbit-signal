@@ -101,8 +101,8 @@ def _open_path(public_code: str, t: str, open_path: str | None) -> str:
 
 @router.post("/api/v1/public/reports/{public_code}/push")
 async def add_report_push(public_code: str, body: PushSubscriptionIn, request: Request, t: str | None = None):
-    await enforce_db(request, "rpush", 10, 600, per="device", fallback=public_code)
     _check_code_token(public_code, t)
+    await enforce_db(request, "rpush", 10, 600, per="device", fallback=public_code)
     assert t is not None
     _check_sub(body)
     path = _open_path(public_code, t, body.open_path)
@@ -127,8 +127,8 @@ async def add_report_push(public_code: str, body: PushSubscriptionIn, request: R
 
 @router.delete("/api/v1/public/reports/{public_code}/push")
 async def remove_report_push(public_code: str, body: PushEndpointIn, request: Request, t: str | None = None):
-    await enforce_db(request, "rpush", 10, 600, per="device", fallback=public_code)
     _check_code_token(public_code, t)
+    await enforce_db(request, "rpush", 10, 600, per="device", fallback=public_code)
     async with db.tx() as conn:
         cur = await conn.execute("select id from app.reports where public_code = %s and archived_at is null", (public_code,))
         r = await cur.fetchone()
