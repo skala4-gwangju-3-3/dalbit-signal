@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { isActive } from "@/lib/reports";
 import { placeLabels } from "./pins";
+import "./map.css";
 const sensorName = (excluded: boolean) =>
   excluded ? "소음 센서 (제외)" : "소음 센서";
 const point = ({ lat, lng }: S["LatLng"]) => new kakao.maps.LatLng(lat, lng);

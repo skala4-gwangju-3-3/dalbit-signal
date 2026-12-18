@@ -953,7 +953,6 @@ body:has(dialog[open]) .report-scroll {
 .area-summary button {border:0;justify-content:start;width:100%;padding:0 4px;font-size:inherit;}
 .area-summary th:first-child {padding-left:8px;}
 .area-summary .light {padding:2px 6px;font-size:13px;gap:4px;}
-.area-summary th,.area-summary td small {white-space:normal;line-height:1.25;}
 @media (width < 640px) {
  .area-summary :is(th,td) {padding-inline:1px;font-size:13px;height:48px;}
  .area-summary th:first-child {padding-left:5px;}
@@ -1976,10 +1975,7 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .help .why-body {max-height:calc(100vh - 140px);overflow:auto}
 @media (max-width:640px) {
   .help .why-body {position:fixed;top:auto;left:16px;right:16px;width:auto;margin-top:6px}
-  .help:has(>p) {position:static}
-  .help>p {top:auto;left:16px;right:16px;width:auto;margin-top:6px}
 }
-@media (min-width:641px) and (max-width:960px) {.help .why-body {left:auto;right:0}}
 .yajang-empty {gap:10px}
 .yajang-empty small {max-width:34em;line-height:1.6;word-break:keep-all}
 
