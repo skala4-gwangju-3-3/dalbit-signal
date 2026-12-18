@@ -14,8 +14,8 @@
 --green:#1f9d55;--yellow:#e0a100;--red:#d92d20;--g-bg:#e6f4ea;--g-text:#146c2e;--y-bg:#fff4d6;--y-text:#7a4f00;--r-bg:#fdecea;--r-text:#b42318}
 *{box-sizing:border-box;margin:0}
 html,body{background:#fff}
-body{width:1280px;font-family:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo',sans-serif;color:var(--ink);font-size:15px;line-height:1.35;letter-spacing:-.01em;word-break:keep-all}
-#card{position:relative;width:1280px;padding:28px 32px 24px;background:#fff;border:1px solid var(--line)}
+body{width:1360px;font-family:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo',sans-serif;color:var(--ink);font-size:15px;line-height:1.35;letter-spacing:-.01em;word-break:keep-all}
+#card{position:relative;width:1360px;padding:28px 32px 24px;background:#fff;border:1px solid var(--line)}
 header{display:flex;align-items:center;gap:18px;margin-bottom:18px}
 header img{width:44px;height:auto}
 header h1{font-size:28px;font-weight:700;color:var(--brand)}
@@ -36,12 +36,12 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
 .y{background:var(--y-bg);color:var(--y-text)}.y i{background:var(--yellow)}
 .r{background:var(--r-bg);color:var(--r-text)}.r i{background:var(--red)}
 .title{font-size:15px;font-weight:700;color:var(--brand);margin:16px 0 8px}
-#lanes{position:relative;display:grid;grid-template-columns:104px repeat(8,1fr) 28px;grid-template-rows:repeat(6,92px);column-gap:14px;row-gap:0}
+#lanes{position:relative;display:grid;grid-template-columns:100px repeat(2,1fr) 14px repeat(2,1fr) 14px repeat(2,1fr) 14px repeat(2,1fr) 36px;grid-template-rows:repeat(6,92px);column-gap:14px;row-gap:0}
 .lane{grid-column:1/-1;border-top:1px solid var(--line);z-index:0}
 .lane:nth-of-type(odd){background:var(--surface)}
 .lname{grid-column:1;display:flex;align-items:center;font-size:16px;font-weight:700;color:var(--brand);padding-left:8px;z-index:1}
 .lname small{display:block;font-weight:500;font-size:14px;color:var(--muted)}
-.step{z-index:2;align-self:center;background:#fff;border:1.5px solid var(--brand);border-radius:8px;padding:7px 10px;min-height:72px;display:flex;flex-direction:column;justify-content:center}
+.step{z-index:2;align-self:center;background:#fff;border:1.5px solid var(--brand);border-radius:8px;padding:7px 8px;min-height:72px;display:flex;flex-direction:column;justify-content:center}
 .step b{font-size:15px;font-weight:700;color:var(--brand)}
 .step span{font-size:14px;color:var(--muted);margin-top:2px}
 .step em{font-style:normal;display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:var(--brand);color:#fff;font-size:13px;font-weight:700;margin-right:5px}
@@ -104,14 +104,14 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
     <div class="lname" style="grid-row:6">자치구</div>
 
     <div class="step" id="s1" style="grid-row:1;grid-column:2/4"><b><em>1</em>골목 QR로 신고</b><span>설치·로그인 없음 · 4개 언어 · 접수증 발급</span></div>
-    <div class="step ai" id="s2" style="grid-row:2;grid-column:4/6"><b><em>2</em>개인정보 가림 → Jev 판정</b><span>유형·긴급도 · 1.5초 · 실패하면 낱말 규칙</span></div>
-    <div class="step" id="s3" style="grid-row:3;grid-column:6/8"><b><em>3</em>열람하고 조치 기록</b><span>열람 30분 · 조치 2시간 안에</span></div>
-    <div class="step human" id="s4" style="grid-row:4;grid-column:6/8"><b><em>4</em>분류 확인, 초안 고치기</b><span>알림은 구역·유형·기한만</span></div>
-    <div class="step ai" id="s5" style="grid-row:2;grid-column:8/10"><b><em>5</em>GPT-6 luna 회신 초안</b><span>외국어 요약도 · 2.5초 · 실패하면 기본 문안</span></div>
-    <div class="step human" id="s6" style="grid-row:4;grid-column:8/10"><b><em>6</em>사람이 승인해야 회신</b><span>초안에 주소·전화·금액·보상 약속이 있으면 서버가 버림</span></div>
-    <div class="step" id="s7" style="grid-row:1;grid-column:8/10"><b><em>7</em>내 신고 화면에서 회신 확인</b><span>알림을 켰으면 휴대폰으로도</span></div>
-    <div class="step ops" id="o1" style="grid-row:5;grid-column:2/8"><b>접수부터 회신까지 기한과 처리 현황을 한 화면에서 봄</b><span>당번표를 짜면 알림 받을 사람이 자동으로 정해짐 · 오늘 밤 신호 확인</span></div>
-    <div class="step ops" id="g1" style="grid-row:6;grid-column:8/10"><b>접수 뒤 24시간 넘기면 인계</b><span>자치구와 운영 화면에 자동 표시</span></div>
+    <div class="step ai" id="s2" style="grid-row:2;grid-column:5/7"><b><em>2</em>개인정보 가림 → Jev 판정</b><span>유형·긴급도 · 1.5초 · 실패하면 낱말 규칙</span></div>
+    <div class="step" id="s3" style="grid-row:3;grid-column:8/10"><b><em>3</em>열람하고 조치 기록</b><span>열람 30분 · 조치 2시간 안에</span></div>
+    <div class="step human" id="s4" style="grid-row:4;grid-column:8/10"><b><em>4</em>분류 확인, 초안 고치기</b><span>알림은 구역·유형·기한만</span></div>
+    <div class="step ai" id="s5" style="grid-row:2;grid-column:11/13"><b><em>5</em>GPT-6 luna 회신 초안</b><span>외국어 요약도 · 2.5초 · 실패하면 기본 문안</span></div>
+    <div class="step human" id="s6" style="grid-row:4;grid-column:11/13"><b><em>6</em>사람이 승인해야 회신</b><span>초안에 주소·전화·금액·보상 약속이 있으면 서버가 버림</span></div>
+    <div class="step" id="s7" style="grid-row:1;grid-column:11/13"><b><em>7</em>내 신고 화면에서 회신 확인</b><span>알림을 켰으면 휴대폰으로도</span></div>
+    <div class="step ops" id="o1" style="grid-row:5;grid-column:2/10"><b>접수부터 회신까지 기한과 처리 현황을 한 화면에서 봄</b><span>당번표를 짜면 알림 받을 사람이 자동으로 정해짐 · 오늘 밤 신호 확인</span></div>
+    <div class="step ops" id="g1" style="grid-row:6;grid-column:11/13"><b>접수 뒤 24시간 넘기면 인계</b><span>자치구와 운영 화면에 자동 표시</span></div>
   </div>
   <div class="legend"><span><i class="h"></i>당번이 확인·승인하는 일</span><span><i></i>화면·서버가 하는 일</span><span><i class="a"></i>AI가 하는 일</span><span><i class="d"></i>보기·관리</span><span style="margin-left:auto">신고 글은 가린 글만 저장 · AI에는 가린 글만 보냄 · 긴급도는 AI 혼자 올리지 못함</span></div>
 
@@ -132,7 +132,7 @@ const LINKS=[
  ['s4','s5','h',''],
  ['s5','s6','v',''],
  ['s6','s7','up',''],
- ['s6','g1','dash','24시간 안에 못 하면'],
+ ['s6','g1','down','24시간 안에 못 하면'],
 ];
 function draw(){
   const svg=document.getElementById('wires'),card=document.getElementById('card'),cb=card.getBoundingClientRect();
@@ -145,13 +145,14 @@ function draw(){
       if(B.l>A.r){const mx=(A.r+B.l)/2;d=`M${A.r},${A.cy} H${mx} V${B.cy} H${B.l}`;lx=mx;ly=(A.cy+B.cy)/2;anchor='middle';}
       else{d=`M${A.cx},${A.b} V${B.cy} H${B.l}`;lx=A.cx+6;ly=(A.b+B.cy)/2;anchor='start';}
     }
-    if(k==='dash'){const x=A.r+11;d=`M${A.r},${A.cy} H${x} V${B.cy} H${B.r}`;lx=x;ly=(A.cy+B.cy)/2}
-    if(k==='up'){const x=A.r+11;d=`M${A.r},${A.cy} H${x} V${B.cy} H${B.r}`;lx=x;ly=(A.cy+B.cy)/2}
+    if(k==='down'){d=`M${A.cx},${A.b} V${B.t}`;lx=A.cx;ly=(A.b+B.t)/2}
+    if(k==='up'){const x=A.r+20;d=`M${A.r},${A.cy} H${x} V${B.cy} H${B.r}`;lx=x;ly=(A.cy+B.cy)/2}
     if(k==='v'){d=`M${A.cx},${A.b} V${B.t}`;lx=A.cx;ly=(A.b+B.t)/2}
-    const dash=k==='dash'?' stroke-dasharray="6 5"':'';
+    const dash=k==='down'?' stroke-dasharray="6 5"':'';
     h+=`<path d="${d}" fill="none" stroke="#1e2a4a" stroke-width="1.8"${dash} marker-end="url(#ah)"/>`;
     if(label){
-      if(k==='dash') h+=`<text class="wl" x="${lx-9}" y="${ly+5}" text-anchor="end">${label}</text>`;
+      if(k==='down') h+=`<text class="wl" x="${lx+10}" y="${ly+5}" text-anchor="start">${label}</text>`;
+      else if(a==='s2') h+=`<text class="wl" x="${lx-9}" y="${A.cy+66}" text-anchor="end">${label}</text>`;
       else if(a==='s1') h+=`<text class="wl" x="${A.cx-9}" y="${B.cy+5}" text-anchor="end">${label}</text>`;
       else h+=`<text class="wl" x="${lx+9}" y="${A.cy-9}" text-anchor="start">${label}</text>`;
     }

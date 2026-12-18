@@ -5,8 +5,8 @@
   "title": "달빛신호등 시스템 구성도",
   "quality_profile": "showcase",
   "viewBox": [
-   1740,
-   930
+   1830,
+   770
   ]
  },
  "components": [
@@ -17,7 +17,7 @@
    "sublabel": "QR 신고, 설치 없음",
    "pos": [
     50,
-    100
+    90
    ],
    "size": [
     200,
@@ -31,7 +31,7 @@
    "sublabel": "자치구 포함, 로그인",
    "pos": [
     50,
-    590
+    490
    ],
    "size": [
     200,
@@ -45,7 +45,7 @@
    "sublabel": "vercel.json rewrites",
    "pos": [
     520,
-    235
+    260
    ],
    "size": [
     200,
@@ -59,8 +59,8 @@
    "label": "Next.js 웹",
    "sublabel": "16.5 · React 19.3 · TS 5.9",
    "pos": [
-    840,
-    100
+    830,
+    90
    ],
    "size": [
     200,
@@ -74,11 +74,11 @@
    "label": "FastAPI",
    "sublabel": "0.168 · Python 3.12 · psycopg 3.3",
    "pos": [
-    840,
-    370
+    830,
+    260
    ],
    "size": [
-    230,
+    330,
     72
    ],
    "brand": "fastapi"
@@ -89,11 +89,11 @@
    "label": "PostgreSQL 17",
    "sublabel": "PostGIS 3 · pg_cron · RLS",
    "pos": [
-    840,
-    690
+    830,
+    570
    ],
    "size": [
-    200,
+    330,
     72
    ],
    "brand": "postgresql"
@@ -104,8 +104,8 @@
    "label": "collector",
    "sublabel": "S-DoT · 생활인구 · 인허가",
    "pos": [
-    1160,
-    690
+    1260,
+    570
    ],
    "size": [
     200,
@@ -119,8 +119,8 @@
    "label": "서울 열린데이터",
    "sublabel": "실시간 API · 파일",
    "pos": [
-    1460,
-    210
+    1580,
+    435
    ],
    "size": [
     200,
@@ -133,8 +133,8 @@
    "label": "기상청 단기예보",
    "sublabel": "공공데이터포털",
    "pos": [
-    1460,
-    370
+    1580,
+    90
    ],
    "size": [
     200,
@@ -147,8 +147,8 @@
    "label": "Jev",
    "sublabel": "jev-1.14.0 · 판정",
    "pos": [
-    1460,
-    500
+    1580,
+    205
    ],
    "size": [
     200,
@@ -161,8 +161,8 @@
    "label": "OpenAI",
    "sublabel": "gpt-6-luna · 회신 초안",
    "pos": [
-    1460,
-    630
+    1580,
+    320
    ],
    "size": [
     200,
@@ -176,8 +176,8 @@
    "label": "웹 푸시 서비스",
    "sublabel": "브라우저 표준 (FCM 등)",
    "pos": [
-    520,
-    590
+    500,
+    490
    ],
    "size": [
     220,
@@ -191,7 +191,7 @@
    "sublabel": "운영 화면 지도",
    "pos": [
     50,
-    740
+    650
    ],
    "size": [
     200,
@@ -204,8 +204,8 @@
    "label": "카카오 로컬",
    "sublabel": "주소 검색, 수집 검증용",
    "pos": [
-    1460,
-    760
+    1580,
+    570
    ],
    "size": [
     200,
@@ -232,7 +232,7 @@
     "web",
     "api"
    ],
-   "pad": 85
+   "pad": 75
   },
   {
    "kind": "security-group",
@@ -268,7 +268,8 @@
    "label": "/api/*",
    "variant": "emphasis",
    "fromSide": "right",
-   "toSide": "top"
+   "toSide": "left",
+   "route": "straight"
   },
   {
    "id": "c5",
@@ -293,10 +294,10 @@
    "toSide": "left"
   },
   {
-   "id": "c9",
+   "id": "c11",
    "from": "api",
-   "to": "kma",
-   "label": "3시간마다",
+   "to": "luna",
+   "label": "회신 초안",
    "fromSide": "right",
    "toSide": "left"
   },
@@ -309,10 +310,10 @@
    "toSide": "left"
   },
   {
-   "id": "c11",
+   "id": "c9",
    "from": "api",
-   "to": "luna",
-   "label": "회신 초안",
+   "to": "kma",
+   "label": "3시간마다",
    "fromSide": "right",
    "toSide": "left"
   },
@@ -347,7 +348,26 @@
    "from": "klocal",
    "to": "collector",
    "label": "좌표 검증 20곳",
-   "variant": "dashed"
+   "variant": "dashed",
+   "fromSide": "left",
+   "toSide": "right"
+  },
+  {
+   "id": "c17",
+   "from": "seoul",
+   "to": "collector",
+   "label": "파일 받기",
+   "fromSide": "bottom",
+   "toSide": "top"
+  },
+  {
+   "id": "c18",
+   "from": "push",
+   "to": "res",
+   "label": "회신 알림 (켠 주민만)",
+   "variant": "dashed",
+   "fromSide": "top",
+   "toSide": "bottom"
   }
  ]
 }

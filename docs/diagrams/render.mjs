@@ -16,7 +16,7 @@ if (!chromium) { console.error('playwright 를 찾지 못했다. cd web && npm c
 
 const out = path.join(root, 'docs', 'images', 'overview.png');
 fs.mkdirSync(path.dirname(out), { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}); // 기본 Chromium이 없으면 CHROME_PATH 로 Chrome 경로를 준다
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
 await page.goto(pathToFileURL(path.join(here, 'overview.html')).href);
 await page.waitForSelector('body[data-ready="1"]');

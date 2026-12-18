@@ -20,13 +20,13 @@ spec의 글이나 노드 위치를 고친 뒤 `build.sh`를 실행합니다. 도
 DIAGRAM_KIT=/path/to/diagram docs/diagrams/build.sh
 ```
 
-`build.sh`는 PNG(3배 해상도)를 만든 뒤 마지막에 배치 검수 결과를 출력합니다. 세 장 모두 `문제 0건`이어야 합니다.
+`build.sh`는 PNG(3배 해상도)를 만든 뒤 마지막에 배치 검수 결과를 출력합니다. 서비스 흐름·AI 흐름은 `문제 0건`입니다. 시스템 구성도는 `선 교차: c2 × c18` 한 건이 남습니다. 주민·가게(당번)가 모두 한 주소 라우팅에 들어가고 웹 푸시가 둘 모두에 알림을 보내는 구조라, 주민 회신 알림 점선이 '화면 · 조치' 선을 한 번 가로지르는 것을 피할 수 없습니다.
 
 ## README 첫 그림과 신호 계산 그림
 
 | 그림 | 원본 | 다시 만들기 |
 |---|---|---|
-| README '한눈에 보기' ([`../images/overview.png`](../images/overview.png)) | [`overview.html`](overview.html) | 저장소 맨 위에서 `node docs/diagrams/render.mjs` (Playwright가 필요합니다. `cd web && npm ci`) |
+| README '한눈에 보기' ([`../images/overview.png`](../images/overview.png)) | [`overview.html`](overview.html) | 저장소 맨 위에서 `node docs/diagrams/render.mjs` (Playwright가 필요합니다. `cd web && npm ci`. 기본 Chromium이 없으면 `CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`처럼 Chrome 경로를 줍니다) |
 | 데이터에서 신호까지 ([신호 계산식](../신호_계산식.md)) | [`mermaid/signal.mmd`](mermaid/signal.mmd) | GitHub가 mermaid를 바로 그립니다. 문법 확인은 `sh docs/diagrams/render_mermaid.sh` (미리보기는 `preview/`, 커밋하지 않음) |
 
 `overview.html`의 글자는 HTML에 그대로 있고 카드 위치는 `grid-row`·`grid-column`, 화살표는 파일 아래쪽 `LINKS` 목록입니다. 글꼴은 Pretendard(SIL OFL)이며 [`NOTICE`](../../NOTICE)에 적었습니다.

@@ -6,8 +6,8 @@
   "quality_profile": "showcase",
   "column_fit": "spread",
   "viewBox": [
-   1560,
-   1028
+   1760,
+   1264
   ]
  },
  "participants": [
@@ -57,32 +57,32 @@
  "segments": [
   {
    "from": 160,
-   "to": 274,
+   "to": 298,
    "label": "접수"
   },
   {
-   "from": 282,
-   "to": 396,
+   "from": 334,
+   "to": 472,
    "label": "AI 판정"
   },
   {
-   "from": 404,
-   "to": 518,
-   "label": "열람 · 조치"
+   "from": 508,
+   "to": 646,
+   "label": "열람·조치"
   },
   {
-   "from": 526,
-   "to": 724,
-   "label": "초안 · 승인 · 회신"
+   "from": 682,
+   "to": 904,
+   "label": "초안·승인·회신"
   },
   {
-   "from": 732,
-   "to": 762,
+   "from": 940,
+   "to": 994,
    "label": "기한 인계"
   },
   {
-   "from": 770,
-   "to": 884,
+   "from": 1030,
+   "to": 1168,
    "label": "오늘 밤 신호"
   }
  ],
@@ -91,7 +91,7 @@
    "id": "m1",
    "from": "res",
    "to": "api",
-   "y": 176,
+   "y": 196,
    "label": "신고 접수 (QR, 4개 언어, 500자)",
    "variant": "emphasis"
   },
@@ -99,7 +99,7 @@
    "id": "m2",
    "from": "api",
    "to": "db",
-   "y": 204,
+   "y": 224,
    "label": "가린 글 저장, 규칙 분류, 기한 계산",
    "variant": "default"
   },
@@ -107,7 +107,7 @@
    "id": "m3",
    "from": "api",
    "to": "push",
-   "y": 232,
+   "y": 252,
    "label": "가게·당번 알림 (글 없음, 최대 4초)",
    "variant": "default"
   },
@@ -115,7 +115,7 @@
    "id": "m4",
    "from": "api",
    "to": "res",
-   "y": 260,
+   "y": 280,
    "label": "접수증: 접수번호, 회신 기한 24시간",
    "variant": "return"
   },
@@ -123,7 +123,7 @@
    "id": "m5",
    "from": "db",
    "to": "api",
-   "y": 298,
+   "y": 370,
    "label": "놓친 건 1분마다 판정 요청 (보통은 접수 직후 화면이 요청)",
    "variant": "dashed"
   },
@@ -131,7 +131,7 @@
    "id": "m6",
    "from": "api",
    "to": "ai",
-   "y": 326,
+   "y": 398,
    "label": "가린 글 판정 (Jev 1.5초)",
    "variant": "emphasis"
   },
@@ -139,7 +139,7 @@
    "id": "m7",
    "from": "ai",
    "to": "api",
-   "y": 354,
+   "y": 426,
    "label": "유형·긴급도·조작·욕설·개인정보",
    "variant": "return"
   },
@@ -147,7 +147,7 @@
    "id": "m8",
    "from": "api",
    "to": "db",
-   "y": 382,
+   "y": 454,
    "label": "확신 낮으면 당번 확인, 같은 유형 묶기",
    "variant": "default"
   },
@@ -155,7 +155,7 @@
    "id": "m9",
    "from": "push",
    "to": "store",
-   "y": 420,
+   "y": 544,
    "label": "웹 푸시",
    "variant": "dashed"
   },
@@ -163,7 +163,7 @@
    "id": "m10",
    "from": "push",
    "to": "duty",
-   "y": 448,
+   "y": 572,
    "label": "웹 푸시",
    "variant": "dashed"
   },
@@ -171,7 +171,7 @@
    "id": "m11",
    "from": "store",
    "to": "api",
-   "y": 476,
+   "y": 600,
    "label": "열람 ack (30분, 긴급 10분)",
    "variant": "default"
   },
@@ -179,7 +179,7 @@
    "id": "m12",
    "from": "store",
    "to": "api",
-   "y": 504,
+   "y": 628,
    "label": "조치 기록 (120분, 긴급 30분)",
    "variant": "default"
   },
@@ -187,7 +187,7 @@
    "id": "m13",
    "from": "duty",
    "to": "api",
-   "y": 542,
+   "y": 718,
    "label": "분류 확인, 초안 요청",
    "variant": "default"
   },
@@ -195,7 +195,7 @@
    "id": "m14",
    "from": "api",
    "to": "ai",
-   "y": 570,
+   "y": 746,
    "label": "luna 초안 (2.5초)",
    "variant": "emphasis"
   },
@@ -203,7 +203,7 @@
    "id": "m15",
    "from": "ai",
    "to": "api",
-   "y": 598,
+   "y": 774,
    "label": "초안 (실패하면 기본 문안)",
    "variant": "return"
   },
@@ -211,7 +211,7 @@
    "id": "m16",
    "from": "api",
    "to": "duty",
-   "y": 626,
+   "y": 802,
    "label": "서버 검사한 초안",
    "variant": "return"
   },
@@ -219,7 +219,7 @@
    "id": "m17",
    "from": "duty",
    "to": "api",
-   "y": 654,
+   "y": 830,
    "label": "사람이 고쳐 승인",
    "variant": "emphasis"
   },
@@ -227,7 +227,7 @@
    "id": "m18",
    "from": "res",
    "to": "api",
-   "y": 682,
+   "y": 858,
    "label": "내 신고 조회 (3초마다)",
    "variant": "default"
   },
@@ -235,7 +235,7 @@
    "id": "m19",
    "from": "api",
    "to": "res",
-   "y": 710,
+   "y": 886,
    "label": "승인한 회신 (알림 켰으면 웹 푸시)",
    "variant": "return"
   },
@@ -243,15 +243,15 @@
    "id": "m20",
    "from": "db",
    "to": "gu",
-   "y": 748,
+   "y": 976,
    "label": "24시간 넘기면 자치구 인계 (1분마다 점검)",
-   "variant": "emphasis"
+   "variant": "default"
   },
   {
    "id": "m21",
    "from": "db",
    "to": "api",
-   "y": 786,
+   "y": 1066,
    "label": "매일 15시 예보 (pg_cron)",
    "variant": "dashed"
   },
@@ -259,7 +259,7 @@
    "id": "m22",
    "from": "api",
    "to": "db",
-   "y": 814,
+   "y": 1094,
    "label": "신호 계산 저장 (규칙 v1)",
    "variant": "default"
   },
@@ -267,7 +267,7 @@
    "id": "m23",
    "from": "store",
    "to": "api",
-   "y": 842,
+   "y": 1122,
    "label": "오늘 밤 신호, 오늘 할 일",
    "variant": "default"
   },
@@ -275,7 +275,7 @@
    "id": "m24",
    "from": "api",
    "to": "store",
-   "y": 870,
+   "y": 1150,
    "label": "신호 · 할 일",
    "variant": "return"
   }
