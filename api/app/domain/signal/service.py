@@ -87,7 +87,7 @@ async def get_board(area_id: str, day: date | None, run: str, wi: WhatIf, *, now
         names = await inputs.load_area_names(conn, area_id)
         if names is None:
             raise ApiError(404, "NOT_FOUND")
-        pop_info = await pop.load_pop_info(conn, area_id)
+        pop_fields = await pop.fields_now(conn, area_id, now)
         cells, parts, computed_at = await _cells_for(conn, area_id, day, run, wi, cfg, now)
     fresh = calc_freshness(
         mode=mode, last_fetched_at=parts["last_fetched_at"], fail_streak=parts["fail_streak"], latest_source=parts["source"], now=now
@@ -105,7 +105,7 @@ async def get_board(area_id: str, day: date | None, run: str, wi: WhatIf, *, now
         what_if=wi,
         zones=names[1],
         cells=cells,
-        pop_fields=pop_info.fields(),
+        pop_fields=pop_fields,
     )
 
 
@@ -118,7 +118,7 @@ async def get_public(area_id: str, *, now: datetime | None = None) -> dict[str, 
         names = await inputs.load_area_names(conn, area_id)
         if names is None:
             raise ApiError(404, "NOT_FOUND")
-        pop_info = await pop.load_pop_info(conn, area_id)
+        pop_fields = await pop.fields_now(conn, area_id, now)
         cells, parts, _ = await _cells_for(conn, area_id, day, "live", WhatIf(), cfg, now)
     fresh = calc_freshness(
         mode=mode, last_fetched_at=parts["last_fetched_at"], fail_streak=parts["fail_streak"], latest_source=parts["source"], now=now
@@ -133,7 +133,7 @@ async def get_public(area_id: str, *, now: datetime | None = None) -> dict[str, 
         freshness=fresh,
         cells=cells,
         now_hour=now.astimezone(KST).hour,
-        pop_fields=pop_info.fields(),
+        pop_fields=pop_fields,
     )
 
 

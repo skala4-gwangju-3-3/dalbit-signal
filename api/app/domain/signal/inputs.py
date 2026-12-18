@@ -59,7 +59,6 @@ def pick_forecast(rows: list[dict[str, Any]], grid: tuple[int, int] | None) -> d
     own = next((r for r in rows if grid is not None and (r["nx"], r["ny"]) == grid), None)
     return own if own is not None and own["base_time"] >= newest["base_time"] else newest
 
-_PATTERN_SQL = "select area_id, dow, hour, level from app.area_pop_pattern where area_id = any(%(areas)s)"
 
 _STATE_SQL = "select area_id, last_fetched_at, fail_streak from app.collector_state where source = 'ppltn' and area_id = any(%(areas)s)"
 
@@ -136,11 +135,6 @@ async def load_inputs(
     for st in await cur.fetchall():
         for a in users.get(st["area_id"], []):
             a.last_fetched_at, a.fail_streak = st["last_fetched_at"], int(st["fail_streak"])
-    pattern_ids = sorted(a.area_id for a in areas.values() if a.pop_mode == pop.PATTERN)
-    if pattern_ids:  # 평소 패턴: (요일 0=월, 시) → 혼잡 단계
-        cur = await conn.execute(_PATTERN_SQL, {"areas": pattern_ids})
-        for r in await cur.fetchall():
-            areas[r["area_id"]].pattern[(int(r["dow"]), int(r["hour"]))] = r["level"]
     noise: dict[tuple[str, int, int], tuple[float, int]] = {}
     sensors = sorted({z.sensor_id for z in zones if z.sensor_id})
     if sensors:

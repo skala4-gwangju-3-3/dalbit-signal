@@ -17,7 +17,6 @@ AXES = ("population", "residential", "noise")
 WEEKDAY_KO = ("월", "화", "수", "목", "금", "토", "일")
 LEVEL_KO = {"green": "초록", "yellow": "노랑", "red": "빨강"}
 ADJACENCY_KO = {"adjacent": "맞닿음", "one_block": "한 블록", "apart": "떨어짐"}
-PATTERN_TAG = "평소 패턴, 실시간 아님"
 CONGEST_ORDER = ("여유", "보통", "약간 붐빔", "붐빔")
 
 DEFAULT_CFG: dict[str, Any] = {
@@ -171,10 +170,8 @@ def make_reason(
     if assumed:
         parts.append("가정값")
     parts.append(f"{WEEKDAY_KO[weekday]} {hour}시 {LEVEL_KO[level]}({score:g}점)")
-    if assumed and pop_label and basis != "pattern":
+    if assumed and pop_label:
         parts.append(f"인구 '{pop_label}'(가정값)" if basis == "forecast" else f"인구 '{pop_label}'{src}")
-    elif basis == "pattern":
-        parts.append(f"인구 '{pop_label}'({PATTERN_TAG})")
     elif basis == "forecast":
         parts.append(f"인구 '{pop_label}' 예측{src}")
     elif basis == "typical_weekday":

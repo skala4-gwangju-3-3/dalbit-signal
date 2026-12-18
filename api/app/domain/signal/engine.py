@@ -36,7 +36,6 @@ class AreaInputs:
     fail_streak: int = 0
     pop_mode: str = "live"  # live | borrowed | pattern (app.areas.pop_mode)
     pop_source_name: str | None = None  # borrowed: 값을 빌려 온 관측 장소 이름
-    pattern: dict[tuple[int, int], str] = field(default_factory=dict)  # pattern: {(요일 0=월, 시): 혼잡 단계}
 
 
 @dataclass
@@ -74,7 +73,7 @@ def population_axis(
 ) -> dict[str, Any]:
     """{score, label, basis, typical_days, input}. 순서: 가정 → 예측 → 같은 요일·시각 중앙값 → 모든 밤 중앙값 → 없음.
 
-    평소 패턴(pop_mode=pattern)은 가정 다음에 그 칸의 (요일, 시) 단계를 쓴다. 빌려 쓰는 상권은 같은 순서에 출처 이름만 입력 끝에 붙인다.
+    평소 패턴(pop_mode=pattern)은 가정이 없으면 인구 없음(결측 경로)이다. 빌려 쓰는 상권은 같은 순서에 출처 이름만 입력 끝에 붙인다.
     """
     if area.pop_mode == "pattern":
         return _pattern_axis(area, target_date, hour, cfg, what_if)
@@ -85,18 +84,12 @@ def population_axis(
 
 
 def _pattern_axis(area: AreaInputs, target_date: date, hour: int, cfg: dict[str, Any], what_if: r.WhatIf) -> dict[str, Any]:
+    """평소 패턴 상권은 인구 축을 '실시간 인구 없음'으로 계산한다(리드 결정 12/18 18:50: 패턴 단계는 실시간과 같은 의미가 아니다).
+
+    기존 결측 경로 그대로 → 인구 축을 빼고 주거·소음 비중을 다시 나눈다. 패턴은 pop_note 문장(pop.py)으로만 보인다. 사용자가 가정한 혼잡만 반영한다.
+    """
     if what_if.congest is not None:
         return {"score": r.congest_to_score(what_if.congest, cfg), "label": what_if.congest, "basis": "forecast", "typical_days": None, "input": f"'{what_if.congest}'(가정값)"}
-    tdt = target_datetime(target_date, hour)  # 0~5시는 다음 날 달력 요일
-    lvl = area.pattern.get((tdt.weekday(), tdt.hour))
-    if lvl is not None and lvl in cfg["congest_score"]:
-        return {
-            "score": r.congest_to_score(lvl, cfg),
-            "label": lvl,
-            "basis": "pattern",
-            "typical_days": None,
-            "input": f"'{lvl}'({r.PATTERN_TAG})",
-        }
     return {"score": None, "label": None, "basis": "none", "typical_days": None, "input": "자료 없음"}
 
 

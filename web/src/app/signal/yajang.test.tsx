@@ -41,14 +41,14 @@ test("달빛야장 여섯 곳으로 바로 가고 그 뒤에 기존 상권 다�
     expect(html).toContain(`href="#${id}">${areas[id]}</a>`);
     const row = html.split(`data-area="${id}"`)[1].split("</tbody>")[0];
     expect(row).toContain(`id="${id}"`);
-    expect(row.match(/<td aria-label=/g)).toHaveLength(9);
+    expect(row.match(/<td aria-label=/g)).toHaveLength(12);
     if (id === "yj-sangbong") {
       expect(row).toContain('data-mode="pattern"');
       expect(row).toContain("평소 패턴 · 실시간 아님");
       expect(row).toContain("가까운 유동인구 센서도 없어요");
       expect(row).toContain("서울 생활인구(OA-23016)");
       expect(row).toContain("2026년 11월분, 12/06 수집");
-      expect(row).not.toMatch(/지금|자료 없음/);
+      expect(row).not.toMatch(/지금/);
     } else {
       expect(row).toContain(`실시간 · ${yajangSources[id]} 값`);
       expect(row).toContain("서울시는 골목 단위 실시간 인구를 주지 않아요.");

@@ -1024,6 +1024,8 @@ export interface components {
             what_if: boolean;
             /** @description 카카오맵. false면 구역 목록 */
             map: boolean;
+            /** @description 달빛야장 6곳 노출 스위치(app.settings 값 그대로. 실제 노출은 환경 변수 YAJANG_AREAS가 먼저). 없으면 꺼짐 */
+            yajang?: boolean;
         };
         PollHints: {
             /** @example 3000 */
@@ -1185,12 +1187,12 @@ export interface components {
             reason?: string;
             /** @description 오늘 밤에 보여 줄 모든 시간대(기본 18~05시, 18시부터 06시 전까지 12칸). hours에 없는 시각은 서울시 인구 예측이 닿지 않은 칸이라 '예측 없음'으로 보여 준다 */
             night_hours: number[];
-            /** @description 예측이 있는 시각만. 같은 시각에 점수가 가장 높은 구역의 값 */
             pop_mode: components["schemas"]["PopMode"];
             /** @description pop_mode=borrowed일 때 값을 빌려 온 관측 장소 이름(예 건대입구역). 그 밖에는 null */
             pop_source_name: string | null;
             /** @description 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null */
             pop_note: string | null;
+            /** @description 예측이 있는 시각만. 같은 시각에 점수가 가장 높은 구역의 값 */
             hours: {
                 hour: number;
                 level: components["schemas"]["SignalLevel"];

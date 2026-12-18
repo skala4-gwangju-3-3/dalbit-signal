@@ -194,7 +194,7 @@ def test_base_area_reads_own_rows_and_never_touches_pop_columns():
     conn = FakeConn(answers([Z_KD], []))
     inp = load(conn, ["kondae"])
     a = inp.areas["kondae"]
-    assert (a.pop_mode, a.pop_source_name, a.pattern) == ("live", None, {})
+    assert (a.pop_mode, a.pop_source_name) == ("live", None)
     assert a.latest is not None and a.latest["lvl"] == "보통" and a.weather_snap is not None
     assert a.last_fetched_at == NOW
     sqls = " ".join(s for s, _ in conn.log)
@@ -297,49 +297,63 @@ def test_responses_validate_against_contract_for_borrowed_and_pattern():
         assert out["pop_mode"] == info.mode
 
 
-# ---------------------------------------------------------------- 평소 패턴
-def pattern_area(rows: dict[tuple[int, int], str]) -> AreaInputs:
-    return AreaInputs(area_id="yj-sangbong", area_name="상봉 먹자골목", pop_mode="pattern", pattern=rows)
+# ---------------------------------------------------------------- 평소 패턴 (리드 결정 12/18 18:50: 신호 계산에 넣지 않는다)
+def pattern_area() -> AreaInputs:
+    return AreaInputs(area_id="yj-sangbong", area_name="상봉 먹자골목", pop_mode="pattern")
 
 
-def test_pattern_uses_calendar_weekday_and_hour_and_tags_reason():
-    # 2026-12-18은 금요일(dow 4). 금 22시 = (4,22). 0~5시는 다음 날 달력 요일이라 토요일 1시 = (5,1)
-    area = pattern_area({(4, 22): "약간 붐빔", (5, 1): "여유"})
+def test_pattern_axis_is_missing_so_weights_move_to_residential_and_noise():
     z = ZoneInfo("SB-1", "yj-sangbong", "골목", "adjacent", 0.9)
-    c22 = engine.compute_cell(z, area, date(2026, 12, 18), 22, CFG, {})
-    assert c22["components"]["population"]["congest"] == "약간 붐빔" and c22["components"]["population"]["score"] == 70.0
-    assert c22["components"]["population"]["input"] == "'약간 붐빔'(평소 패턴, 실시간 아님)"
-    assert "인구 '약간 붐빔'(평소 패턴, 실시간 아님)" in c22["reason"] and c22["forecast_basis"] == "pattern"
-    c1 = engine.compute_cell(z, area, date(2026, 12, 18), 1, CFG, {})
-    assert c1["components"]["population"]["congest"] == "여유" and "인구 '여유'(평소 패턴, 실시간 아님)" in c1["reason"]
-    assert c22["fetched_at"] is None and c22["data_time"] is None  # 실시간 수집이 없다
-    assert len(c22["reason"]) <= 160
+    c = engine.compute_cell(z, pattern_area(), date(2026, 12, 18), 22, CFG, {})
+    pop_axis = c["components"]["population"]
+    assert pop_axis["score"] is None and pop_axis["congest"] is None and c["forecast_basis"] == "none"
+    assert "인구 자료 없음" in c["reason"] and "평소 패턴" not in c["reason"]
+    assert pop_axis["weight"] == 0 and round(c["components"]["residential"]["weight"] + c["components"]["noise"]["weight"], 4) == 1.0
+    assert c["fetched_at"] is None and c["data_time"] is None  # 실시간 수집이 없다
+    # 기존 결측 경로와 같은 값: 인구 스냅샷이 아예 없는 live 상권과 점수가 같다
+    live_missing = engine.compute_cell(z, AreaInputs(area_id="yj-sangbong", area_name="상봉 먹자골목"), date(2026, 12, 18), 22, CFG, {})
+    assert (c["score"], c["level"]) == (live_missing["score"], live_missing["level"])
 
 
-def test_pattern_missing_row_drops_population_axis_and_what_if_overrides():
+def test_pattern_what_if_congest_still_applies():
     z = ZoneInfo("SB-1", "yj-sangbong", "골목", "adjacent", 0.9)
-    area = pattern_area({})
-    c = engine.compute_cell(z, area, date(2026, 12, 18), 22, CFG, {})
-    assert c["components"]["population"]["score"] is None and "인구 자료 없음" in c["reason"]
-    wi = rule_v1.WhatIf(congest="붐빔")
-    cw = engine.compute_cell(z, pattern_area({(4, 22): "여유"}), date(2026, 12, 18), 22, CFG, {}, wi)
+    cw = engine.compute_cell(z, pattern_area(), date(2026, 12, 18), 22, CFG, {}, rule_v1.WhatIf(congest="붐빔"))
     assert cw["components"]["population"]["congest"] == "붐빔" and "(가정값)" in cw["reason"]
-    # 기온만 가정해도 평소 패턴 꼬리표는 남는다
-    ct = engine.compute_cell(z, pattern_area({(4, 22): "보통"}), date(2026, 12, 18), 22, CFG, {}, rule_v1.WhatIf(temp_c=3))
-    assert "(평소 패턴, 실시간 아님)" in ct["reason"]
 
 
-def test_pattern_load_inputs_reads_pattern_table_not_snapshots():
+def test_pattern_load_inputs_has_no_pattern_query_and_no_snapshots():
     pops = [{"id": "yj-sangbong", "pop_mode": "pattern", "src_id": None, "src_name": None}]
-    conn = FakeConn(answers([Z_SB], pops, {
-        "from app.area_pop_pattern": [{"area_id": "yj-sangbong", "dow": 4, "hour": 22, "level": "붐빔"}, {"area_id": "yj-sangbong", "dow": 5, "hour": 1, "level": "보통"}],
-        "distinct on (area_id, kind)": [],
-    }))
+    conn = FakeConn(answers([Z_SB], pops, {"distinct on (area_id, kind)": []}))
     inp = load(conn, ["yj-sangbong"])
     a = inp.areas["yj-sangbong"]
-    assert a.pattern == {(4, 22): "붐빔", (5, 1): "보통"} and a.latest is None and a.last_fetched_at is None
+    assert a.pop_mode == "pattern" and a.latest is None and a.last_fetched_at is None
+    assert not any("area_pop_pattern" in s for s, _ in conn.log)  # 패턴은 신호 계산 입력이 아니다
     snaps = [p for s, p in conn.log if "distinct on (area_id, kind)" in s]
     assert snaps and snaps[0]["areas"] == []  # 스냅샷을 읽을 상권이 없다
+
+
+def test_pattern_note_adds_relative_level_sentence_only_for_validated_night_hours():
+    base = "서울시 실시간 인구 121곳에 이 골목이 없고 가까운 유동인구 센서도 없어요. 그래서 11월 생활인구로 같은 요일·같은 시간의 평소 수준을 보여 드려요."
+    assert pop.PopInfo("pattern").fields()["pop_note"] == base
+    for lvl, phrase in (("여유", "한산한 편"), ("보통", "보통"), ("약간 붐빔", "붐비는 편"), ("붐빔", "붐비는 편")):
+        assert pop.PopInfo("pattern").fields(lvl)["pop_note"] == base + f" 이 동네 안에서 이 시간대는 평소 {phrase}이에요."
+    assert pop.PopInfo("pattern").fields("모름")["pop_note"] == base
+    assert pop.PopInfo("borrowed", "kondae", "건대입구역").fields("붐빔")["pop_note"].startswith("서울시는 골목 단위") and "평소" not in pop.PopInfo("borrowed", "kondae", "건대입구역").fields("붐빔")["pop_note"]
+    # 금요일 22시 = (dow 4, 22). 2026-12-18은 금요일. 새벽 1시는 달력 요일이라 토요일 = (5, 1)
+    fri22 = datetime(2026, 12, 18, 22, 5, tzinfo=KST)
+    conn = FakeConn({"from app.area_pop_pattern": [{"level": "붐빔"}]})
+    assert run(pop.pattern_level_now(conn, "yj-sangbong", fri22)) == "붐빔"  # type: ignore[arg-type]
+    assert conn.log[-1][1] == {"a": "yj-sangbong", "d": 4, "h": 22}
+    sat01 = datetime(2026, 12, 19, 1, 5, tzinfo=KST)
+    run(pop.pattern_level_now(conn, "yj-sangbong", sat01))  # type: ignore[arg-type]
+    assert conn.log[-1][1] == {"a": "yj-sangbong", "d": 5, "h": 1}
+    n = len(conn.log)
+    for h in (3, 4, 5, 12, 17):  # 밤 검증 시각 밖에서는 DB도 묻지 않고 문장도 없다
+        assert run(pop.pattern_level_now(conn, "yj-sangbong", datetime(2026, 12, 19, h, 0, tzinfo=KST))) is None  # type: ignore[arg-type]
+    assert len(conn.log) == n
+    assert run(pop.pattern_level_now(FakeConn({}), "yj-sangbong", fri22)) is None  # type: ignore[arg-type]  # 행이 없으면 지어내지 않는다
+    live = run(pop.fields_now(FakeConn({}), "kondae", fri22))  # type: ignore[arg-type]
+    assert live == {"pop_mode": "live", "pop_source_name": None, "pop_note": None}
 
 
 def test_freshness_parts_and_compare_follow_source():
@@ -405,11 +419,11 @@ def patch_db(monkeypatch: pytest.MonkeyPatch, conn: TxConn) -> None:
 def test_collect_reads_only_live_places_and_hides_new_six_when_off(monkeypatch):
     conn = TxConn({"areas": LIVE5 + YJ6})
     patch_db(monkeypatch, conn)
-    areas, _states, grids = run(collect_service._read_state())
+    areas, _states, grids = run(collect_service._read_state_grids())
     assert [a["id"] for a in areas] == BASE and [a["id"] for a in grids] == BASE
     assert next(p for s, p in conn.log if "from app.areas a" in s)["ids"] == BASE  # 꺼짐: 질의에 새 6곳이 아예 안 들어간다
     monkeypatch.setenv("YAJANG_AREAS", "1")
-    areas, _states, grids = run(collect_service._read_state())
+    areas, _states, grids = run(collect_service._read_state_grids())
     assert [a["id"] for a in areas] == BASE  # 켜도 서울시를 부를 상권은 자기 장소가 있는 5곳뿐
     assert [a["id"] for a in grids] == list(ALL_AREA_IDS)  # 기상청 격자는 보이는 상권 전체 기준
 

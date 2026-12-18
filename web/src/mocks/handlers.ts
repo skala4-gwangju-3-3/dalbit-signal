@@ -396,9 +396,11 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
           signal.pop_source_name = source;
           signal.pop_note = source
             ? `서울시는 골목 단위 실시간 인구를 주지 않아요. 가장 가까운 관측 장소 ${source}의 값을 써요.`
-            : "서울시 실시간 인구 121곳에 이 골목이 없고 가까운 유동인구 센서도 없어요. 그래서 11월 생활인구로 같은 요일·같은 시간의 평소 수준을 보여 드려요.";
-          const tag = source ? `${source} 값` : "평소 패턴, 실시간 아님";
-          signal.reason = signal.reason?.replace("인구 '보통'", `인구 '보통'(${tag})`);
+            : "서울시 실시간 인구 121곳에 이 골목이 없고 가까운 유동인구 센서도 없어요. 그래서 11월 생활인구로 같은 요일·같은 시간의 평소 수준을 보여 드려요. 이 동네 안에서 이 시간대는 평소 보통이에요.";
+          // 평소 패턴은 신호 계산에 넣지 않는다: 인구 축은 결측(기존 '인구 자료 없음' 경로), 빌려 쓰는 곳만 출처를 붙인다.
+          signal.reason = source
+            ? signal.reason?.replace("인구 '보통'", `인구 '보통'(${source} 값)`)
+            : signal.reason?.replace(/인구 '[^']*'[^·]*/, "인구 자료 없음 ");
           if (!source) {
             signal.freshness = "missing";
             signal.fetched_at = signal.data_time = null;

@@ -1635,6 +1635,7 @@ components:
         turnstile: { type: boolean, description: 신고 폼 봇 확인 }
         what_if: { type: boolean, description: 가정 바꿔 보기 }
         map: { type: boolean, description: 카카오맵. false면 구역 목록 }
+        yajang: { type: boolean, description: 달빛야장 6곳 노출 스위치(app.settings 값 그대로. 실제 노출은 환경 변수 YAJANG_AREAS가 먼저). 없으면 꺼짐 }
     PollHints:
       type: object
       additionalProperties: false
