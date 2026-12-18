@@ -14,7 +14,7 @@
    "id": "in",
    "type": "external",
    "label": "민원 글",
-   "sublabel": "주민 입력, 500자",
+   "sublabel": "민원인 입력, 500자",
    "pos": [
     40,
     190
@@ -168,7 +168,7 @@
   {
    "id": "out",
    "type": "external",
-   "label": "주민 회신",
+   "label": "민원인 회신",
    "sublabel": "내 민원 화면",
    "pos": [
     380,

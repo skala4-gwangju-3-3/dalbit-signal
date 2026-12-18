@@ -14,7 +14,7 @@
   {
    "id": "res",
    "type": "external",
-   "label": "주민 (QR)"
+   "label": "민원인 (QR)"
   },
   {
    "id": "store",
@@ -51,7 +51,7 @@
   {
    "id": "gu",
    "type": "external",
-   "label": "지자체"
+   "label": "운영 (지자체 이관 포함)"
   }
  ],
  "segments": [
@@ -83,7 +83,7 @@
   {
    "from": 1030,
    "to": 1168,
-   "label": "오늘 밤 신호"
+   "label": "민원 위험도"
   }
  ],
  "messages": [
@@ -268,7 +268,7 @@
    "from": "store",
    "to": "api",
    "y": 1122,
-   "label": "오늘 밤 신호, 오늘 할 일",
+   "label": "민원 위험도, 오늘 할 일",
    "variant": "default"
   },
   {

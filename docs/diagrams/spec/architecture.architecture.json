@@ -13,7 +13,7 @@
   {
    "id": "res",
    "type": "external",
-   "label": "주민",
+   "label": "민원인",
    "sublabel": "QR 민원, 설치 없음",
    "pos": [
     50,
@@ -28,7 +28,7 @@
    "id": "staff",
    "type": "external",
    "label": "가게 · 처리반 · 운영",
-   "sublabel": "지자체 포함, 로그인",
+   "sublabel": "운영(지자체 이관 포함), 로그인",
    "pos": [
     50,
     490
@@ -364,7 +364,7 @@
    "id": "c18",
    "from": "push",
    "to": "res",
-   "label": "회신 알림 (켠 주민만)",
+   "label": "회신 알림 (켠 민원인만)",
    "variant": "dashed",
    "fromSide": "top",
    "toSide": "bottom"
