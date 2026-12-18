@@ -27,11 +27,11 @@ ACCOUNTS = [
     ("merchant1", "merchant", 0, "성수 2구역 가게 A"),
     ("merchant2", "merchant", 1, "성수 2구역 가게 B"),
     ("merchant3", "merchant", 2, "성수 2구역 가게 C"),
-    ("duty", "duty", None, "김당번"),  # 12/17 '당번' → '김당번'(당번표에 '당번 당번'으로 보이던 것)
-    ("ops", "ops", None, "상인회 운영"),
-    ("gu", "gu", None, "자치구 담당"),
-    ("duty2", "duty", None, "박당번"),  # 가상 이름. 성수·건대 담당(당번표)
-    ("duty3", "duty", None, "최당번"),
+    ("duty", "duty", None, "김하늘"),
+    ("ops", "ops", None, "운영 담당자"),
+    ("gu", "gu", None, "지자체 담당자"),
+    ("duty2", "duty", None, "박서준"),  # 가상 이름. 성수·건대 담당(당번표)
+    ("duty3", "duty", None, "최지우"),
 ]
 AREAS = {"duty2": ["seongsu-cafe", "kondae"], "duty3": ["seongsu-cafe", "kondae"]}  # 없으면 표 기본값(운영 상권 전체)
 ROSTER_AREAS = ("seongsu-cafe", "kondae")

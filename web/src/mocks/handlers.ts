@@ -203,7 +203,7 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         const me = fixture<"Me">("me_" + (role === "gu" ? "ops" : role));
         me.role = role;
         me.features.report_narrative = reportEnabled;
-        if (role === "gu") me.display_name = "지자체 담당";
+        if (role === "gu") me.display_name = "지자체 담당자";
         if (sc === "long") {
           me.display_name = "성수 뚝섬 서울숲 밤마실 카페 본점과 별관 담당";
           me.store_name = "성수 뚝섬 서울숲 밤마실 카페 본점과 별관".repeat(3);
