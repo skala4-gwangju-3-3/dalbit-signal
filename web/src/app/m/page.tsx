@@ -20,6 +20,7 @@ import {
   Tabs,
   ErrorState,
   EmptyState,
+  GuestMessage,
 } from "@/components/ui";
 export default function Page() {
   return (
@@ -213,7 +214,10 @@ function Inbox({ me }: { me: S["Me"] }) {
         <Alerts me={me} select={select} />
       </div>
       {!shop && <MyDuty me={me} />}
-      <small>화면을 켜 두면 새 민원 알림을 받을 수 있습니다.</small>
+      {/* 둘러보기: 폰 띠에는 안내 글이 안 보여서, 점선 버튼이 왜 안 눌리는지 여기서 알린다. */}
+      <small>
+        {me.read_only ? <GuestMessage /> : "화면을 켜 두면 새 민원 알림을 받을 수 있습니다."}
+      </small>
       <span className="sr-only" aria-live="polite">
         {latest &&
           (me.read_only
