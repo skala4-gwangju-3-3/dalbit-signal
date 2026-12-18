@@ -239,13 +239,6 @@ function ReportList({
 function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   const { area: selected, id, inspect, query } = useView(me);
   const area = query.get("area") === "all" ? "all" : selected;
-  const queue =
-    keys(queueLabels).find((k) => k === query.get("status")) ??
-    (query.get("gu") === "1" || (!query.has("gu") && me.role === "gu")
-      ? "escalated"
-      : query.get("gu") === "0"
-        ? "all"
-        : "pending");
   const kind = keys(types).find((k) => k === query.get("category")) ?? "all";
   const selectQueue = (status: string) => updateView({ status, gu: undefined });
   const synthetic = query.get("synthetic") !== "0";
@@ -273,9 +266,23 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   const rows =
     q.data?.items.filter((x) => area === "all" || x.area_id === area) ?? [];
   const lists = queues(rows, zone?.id ?? "", kind);
-  const visible = lists[queue];
   // 현황 공유 문구도 화면 목록과 같은 집계(구역·유형 필터 없이 상권 전체)를 쓴다.
   const whole = queues(rows, "", "all");
+  // 사용자가 탭을 고르지 않았고 처리할 것이 0인데 전체가 있으면 '전체'를 먼저 보여 준다.
+  const emptyPending =
+    !query.has("status") &&
+    !query.has("gu") &&
+    me.role !== "gu" &&
+    !whole.pending.length &&
+    !!whole.all.length;
+  const queue =
+    keys(queueLabels).find((k) => k === query.get("status")) ??
+    (query.get("gu") === "1" || (!query.has("gu") && me.role === "gu")
+      ? "escalated"
+      : query.get("gu") === "0" || emptyPending
+        ? "all"
+        : "pending");
+  const visible = lists[queue];
   const shareCounts = q.data
     ? {
         all: whole.all.length,
@@ -445,9 +452,15 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                   />
                 ) : queue === "pending" && !visible.length ? (
                   <div className="queue-empty">
-                    <EmptyState>지금 처리할 민원이 없어요</EmptyState>
+                    <EmptyState>
+                      {whole.all.length
+                        ? `지금 처리할 민원은 없어요. ${area === "all" ? "전체 상권" : "이 상권"} 민원 ${formatNumber(whole.all.length)}건은 모두 회신했거나 지자체로 넘겼어요.`
+                        : "지금 처리할 민원이 없어요"}
+                    </EmptyState>
                     <Button onClick={() => selectQueue("all")}>
-                      전체 보기
+                      {whole.all.length
+                        ? `전체 ${formatNumber(whole.all.length)}건 보기`
+                        : "전체 보기"}
                     </Button>
                   </div>
                 ) : !visible.length ? (
@@ -500,7 +513,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         <section className="panel stack metrics">
           <div className="row between">
             <h2>
-              {places.data ? `상권 ${formatNumber(places.data.areas.length)}곳 합계` : "전체 상권"}
+              {places.data ? `전체 상권 ${formatNumber(places.data.areas.length)}곳 합계` : "전체 상권"}
               {metrics.data && (
                 <>
                   {" · 최근 "}
