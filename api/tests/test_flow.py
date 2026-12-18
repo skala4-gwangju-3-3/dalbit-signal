@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.domain.demo import synthetic
 from app.main import app
 from tests.conftest import needs_db, prod_reset, session_dsn
 from tests.contract import validate_response
@@ -430,7 +431,7 @@ def test_demo_reset_age_and_isolation(client, ops, created_reports):
     assert r.status_code == 200, r.text
     validate_response("demoReset", 200, r.json())
     body = r.json()
-    assert body["took_ms"] < 30000 and len(body["demo_case_ids"]) == 2 and body["synthetic_count"] == 120
+    assert body["took_ms"] < 30000 and len(body["demo_case_ids"]) == 2 and body["synthetic_count"] in (synthetic.total_count(False), synthetic.total_count(True))
     a, b = body["demo_case_ids"]
     # 시연 신고가 아닌 신고는 age 불가(409)
     plain = post_report(client, "SS-2", "시험 신고: 소음")
@@ -446,9 +447,9 @@ def test_demo_reset_age_and_isolation(client, ops, created_reports):
     back = ops.post(f"/api/v1/demo/reports/{a}/age", json={"minutes": 0})
     assert back.status_code == 200 and back.json()["status"] == "assigned" and back.json()["demo_shift_min"] == 0
     assert ops.post(f"/api/v1/demo/reports/{a}/age", json={"minutes": 7}).status_code == 422
-    # 두 번째 초기화도 합성 120건은 그대로
+    # 두 번째 초기화도 합성 신고 수는 그대로
     r2 = ops.post("/api/v1/demo/reset")
-    assert r2.status_code == 200 and r2.json()["synthetic_count"] == 120
+    assert r2.status_code == 200 and r2.json()["synthetic_count"] == body["synthetic_count"]
     # 팀 기기 등록
     d = ops.post("/api/v1/demo/device", json={"label": "시험 폰"})
     assert d.status_code == 200

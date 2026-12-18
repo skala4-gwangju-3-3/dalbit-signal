@@ -9,10 +9,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app.core import appsettings, db
-from app.core.areas import visible_ids
+from app.core.areas import visible_ids, yajang_on
 from app.core.errors import ApiError
 from app.core.http import PUBLIC_SHORT, iso, json_response
 from app.core.ratelimit import enforce_mem
+from app.domain.demo import synthetic
 
 router = APIRouter()
 QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
@@ -22,6 +23,14 @@ EXAMPLES = ["가게 앞 음악 소리가 너무 커요", "골목에 쓰레기가
 def scale_poll(poll: dict, scale: float) -> dict:
     keys = ("reporter_ms", "reporter_slow_ms", "staff_ms", "ops_ms", "signal_ms")
     return {k: int(poll[k] * max(scale, 1)) for k in keys}
+
+
+_BANNER_COUNT = re.compile(r"가상 신고 \d+건")
+
+
+def banner_text(banner: str | None, yajang: bool) -> str | None:
+    """DB에 저장된 배너의 '가상 신고 N건'을 실제 가상 신고 수(synthetic.total_count)로 맞춘다. 숫자는 코드 상수에서만 온다."""
+    return _BANNER_COUNT.sub(f"가상 신고 {synthetic.total_count(yajang)}건", banner, count=1) if banner else banner
 
 
 @router.get("/api/v1/public/config")
@@ -34,7 +43,7 @@ async def get_public_config(request: Request):
         "features": s.get("features") or {},
         "poll": scale_poll(poll, float(poll.get("scale", 1))),
         "emergency_numbers": ["112", "119"],
-        "demo_banner": demo.get("banner") if demo.get("enabled") else None,
+        "demo_banner": banner_text(demo.get("banner"), await yajang_on()) if demo.get("enabled") else None,
         "text_max": 500,
         "turnstile_site_key": None,
         "server_time": iso(datetime.now(UTC)),

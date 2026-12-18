@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core import appsettings, db
+from app.core.areas import YAJANG_IDS, yajang_on
 from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import (
@@ -124,18 +125,35 @@ async def demo_reset(request: Request, p: Principal = _ops()):
         await conn.execute("update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where archived_at is not null)")
         cur = await conn.execute("delete from app.rate_limits")
         cleared = cur.rowcount
-        cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null")
+        # 기존 5곳 120건(1기 yj-* 제외)
+        cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null and area_id <> all(%s)", (list(YAJANG_IDS),))
         have = (await cur.fetchone() or {"n": 0})["n"]
         if have < synthetic.COUNT:
-            cur = await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null")
+            cur = await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null and area_id <> all(%s)", (list(YAJANG_IDS),))
             async with conn.cursor() as c2:
                 await c2.executemany(synthetic.INSERT_SQL, [synthetic.insert_params(r) for r in rows])
-            await conn.execute(
-                "insert into app.replies (report_id, lang, approved_text, approved_kind, approved_at) "
-                "select r.id, 'ko', '신고해 주셔서 고맙습니다. 해당 가게에 안내했고 조치를 마쳤습니다.', 'final', r.replied_at "
-                "from app.reports r where r.is_synthetic and r.status = 'replied' and r.archived_at is null "
-                "and not exists (select 1 from app.replies x where x.report_id = r.id)"
-            )
+        # 달빛야장 1기 6곳: 기능 스위치가 켜져 있을 때만. 꺼져 있으면 남아 있는 1기 가상 신고도 보관 처리(꺼짐 = 기존 5곳 그대로).
+        if await yajang_on():
+            cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null and area_id = any(%s)", (list(YAJANG_IDS),))
+            yj_have = (await cur.fetchone() or {"n": 0})["n"]
+            if yj_have < synthetic.YJ_COUNT:
+                # 보관된 행도 접수번호를 그대로 갖고 있으니, 세대 수를 씨앗에 섞고 이미 쓴 번호는 피해서 만든다(reports_public_code_key 충돌 방지).
+                cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and area_id = any(%s)", (list(YAJANG_IDS),))
+                gen = (await cur.fetchone() or {"n": 0})["n"]
+                cur = await conn.execute("select public_code from app.reports where public_code like any(%s)", ([p + "%" for p in synthetic.YJ_CODE_PREFIXES],))
+                taken = {r["public_code"] for r in await cur.fetchall()}
+                await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null and area_id = any(%s)", (list(YAJANG_IDS),))
+                yj_rows = synthetic.build_yajang_rows(generation=gen, taken=taken)
+                async with conn.cursor() as c2:
+                    await c2.executemany(synthetic.INSERT_SQL, [synthetic.insert_params(r) for r in yj_rows])
+        else:
+            await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null and area_id = any(%s)", (list(YAJANG_IDS),))
+        await conn.execute(
+            "insert into app.replies (report_id, lang, approved_text, approved_kind, approved_at) "
+            "select r.id, 'ko', '신고해 주셔서 고맙습니다. 해당 가게에 안내했고 조치를 마쳤습니다.', 'final', r.replied_at "
+            "from app.reports r where r.is_synthetic and r.status = 'replied' and r.archived_at is null "
+            "and not exists (select 1 from app.replies x where x.report_id = r.id)"
+        )
         cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null")
         syn = (await cur.fetchone() or {"n": 0})["n"]
         ids: list[str] = []
