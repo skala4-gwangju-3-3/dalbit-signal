@@ -28,8 +28,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/tonight-signal.jpg" alt="오늘 밤 신호 화면" width="62%">
-  <img src="docs/images/resident-report.jpg" alt="주민 QR 민원 화면" width="26%">
+  <img src="docs/images/gallery/08-signal-desktop.jpg" alt="오늘 밤 신호 화면" width="62%">
+  <img src="docs/images/gallery/02-resident-report-phone.jpg" alt="주민 QR 민원 화면" width="26%">
 </p>
 
 - 시연 화면은 로그인 없이 열립니다.
@@ -44,6 +44,31 @@
 - **아래쪽 — 민원에서 회신까지**: 주민 민원이 가게 조치와 처리반 승인을 거쳐 회신되는 길입니다.
 - **AI가 하는 일**: 범례에 표시한 칸만 AI 몫입니다(민원 분류 모델 Jev, 회신 초안 gpt-6-luna).
   회신은 처리반이 승인해야 나갑니다.
+
+## 화면 둘러보기
+
+역할마다 쓰는 화면이 다릅니다. 직접 눌러 보려면 [운영 주소](https://dalbit-signal.vercel.app)에서 **둘러보기**를 고르세요(로그인 없이 보기 전용).
+
+### 데스크톱 (PC)
+
+| 첫 화면 | 운영 현황 |
+|---|---|
+| <img src="docs/images/gallery/01-home-desktop.jpg" alt="첫 화면: 오늘 밤 민원, 장사 전에 먼저 봅니다" width="480"> | <img src="docs/images/gallery/06-ops-map-desktop.jpg" alt="운영 현황: 민원 목록, 구역별 지도, 전체 상권 지표" width="480"> |
+| 서울 열린데이터로 상권별 불편 위험을 미리 알려 주는 시작 화면 | 운영 담당이 민원 목록·구역별 신호 지도·처리율을 한 화면에서 봅니다 |
+
+| 지자체 화면 | 오늘 밤 신호 (`/signal`) |
+|---|---|
+| <img src="docs/images/gallery/07-gu-desktop.jpg" alt="지자체 화면: 24시간 안에 회신이 없어 이관된 민원" width="480"> | <img src="docs/images/gallery/08-signal-desktop.jpg" alt="오늘 밤 신호: 상권별 시간대 위험 점수" width="480"> |
+| 24시간 안에 회신이 없는 민원이 이관 목록으로 올라옵니다 | 로그인 없이 상권마다 저녁 6시~새벽 6시 위험을 시간대별로 봅니다 |
+
+### 모바일 (390 × 844)
+
+| 주민 민원 접수 | 내 민원 (회신 도착) | 가게 · 오늘 밤 신호 | 처리반 회신 |
+|---|---|---|---|
+| <img src="docs/images/gallery/02-resident-report-phone.jpg" alt="주민 민원 접수 화면" width="200"> | <img src="docs/images/gallery/03-resident-reply-phone.jpg" alt="내 민원: 회신이 왔습니다" width="200"> | <img src="docs/images/gallery/04-merchant-tonight-phone.jpg" alt="가게 사장의 오늘 밤 신호" width="200"> | <img src="docs/images/gallery/05-duty-reply-phone.jpg" alt="처리반의 회신 초안과 승인" width="200"> |
+| QR로 열어 글만 쓰면 접수(앱·로그인 없음, 맨 위 112·119) | 접수·열람·조치·회신 단계와 회신 글 | 가게가 오늘 밤 구역별 위험을 미리 확인 | 처리반이 회신 초안을 고쳐 승인해야 주민에게 나갑니다 |
+
+> 화면의 민원은 모두 가상 민원입니다.
 
 ## 무엇을 하나요
 
