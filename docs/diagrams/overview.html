@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>달빛신호등 한눈에 보기</title>
+<!--
+  고치는 법: 글자는 이 파일의 HTML에 그대로 있습니다. 카드는 .step, 화살표는 맨 아래 LINKS 목록입니다.
+  고친 뒤 저장소 맨 위에서 `node docs/diagrams/render.mjs` 를 실행하면 docs/images/overview.png 가 다시 만들어집니다.
+  색과 글꼴은 web/public/tokens.css 와 같은 값입니다.
+-->
+<link rel="stylesheet" href="fonts/pretendardvariable-dynamic-subset.css">
+<style>
+:root{--paper:#fff;--surface:#f7f8fa;--line:#d5d9e0;--ink:#111827;--muted:#4b5563;--brand:#1e2a4a;--night:#0f1320;--moon:#f1e8c8;--moon-ink:#786022;
+--green:#1f9d55;--yellow:#e0a100;--red:#d92d20;--g-bg:#e6f4ea;--g-text:#146c2e;--y-bg:#fff4d6;--y-text:#7a4f00;--r-bg:#fdecea;--r-text:#b42318}
+*{box-sizing:border-box;margin:0}
+html,body{background:#fff}
+body{width:1280px;font-family:'Pretendard Variable',Pretendard,'Apple SD Gothic Neo',sans-serif;color:var(--ink);font-size:15px;line-height:1.35;letter-spacing:-.01em;word-break:keep-all}
+#card{position:relative;width:1280px;padding:28px 32px 24px;background:#fff;border:1px solid var(--line)}
+header{display:flex;align-items:center;gap:18px;margin-bottom:18px}
+header img{width:44px;height:auto}
+header h1{font-size:28px;font-weight:700;color:var(--brand)}
+header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
+.band{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:12px 16px;display:grid;grid-template-columns:330px 24px 1fr 24px 250px;align-items:center;gap:0}
+.band h2{font-size:15px;font-weight:700;color:var(--brand);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:14px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:3px 8px;color:var(--ink)}
+.chip small{color:var(--muted);font-size:14px}
+.arrow{text-align:center;color:var(--muted);font-size:20px}
+.formula{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.formula b{display:block;font-size:17px;color:var(--brand);font-weight:700}
+.formula span{font-size:14px;color:var(--muted)}
+.light{display:flex;flex-direction:column;gap:5px}
+.light div{font-size:15px;font-weight:600;border-radius:6px;padding:3px 10px;display:flex;align-items:center;gap:8px}
+.light i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.g{background:var(--g-bg);color:var(--g-text)}.g i{background:var(--green)}
+.y{background:var(--y-bg);color:var(--y-text)}.y i{background:var(--yellow)}
+.r{background:var(--r-bg);color:var(--r-text)}.r i{background:var(--red)}
+.title{font-size:15px;font-weight:700;color:var(--brand);margin:16px 0 8px}
+#lanes{position:relative;display:grid;grid-template-columns:104px repeat(8,1fr) 28px;grid-template-rows:repeat(6,92px);column-gap:14px;row-gap:0}
+.lane{grid-column:1/-1;border-top:1px solid var(--line);z-index:0}
+.lane:nth-of-type(odd){background:var(--surface)}
+.lname{grid-column:1;display:flex;align-items:center;font-size:16px;font-weight:700;color:var(--brand);padding-left:8px;z-index:1}
+.lname small{display:block;font-weight:500;font-size:14px;color:var(--muted)}
+.step{z-index:2;align-self:center;background:#fff;border:1.5px solid var(--brand);border-radius:8px;padding:7px 10px;min-height:72px;display:flex;flex-direction:column;justify-content:center}
+.step b{font-size:15px;font-weight:700;color:var(--brand)}
+.step span{font-size:14px;color:var(--muted);margin-top:2px}
+.step em{font-style:normal;display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:var(--brand);color:#fff;font-size:13px;font-weight:700;margin-right:5px}
+.ai{background:var(--moon);border-color:var(--moon-ink)}
+.ai b{color:#3f3210}.ai span{color:#5c4a14}
+.ai em{background:var(--moon-ink)}
+.human{border-width:2.5px}
+.ops{background:#fff;border-style:dashed}
+#wires{position:absolute;left:0;top:0;width:100%;height:100%;z-index:3;pointer-events:none;overflow:visible}
+.wl{font-size:14px;font-weight:600;fill:var(--brand);paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}
+.legend{display:flex;gap:20px;align-items:center;font-size:14px;color:var(--muted);margin-top:12px}
+.legend i{display:inline-block;width:22px;height:14px;border-radius:4px;border:1.5px solid var(--brand);vertical-align:-2px;margin-right:6px;background:#fff}
+.legend i.a{background:var(--moon);border-color:var(--moon-ink)}
+.legend i.h{border-width:2.5px}
+.legend i.d{border-style:dashed}
+.infra{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.infra h3{font-size:14px;font-weight:700;color:var(--brand);margin-bottom:3px}
+.infra p{font-size:14px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div id="card">
+  <header>
+    <img src="mark.svg" alt="달빛신호등 로고">
+    <h1>달빛신호등</h1>
+    <p>밤 민원 위험을 장사 전에 알리고,<br>주민 신고에 24시간 안에 답하게 돕는 서비스</p>
+  </header>
+
+  <section class="band">
+    <div>
+      <h2>오늘 밤 신호 (예보) · 서울 열린데이터</h2>
+      <div class="chips">
+        <span class="chip">실시간 인구 <small>5분</small></span>
+        <span class="chip">도시데이터·날씨 <small>30분</small></span>
+        <span class="chip">기상청 단기예보 <small>3시간</small></span>
+        <span class="chip">S-DoT 소음 <small>파일</small></span>
+        <span class="chip">생활인구 <small>파일</small></span>
+        <span class="chip">인허가 음식점·121장소 경계 <small>파일</small></span>
+      </div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="formula"><b>(0.5·인구 + 0.3·주거 + 0.2·소음) × 날씨</b><span>23시 이후 ×1.2 · 정해진 계산식, AI는 쓰지 않음 · 18시~02시 20개 구역</span></div>
+    <div class="arrow">→</div>
+    <div class="light">
+      <div class="g"><i></i>40점 미만 초록</div>
+      <div class="y"><i></i>40점부터 노랑</div>
+      <div class="r"><i></i>70점부터 빨강</div>
+    </div>
+  </section>
+
+  <div class="title">신고에서 회신까지 (왼쪽에서 오른쪽으로 시간이 흐릅니다)</div>
+  <div id="lanes">
+    <div class="lane" style="grid-row:1"></div><div class="lane" style="grid-row:2"></div><div class="lane" style="grid-row:3"></div>
+    <div class="lane" style="grid-row:4"></div><div class="lane" style="grid-row:5"></div><div class="lane" style="grid-row:6"></div>
+    <div class="lname" style="grid-row:1">주민</div>
+    <div class="lname" style="grid-row:2"><div>AI·서버<small>Jev · luna</small></div></div>
+    <div class="lname" style="grid-row:3">가게</div>
+    <div class="lname" style="grid-row:4">당번</div>
+    <div class="lname" style="grid-row:5"><div>상인회 운영<small>상황판·당번표</small></div></div>
+    <div class="lname" style="grid-row:6">자치구</div>
+
+    <div class="step" id="s1" style="grid-row:1;grid-column:2/4"><b><em>1</em>골목 QR로 신고</b><span>설치·로그인 없음 · 4개 언어 · 접수증 발급</span></div>
+    <div class="step ai" id="s2" style="grid-row:2;grid-column:4/6"><b><em>2</em>개인정보 가림 → Jev 판정</b><span>유형·긴급도 · 1.5초 · 실패하면 낱말 규칙</span></div>
+    <div class="step" id="s3" style="grid-row:3;grid-column:6/8"><b><em>3</em>열람하고 조치 기록</b><span>열람 30분 · 조치 2시간 안에</span></div>
+    <div class="step human" id="s4" style="grid-row:4;grid-column:6/8"><b><em>4</em>분류 확인, 초안 고치기</b><span>알림은 구역·종류·기한만</span></div>
+    <div class="step ai" id="s5" style="grid-row:2;grid-column:8/10"><b><em>5</em>GPT-6 luna 회신 초안</b><span>외국어 요약도 · 2.5초 · 실패하면 기본 문안</span></div>
+    <div class="step human" id="s6" style="grid-row:4;grid-column:8/10"><b><em>6</em>사람이 승인해야 회신</b><span>초안에 주소·전화·금액·보상 약속이 있으면 서버가 버림</span></div>
+    <div class="step" id="s7" style="grid-row:1;grid-column:8/10"><b><em>7</em>내 신고 화면에서 회신 확인</b><span>알림을 켰으면 휴대폰으로도</span></div>
+    <div class="step ops" id="o1" style="grid-row:5;grid-column:2/8"><b>접수부터 회신까지 기한과 처리 현황을 한 화면에서 봄</b><span>당번표를 짜면 알림 받을 사람이 자동으로 정해짐 · 오늘 밤 신호 확인</span></div>
+    <div class="step ops" id="g1" style="grid-row:6;grid-column:8/10"><b>접수 뒤 24시간 넘기면 인계</b><span>자치구와 운영 화면에 자동 표시</span></div>
+  </div>
+  <div class="legend"><span><i class="h"></i>사람이 하는 일</span><span><i></i>화면·서버가 하는 일</span><span><i class="a"></i>AI가 하는 일</span><span><i class="d"></i>보기·관리</span><span style="margin-left:auto">신고 글은 가린 글만 저장 · AI에는 가린 글만 보냄 · 긴급도는 AI 혼자 올리지 못함</span></div>
+
+  <div class="infra">
+    <div><h3>화면과 서버</h3><p>Next.js와 FastAPI를 Vercel 서울 리전에 한 주소로 올림</p></div>
+    <div><h3>저장과 예약 작업</h3><p>Supabase PostgreSQL·PostGIS. pg_cron이 수집 5분, 기한 점검 1분, 알림 20초, 예보 15시를 호출</p></div>
+    <div><h3>알림</h3><p>웹 푸시(브라우저 표준). 앱 설치 없이 가게·당번 휴대폰으로</p></div>
+    <div><h3>지도</h3><p>카카오맵(운영 화면). 카카오 로컬은 수집 때 음식점 좌표 검증에만 사용</p></div>
+  </div>
+  <svg id="wires"></svg>
+</div>
+<script>
+// LINKS: [from, to, 선 종류, 선 위 글자]. 카드 id 만 바꾸면 화살표가 따라옵니다.
+const LINKS=[
+ ['s1','s2','h','접수는 AI를 기다리지 않음'],
+ ['s2','s3','h','웹 푸시'],
+ ['s2','s4','h',''],
+ ['s4','s5','h',''],
+ ['s5','s6','v',''],
+ ['s6','s7','up',''],
+ ['s6','g1','dash','24시간 안에 못 하면'],
+];
+function draw(){
+  const svg=document.getElementById('wires'),card=document.getElementById('card'),cb=card.getBoundingClientRect();
+  svg.setAttribute('viewBox',`0 0 ${cb.width} ${cb.height}`);
+  const R=id=>{const r=document.getElementById(id).getBoundingClientRect();return{l:r.left-cb.left,r:r.right-cb.left,t:r.top-cb.top,b:r.bottom-cb.top,cx:(r.left+r.right)/2-cb.left,cy:(r.top+r.bottom)/2-cb.top}};
+  let h=`<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1e2a4a"/></marker></defs>`;
+  for(const [a,b,k,label] of LINKS){
+    const A=R(a),B=R(b);let d,lx,ly,anchor='middle';
+    if(k==='h'){ // 오른쪽 → 왼쪽, 위아래 차이는 중간에서 꺾음
+      if(B.l>A.r){const mx=(A.r+B.l)/2;d=`M${A.r},${A.cy} H${mx} V${B.cy} H${B.l}`;lx=mx;ly=(A.cy+B.cy)/2;anchor='middle';}
+      else{d=`M${A.cx},${A.b} V${B.cy} H${B.l}`;lx=A.cx+6;ly=(A.b+B.cy)/2;anchor='start';}
+    }
+    if(k==='dash'){const x=A.r+11;d=`M${A.r},${A.cy} H${x} V${B.cy} H${B.r}`;lx=x;ly=(A.cy+B.cy)/2}
+    if(k==='up'){const x=A.r+11;d=`M${A.r},${A.cy} H${x} V${B.cy} H${B.r}`;lx=x;ly=(A.cy+B.cy)/2}
+    if(k==='v'){d=`M${A.cx},${A.b} V${B.t}`;lx=A.cx;ly=(A.b+B.t)/2}
+    const dash=k==='dash'?' stroke-dasharray="6 5"':'';
+    h+=`<path d="${d}" fill="none" stroke="#1e2a4a" stroke-width="1.8"${dash} marker-end="url(#ah)"/>`;
+    if(label){
+      if(k==='dash') h+=`<text class="wl" x="${lx-9}" y="${ly+5}" text-anchor="end">${label}</text>`;
+      else if(a==='s1') h+=`<text class="wl" x="${A.cx-9}" y="${B.cy+5}" text-anchor="end">${label}</text>`;
+      else h+=`<text class="wl" x="${lx+9}" y="${A.cy-9}" text-anchor="start">${label}</text>`;
+    }
+  }
+  svg.innerHTML=h;
+}
+document.fonts.ready.then(()=>{draw();document.body.dataset.ready='1'});
+</script>
+</body>
+</html>

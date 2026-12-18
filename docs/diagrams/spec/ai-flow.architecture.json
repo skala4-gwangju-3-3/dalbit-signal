@@ -1,0 +1,276 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "달빛신호등 AI 흐름",
+  "quality_profile": "showcase",
+  "viewBox": [
+   1680,
+   620
+  ]
+ },
+ "components": [
+  {
+   "id": "in",
+   "type": "external",
+   "label": "신고 글",
+   "sublabel": "주민 입력, 500자",
+   "pos": [
+    40,
+    100
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "mask",
+   "type": "backend",
+   "label": "입력 가림",
+   "sublabel": "전화·주민번호·이메일 등",
+   "pos": [
+    380,
+    100
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "jev",
+   "type": "external",
+   "label": "Jev 판정",
+   "sublabel": "jev-1.14.0 · 1.5초",
+   "pos": [
+    720,
+    100
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "gate",
+   "type": "backend",
+   "label": "확신 확인",
+   "sublabel": "유형 0.8 · 긴급도 0.7 미만",
+   "pos": [
+    1060,
+    100
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "screen",
+   "type": "frontend",
+   "label": "당번 · 운영 화면",
+   "sublabel": "확인 필요 표시, 분류 수정",
+   "pos": [
+    1400,
+    100
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "budget",
+   "type": "cloud",
+   "label": "비용 상한",
+   "sublabel": "Jev · luna 호출 전 확인, 하루 $0.50 · 2,000회",
+   "pos": [
+    380,
+    260
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "rule",
+   "type": "backend",
+   "label": "낱말 규칙 분류",
+   "sublabel": "Jev 실패 · 예산 초과 시",
+   "pos": [
+    720,
+    260
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "luna",
+   "type": "external",
+   "label": "luna 회신 초안",
+   "sublabel": "gpt-6-luna · 2.5초",
+   "pos": [
+    1400,
+    420
+   ],
+   "size": [
+    210,
+    72
+   ],
+   "brand": "openai"
+  },
+  {
+   "id": "tmpl",
+   "type": "backend",
+   "label": "기본 문안",
+   "sublabel": "luna 실패 · 예산 초과 시",
+   "pos": [
+    1060,
+    260
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "check",
+   "type": "backend",
+   "label": "서버 검사",
+   "sublabel": "주소·전화·금액·약속 있으면 거절",
+   "pos": [
+    1060,
+    420
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "human",
+   "type": "external",
+   "label": "사람 승인",
+   "sublabel": "당번이 고쳐 승인",
+   "pos": [
+    720,
+    420
+   ],
+   "size": [
+    210,
+    72
+   ]
+  },
+  {
+   "id": "out",
+   "type": "external",
+   "label": "주민 회신",
+   "sublabel": "내 신고 화면",
+   "pos": [
+    380,
+    420
+   ],
+   "size": [
+    210,
+    72
+   ]
+  }
+ ],
+ "boundaries": [],
+ "connections": [
+  {
+   "id": "a1",
+   "from": "in",
+   "to": "mask",
+   "label": "접수"
+  },
+  {
+   "id": "a2",
+   "from": "mask",
+   "to": "jev",
+   "label": "가린 글만",
+   "variant": "emphasis"
+  },
+  {
+   "id": "a3",
+   "from": "jev",
+   "to": "gate",
+   "label": "유형 · 긴급도",
+   "variant": "emphasis"
+  },
+  {
+   "id": "a4",
+   "from": "gate",
+   "to": "screen",
+   "label": "확인 표시"
+  },
+  {
+   "id": "a5",
+   "from": "jev",
+   "to": "rule",
+   "label": "실패",
+   "variant": "dashed",
+   "fromSide": "bottom",
+   "toSide": "top"
+  },
+  {
+   "id": "a6",
+   "from": "rule",
+   "to": "gate",
+   "label": "규칙 결과",
+   "variant": "dashed",
+   "fromSide": "right",
+   "toSide": "bottom"
+  },
+  {
+   "id": "a7",
+   "from": "budget",
+   "to": "jev",
+   "label": "호출 전 확인",
+   "variant": "dashed"
+  },
+  {
+   "id": "a8",
+   "from": "screen",
+   "to": "luna",
+   "label": "초안 요청"
+  },
+  {
+   "id": "a9",
+   "from": "luna",
+   "to": "check",
+   "label": "초안"
+  },
+  {
+   "id": "a10",
+   "from": "luna",
+   "to": "tmpl",
+   "label": "실패",
+   "variant": "dashed"
+  },
+  {
+   "id": "a11",
+   "from": "tmpl",
+   "to": "check",
+   "label": "기본 문안",
+   "variant": "dashed"
+  },
+  {
+   "id": "a12",
+   "from": "check",
+   "to": "human",
+   "label": "통과"
+  },
+  {
+   "id": "a13",
+   "from": "human",
+   "to": "out",
+   "label": "승인한 회신",
+   "variant": "emphasis"
+  }
+ ]
+}
