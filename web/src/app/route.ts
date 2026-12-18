@@ -68,12 +68,13 @@ export function GET() {
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preload" as="image" href="/device/forecast-small.webp" type="image/webp" fetchpriority="high">
-  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/tokens.css?v=0619">
   <link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
-  <link rel="stylesheet" href="/home.css">
-  <link rel="stylesheet" href="/guide.css">
-  <link rel="stylesheet" href="/home-device.css">
-  <script defer src="/home-device.js"></script>
+  <link rel="stylesheet" href="/home.css?v=0619">
+  <link rel="stylesheet" href="/guide.css?v=0619">
+  <link rel="stylesheet" href="/home-device.css?v=0619">
+  <script defer src="/home-device.js?v=0619"></script>
+  <style>.top .demo .short{display:none}@media (width < 720px){.top .demo .long{display:none}.top .demo .short{display:inline}}</style>
 </head>
 <body>
   ${mock ? '<div class="mock" role="note">목 자료</div>' : ""}
@@ -150,8 +151,8 @@ export function GET() {
     <p>2026 서울 야간경제 활성화 해커톤 · 불좀켜줄래 팀</p>
     <p>시연용 가상 민원은 실제 가게로 전송되지 않아요.</p>
   </footer>
-  <script src="/howto.js" defer></script>
-  <script src="/guide.js" defer></script>
+  <script src="/howto.js?v=0619" defer></script>
+  <script src="/guide.js?v=0619" defer></script>
 </body>
 </html>`,
     { headers: { "Content-Type": "text/html; charset=utf-8" } },
