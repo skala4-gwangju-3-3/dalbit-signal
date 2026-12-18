@@ -10,7 +10,7 @@ export default function NotFound() {
         {/* / serves a standalone HTML document, not an App Router page. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="btn primary big" href="/">
-          첫 화면으로
+          처음 화면으로
         </a>
       </main>
     </>

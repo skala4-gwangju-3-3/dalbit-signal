@@ -46,7 +46,7 @@
     box.appendChild(h);
     lines.forEach(function (t) { box.appendChild(el("p", "", t)); });
     var row = el("div", "guide-actions");
-    var a = el("a", "", "처음부터 둘러보기");
+    var a = el("a", "", "3분 체험 시작 →");
     a.href = "/try";
     var c = el("button", "", "닫기");
     c.type = "button";

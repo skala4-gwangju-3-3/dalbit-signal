@@ -19,7 +19,7 @@ export function Public({
   const cfg = initial ?? q.data;
   return (
     <>
-      <Brand>{wide && <a href="/login">직원 로그인</a>}</Brand>
+      <Brand>{wide && <a href="/login" title="운영진·개발자 전용">직원용 로그인</a>}</Brand>
       <main className={wide ? "wrap stack" : "phone stack"}>
         {!cfg && pending}
         {cfg ? children(cfg) : <Wait q={q} />}
