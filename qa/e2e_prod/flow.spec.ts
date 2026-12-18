@@ -102,7 +102,7 @@ test("시연 흐름: 민원 → AI → 가게 → 처리반 회신 → 내 민�
   await box.fill((await box.inputValue()) + " " + mark);
   await details.getByRole("button", { name: "승인", exact: true }).click();
   const confirm = duty.getByRole("dialog");
-  await expect(confirm).toContainText("민원인에게 이 글이 나갑니다");
+  await expect(confirm).toContainText("이 글로 민원인에게 회신합니다");
   await confirm.getByRole("button", { name: "승인", exact: true }).click();
   await expect(confirm).toHaveCount(0);
   await expect(details.locator(".reply")).toContainText(mark);

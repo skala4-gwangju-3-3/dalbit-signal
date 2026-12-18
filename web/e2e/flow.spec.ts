@@ -52,7 +52,7 @@ async function approve(p: Page, keyboard = false) {
     );
   await press(button(p, "회신 승인"));
   const dialog = p.getByRole("dialog");
-  await expect(dialog).toContainText("민원인에게 이 글이 나갑니다");
+  await expect(dialog).toContainText("이 글로 민원인에게 회신합니다");
   await press(dialog.getByRole("button", { name: "회신 승인" }));
   await expect(dialog).toHaveCount(0);
   await expect(p.locator(".details .reply")).toContainText("감사합니다");

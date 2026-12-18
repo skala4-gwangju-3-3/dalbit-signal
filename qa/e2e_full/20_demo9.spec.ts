@@ -82,7 +82,7 @@ async function demo(browser: Browser, step9: boolean) {
   const edited = draft.replace(/\S+/, word); // 첫 낱말 하나만 바꾼다
   await box.fill(edited);
   await btn(duty, /^회신 승인$/).click();
-  const confirm = duty.getByRole("dialog", { name: /민원인에게 이 글이 나갑니다/ });
+  const confirm = duty.getByRole("dialog", { name: /이 글로 민원인에게 회신합니다/ });
   await confirm.getByRole("button", { name: /^\s*회신 승인\s*$/ }).click();
   const t5 = Date.now();
   await expect(confirm).toHaveCount(0);

@@ -42,8 +42,8 @@ test("[D-06][D-09][D-10][D-11][D-12][X-06] 처리반 상세: 승인 확인·고�
   const details = page.locator(".details");
   await expect(details.getByRole("heading", { level: 2 })).toContainText(c.code);
   await details.getByLabel("회신 글").fill("확인하여 조치했습니다. 고맙습니다.");
-  await dialogChecks(page, details.getByRole("button", { name: /^회신 승인$/ }), /민원인에게 이 글이 나갑니다/);
-  await dialogChecks(page, details.getByRole("button", { name: /^진행 안내 보내기$/ }), /민원인에게 이 글이 나갑니다/);
+  await dialogChecks(page, details.getByRole("button", { name: /^회신 승인$/ }), /이 글로 민원인에게 회신합니다/);
+  await dialogChecks(page, details.getByRole("button", { name: /^진행 안내 보내기$/ }), /이 글로 민원인에게 회신합니다/);
   for (const name of ["분류 고치기", "개인정보 가리기", "민원 숨기기", "지자체 이관하기"])
     await dialogChecks(page, details.getByRole("button", { name: new RegExp(`^${name}$`) }), new RegExp(name));
   await shot(page, "50-처리반-상세");

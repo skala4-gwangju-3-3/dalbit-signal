@@ -745,7 +745,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             {approvalHint && <small id="approval-hint">{approvalHint}</small>}
             {kind && (
               <Dialog
-                title="민원인에게 이 글이 나갑니다"
+                title="이 글로 민원인에게 회신합니다"
                 close={() => confirm(undefined)}
               >
                 <p>{text}</p>

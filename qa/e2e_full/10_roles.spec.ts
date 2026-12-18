@@ -128,7 +128,7 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   const mark = `(QA ${kstStamp()} 확인)`;
   await box.fill((await box.inputValue()) + " " + mark);
   await btn(duty, /^회신 승인$/).click();
-  const confirm = duty.getByRole("dialog", { name: /민원인에게 이 글이 나갑니다/ });
+  const confirm = duty.getByRole("dialog", { name: /이 글로 민원인에게 회신합니다/ });
   await expect(confirm).toContainText(mark);
   await confirm.getByRole("button", { name: /^\s*회신 승인\s*$/ }).click();
   const t2 = Date.now();
