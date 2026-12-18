@@ -1,5 +1,8 @@
 import { publicConfig } from "@/lib/api/public-config";
 import Status from "./status";
+
+export const metadata = { title: "내 민원 · 달빛신호등" };
+
 export default async function Page({
   params,
   searchParams,
