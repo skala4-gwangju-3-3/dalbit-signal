@@ -1,0 +1,50 @@
+flowchart TB
+  classDef src fill:#ffffff,stroke:#1e2a4a,color:#111827
+  classDef proc fill:#e8ecf4,stroke:#1e2a4a,color:#111827
+  classDef rule fill:#f1e8c8,stroke:#786022,color:#3f3210
+  classDef g fill:#e6f4ea,stroke:#1f9d55,color:#146c2e
+  classDef y fill:#fff4d6,stroke:#e0a100,color:#7a4f00
+  classDef r fill:#fdecea,stroke:#d92d20,color:#b42318
+
+  subgraph SRC["출처"]
+    A1["실시간 인구<br/>OA-21778 · 5분"]:::src
+    A2["실시간 도시데이터<br/>(날씨) OA-21285 · 30분"]:::src
+    A3["기상청 단기예보<br/>3시간"]:::src
+    F1["S-DoT 소음<br/>생활인구 (파일)"]:::src
+    F2["121장소 경계 (파일)"]:::src
+  end
+  subgraph COL["수집"]
+    CR["pg_cron이 5분마다<br/>FastAPI 수집 호출"]:::proc
+    LD["collector/load_*.py<br/>파일 적재"]:::proc
+  end
+  DB[("Supabase<br/>PostgreSQL + PostGIS")]:::proc
+  subgraph CALC["계산식 v1 (AI 없음)"]
+    P["인구 × 0.5"]:::rule
+    H["주거 × 0.3<br/>(23~06시 ×1.2)"]:::rule
+    N["소음 × 0.2"]:::rule
+    W["× 날씨 보정"]:::rule
+  end
+  SCORE["점수"]:::proc
+  subgraph OUT[" "]
+    G["40점 미만<br/>초록"]:::g
+    Y["40점부터<br/>노랑"]:::y
+    R["70점부터<br/>빨강"]:::r
+  end
+  A1 --> CR
+  A2 --> CR
+  A3 --> CR
+  F1 --> LD
+  F2 --> LD
+  CR --> DB
+  LD --> DB
+  DB --> P
+  DB --> H
+  DB --> N
+  DB --> W
+  P --> SCORE
+  H --> SCORE
+  N --> SCORE
+  W --> SCORE
+  SCORE --> G
+  SCORE --> Y
+  SCORE --> R

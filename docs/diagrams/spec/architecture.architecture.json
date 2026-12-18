@@ -1,0 +1,353 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {
+  "title": "달빛신호등 시스템 구성도",
+  "quality_profile": "showcase",
+  "viewBox": [
+   1740,
+   930
+  ]
+ },
+ "components": [
+  {
+   "id": "res",
+   "type": "external",
+   "label": "주민",
+   "sublabel": "QR 신고, 설치 없음",
+   "pos": [
+    50,
+    100
+   ],
+   "size": [
+    200,
+    72
+   ]
+  },
+  {
+   "id": "staff",
+   "type": "external",
+   "label": "가게 · 당번 · 운영",
+   "sublabel": "자치구 포함, 로그인",
+   "pos": [
+    50,
+    590
+   ],
+   "size": [
+    200,
+    72
+   ]
+  },
+  {
+   "id": "edge",
+   "type": "cloud",
+   "label": "한 주소 라우팅",
+   "sublabel": "vercel.json rewrites",
+   "pos": [
+    520,
+    235
+   ],
+   "size": [
+    200,
+    72
+   ],
+   "brand": "vercel"
+  },
+  {
+   "id": "web",
+   "type": "frontend",
+   "label": "Next.js 웹",
+   "sublabel": "16.5 · React 19.3 · TS 5.9",
+   "pos": [
+    840,
+    100
+   ],
+   "size": [
+    200,
+    72
+   ],
+   "brand": "next-js"
+  },
+  {
+   "id": "api",
+   "type": "backend",
+   "label": "FastAPI",
+   "sublabel": "0.168 · Python 3.12 · psycopg 3.3",
+   "pos": [
+    840,
+    370
+   ],
+   "size": [
+    230,
+    72
+   ],
+   "brand": "fastapi"
+  },
+  {
+   "id": "db",
+   "type": "database",
+   "label": "PostgreSQL 17",
+   "sublabel": "PostGIS 3 · pg_cron · RLS",
+   "pos": [
+    840,
+    690
+   ],
+   "size": [
+    200,
+    72
+   ],
+   "brand": "postgresql"
+  },
+  {
+   "id": "collector",
+   "type": "backend",
+   "label": "collector",
+   "sublabel": "S-DoT · 생활인구 · 인허가",
+   "pos": [
+    1160,
+    690
+   ],
+   "size": [
+    200,
+    72
+   ],
+   "brand": "python"
+  },
+  {
+   "id": "seoul",
+   "type": "external",
+   "label": "서울 열린데이터",
+   "sublabel": "실시간 API · 파일",
+   "pos": [
+    1460,
+    210
+   ],
+   "size": [
+    200,
+    72
+   ]
+  },
+  {
+   "id": "kma",
+   "type": "external",
+   "label": "기상청 단기예보",
+   "sublabel": "공공데이터포털",
+   "pos": [
+    1460,
+    370
+   ],
+   "size": [
+    200,
+    72
+   ]
+  },
+  {
+   "id": "jev",
+   "type": "external",
+   "label": "Jev",
+   "sublabel": "jev-1.14.0 · 판정",
+   "pos": [
+    1460,
+    500
+   ],
+   "size": [
+    200,
+    72
+   ]
+  },
+  {
+   "id": "luna",
+   "type": "external",
+   "label": "OpenAI",
+   "sublabel": "gpt-6-luna · 회신 초안",
+   "pos": [
+    1460,
+    630
+   ],
+   "size": [
+    200,
+    72
+   ],
+   "brand": "openai"
+  },
+  {
+   "id": "push",
+   "type": "external",
+   "label": "웹 푸시 서비스",
+   "sublabel": "브라우저 표준 (FCM 등)",
+   "pos": [
+    520,
+    590
+   ],
+   "size": [
+    220,
+    72
+   ]
+  },
+  {
+   "id": "kmap",
+   "type": "external",
+   "label": "카카오맵 JS SDK",
+   "sublabel": "운영 화면 지도",
+   "pos": [
+    50,
+    740
+   ],
+   "size": [
+    200,
+    72
+   ]
+  },
+  {
+   "id": "klocal",
+   "type": "external",
+   "label": "카카오 로컬",
+   "sublabel": "주소 검색, 수집 검증용",
+   "pos": [
+    1460,
+    760
+   ],
+   "size": [
+    200,
+    72
+   ]
+  }
+ ],
+ "boundaries": [
+  {
+   "kind": "region",
+   "label": "브라우저 (설치 없음)",
+   "wraps": [
+    "res",
+    "staff",
+    "kmap"
+   ],
+   "pad": 40
+  },
+  {
+   "kind": "region",
+   "label": "Vercel 서울 리전 (icn1)",
+   "wraps": [
+    "edge",
+    "web",
+    "api"
+   ],
+   "pad": 85
+  },
+  {
+   "kind": "security-group",
+   "label": "Supabase (서울)",
+   "wraps": [
+    "db"
+   ]
+  }
+ ],
+ "connections": [
+  {
+   "id": "c1",
+   "from": "res",
+   "to": "edge",
+   "label": "화면 · 신고"
+  },
+  {
+   "id": "c2",
+   "from": "staff",
+   "to": "edge",
+   "label": "화면 · 조치"
+  },
+  {
+   "id": "c3",
+   "from": "edge",
+   "to": "web",
+   "label": "/*"
+  },
+  {
+   "id": "c4",
+   "from": "edge",
+   "to": "api",
+   "label": "/api/*",
+   "variant": "emphasis",
+   "fromSide": "right",
+   "toSide": "top"
+  },
+  {
+   "id": "c5",
+   "from": "api",
+   "to": "db",
+   "label": "SQL",
+   "variant": "emphasis"
+  },
+  {
+   "id": "c6",
+   "from": "db",
+   "to": "api",
+   "label": "pg_cron 내부 호출",
+   "variant": "dashed"
+  },
+  {
+   "id": "c8",
+   "from": "api",
+   "to": "seoul",
+   "label": "5분마다 수집",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "c9",
+   "from": "api",
+   "to": "kma",
+   "label": "3시간마다",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "c10",
+   "from": "api",
+   "to": "jev",
+   "label": "가린 글 판정",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "c11",
+   "from": "api",
+   "to": "luna",
+   "label": "회신 초안",
+   "fromSide": "right",
+   "toSide": "left"
+  },
+  {
+   "id": "c12",
+   "from": "api",
+   "to": "push",
+   "label": "알림 발송"
+  },
+  {
+   "id": "c13",
+   "from": "push",
+   "to": "staff",
+   "label": "알림",
+   "variant": "dashed"
+  },
+  {
+   "id": "c14",
+   "from": "staff",
+   "to": "kmap",
+   "label": "지도",
+   "variant": "dashed"
+  },
+  {
+   "id": "c15",
+   "from": "collector",
+   "to": "db",
+   "label": "적재"
+  },
+  {
+   "id": "c16",
+   "from": "klocal",
+   "to": "collector",
+   "label": "좌표 검증 20곳",
+   "variant": "dashed"
+  }
+ ]
+}

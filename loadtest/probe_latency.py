@@ -127,7 +127,7 @@ def main() -> int:
     regions = sorted({x["region"] for v in res.values() for x in v})
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps({"base": base, "n_rounds": a.n, "measured_at": time.strftime("%Y-%m-%d %H:%M:%S%z"),
-                                       "where": "이 맥(서울, 집 유선), 연결 유지, 1건/초", "regions": regions, "results": out}, ensure_ascii=False, indent=1))
+                                       "where": "이 맥(서울, 집 유선), 연결 유지, 1건/초", "regions": regions, "results": out}, ensure_ascii=False, indent=1), encoding="utf-8")
     print("정리: 시험 신고", len(codes), "건 is_test·보관 처리. 리전", regions)
     return 0
 

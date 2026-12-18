@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import tempfile
 import statistics
 import subprocess
 import sys
@@ -30,16 +31,16 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 def run_lh(url: str, out: Path) -> dict:
     cmd = ["npx", "--yes", "lighthouse@12", url, "--quiet", "--output=json", f"--output-path={out}",
            "--only-categories=performance,accessibility,best-practices", "--chrome-flags=--headless=new --no-first-run --no-default-browser-check"]
-    subprocess.run(cmd, check=True, env={**os.environ, "CHROME_PATH": CHROME}, cwd=os.environ.get("TMPDIR", "/tmp"))
-    d = json.loads(out.read_text())
+    subprocess.run(cmd, check=True, env={**os.environ, "CHROME_PATH": CHROME}, cwd=tempfile.gettempdir())
+    d = json.loads(out.read_text(encoding="utf-8"))
     a = d["audits"]
     # 토큰 가리기(원값 파일에도)
-    raw = out.read_text()
+    raw = out.read_text(encoding="utf-8")
     if "?t=" in url:
         raw = raw.replace(url.split("?t=")[1], "<token>")
     if "/r/" in url:  # QR 토큰도 저장소에 남기지 않는다
         raw = raw.replace(url.rsplit("/r/", 1)[1], "<SS-2-QR>")
-    out.write_text(raw)
+    out.write_text(raw, encoding="utf-8")
     return {
         "perf": round(d["categories"]["performance"]["score"] * 100),
         "a11y": round(d["categories"]["accessibility"]["score"] * 100),
@@ -85,7 +86,7 @@ def main() -> int:
         with psycopg.connect(conftest.session_dsn()) as conn:
             conn.execute("update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where public_code = %s)", (code,))
             conn.execute("update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where public_code = %s", (code,))
-    (out / f"{a.label}_summary.json").write_text(json.dumps({"label": a.label, "pages": {"r": "/r/<SS-2 QR>", "s": "/s/<측정 신고>?t=<token>"}, **summary}, ensure_ascii=False, indent=1))
+    (out / f"{a.label}_summary.json").write_text(json.dumps({"label": a.label, "pages": {"r": "/r/<SS-2 QR>", "s": "/s/<측정 신고>?t=<token>"}, **summary}, ensure_ascii=False, indent=1), encoding="utf-8")
     for name, v in summary.items():
         print("중앙값", name, v["median"], "a11y 실패", sorted({x for r in v["runs"] for x in r["failed_a11y"]}), "bp 실패", sorted({x for r in v["runs"] for x in r["failed_bp"]}))
     return 0

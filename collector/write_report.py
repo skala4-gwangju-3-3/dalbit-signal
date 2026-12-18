@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import re
 import sys
 from datetime import datetime, timedelta, timezone
@@ -48,8 +49,8 @@ def main() -> int:
     p_field_out = sum(s.out_of_field for s in pstats)
     p_kept = sum(s.kept for s in pstats)
 
-    verify_path = Path(os.environ.get("TMPDIR", "/tmp")) / "dalbit_permit_verify.json"
-    ver = json.loads(verify_path.read_text()) if verify_path.exists() else None
+    verify_path = Path(tempfile.gettempdir()) / "dalbit_permit_verify.json"
+    ver = json.loads(verify_path.read_text(encoding="utf-8")) if verify_path.exists() else None
 
     rows_arch, ast = la.collect(common.ARCHIVE_DIR)
     fixture_lines = sum(1 for _ in open(FIXTURE, encoding="utf-8")) if FIXTURE.exists() else 0

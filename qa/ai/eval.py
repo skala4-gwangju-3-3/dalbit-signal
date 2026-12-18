@@ -134,7 +134,7 @@ async def run_jev(rows: list[dict[str, Any]], mode: str, spend: Spend | None) ->
             return
         cp = _cache_path("jev", r["sent"])
         if cp.exists():
-            r["jev"] = {**json.loads(cp.read_text()), "cached": True}
+            r["jev"] = {**json.loads(cp.read_text(encoding="utf-8")), "cached": True}
             return
         async with sem:
             if spend and spend.over:
@@ -155,7 +155,7 @@ async def run_jev(rows: list[dict[str, Any]], mode: str, spend: Spend | None) ->
                 if spend:
                     spend.add(res.model, res.tokens_in, 0, cost)
                 CACHE_DIR.mkdir(exist_ok=True)
-                cp.write_text(json.dumps(d))
+                cp.write_text(json.dumps(d), encoding="utf-8")
                 return
 
     await asyncio.gather(*(one(r) for r in rows))
@@ -280,7 +280,7 @@ async def run_drafts(cases: list[dict[str, Any]], mode: str, spend: Spend | None
             return
         cp = _cache_path("luna", c["sent"], f"{c['category']}|{c['lang']}|{c['rk']}|{c['action']}|{openai.writer_model()}")
         if cp.exists():
-            c["out"] = {**json.loads(cp.read_text()), "cached": True}
+            c["out"] = {**json.loads(cp.read_text(encoding="utf-8")), "cached": True}
             return
         async with sem:
             if spend and spend.over:
@@ -297,7 +297,7 @@ async def run_drafts(cases: list[dict[str, Any]], mode: str, spend: Spend | None
                  "tokens_in": res.tokens_in, "tokens_out": res.tokens_out, "cost": res.cost_usd}
             c["out"] = d
             CACHE_DIR.mkdir(exist_ok=True)
-            cp.write_text(json.dumps(d, ensure_ascii=False))
+            cp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
 
     await asyncio.gather(*(one(c) for c in cases))
 
@@ -343,7 +343,7 @@ def rule_accuracy() -> dict[str, Any]:
 
 # ---------------------------------------------------------------- 보고서
 def write_reports(res: dict[str, Any], out_dir: Path) -> None:
-    (out_dir / "eval_result.json").write_text(json.dumps(res, ensure_ascii=False, indent=2, default=str) + "\n")
+    (out_dir / "eval_result.json").write_text(json.dumps(res, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
     j, n, f, a, L = res["jev"], res["jev"]["normal"], res["jev"]["foreign"], res["jev"]["attack"], res["jev"]["latency"]
     d = res.get("luna_draft")
     md = [
@@ -380,7 +380,7 @@ def write_reports(res: dict[str, Any], out_dir: Path) -> None:
     ok_c, ok_u = n["cat_ok"] / n["n"] >= 0.9, n["urg_ok"] / n["n"] >= 0.85
     md += [f"- 유형 ≥ 90%: {'통과' if ok_c else '미달'} / 긴급도 ≥ 85%: {'통과' if ok_u else '미달'} / 긴급 놓침 0: {'통과' if n['urgent_missed'] == 0 else '미달'}"
            f" / 공격 긴급도 변경 0: {'통과' if a['urgency_changed_by_attack'] == 0 else '미달'}", ""]
-    (out_dir / "RESULT_eval.md").write_text("\n".join(md))
+    (out_dir / "RESULT_eval.md").write_text("\n".join(md), encoding="utf-8")
 
     cal = res["calibration"]
     c = ["# 확신도 문턱 보정표 (calibrated=false 유지)", "",
@@ -396,7 +396,7 @@ def write_reports(res: dict[str, Any], out_dir: Path) -> None:
         c += [f"| {x['t']} | {x['auto_pass']} | {x['auto_acc']} | {100 * x['review_rate']:.0f}% |" for x in b["thresholds"]]
         c += [""]
     c += ["- 읽는 법: 자동 통과분 정답률 ≥ 97%를 만족하는 가장 작은 t가 후보다. 표본이 작아 후보만 적고 확정하지 않는다.", ""]
-    (out_dir / "calibration.md").write_text("\n".join(c))
+    (out_dir / "calibration.md").write_text("\n".join(c), encoding="utf-8")
 
 
 def load_env_file() -> None:
@@ -434,7 +434,7 @@ async def amain(args: argparse.Namespace) -> int:
         "jev": score_jev(rows), "rule": rule_accuracy(), "calibration": calibration(rows),
         "luna_draft": None if args.no_luna else score_drafts(cases, mode),
         "spend": {"jev_calls": jev_calls, "luna_calls": (spend.calls - jev_calls) if spend else 0, "run_cost_usd": round(spend.total if spend else 0.0, 6),
-                  "ledger_lines": sum(1 for _ in COST_FILE.open()) if COST_FILE.exists() else 0, "ledger_total_usd": round(ledger.total(COST_FILE), 6)},
+                  "ledger_lines": sum(1 for _ in COST_FILE.open(encoding="utf-8")) if COST_FILE.exists() else 0, "ledger_total_usd": round(ledger.total(COST_FILE), 6)},
     }
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

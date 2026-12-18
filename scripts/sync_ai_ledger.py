@@ -36,7 +36,7 @@ def load_env() -> None:
 
 def last_id(state: Path) -> int:
     try:
-        return int(json.loads(state.read_text())["last_id"])
+        return int(json.loads(state.read_text(encoding="utf-8"))["last_id"])
     except (OSError, ValueError, KeyError):
         return 0
 
@@ -65,7 +65,7 @@ def sync(ledger: Path = LEDGER, state: Path = STATE, dry_run: bool = False, excl
                         "ts": r[6].isoformat(timespec="seconds"), "stage": f"server_{r[1]}", "model": r[2],
                         "tokens_in": r[3], "tokens_out": r[4], "cost_usd": float(r[5]), "call_id": r[0],
                     }, ensure_ascii=False) + "\n")
-        state.write_text(json.dumps({"last_id": max(int(max_seen), since)}))
+        state.write_text(json.dumps({"last_id": max(int(max_seen), since)}), encoding="utf-8")
     return {"added": len(rows), "added_cost_usd": round(total, 8), "last_id": max(int(max_seen), since)}
 
 
