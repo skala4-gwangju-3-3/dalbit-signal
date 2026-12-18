@@ -57,7 +57,12 @@ export default function Status({
         q.error instanceof Problem && q.error.status === 404 ? (
           <DeadEnd error={q.error}>민원을 찾을 수 없습니다</DeadEnd>
         ) : !q.data ? (
-          <Wait q={q} />
+          <>
+            <Wait q={q} />
+            {/* 조회가 실패했을 때도 '다시 시도'만 남지 않게 돌아갈 길을 둔다. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            {q.error != null && <a className="foot" href="/">← 처음 화면</a>}
+          </>
         ) : (
           <>
             {q.error && <Wait q={q} />}
