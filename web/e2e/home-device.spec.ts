@@ -22,8 +22,8 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     const caption = figure.locator("figcaption span:not([aria-hidden])");
     const steps = [
       ["1단계: 오늘 밤 신호", "forecast-small", "signal-small", "오후 3시"],
-      ["2단계: QR 민원 접수", "ops", "report", "가상 민원"],
-      ["3단계: 처리반 회신", "detail", "duty", "내 민원"],
+      ["2단계: QR 민원 접수", "ops-small", "report-med", "가상 민원"],
+      ["3단계: 처리반 회신", "detail-small", "duty-med", "내 민원"],
     ];
 
     const bounds = await figure.boundingBox();

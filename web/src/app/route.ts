@@ -39,11 +39,15 @@ const areas = [
 
 function frames(wide: boolean) {
   const size = wide ? 'width="1400" height="875"' : 'width="390" height="844"';
+  // 태블릿 그림은 1400px 한 장, 휴대폰은 390px(1x)·585px(2x 이상)만 내려받는다. 화면에는 둘 다 그보다 작게 나온다.
   return previews.map((step, index) => {
     const path = `/device/${wide ? step.tablet : step.phone}`;
+    const first = wide
+      ? `${path}-small.webp`
+      : `${path}-small.webp" srcset="${path}-med.webp 2x`;
     const source = index === 0
-      ? `src="${path}-small.webp" srcset="${path}.webp 2x" loading="eager" fetchpriority="high"`
-      : `data-src="${path}.webp" aria-hidden="true"`;
+      ? `src="${first}" loading="eager" fetchpriority="high"`
+      : `data-src="${wide ? `${path}-small.webp` : `${path}-med.webp`}" aria-hidden="true"`;
     return `<img ${source} ${size} decoding="async" alt="${wide ? step.wideAlt : step.alt}">`;
   }).join("");
 }
@@ -58,11 +62,12 @@ export function GET() {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f8fa">
   <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="서울 야장 주변의 불편 예보와 QR 민원 접수, 처리반 회신을 직접 체험하는 시연 서비스">
   <title>달빛신호등 · 서울 야장 주변의 불편 예보와 민원 회신</title>
   <link rel="icon" href="/icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preload" as="image" href="/device/forecast-small.webp" imagesrcset="/device/forecast-small.webp 1x, /device/forecast.webp 2x" type="image/webp" fetchpriority="high">
+  <link rel="preload" as="image" href="/device/forecast-small.webp" type="image/webp" fetchpriority="high">
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="/home.css">
