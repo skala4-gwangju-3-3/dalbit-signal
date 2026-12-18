@@ -176,6 +176,11 @@ function Form({
             </time>
             {t("까지 회신을 드립니다")}
           </p>
+          {auto === "pending" && (
+            <p className="reply-line" role="status">
+              {t("화면 위 알림 허용을 눌러 주세요")}
+            </p>
+          )}
           {auto === "on" ? (
             <p className="reply-line">
               {t("회신이 오면 이 폰에 알림이 와요. 창을 닫아도 돼요")}

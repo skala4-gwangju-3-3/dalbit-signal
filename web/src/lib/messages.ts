@@ -213,6 +213,10 @@ dict.ko.push("회신 오면 이 폰으로 알림 받기", "이 폰에서는 알�
 dict.en.push("Notify this phone when a reply arrives", "This phone can't show alerts. Scan the same QR again and the reply shows right away", "You'll get an alert on this phone when a reply arrives. You can close this window");
 dict.zh.push("收到回复时通知这部手机", "这部手机无法接收通知。再次扫描同一个二维码，回复会立即显示", "收到回复时这部手机会收到通知。您可以关闭此窗口");
 dict.ja.push("返信が来たらこのスマホに通知する", "このスマホでは通知は使えません。同じQRをもう一度読み取ると返信がすぐ表示されます", "返信が届くとこのスマホに通知が来ます。画面は閉じて大丈夫です");
+dict.ko.push("화면 위 알림 허용을 눌러 주세요");
+dict.en.push("Please tap Allow on the notification prompt at the top of the screen");
+dict.zh.push("请点击屏幕上方的“允许”通知");
+dict.ja.push("画面上部の通知の「許可」を押してください");
 export function translate(locale: string) {
   const messages = Object.fromEntries(dict[locale].map((v, i) => ["m" + i, v]));
   const t = createTranslator({ locale, messages });
