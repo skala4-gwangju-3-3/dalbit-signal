@@ -7,6 +7,7 @@ import { api, result, Problem } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
 import { useLanguage } from "@/components/language";
 import { remaining } from "@/lib/time";
+import { receiptPoll } from "@/lib/receipt-poll";
 import { Public } from "@/components/public";
 import {
   Banner,
@@ -17,7 +18,7 @@ import {
   Timeline,
   Card,
 } from "@/components/ui";
-const poll = (p: S["PublicReportStatus"]) => p.poll_after_ms;
+const poll = (p: S["PublicReportStatus"]) => receiptPoll(p);
 const Push = dynamic(() => import("@/components/push"), { ssr: false });
 export default function Status({
   code,
@@ -123,8 +124,10 @@ function Receipt({
         </>
       )}
       {p.status === "escalated" ? (
-        <Banner tone="yellow">
+        <Banner>
           {t("24시간 안에 회신하지 못해 지자체 이관 목록에 올렸어요.")}
+          <br />
+          {t("지자체 이관 뒤에도 처리반 회신이 오면 이 화면에 보여요.")}
         </Banner>
       ) : p.status === "hidden" ? (
         <Banner>
