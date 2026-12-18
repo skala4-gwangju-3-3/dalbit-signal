@@ -16,6 +16,7 @@ import {
   source,
   type S,
 } from "@/lib/labels";
+import { recommendedOwner } from "@/lib/handoff";
 import { receivedAt, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import {
@@ -317,6 +318,11 @@ export function Detail({
           r.review_reasons.map((reason) => (
             <span key={reason}>{review[reason]}</span>
           ))}
+        {!merchant && !masked && (
+          <small className="handoff-hint">
+            추천 담당: {recommendedOwner(r.category, r.urgency)}
+          </small>
+        )}
         {r.group_size > 1 && (
           <small>같은 신고 {formatNumber(r.group_size)}건</small>
         )}
@@ -611,6 +617,10 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                 ) : mode === "자치구로 넘기기" ? (
                   <>
                     <p>자치구 담당자에게 인계 알림이 갑니다.</p>
+                    <p className="handoff-hint">
+                      추천 담당: {recommendedOwner(r.category, r.urgency)}{" "}
+                      (자치구마다 부서 이름이 달라요)
+                    </p>
                     <Field
                       label="이유"
                       name="reason"
