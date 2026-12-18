@@ -607,7 +607,7 @@ details[open]:not(.more,.help,.notifications)>summary {margin-bottom:8px}
 .menu,.help p { position:absolute; top:calc(100% + 6px); right:0; z-index:10; padding:6px; width:max-content; }
 .menu {width:100%;}
 .menu button { display:flex; justify-content:start; width:100%; border:0; font-weight:500; }
-.help p {width:min(248px,75vw);padding:12px;font-size:14px;}
+.help p {width:min(320px,calc(100vw - 48px));padding:12px 14px;font-size:14.5px;line-height:1.55;word-break:keep-all;}
 .table-scroll {
   container-type: inline-size;
   overflow-x: auto;
@@ -1959,12 +1959,17 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .why-live {margin:10px 0 14px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.6;word-break:keep-all}
 .why-live h2 {margin:0 0 6px;font-size:15px;color:var(--brand)}
 .why-live p + p, .why-body p + p {margin-top:6px}
+.why-lead {font-size:15px;line-height:1.5;margin-bottom:10px}
+.why-lead strong {font-weight:700}
+.why-group + .why-group, .why-group + table {margin-top:12px}
+.why-group p + p {margin-top:4px}
 .why-live table, .why-body table {margin-top:10px;width:100%;max-width:460px;border-collapse:collapse;background:white;border-radius:8px;overflow:hidden}
-.why-live :is(th,td), .why-body :is(th,td) {padding:6px 10px;text-align:left;font-size:13px;border-bottom:1px solid var(--line)}
-.why-live thead th, .why-body thead th {background:var(--surface);color:var(--brand)}
+.why-live :is(th,td), .why-body :is(th,td) {padding:8px 12px;line-height:1.4;text-align:left;font-size:13px;border-bottom:1px solid var(--line)}
+.why-live thead th, .why-body thead th {background:var(--surface);color:var(--brand);border-bottom:2px solid var(--brand);font-weight:700}
+.why-live tbody th, .why-body tbody th {font-weight:600;white-space:nowrap;padding-right:16px}
 .help .why-body p {position:static;width:auto;padding:0;border:0;box-shadow:none;font-size:inherit}
 .signal-title {display:flex;align-items:center;gap:4px}
-.help .why-body {position:absolute;top:calc(100% + 6px);left:0;z-index:10;width:min(340px,calc(100vw - 32px));padding:12px;font-size:14px;line-height:1.6;word-break:keep-all;background:white;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #162a4b20,0 1px 4px #162a4b0a}
+.help .why-body {position:absolute;top:calc(100% + 6px);left:0;z-index:10;width:min(360px,calc(100vw - 32px));padding:14px 16px;font-size:14.5px;line-height:1.55;word-break:keep-all;background:white;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #162a4b20,0 1px 4px #162a4b0a}
 .help .why-body {max-height:calc(100vh - 140px);overflow:auto}
 @media (max-width:640px) {
   .help .why-body {position:fixed;top:auto;left:16px;right:16px;width:auto;margin-top:6px}

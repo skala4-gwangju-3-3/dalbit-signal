@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { preinit } from "react-dom";
+import HelpClose from "./help-close";
 let warned = false;
 export default function Providers({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState(false);
@@ -29,6 +30,7 @@ export default function Providers({ children }: { children: ReactNode }) {
   }, []);
   return (
     <>
+      <HelpClose />
       {process.env.NEXT_PUBLIC_API_MOCKING === "on" && (
         <div className="mock noPrint" role="note">
           목 자료
