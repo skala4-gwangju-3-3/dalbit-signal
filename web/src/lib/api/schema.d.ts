@@ -1851,6 +1851,7 @@ export interface components {
         };
         DemoResetResult: {
             archived: number;
+            /** @description 시연 신고 3건(긴급 처리 중·보통 처리 중·회신 대기). 앞 두 건이 +20/+24시간 시간 이동 연습용 */
             demo_case_ids: string[];
             synthetic_count: number;
             rate_limits_cleared: number;
