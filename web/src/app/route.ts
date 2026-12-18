@@ -90,7 +90,7 @@ export function GET() {
     <section class="inner hero" aria-labelledby="headline">
       <div class="copy">
         <h1 id="headline">오늘 밤 야장,<br> 어느 골목을 살필까요?</h1>
-        <p class="lead">오후 3시, 서울 야장 주변의 불편 위험을 예보해요.<br> 골목 QR로 소음·쓰레기 민원을 보내면 가게가 조치하고 <span>야간 생활민원 처리반이 회신해요.</span></p>
+        <p class="lead">오후 3시, 서울 야장 주변의 불편 위험을 예보해요.<br> 골목 QR로 소음·쓰레기 민원을 보내면 상생지원단이 가게와 함께 조치하고 <span>회신해요.</span></p>
         <p class="note">회원가입·로그인 없이 바로 둘러보기</p>
         <div class="actions">
           <div>
@@ -99,7 +99,7 @@ export function GET() {
           </div>
           <div>
             <a class="btn" href="/guest" aria-describedby="role-note">화면별로 둘러보기</a>
-            <p id="role-note"><span>가게·처리반·운영 화면을</span> <span>골라 봐요</span> <span>(보기 전용)</span></p>
+            <p id="role-note"><span>상생지원단·운영 화면을</span> <span>골라 봐요</span> <span>(보기 전용)</span></p>
           </div>
         </div>
       </div>

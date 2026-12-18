@@ -105,7 +105,7 @@ test("표 위에 색 범례를 두고 지금 시각 칸만 표시하며 전부 �
     for (const text of ["40 미만", "40 이상", "70 이상", "자료 없음 · 평소 패턴"]) expect(html).toContain(text);
     expect(html.match(/aria-current="time"/g)).toHaveLength(5);
     expect(html.match(/aria-label="21시 초록[^>]*aria-current="time"/g)).toHaveLength(5);
-    expect(html).toContain("오늘 밤은 모두 초록 — 노랑·빨강이면 가게에 할 일이 갑니다");
+    expect(html).toContain("오늘 밤은 모두 초록 — 노랑·빨강이면 상생지원단에 할 일이 갑니다");
   } finally {
     now.mockRestore();
   }

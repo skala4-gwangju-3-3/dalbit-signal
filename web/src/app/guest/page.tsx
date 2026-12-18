@@ -18,7 +18,7 @@ export default function Guest() {
   const requested = useSearchParams().get("role");
   const [choice, select] = useState<Choice>();
   // 옛 링크(?role=gu): 지자체는 운영에 합쳐졌다. 운영 둘러보기 + 지자체 이관 탭으로 보낸다.
-  const found = choice ?? (requested === "gu" ? gotoHandoff : guestRoles.find((item) => item.role === requested));
+  const found = choice ?? (requested === "gu" ? gotoHandoff : guestRoles.find((item) => item.role === (requested === "merchant" ? "duty" : requested)));
   // 오늘 밤 민원 위험도에서 온 운영 역할은 신호 화면으로 바로 간다.
   const toSignal = useSearchParams().get("to") === "signal" && found?.role === "ops";
   const selected = found && toSignal ? { ...found, path: "/ops/signal" } : found;
@@ -37,7 +37,7 @@ export default function Guest() {
         <h1>화면별로 둘러보기</h1>
         <p>
           보고 싶은 사람의 화면을 고르세요. 로그인 없이 보기 전용으로 열려요.
-          위쪽 띠에서 지금 화면 이름(예: 가게 사장 화면 ▾)을 누르면 다른 역할로 바꿀 수 있어요.
+          위쪽 띠에서 지금 화면 이름(예: 상생지원단 화면 ▾)을 누르면 다른 역할로 바꿀 수 있어요.
         </p>
         <div className={styles.choices}>
           <a href={residentRole.path}>

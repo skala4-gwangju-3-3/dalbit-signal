@@ -169,7 +169,7 @@ test("가게 가정값은 완료 불가", async ({ page: p }) => {
   await p.goto("/m?mock=merchant");
   await p.getByText("노랑 신호일 때 미리 보기").click();
   await expect(p.getByText("가정값")).toBeVisible();
-  await expect(p.getByText("했어요")).toBeDisabled();
+  await expect(p.getByText("확인했어요")).toBeDisabled();
   await p.getByRole("button", { name: "미리 보기 끄기" }).click();
   await expect(p.getByText("가정값")).toHaveCount(0);
 });

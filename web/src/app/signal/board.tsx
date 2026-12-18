@@ -257,8 +257,8 @@ export default function Board() {
           <Legend />
           <p role="status">
             {allGreen
-              ? "오늘 밤은 모두 초록 — 노랑·빨강이면 가게에 할 일이 갑니다"
-              : "15시 예보가 노랑·빨강이면 가게에 할 일이 갑니다."}
+              ? "오늘 밤은 모두 초록 — 노랑·빨강이면 상생지원단에 할 일이 갑니다"
+              : "15시 예보가 노랑·빨강이면 상생지원단에 할 일이 갑니다."}
           </p>
         </div>
         <SignalTable rows={choices} title={title} hours={hours} selected={compare ? undefined : selected.id} now={now} />
