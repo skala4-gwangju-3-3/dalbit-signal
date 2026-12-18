@@ -957,7 +957,8 @@ body:has(dialog[open]) .report-scroll {
 .area-state,.synthetic {gap:4px;font-size:14px;color:var(--muted);}
 .zones {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
 .zone-head,.record.zone {text-align:right;column-gap:inherit;padding-inline:8px;font-variant-numeric:tabular-nums;}
-.zone-head {background:var(--surface);font-size:13px;color:var(--muted);height:30px;border-radius:6px;}
+.zone-head {background:var(--surface);font-size:13px;color:var(--muted);min-height:30px;padding-block:4px;line-height:1.25;align-items:center;border-radius:6px;}
+.zone-head span {word-break:keep-all;}
 .zone-head span:first-child {text-align:left;}
 .record.zone {height:36px;white-space:nowrap;border-radius:4px;border-bottom-color:var(--line);}
 .zone strong {display:flex;gap:6px;align-items:center;}
@@ -1983,4 +1984,8 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 @media (width < 768px) {
   .share-wrap {position:static;}
   .share-wrap .share-fallback {position:fixed;left:12px;right:12px;top:auto;bottom:16px;width:auto;}
+}
+/* 데이터 안내 화면: 모바일에서 링크 한 줄이 손가락 크기보다 낮았다. */
+@media (width < 720px) {
+  h1 + a[href="/try"], .sources td a {display:inline-flex;align-items:center;min-height:44px;}
 }
