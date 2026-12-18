@@ -14,6 +14,7 @@ from app.core.errors import ApiError
 from app.core.http import PUBLIC_SHORT, iso, json_response
 from app.core.ratelimit import enforce_mem
 from app.domain.demo import synthetic
+from app.domain.mail import service as mail
 
 router = APIRouter()
 QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
@@ -39,8 +40,11 @@ async def get_public_config(request: Request):
     s = await appsettings.load_all()
     demo = s.get("demo") or {}
     poll = s.get("poll") or {}
+    features = dict(s.get("features") or {})
+    if features.get("reply_email"):  # 서버가 실제로 보낼 수 있을 때만 화면에 이메일 칸을 보인다
+        features["reply_email"] = await mail.enabled()
     body = {
-        "features": s.get("features") or {},
+        "features": features,
         "poll": scale_poll(poll, float(poll.get("scale", 1))),
         "emergency_numbers": ["112", "119"],
         "demo_banner": banner_text(demo.get("banner"), await yajang_on()) if demo.get("enabled") else None,
@@ -92,6 +96,9 @@ NOT_STORED = [
     "인허가 자료의 상호·전화번호",
     "서울시 실시간 응답 전체(뽑은 값만)",
 ]
+# 회신 메일이 켜졌을 때만 바뀌는 안내(이메일은 연락처다 → '연락처는 받지 않습니다'를 그대로 두면 틀린 말이 된다)
+MAIL_STORED = "회신 받을 이메일(적은 분만). 회신을 보내는 데만 쓰고 최종 회신 7일 뒤, 회신이 없어도 접수 30일 뒤 지웁니다."
+MAIL_NOT_STORED = "민원인 이름과 전화번호는 받지 않습니다. 민원 횟수 제한에는 IP 원본 대신 해시값을 씁니다."
 
 
 @router.get("/api/v1/public/data-sources")
@@ -107,6 +114,7 @@ async def get_data_sources(request: Request):
         rows = await cur.fetchall()
         cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null")
         syn = (await cur.fetchone() or {"n": 0})["n"]
+    mail_on = await mail.enabled()
     sources = []
     for r in rows:
         r["period_from"], r["period_to"] = iso(r["period_from"]), iso(r["period_to"])
@@ -115,8 +123,8 @@ async def get_data_sources(request: Request):
         "sources": sources,
         "synthetic_report_count": syn,
         "ai_services": AI_SERVICES,
-        "stored": STORED,
-        "not_stored": NOT_STORED,
+        "stored": [*STORED, MAIL_STORED] if mail_on else STORED,
+        "not_stored": [MAIL_NOT_STORED if "연락처는 별도로" in x else x for x in NOT_STORED] if mail_on else NOT_STORED,
         "generated_at": iso(datetime.now(UTC)),
     }
     return json_response(body, cache=PUBLIC_SHORT)

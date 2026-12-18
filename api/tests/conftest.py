@@ -37,6 +37,7 @@ os.environ["WEB_PUSH_VAPID_PRIVATE_KEY"] = _priv
 os.environ["WEB_PUSH_VAPID_PUBLIC_KEY"] = _pub
 os.environ["WEB_PUSH_SUBJECT"] = "https://dalbit-signal.vercel.app/test"
 os.environ["PUSH_DRY_RUN"] = "1"
+os.environ["MAIL_DRY_RUN"] = "1"  # 회신 메일: 시험이 실제 주소로 보내지 않게(가짜 SMTP 시험만 이 값을 잠깐 끈다)
 
 HAVE_DB = bool(os.environ.get("SUPABASE_POOLER_HOST") and os.environ.get("SUPABASE_DB_PASSWORD"))
 needs_db = pytest.mark.skipif(not HAVE_DB, reason="비밀 파일(.env)이 없어 실제 Supabase 통합 시험을 건너뜀(CI 대체: 단위 시험만)")

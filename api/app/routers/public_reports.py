@@ -21,6 +21,7 @@ from app.core.errors import ApiError
 from app.core.http import CROCKFORD, device_hash, iso, json_response, key_hash, no_content, status_token, token_ok
 from app.core.ratelimit import enforce_db, enforce_mem, report_limits, rl_headers
 from app.domain.ai.intake import detect_emergency, mask_pii_regex, normalize, rule_classify
+from app.domain.mail import service as mail
 from app.domain.push import service as push
 
 log = logging.getLogger("dalbit.reports")
@@ -37,6 +38,8 @@ class CreateReportRequest(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     lang: Literal["ko", "en", "zh", "ja"]
     turnstile_token: str | None = Field(default=None, max_length=2048)
+    reply_email: str | None = Field(default=None, max_length=254)  # 회신 받을 이메일(선택). 로그·AI 호출에 넣지 않는다
+    reply_email_consent: bool | None = None
 
 
 class FeedbackRequest(BaseModel):
@@ -83,9 +86,9 @@ def _suffix() -> str:
     return "".join(secrets.choice(CROCKFORD) for _ in range(4))
 
 
-def _create_body(public_code: str, created_at: datetime, reply_due_at: datetime, emergency: bool) -> dict[str, Any]:
+def _create_body(public_code: str, created_at: datetime, reply_due_at: datetime, emergency: bool, reply_mail: bool = False) -> dict[str, Any]:
     tok = status_token(public_code)
-    return {
+    out = {
         "public_code": public_code,
         "status_token": tok,
         "status_path": f"/s/{public_code}?t={tok}",
@@ -93,6 +96,9 @@ def _create_body(public_code: str, created_at: datetime, reply_due_at: datetime,
         "emergency_notice": emergency,
         "created_at": iso(created_at),
     }
+    if reply_mail:  # 이메일을 저장했을 때만(회신 메일이 꺼져 있으면 응답은 예전과 같다)
+        out["reply_mail"] = True
+    return out
 
 
 @router.post("/api/v1/public/reports")
@@ -118,6 +124,16 @@ async def create_report(
     did = did or new_did
     dh = device_hash(did) if did else None
     limits, _profile = await report_limits(request, did)
+    # 회신 메일(스위치가 꺼져 있으면 보낸 이메일을 버린다 → 예전 흐름 그대로). 주소는 별도 표에만 저장한다.
+    email: str | None = None
+    if body.reply_email and body.reply_email.strip() and await mail.enabled():
+        email = mail.clean_email(body.reply_email)
+        if email is None:
+            raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "reply_email", "reason": "invalid_value"}])
+        if body.reply_email_consent is not True:
+            raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "reply_email_consent", "reason": "required"}])
+        if limits:  # 같은 이메일로 하루 5건까지(팀 기기는 한도 없음). 주소 대신 해시로 센다
+            limits.append((f"mail:{key_hash(email.lower())}", 86400, mail.EMAIL_DAILY_LIMIT))
 
     shown = await visible_ids()  # 스위치 꺼짐이면 새 6곳 QR로는 접수하지 않는다(없는 QR과 같은 404)
     blocked_retry: int | None = None
@@ -141,10 +157,13 @@ async def create_report(
                         blocked_retry, blocked_limit = int(worst["retry_after_s"]), int(worst["lim"])
                 if blocked_retry is None:
                     cur = await conn.execute(
-                        "select public_code, created_at, reply_due_at, emergency_notice, idem_body_hash from app.reports where idempotency_key = %s",
+                        "select id, public_code, created_at, reply_due_at, emergency_notice, idem_body_hash from app.reports where idempotency_key = %s",
                         (idempotency_key,),
                     )
                     replay = await cur.fetchone()
+                    # 첫 응답을 못 받고 이메일을 적어 다시 보낸 경우: 같은 민원에 주소만 더한다(이미 있으면 그대로) → 접수증의 메일 안내가 거짓이 되지 않는다
+                    if replay is not None and email and bytes(replay["idem_body_hash"] or b"") == body_hash:
+                        await conn.execute("insert into app.report_contacts (report_id, email) values (%s, %s) on conflict do nothing", (replay["id"], email))
                 if blocked_retry is None and replay is None:
                     cur = await conn.execute(
                         INSERT_SQL,
@@ -154,6 +173,8 @@ async def create_report(
                         },
                     )
                     row = await cur.fetchone()
+                    if row is not None and email:  # 같은 트랜잭션: 접수와 주소 저장이 함께 되거나 함께 안 된다
+                        await conn.execute("insert into app.report_contacts (report_id, email) values (%s, %s)", (row["id"], email))
             break
         except psycopg.errors.UniqueViolation as e:
             name = e.diag.constraint_name or ""
@@ -166,7 +187,9 @@ async def create_report(
     if replay is not None:
         if bytes(replay["idem_body_hash"] or b"") != body_hash:
             raise ApiError(409, "IDEMPOTENCY_MISMATCH")
-        return _with_did(json_response(_create_body(replay["public_code"], replay["created_at"], replay["reply_due_at"], replay["emergency_notice"]), 200), request, new_did)
+        if email:
+            await mail.send_now([replay["id"]])
+        return _with_did(json_response(_create_body(replay["public_code"], replay["created_at"], replay["reply_due_at"], replay["emergency_notice"], bool(email)), 200), request, new_did)
     if row is None:
         async with db.tx() as conn:
             cur = await conn.execute("select accepting from app.zones where qr_token = %s and area_id = any(%s)", (body.qr_token, shown))
@@ -176,8 +199,9 @@ async def create_report(
         if not z["accepting"]:
             raise ApiError(409, "CONFLICT_STATE", "지금은 민원을 받지 않는 구역이에요.")
         raise ApiError(500, "INTERNAL")
-    await push.push_now([row["id"]])  # 커밋 뒤 최대 4초(가게·당번·운영 기기). 실패해도 접수 응답은 그대로
-    return _with_did(json_response(_create_body(row["public_code"], row["created_at"], row["reply_due_at"], row["emergency_notice"]), 201), request, new_did)
+    # 커밋 뒤 최대 4초(가게·당번·운영 기기). 실패해도 접수 응답은 그대로. 이메일을 적었으면 접수 확인 메일도 같이 보낸다
+    await asyncio.gather(push.push_now([row["id"]]), *([mail.send_now([row["id"]])] if email else []))
+    return _with_did(json_response(_create_body(row["public_code"], row["created_at"], row["reply_due_at"], row["emergency_notice"], bool(email)), 201), request, new_did)
 
 
 def _with_did(resp: Response, request: Request, new_did: str | None) -> Response:

@@ -1,6 +1,7 @@
 """직원 신고 API: 목록·상세·열람·조치·되돌리기·재분류·가리기·회신·인계·숨김."""
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -14,6 +15,7 @@ from app.core.auth import DUTY_OPS, STAFF, Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
 from app.core.ratelimit import enforce_db, mem_hit, rl_headers
+from app.domain.mail import service as mail
 from app.domain.push import service as push
 from app.domain.reports import view
 
@@ -151,10 +153,15 @@ async def load_detail(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
     review = await appsettings.get("ai_review", {}) or {}
     pii_min = float(review.get("flag_p_min", 0.5))
     text = r["text_masked"] if view.can_see_text(p, r, pii_min) else None
-    return view.detail(
+    d = view.detail(
         r, p, pii_min=pii_min, text_masked=text, ai_row=r, stores=stores, events=events, draft=draft, approved=approved,
         resolve_code=r["resolve_code"], resolve_memo=r["resolve_memo"], feedback_score=r["feedback_score"], undo_until=undo_until,
     )
+    if p.role != "merchant" and await mail.enabled():  # 꺼져 있으면 새 표(0100)를 읽지 않는다. 주소는 내지 않고 대상 여부·통수만
+        rm = await mail.detail_state(conn, rid)
+        if rm is not None:
+            d["reply_mail"] = rm
+    return d
 
 
 @router.get("/api/v1/reports")
@@ -475,7 +482,8 @@ async def approve_reply(rid: RidPath, body: ReplyRequest, request: Request, p: P
                 (m["id"], kind, m["id"]),
             )
         d = await load_detail(conn, rid, p)
-    await push.push_now([m["id"] for m in members])
+    mids = [m["id"] for m in members]
+    await asyncio.gather(push.push_now(mids), mail.send_now(mids))  # 민원인이 이메일을 적었으면 회신 메일도(대기는 DB 트리거가 넣었다)
     return json_response(d, cache=PRIVATE_NO_STORE)
 
 
@@ -501,7 +509,7 @@ async def escalate_report(rid: RidPath, body: ReasonRequest, request: Request, p
         await add_event(conn, rid, "escalated", p, {"reason": body.reason, "manual": True})
         await conn.execute("select app.notify(%s, 'escalated', 'gu')", (rid,))
         d = await load_detail(conn, rid, p)
-    await push.push_now([rid])  # 자치구 기기
+    await asyncio.gather(push.push_now([rid]), mail.send_now([rid]))  # 자치구 기기 + 민원인 메일(지자체 이관 안내)
     return json_response(d, cache=PRIVATE_NO_STORE)
 
 

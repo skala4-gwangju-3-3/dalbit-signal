@@ -1373,6 +1373,23 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthenticated'
 
+  /api/internal/mail/dispatch:
+    post:
+      tags: [internal]
+      operationId: internalMailDispatch
+      x-roles: [internal]
+      summary: 민원인 회신 메일 보내기(pg_cron 1분마다, 보낼 메일이 있을 때만). 접수·회신 승인 요청 안에서 못 보낸 것과 다시 보낼 것을 챙긴다. 만든 지 24시간 넘은 미발송 메일은 건너뜀
+      security:
+        - internalSecret: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailDispatchResult' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+
 components:
   securitySchemes:
     cookieAuth:
@@ -1636,6 +1653,7 @@ components:
         what_if: { type: boolean, description: 가정 바꿔 보기 }
         map: { type: boolean, description: 카카오맵. false면 구역 목록 }
         yajang: { type: boolean, description: 달빛야장 6곳 노출 스위치(app.settings 값 그대로. 실제 노출은 환경 변수 YAJANG_AREAS가 먼저). 없으면 꺼짐 }
+        reply_email: { type: boolean, description: 회신 메일(접수 화면의 이메일 칸). 스위치가 켜져 있고 서버에 메일 발송 환경 변수가 있을 때만 true. 없으면 꺼짐 }
     PollHints:
       type: object
       additionalProperties: false
@@ -1735,6 +1753,13 @@ components:
         turnstile_token:
           type: [string, 'null']
           maxLength: 2048
+        reply_email:
+          type: [string, 'null']
+          maxLength: 254
+          description: 회신 받을 이메일(선택). features.reply_email 이 꺼져 있으면 서버가 버린다. 별도 표에만 저장하고 공개 조회·직원 응답·로그·AI 호출에 넣지 않는다
+        reply_email_consent:
+          type: [boolean, 'null']
+          description: 이메일 수집·이용 동의. reply_email 을 보내면 true 여야 한다(아니면 422)
     CreateReportResponse:
       type: object
       additionalProperties: false
@@ -1750,6 +1775,9 @@ components:
           type: boolean
           description: 안전 낱말이 있으면 true. 접수증에 112·119 안내를 크게
         created_at: { type: string, format: date-time }
+        reply_mail:
+          type: boolean
+          description: 이 민원의 처리 현황을 메일로 보내는지(이메일을 저장했을 때만 true). 꺼져 있으면 이 키가 없다
     TimelineItem:
       type: object
       additionalProperties: false
@@ -2119,6 +2147,15 @@ components:
               type: [string, 'null']
               format: date-time
               description: 이 시각까지 '되돌리기' 단추를 보인다
+            reply_mail:
+              description: 민원인이 회신 메일을 신청한 민원에만 있다(주소는 내지 않는다). 가게에게는 내지 않는다
+              type: object
+              additionalProperties: false
+              required: [sent, pending, failed]
+              properties:
+                sent: { type: integer, minimum: 0, description: 보낸 메일 수 }
+                pending: { type: integer, minimum: 0, description: 보낼 차례를 기다리는 메일 수 }
+                failed: { type: integer, minimum: 0, description: 여러 번 해도 못 보낸 메일 수 }
     ResolveRequest:
       type: object
       additionalProperties: false
@@ -2840,6 +2877,16 @@ components:
         sent: { type: integer, minimum: 0 }
         gone: { type: integer, minimum: 0, description: 404·410 이라 지운 기기 수 }
         failed: { type: integer, minimum: 0 }
+    MailDispatchResult:
+      type: object
+      additionalProperties: false
+      required: [enabled, claimed, sent]
+      properties:
+        enabled: { type: boolean, description: 스위치(features.reply_email)와 메일 환경 변수가 모두 있을 때 true }
+        claimed: { type: integer, minimum: 0, description: 이번에 맡은 메일 수 }
+        sent: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0, description: 못 보낸 수(다섯 번까지 다시 보낸다) }
+        skipped: { type: integer, minimum: 0, description: 주소가 지워졌거나 숨긴·보관된 민원이라 보내지 않은 수 }
     ClassifyPendingResult:
       type: object
       additionalProperties: false
