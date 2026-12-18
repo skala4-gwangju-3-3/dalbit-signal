@@ -35,7 +35,7 @@ test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", 
       expect(rects.every((r) => r.width > 0 && r.left >= 0 && r.right <= width)).toBe(true);
     }
   }
-  await page.getByRole("link", { name: "처음 화면" }).click();
+  await page.getByRole("link", { name: "처음 화면", exact: true }).click();
   await page.getByRole("link", { name: /3분 둘러보기/ }).click();
   await expect(page).toHaveURL(/\/try$/);
   await expect(page.getByText("연습용 체험입니다. 여기서는 낱말 규칙으로 분류하고 기본 문안으로 회신합니다. 실제 서비스는 AI가 분류하고 처리반이 확인한 회신이 갑니다. 보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.")).toBeVisible();

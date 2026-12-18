@@ -286,7 +286,7 @@ test("전체 상권 요약과 구역 선택은 API 순서와 개수를 따른다
   for (const a of [...areas].reverse()) {
     await selectArea(page, a.id);
     await expect(page.locator(".zone")).toHaveCount(a.zones.length);
-    await expect(page.locator(".zone").first()).toHaveAttribute("aria-description", new RegExp(`^(?:${a.name} |\\S+\\s+처리할 민원)`));
+    await expect(page.locator(".zone").first()).toHaveAttribute("aria-description", new RegExp(`^(?:${a.name} |\\S+\\s+(?:\\S+\\s+)?처리할 민원)`));
   }
 });
 
