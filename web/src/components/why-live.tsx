@@ -1,3 +1,6 @@
+"use client";
+
+import { useId } from "react";
 import { areas, yajangSources, type YajangId } from "../lib/ops-labels";
 
 const rows = (Object.keys(yajangSources) as YajangId[]).map((id) => ({
@@ -10,20 +13,27 @@ const rows = (Object.keys(yajangSources) as YajangId[]).map((id) => ({
 function Explain() {
   return (
     <>
-      <p>
+      <p className="why-lead">
         <strong>서비스 대상은 달빛야장, 자료는 옆 상권에서 빌려 와요</strong>
       </p>
-      <p>
-        서비스 대상은 달빛야장입니다. 그런데 서울시는 실시간 인구를 ‘서울
-        주요 121장소’에만 공개하고, 달빛야장 1기 6곳은 그 밖에 있습니다.
-        그래서 1기 바로 옆에 있는 실시간 상권 5곳의 실제 인구 자료로 신호를
-        계산합니다.
-      </p>
-      <p>
-        성수카페거리는 본선 시연 상권입니다. 1기 상봉은 가까운 121장소가
-        없어, 같은 요일의 평소 패턴을 설명에만 쓰고 신호 계산에서는
-        뺍니다(실시간 아님).
-      </p>
+      <div className="why-group">
+        <p>서비스 대상은 달빛야장입니다.</p>
+        <p>
+          그런데 서울시는 실시간 인구를 ‘서울 주요 121장소’에만 공개하고,
+          달빛야장 1기 6곳은 그 밖에 있습니다.
+        </p>
+        <p>
+          그래서 1기 바로 옆에 있는 실시간 상권 5곳의 실제 인구 자료로 신호를
+          계산합니다.
+        </p>
+      </div>
+      <div className="why-group">
+        <p>성수카페거리는 본선 시연 상권입니다.</p>
+        <p>
+          1기 상봉은 가까운 121장소가 없어, 같은 요일의 평소 패턴을 설명에만
+          쓰고 신호 계산에서는 뺍니다(실시간 아님).
+        </p>
+      </div>
       <table>
         <thead>
           <tr>
@@ -53,10 +63,18 @@ export function WhyLive({ question = false }: { question?: boolean }) {
       </section>
     );
   }
+  return <WhyPop />;
+}
+
+// ⓘ 말풍선. 바깥 누르기·Esc 닫기는 components/help-close.tsx가 모든 details.help에 공통 적용한다.
+function WhyPop() {
+  const bodyId = useId();
   return (
     <details className="help why-pop">
-      <summary aria-label="자료 출처 안내">ⓘ</summary>
-      <div className="why-body">
+      <summary aria-label="자료 출처 안내" aria-expanded="false" aria-controls={bodyId}>
+        ⓘ
+      </summary>
+      <div className="why-body" id={bodyId}>
         <Explain />
       </div>
     </details>

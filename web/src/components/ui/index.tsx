@@ -378,6 +378,13 @@ export function Dialog({
       className={drawer ? "drawer" : ""}
       ref={ref}
       onCancel={close}
+      onClick={(e) => {
+        // 바깥(배경) 누르면 닫기. 입력칸이 있는 창은 쓰던 내용이 사라지지 않게 제외.
+        const d = e.currentTarget;
+        if (e.target !== d || d.querySelector("form,input,textarea,select")) return;
+        const r = d.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+      }}
       aria-labelledby={id}
     >
       <div className="stack">
