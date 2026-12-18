@@ -146,7 +146,7 @@
   .device-controls { margin: 12px auto 4px; }
   .device-steps { gap: 4px; }
   .device-steps button { padding-inline: 4px; font-size: 13px; }
-  .shots figcaption { padding-inline: var(--tap); font-size: 13px; }
+  .shots figcaption { padding-inline: 8px; font-size: 13px; }
 }
 @container (width < 340px) {
   .device-steps button { padding-inline: 2px; }

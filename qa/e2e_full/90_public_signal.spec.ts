@@ -4,7 +4,7 @@ const names = ["성수카페거리", "건대입구역", "사당역", "가로수�
 
 test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle("달빛신호등 · 오늘 밤 신호와 주민 민원 회신");
+  await expect(page).toHaveTitle("달빛신호등 · 서울 야장 주변의 불편 예보와 민원 회신");
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/signal"),
     page.getByRole("link", { name: "오늘 밤 신호", exact: true }).first().click(),

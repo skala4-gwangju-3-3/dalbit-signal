@@ -37,7 +37,7 @@ test("첫 화면에서 다섯 역할을 차례로 바꾼다", async ({ page, aut
   }
   await card(page, "주민").click();
   await expect(page).toHaveURL("/try");
-  await expect(page.locator('.journey [aria-current="step"]')).toContainText("주민 민원");
+  await expect(page.locator('.journey [aria-current="step"]')).toContainText("민원 접수");
   expect(auth).toEqual(Object.keys(roles).map(() => guestPath));
 });
 
@@ -116,7 +116,7 @@ for (const role of ["resident", "gu", "ops"] as const) {
     await button("예시 문장 넣기").click();
     const calls = await sandboxUI(page);
     for (const [stage, actions] of [
-      ["주민 민원", ["보내기"]],
+      ["민원 접수", ["보내기"]],
       ["가게 열람·조치", ["열람 확인", "조치 완료"]],
       ["처리반 회신 승인", ["초안 만들기", "회신 승인"]],
       ["주민이 회신 받음", []],

@@ -2008,5 +2008,5 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .reply-steps {list-style:decimal;padding-left:1.4em;margin:4px 0 12px;display:grid;gap:6px;text-align:left;font-size:15px;line-height:1.5;}
 .notify-check {display:flex;align-items:center;gap:12px;font-size:20px;font-weight:700;line-height:1.4;min-height:48px;}
 .notify-check input {width:28px;height:28px;flex:none;}
-.notify-note {font-size:18px;line-height:1.5;margin:0;}
+.notify-note {font-size:16px;line-height:1.5;margin:0;}
 .reply-line {font-size:20px;font-weight:700;line-height:1.5;margin:8px 0 12px;}

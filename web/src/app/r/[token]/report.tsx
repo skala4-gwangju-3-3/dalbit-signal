@@ -305,11 +305,6 @@ function Form({
             <span>{t("회신 오면 이 폰으로 알림 받기")}</span>
           </label>
         )}
-        {canNotify === false && (
-          <p className="notify-note">
-            {t("이 폰에서는 알림 대신, 같은 QR을 다시 찍으면 회신이 바로 보여요")}
-          </p>
-        )}
         <Button
           type="submit"
           className="primary big"
@@ -317,6 +312,11 @@ function Form({
         >
           {t(error ? "다시 보내기" : "보내기")}
         </Button>
+        {canNotify === false && (
+          <p className="notify-note">
+            {t("이 폰에서는 알림 대신, 같은 QR을 다시 찍으면 회신이 바로 보여요")}
+          </p>
+        )}
         <small className="privacy-note">
           {t("이름·연락처는 받지 않아요. 전화번호 등을 가린 글만 저장하고, 접수·회신을 위해 AI(분류·번역에 OpenAI 등, 해외 서버일 수 있음)에 보냅니다. 민원 글 보관 기간은 아직 정하지 않았습니다.")}{" "}
           <a href="/about/data">{t("자세히 보기")}</a>
