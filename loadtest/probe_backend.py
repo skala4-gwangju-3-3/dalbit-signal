@@ -85,7 +85,7 @@ def main() -> int:
         print(f"{k:<16}{row['n']:>4}{err:>5}{row['p50']:>7.0f}{row['p95']:>7.0f}{row['p99']:>7.0f}{row['max']:>7.0f}  {row['app_p50']:>8.1f}{row['db_p50']:>8.1f}")
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.out).write_text(json.dumps({"base": base, "n_rounds": a.n, "measured_at": time.strftime("%Y-%m-%d %H:%M:%S%z"), "results": out}, ensure_ascii=False, indent=1))
+        Path(a.out).write_text(json.dumps({"base": base, "n_rounds": a.n, "measured_at": time.strftime("%Y-%m-%d %H:%M:%S%z"), "results": out}, ensure_ascii=False, indent=1), encoding="utf-8")
     with psycopg.connect(conftest.session_dsn()) as conn:
         conn.execute("update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where public_code = any(%s))", (codes,))
         conn.execute("update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where public_code = any(%s)", (codes,))

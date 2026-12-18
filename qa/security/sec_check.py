@@ -271,7 +271,7 @@ def main() -> int:
             conn.execute("update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where public_code = any(%s))", (codes,))
             conn.execute("update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where public_code = any(%s)", (codes,))
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(a.out).write_text(json.dumps({"base": base, "at": time.strftime("%Y-%m-%d %H:%M:%S%z"), "results": results}, ensure_ascii=False, indent=1))
+        Path(a.out).write_text(json.dumps({"base": base, "at": time.strftime("%Y-%m-%d %H:%M:%S%z"), "results": results}, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"합계: 통과 {sum(r['ok'] for r in results)} / {len(results)}. 시험 신고 {len(codes)}건 보관")
     return 0 if all(r["ok"] for r in results) else 1
 
