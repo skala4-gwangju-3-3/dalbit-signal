@@ -8,6 +8,7 @@
     "prepare:mock": "node scripts/mock.mjs && msw init public --no-save",
     "postinstall": "node scripts/assets.mjs",
     "check:dev": "playwright test --config=playwright.dev.ts",
+    "check:smoke": "node scripts/smoke-dev.mjs",
     "check:linebreaks": "node scripts/check-linebreaks.mjs",
     "check:ui": "node scripts/check-ui.mjs",
     "lint": "eslint src e2e e2e-dev scripts next.config.ts playwright*.ts --max-warnings=0",
