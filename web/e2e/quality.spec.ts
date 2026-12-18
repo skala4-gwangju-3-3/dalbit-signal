@@ -73,9 +73,9 @@ for (const [name, path, selector] of routes)
         "주민 신고는 AI가 분류하고, 당번이 확인해 답합니다",
       ]);
       await expect(p.locator("figure .board")).toHaveAttribute(
-        "alt", "5개 상권의 저녁 6시부터 새벽 2시까지 시간별 신호, 12월 17일 밤 실제 계산값",
+        "alt", "5개 상권의 저녁 6시부터 새벽 6시까지 시간별 신호, 12월 18일 밤 실제 계산값",
       );
-      await expect(p.locator("figcaption")).toHaveText("화면 예시 · 주민 신고와 12월 17일 밤 실제 신호");
+      await expect(p.locator("figcaption")).toHaveText("화면 예시 · 주민 신고와 12월 18일 밤 실제 신호");
       for (const href of ["/signal", "/try", "/guest", "/login", "/about/data"])
         await expect(p.locator(`a[href="${href}"]`)).toBeVisible();
     }

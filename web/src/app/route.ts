@@ -47,8 +47,8 @@ export function GET() {
           </div>
           <figure>
             <img class="phone" src="/report.webp" width="780" height="1040" loading="lazy" alt="성수카페거리 2구역 주민 신고 화면과 24시간 이내 회신 안내">
-            <img class="board" src="/signal.webp" width="712" height="344" loading="lazy" alt="5개 상권의 저녁 6시부터 새벽 2시까지 시간별 신호, 12월 17일 밤 실제 계산값">
-            <figcaption>화면 예시 · 주민 신고와 <span class="unit">12월 17일 밤 실제 신호</span></figcaption>
+            <img class="board" src="/signal.webp" width="712" height="450" loading="lazy" alt="5개 상권의 저녁 6시부터 새벽 6시까지 시간별 신호, 12월 18일 밤 실제 계산값">
+            <figcaption>화면 예시 · 주민 신고와 <span class="unit">12월 18일 밤 실제 신호</span></figcaption>
           </figure>
         </div>
       </div>

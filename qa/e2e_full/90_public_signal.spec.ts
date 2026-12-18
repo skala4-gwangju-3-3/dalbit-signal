@@ -18,7 +18,7 @@ test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", 
   await expect(rows).toHaveCount(names.length);
   for (const [i, name] of names.entries()) {
     await expect(rows.nth(i).locator("th")).toContainText(name);
-    await expect(rows.nth(i).locator("tr:first-child td")).toHaveCount(9);
+    await expect(rows.nth(i).locator("tr:first-child td")).toHaveCount(12);
   }
   for (const width of [360, 1440]) {
     await page.setViewportSize({ width, height: 844 });
