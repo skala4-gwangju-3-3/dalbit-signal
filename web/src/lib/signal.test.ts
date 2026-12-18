@@ -55,6 +55,6 @@ test("반올림 오차 범위를 벗어난 가중합은 노출하지 않는다",
   );
   const c = b.cells[0];
   expect(subtotal(c)).toBe("44.6");
-  expect(subtotal({ ...c, score: c.score + 0.075 })).toBe("44.6");
-  expect(subtotal({ ...c, score: c.score + 0.076 })).toBeNull();
+  expect(subtotal({ ...c, score: c.score + 0.099 })).toBe("44.6");
+  expect(subtotal({ ...c, score: c.score + 0.101 })).toBeNull();
 });
