@@ -11,7 +11,7 @@ NOPE = str(uuid.uuid4())
 
 
 def _demo_case_ids() -> list[str]:
-    return [str(r["id"]) for r in sql("select id from app.reports where is_demo_case and archived_at is null order by created_at")]
+    return [str(r["id"]) for r in sql("select id from app.reports where is_demo_case and archived_at is null order by (status = 'resolved'), created_at")]
 
 
 # ---- 거부(언제든 안전) ------------------------------------------------------------
@@ -133,15 +133,15 @@ def test_api35_age_20h_24h_back(api):
 
 @pytest.mark.reset
 def test_api34_reset_ok_and_clean(api):
-    """[O-10] 시연 초기화 30초 안, 합성 120 + 시연 2건만 남음."""
+    """[O-10] 시연 초기화 30초 안, 합성 120 + 시연 3건만 남음."""
     r = api("ops").post("/api/v1/demo/reset")
     assert r.status_code == 200, r.text[:200]
     validate_response("demoReset", 200, r.json())
     j = r.json()
-    assert len(j["demo_case_ids"]) == 2 and j["synthetic_count"] == 120 and j["took_ms"] < 30000
+    assert len(j["demo_case_ids"]) == 3 and j["synthetic_count"] == 120 and j["took_ms"] < 30000
     items = api("ops").get("/api/v1/reports?limit=200").json()["items"]
     assert not any("[QA" in (i.get("summary_ko") or "") for i in items)
     non_syn = [i for i in items if not i["is_synthetic"]]
-    assert sorted(i["id"] for i in non_syn) == sorted(j["demo_case_ids"]), "초기화 뒤 합성 아닌 신고는 시연 2건뿐"
+    assert sorted(i["id"] for i in non_syn) == sorted(j["demo_case_ids"]), "초기화 뒤 합성 아닌 신고는 시연 3건뿐"
     left = sql("select count(*)::int as n from app.reports where archived_at is null and not is_synthetic and not is_demo_case and not is_sandbox")[0]["n"]
     assert left == 0

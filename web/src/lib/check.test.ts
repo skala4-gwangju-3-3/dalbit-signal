@@ -105,6 +105,9 @@ test("남은 시간과 지남", () => {
   expect(remaining(0)).toBe("0분 남음");
   expect(remaining(-1)).toBe("1분 지남");
   expect(remaining(7140)).toBe("1시간 59분 남음");
+  expect(remaining(-(122 * 3600 + 21 * 60))).toBe("5일 2시간 지남");
+  expect(remaining(-24 * 3600)).toBe("1일 지남");
+  expect(remaining(-(23 * 3600 + 59 * 60))).toBe("23시간 59분 지남");
 });
 test("폴링 간격과 정지", () => {
   expect(interval(0)).toBe(false);

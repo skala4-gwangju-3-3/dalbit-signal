@@ -2746,8 +2746,9 @@ components:
         archived: { type: integer }
         demo_case_ids:
           type: array
-          minItems: 2
-          maxItems: 2
+          minItems: 3
+          maxItems: 3
+          description: 시연 신고 3건(긴급 처리 중·보통 처리 중·회신 대기). 앞 두 건이 +20/+24시간 시간 이동 연습용
           items: { type: string, format: uuid }
         synthetic_count: { type: integer }
         rate_limits_cleared: { type: integer }

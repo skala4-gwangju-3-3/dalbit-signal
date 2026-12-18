@@ -170,7 +170,8 @@ async def list_reports(
 ):
     rate_staff(p)
     sc, scp = view.scope_sql(p)
-    base = " where r.archived_at is null and not r.is_sandbox and r.status <> 'hidden'" + sc
+    # is_test: 시험이 만들고 보관 처리를 빠뜨린 신고([QA시험] 글)는 목록·개수에서 뺀다(시연 초기화도 보관 처리한다).
+    base = " where r.archived_at is null and not r.is_sandbox and not r.is_test and r.status <> 'hidden'" + sc
     params: list[Any] = list(scp)
     if not include_synthetic:
         base += " and not r.is_synthetic"
@@ -206,14 +207,14 @@ async def list_reports(
         if since is not None:
             rs, rp = view.scope_sql(p)
             cur = await conn.execute(
-                "select r.id from app.reports r where (r.archived_at is not null or r.status = 'hidden') and not r.is_sandbox"
+                "select r.id from app.reports r where (r.archived_at is not null or r.status = 'hidden' or r.is_test) and not r.is_sandbox"
                 " and r.updated_at > %s" + rs,
                 [since] + rp,
             )
             removed = [str(x["id"]) for x in await cur.fetchall()]
         cur = await conn.execute(
             "select r.zone_id, z.name as zone_name, count(*)::int as count_10m from app.reports r join app.zones z on z.id = r.zone_id "
-            " where r.created_at > now() - make_interval(mins => %s) and r.archived_at is null and not r.is_sandbox and not r.is_synthetic "
+            " where r.created_at > now() - make_interval(mins => %s) and r.archived_at is null and not r.is_sandbox and not r.is_synthetic and not r.is_test "
             " group by r.zone_id, z.name having count(*) >= %s",
             (win, threshold),
         )

@@ -605,7 +605,7 @@ def test_internal_dispatch_needs_secret(client):
 
 @needs_db
 def test_demo_reset_roster_makes_stage_phone_current_duty(client):
-    """시연 초기화의 근무 칸 다시 만들기(롤백): 성수·건대 '지금부터 8시간' = 무대 휴대폰 당번(주)·duty2(예비), 겹치던 칸은 잘림."""
+    """시연 초기화의 근무 칸 다시 만들기(롤백): 성수·건대 정시 4시간 칸: 지금 성수=무대 휴대폰 당번(주), 건대=duty2(예비). 겹침 없음."""
     from app.routers.demo import rebuild_demo_roster
 
     async def run() -> dict:
@@ -630,10 +630,14 @@ def test_demo_reset_roster_makes_stage_phone_current_duty(client):
 
     out = client.portal.call(run)
     assert out["n"] == 2 and out["overlaps"] == 0
-    assert sorted(r["area_id"] for r in out["rows"]) == ["kondae", "seongsu-cafe"]
+    by = {r["area_id"]: r for r in out["rows"]}
+    assert sorted(by) == ["kondae", "seongsu-cafe"]
+    # 무대 휴대폰(주)이 지금 성수 당번, 예비 당번이 지금 건대 당번 — 두 상권이 같은 사람 복사본이 아니다
+    assert by["seongsu-cafe"]["u"] == out["dd"]["primary"] and by["seongsu-cafe"]["b"] == out["dd"]["backup"]
+    assert by["kondae"]["u"] == out["dd"]["backup"] and by["kondae"]["u"] != by["seongsu-cafe"]["u"]
     for r in out["rows"]:
-        assert r["u"] == out["dd"]["primary"] and r["b"] == out["dd"]["backup"]
-        assert r["ends_at"] - r["starts_at"] == timedelta(hours=8)
+        assert r["ends_at"] - r["starts_at"] == timedelta(hours=4)  # 정시 4시간 칸
+        assert r["starts_at"].astimezone(KST).hour in (2, 6, 10, 14, 18, 22) and r["starts_at"].minute == 0
 
 
 def test_test_payload_opens_role_home():

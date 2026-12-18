@@ -130,8 +130,11 @@ class _Conn:
         self.log.append(("one", sql, params))
 
         class R:
-            async def fetchone(s): return {"n": 0, "user_id": "u"} if "count(*)" in sql else None
-            async def fetchall(s): return [{"user_id": "11111111-1111-1111-1111-111111111111"}]
+            async def fetchone(s): return {"n": 0}
+            async def fetchall(s):
+                if "from app.profiles" in sql:
+                    return [{"user_id": "11111111-1111-1111-1111-111111111111"}]
+                return []  # 사람이 쓴 칸·지울 칸 없음
         return R()
 
     def cursor(self):
@@ -141,7 +144,7 @@ class _Conn:
 
 
 @pytest.mark.anyio
-async def test_rebuild_demo_roster_deletes_prior_reset_rows_before_copying(monkeypatch):
+async def test_rebuild_demo_roster_deletes_only_non_human_rows_before_inserting(monkeypatch):
     from app.routers import demo
 
     async def fake_get(key: str, default: Any = None):
@@ -149,10 +152,12 @@ async def test_rebuild_demo_roster_deletes_prior_reset_rows_before_copying(monke
 
     monkeypatch.setattr(demo.appsettings, "get", fake_get)
     conn = _Conn()
-    n = await demo.rebuild_demo_roster(conn, None, now=datetime(2026, 12, 18, 2, 41, 30, tzinfo=UTC))
+    n = await demo.rebuild_demo_roster(conn, None, now=datetime(2026, 12, 18, 12, 21, 30, tzinfo=UTC))
     assert n == 2
     sqls = [s for _, s, _ in conn.log]
-    i_del = next(i for i, s in enumerate(sqls) if "demo_reset" in s and s.startswith("delete"))
-    i_copy = next(i for i, s in enumerate(sqls) if s.startswith("insert into app.duty_roster") and "select area_id" in s)
-    assert i_del < i_copy  # 이전 초기화 칸을 먼저 지워야 그 칸의 꼬리를 복사하지 않는다
-    assert any("interval '15 minutes'" in s for s in sqls)
+    deletes = [i for i, s in enumerate(sqls) if s.startswith("delete from app.duty_roster")]
+    inserts = [i for i, s in enumerate(sqls) if s.startswith("insert into app.duty_roster")]
+    assert deletes and inserts and max(deletes) < min(inserts)  # 먼저 지우고 나서 넣는다
+    # 지우는 문장은 모두 '사람이 쓴 칸(roster_changes put)'을 빼고 지운다 — 짧은 토막 정리도 마찬가지
+    assert all("reason = 'put'" in sqls[i] and "not exists" in sqls[i] for i in deletes)
+    assert any("interval '15 minutes'" in sqls[i] for i in deletes)

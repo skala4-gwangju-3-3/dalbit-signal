@@ -59,7 +59,7 @@ async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthe
     zs = await appsettings.get("zone_alert", {}) or {}
     cur = await conn.execute(
         "select r.zone_id, count(*)::int as count_10m from app.reports r where r.created_at > now() - make_interval(mins => %s)"
-        " and r.archived_at is null and not r.is_sandbox and not r.is_synthetic group by 1 having count(*) >= %s",
+        " and r.archived_at is null and not r.is_sandbox and not r.is_synthetic and not r.is_test group by 1 having count(*) >= %s",
         (int(zs.get("window_min", 10)), int(zs.get("threshold", 100))),
     )
     alerts = [{**x, "threshold": int(zs.get("threshold", 100))} for x in await cur.fetchall()]
