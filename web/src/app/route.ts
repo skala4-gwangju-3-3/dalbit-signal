@@ -99,7 +99,7 @@ export function GET() {
           </div>
           <div>
             <a class="btn" href="/guest" aria-describedby="role-note">화면별로 둘러보기</a>
-            <p id="role-note">가게·처리반·운영 화면을 골라 봐요 (보기 전용)</p>
+            <p id="role-note">가게·처리반·운영(지자체 이관 포함) 화면을 골라 봐요 (보기 전용)</p>
           </div>
         </div>
       </div>

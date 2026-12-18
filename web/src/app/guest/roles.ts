@@ -23,13 +23,7 @@ export const guestRoles = [
   {
     role: "ops",
     name: "운영",
-    description: "상권 신호와 모든 민원을 한눈에 봐요.",
-    path: "/ops",
-  },
-  {
-    role: "gu",
-    name: "지자체",
-    description: "24시간 안에 회신이 없는 민원을 넘겨받아요.",
+    description: "상권 현황·근무표와 지자체 이관 목록까지 봐요.",
     path: "/ops",
   },
 ] as const satisfies {

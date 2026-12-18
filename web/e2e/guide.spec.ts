@@ -51,7 +51,7 @@ test("첫 화면 주 버튼은 사용법 영상 보기(#howto)", async ({ page }
   ).toHaveAttribute("href", "#howto");
   const guest = page.getByRole("link", { name: "화면별로 둘러보기" });
   await expect(guest).toHaveAttribute("href", "/guest");
-  await expect(guest).toHaveAccessibleDescription(/가게·처리반·운영.*보기 전용/);
+  await expect(guest).toHaveAccessibleDescription(/가게·처리반·운영\(지자체 이관 포함\).*보기 전용/);
   await expect(page.getByRole("link", { name: "직원용 로그인" })).toHaveAttribute("title", "운영진·개발자 전용");
 });
 
