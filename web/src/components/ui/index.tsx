@@ -41,13 +41,14 @@ export function GuestBar() {
   return (
     <aside className={`guest-bar noPrint ${guestStyles.bar}`} aria-label="둘러보기">
       <p>
-        <strong>둘러보기 중 · 보기 전용입니다.</strong>{" "}
-        처리·회신은 직원 로그인 뒤 할 수 있어요.
+        <strong className={guestStyles.tag}>둘러보기 중 · 보기 전용</strong>{" "}
         {choice && (
-          <span>
-            <b>{choice.name}</b> · {choice.description}
+          <span className={guestStyles.role}>
+            <b>{choice.name}</b>
+            <span className={guestStyles.desc}> · {choice.description}</span>
           </span>
-        )}
+        )}{" "}
+        <span className={guestStyles.note}>처리·회신은 직원 로그인 뒤에 할 수 있어요.</span>
       </p>
       <div className={guestStyles.actions}>
         <Button disabled={guest.busy} onClick={() => window.location.replace("/guest")}>

@@ -102,91 +102,97 @@ export default function Sandbox() {
   }
   return (
     <Public>
-      {(cfg) =>
-        cfg.features.sandbox ? (
-          <>
-            <div className="row between">
-              <strong>셀프 체험</strong>
-              <small aria-live="polite">전체 4단계 중 {stage}단계</small>
-            </div>
-            <ol className="journey" aria-label="체험 순서">
-              {stages.map((name, i) => (
-                <li
-                  key={name}
-                  aria-current={stage === i + 1 ? "step" : undefined}
-                >
-                  <b>{i + 1}</b>
-                  {name}
-                </li>
-              ))}
-            </ol>
-            <div aria-live="polite">
-              <h1>지금은 {role} 역할입니다</h1>
-              <p className="guide">{guide}</p>
-            </div>
-            {!s && (
-              <div className={styles.notice}>
-                <p>
-                  <span>연습용 체험입니다.</span>{" "}
-                  <span>여기서는 낱말 규칙으로 분류하고 기본 문안으로 답합니다.</span>{" "}
-                  <span>실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다.</span>{" "}
-                  <span>보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.</span>
-                </p>
-                <p>
-                  <span>이름·전화번호는 쓰지 마세요.</span>{" "}
-                  <span>급한 위험은 112·119로 연락하세요.</span>
-                </p>
+      {(cfg) => (
+        <>
+          {cfg.features.sandbox ? (
+            <>
+              <div className="row between">
+                <strong>셀프 체험</strong>
+                <small aria-live="polite">전체 4단계 중 {stage}단계</small>
               </div>
-            )}
-            {!s && (
-              <div className="row between example">
-                <small>가상 신고 예시</small>
-                <Button
-                  disabled={busy || !!text.trim()}
-                  onClick={() => write(sample)}
-                >
-                  예시 문장 넣기
-                </Button>
+              <ol className="journey" aria-label="체험 순서">
+                {stages.map((name, i) => (
+                  <li
+                    key={name}
+                    aria-current={stage === i + 1 ? "step" : undefined}
+                  >
+                    <b>{i + 1}</b>
+                    {name}
+                  </li>
+                ))}
+              </ol>
+              <div aria-live="polite">
+                <h1>지금은 {role} 역할입니다</h1>
+                <p className="guide">{guide}</p>
               </div>
-            )}
-            {!s || action === "approve" ? (
-              <TextArea
-                rows={3}
-                readOnly={busy}
-                label={s ? "회신 글" : "신고 내용"}
-                value={text}
-                onChange={(e) => write(e.target.value)}
-              />
-            ) : (
-              <p className="excerpt">{s.report.reply?.text ?? text}</p>
-            )}
-            {error != null && <ErrorState error={error} />}
-            <Button
-              className="primary big"
-              busy={busy}
-              disabled={!text.trim()}
-              onClick={next}
-            >
-              {label}
-            </Button>
-            {s?.step === "replied" && (
-              <div className={styles.next}>
-                <div>
-                  <p>상인회 기준 24시간 안에 회신이 없으면 자치구 담당자에게 처리 기록이 전달돼요.</p>
-                  <a href="/guest?role=gu">자치구 화면 보기</a>
+              {!s && (
+                <div className={styles.notice}>
+                  <p>
+                    <span>연습용 체험입니다.</span>{" "}
+                    <span>여기서는 낱말 규칙으로 분류하고 기본 문안으로 답합니다.</span>{" "}
+                    <span>실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다.</span>{" "}
+                    <span>보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.</span>
+                  </p>
+                  <p>
+                    <span>이름·전화번호는 쓰지 마세요.</span>{" "}
+                    <span>급한 위험은 112·119로 연락하세요.</span>
+                  </p>
                 </div>
-                <div>
-                  <p>상권 전체 신호는 운영 화면에서 봐요.</p>
-                  <a href="/guest?role=ops">상인회 운영 화면 보기</a>
+              )}
+              {!s && (
+                <div className="row between example">
+                  <small>가상 신고 예시</small>
+                  <Button
+                    disabled={busy || !!text.trim()}
+                    onClick={() => write(sample)}
+                  >
+                    예시 문장 넣기
+                  </Button>
                 </div>
-                <a className="foot" href="/signal">오늘 밤 신호 보기 →</a>
-              </div>
-            )}
-          </>
-        ) : (
-          <h1>지금은 체험을 할 수 없습니다</h1>
-        )
-      }
+              )}
+              {!s || action === "approve" ? (
+                <TextArea
+                  rows={3}
+                  readOnly={busy}
+                  label={s ? "회신 글" : "신고 내용"}
+                  value={text}
+                  onChange={(e) => write(e.target.value)}
+                />
+              ) : (
+                <p className="excerpt">{s.report.reply?.text ?? text}</p>
+              )}
+              {error != null && <ErrorState error={error} />}
+              <Button
+                className="primary big"
+                busy={busy}
+                disabled={!text.trim()}
+                onClick={next}
+              >
+                {label}
+              </Button>
+              {s?.step === "replied" && (
+                <div className={styles.next}>
+                  <div>
+                    <p>상인회 기준 24시간 안에 회신이 없으면 자치구 담당자에게 처리 기록이 전달돼요.</p>
+                    <a href="/guest?role=gu">자치구 화면 보기</a>
+                  </div>
+                  <div>
+                    <p>상권 전체 신호는 운영 화면에서 봐요.</p>
+                    <a href="/guest?role=ops">상인회 운영 화면 보기</a>
+                  </div>
+                  <a className="foot" href="/signal">오늘 밤 신호 보기 →</a>
+                </div>
+              )}
+            </>
+          ) : (
+            <h1>지금은 체험을 할 수 없습니다</h1>
+          )}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="foot" href="/">
+            ← 처음 화면
+          </a>
+        </>
+      )}
     </Public>
   );
 }

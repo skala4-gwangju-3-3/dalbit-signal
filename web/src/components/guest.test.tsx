@@ -40,7 +40,8 @@ function render(readOnly: boolean, forbidden = false) {
 test("둘러보기 띠와 비활성 처리 버튼은 직원 화면에 영향을 주지 않는다", () => {
   push.mockClear();
   const guest = render(true);
-  expect(guest).toContain("둘러보기 중 · 보기 전용입니다.");
+  expect(guest).toContain("둘러보기 중 · 보기 전용");
+  expect(guest).toContain("처리·회신은 직원 로그인 뒤에 할 수 있어요.");
   expect(guest).toContain("직원 로그인");
   expect(guest).toContain("나가기");
   expect(push).not.toHaveBeenCalled();
