@@ -1,11 +1,12 @@
 "use client";
 import { DeadEnd } from "@/app/s/dead-end";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import { type S } from "@/lib/labels";
 import { load, store, draft } from "@/lib/time";
+import { askPermission, autoEnable, canAutoNotify } from "@/lib/push";
 import { readMyReports, saveMyReport, statusHref } from "@/lib/my-reports";
 import { useLanguage } from "@/components/language";
 import { Public } from "@/components/public";
@@ -78,6 +79,16 @@ function Form({
   const [error, fail] = useState<unknown>();
   const [busy, sending] = useState(false);
   const lock = useRef(false);
+  const [canNotify, setCan] = useState<boolean>();
+  const [notify, setNotify] = useState(true);
+  const [auto, setAuto] = useState<"pending" | "on" | "fail">();
+  useEffect(() => {
+    let live = true;
+    void canAutoNotify().then((v) => live && setCan(v));
+    return () => {
+      live = false;
+    };
+  }, []);
   const [copied, copy] = useState("");
   const { selector, t, language, date } = useLanguage(cfg.features.i18n);
   const notice =
@@ -96,6 +107,8 @@ function Form({
       return;
     }
     lock.current = true;
+    // 사용자 동작 안에서, 어떤 await보다도 먼저 권한을 묻는다. 접수는 이 답을 기다리지 않는다.
+    const permission = notify && canNotify ? askPermission() : undefined;
     sending(true);
     fail(null);
     try {
@@ -106,6 +119,13 @@ function Form({
         }),
       );
       done(r);
+      if (permission) {
+        setAuto("pending");
+        void autoEnable(
+          { code: r.public_code, token: r.status_token },
+          permission,
+        ).then(setAuto);
+      }
       store(key);
       saveMyReport({
         code: r.public_code,
@@ -156,33 +176,43 @@ function Form({
             </time>
             {t("까지 회신을 드립니다")}
           </p>
-          <h2>{t("회신은 이 폰으로 받아요")}</h2>
-          <ol className="reply-steps">
-            {pushShown && (
-              <li>
-                {t(
-                  "[회신 오면 알림 받기]를 켜면 처리반 회신이 도착할 때 폰 알림이 와요",
+          {auto === "on" ? (
+            <p className="reply-line">
+              {t("회신이 오면 이 폰에 알림이 와요. 창을 닫아도 돼요")}
+            </p>
+          ) : (
+            <>
+              <h2>{t("회신은 이 폰으로 받아요")}</h2>
+              <ol className="reply-steps">
+                {pushShown && (
+                  <li>
+                    {t(
+                      "[회신 오면 알림 받기]를 켜면 처리반 회신이 도착할 때 폰 알림이 와요",
+                    )}
+                  </li>
                 )}
-              </li>
-            )}
-            <li>
-              {t(
-                "이 폰에 내 민원이 저장돼요. QR을 다시 찍거나 이 주소로 오면 바로 볼 수 있어요",
+                <li>
+                  {t(
+                    "이 폰에 내 민원이 저장돼요. QR을 다시 찍거나 이 주소로 오면 바로 볼 수 있어요",
+                  )}
+                </li>
+                <li>{t("다른 폰에서 보려면 주소를 복사해 두세요")}</li>
+              </ol>
+              {auto !== "pending" && (
+                <Push
+                  primary
+                  onSettle={shown}
+                  target={{
+                    code: receipt.public_code,
+                    token: receipt.status_token,
+                  }}
+                  t={t}
+                />
               )}
-            </li>
-            <li>{t("다른 폰에서 보려면 주소를 복사해 두세요")}</li>
-          </ol>
-          <Push
-            primary
-            onSettle={shown}
-            target={{
-              code: receipt.public_code,
-              token: receipt.status_token,
-            }}
-            t={t}
-          />
+            </>
+          )}
           <a
-            className={pushShown ? "btn" : "btn primary"}
+            className={auto === "on" || pushShown ? "btn" : "btn primary"}
             href={receipt.status_path}
           >
             {t("내 민원 보기")}
@@ -259,6 +289,22 @@ function Form({
             ) : undefined
           }
         />
+        {canNotify === true && (
+          <label className="notify-check">
+            <input
+              type="checkbox"
+              checked={notify}
+              disabled={busy}
+              onChange={(e) => setNotify(e.target.checked)}
+            />
+            <span>{t("회신 오면 이 폰으로 알림 받기")}</span>
+          </label>
+        )}
+        {canNotify === false && (
+          <p className="notify-note">
+            {t("이 폰에서는 알림 대신, 같은 QR을 다시 찍으면 회신이 바로 보여요")}
+          </p>
+        )}
         <Button
           type="submit"
           className="primary big"

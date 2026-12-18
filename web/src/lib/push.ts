@@ -133,3 +133,45 @@ export async function disable(target: Target, logout = false) {
     store(key);
   }
 }
+
+export const pushConfig = () => result(api.GET("/api/v1/public/push/config"));
+
+// 민원 쓰는 화면: 이 폰에서 회신 알림을 바로 켤 수 있는지 (서버 설정 + 기기 판정).
+export async function canAutoNotify() {
+  try {
+    const config = await pushConfig();
+    return (
+      !!config.enabled &&
+      !!config.vapid_public_key &&
+      (await pushState("report:new")) === "off"
+    );
+  } catch {
+    return false;
+  }
+}
+
+// 반드시 '보내기' 클릭 처리기 안에서, 어떤 await보다도 먼저 부른다.
+export function askPermission(): Promise<string | undefined> {
+  try {
+    return Promise.resolve(Notification.requestPermission()).catch(
+      () => undefined,
+    );
+  } catch {
+    return Promise.resolve(undefined);
+  }
+}
+
+// 접수 뒤 권한이 허용이면 enable()로 구독을 등록한다. 어떤 실패도 던지지 않는다.
+export async function autoEnable(
+  target: { code: string; token: string },
+  permission: Promise<string | undefined>,
+): Promise<"on" | "fail"> {
+  try {
+    if ((await permission) !== "granted") return "fail";
+    const config = await pushConfig();
+    if (!config.enabled || !config.vapid_public_key) return "fail";
+    return (await enable(target, config.vapid_public_key)) ? "on" : "fail";
+  } catch {
+    return "fail";
+  }
+}

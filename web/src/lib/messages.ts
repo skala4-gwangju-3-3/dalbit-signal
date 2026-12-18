@@ -209,6 +209,10 @@ dict.ko.push("회신은 이 폰으로 받아요", "[회신 오면 알림 받기]
 dict.en.push("Replies come to this phone", "Turn on [Notify me when a reply arrives] and your phone gets an alert when the response team replies", "Your report is saved on this phone. Scan the QR again or open this link to see it right away", "To view it on another phone, copy the link now", "Reports from this phone", "", "Check replies", "When a reply arrives it will show on this screen. Turn on notifications to get a phone alert too");
 dict.zh.push("回复会发到这部手机", "开启“回复后通知我”，处理组回复时手机会收到提醒", "您的举报已保存在这部手机上。再次扫描二维码或打开此链接即可直接查看", "如需在其他手机上查看，请先复制链接", "这部手机提交的举报", "件", "确认回复", "收到回复后会显示在此页面。开启通知还会收到手机提醒");
 dict.ja.push("返信はこのスマホに届きます", "[返信が来たら通知を受け取る]をオンにすると、処理班の返信が届いたときにスマホに通知が来ます", "この端末に内容が保存されます。QRを再度読み取るかこのリンクを開くとすぐ確認できます", "別のスマホで見るにはリンクをコピーしておいてください", "このスマホで送った通報", "件", "返信を確認", "返信が届くとこの画面に表示されます。通知をオンにするとスマホにも通知が来ます");
+dict.ko.push("회신 오면 이 폰으로 알림 받기", "이 폰에서는 알림 대신, 같은 QR을 다시 찍으면 회신이 바로 보여요", "회신이 오면 이 폰에 알림이 와요. 창을 닫아도 돼요");
+dict.en.push("Notify this phone when a reply arrives", "This phone can't show alerts. Scan the same QR again and the reply shows right away", "You'll get an alert on this phone when a reply arrives. You can close this window");
+dict.zh.push("收到回复时通知这部手机", "这部手机无法接收通知。再次扫描同一个二维码，回复会立即显示", "收到回复时这部手机会收到通知。您可以关闭此窗口");
+dict.ja.push("返信が来たらこのスマホに通知する", "このスマホでは通知は使えません。同じQRをもう一度読み取ると返信がすぐ表示されます", "返信が届くとこのスマホに通知が来ます。画面は閉じて大丈夫です");
 export function translate(locale: string) {
   const messages = Object.fromEntries(dict[locale].map((v, i) => ["m" + i, v]));
   const t = createTranslator({ locale, messages });
