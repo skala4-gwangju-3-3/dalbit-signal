@@ -43,11 +43,11 @@ function frames(wide: boolean) {
   return previews.map((step, index) => {
     const path = `/device/${wide ? step.tablet : step.phone}`;
     const first = wide
-      ? `${path}-small.webp`
+      ? `${path}-small.webp?v=0654`
       : `${path}-small.webp" srcset="${path}-med.webp 2x`;
     const source = index === 0
       ? `src="${first}" loading="eager" fetchpriority="high"`
-      : `data-src="${wide ? `${path}-small.webp` : `${path}-med.webp`}" aria-hidden="true"`;
+      : `data-src="${wide ? `${path}-small.webp?v=0654` : `${path}-med.webp`}" aria-hidden="true"`;
     return `<img ${source} ${size} decoding="async" alt="${wide ? step.wideAlt : step.alt}">`;
   }).join("");
 }
