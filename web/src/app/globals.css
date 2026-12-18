@@ -1947,8 +1947,6 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .options .group[data-tone=yj], .options [role=option][data-tone=yj] {background:var(--surface)}
 .options .group[data-tone=yj] {border-top:1px solid var(--line);color:var(--brand);font-weight:700}
 .options .group[data-tone=live] {color:#4a505c;font-weight:700}
-.options [role=option][data-tone=yj] {box-shadow:inset 3px 0 0 var(--brand)}
-.options [role=option][data-tone=live] {box-shadow:inset 3px 0 0 #8a909b}
 .options [role=option][data-tone][data-active=true] {background:var(--line)}
 .options [role=option][data-tone=live][data-active=true] {background:#e2e4e8}
 .options .opt-text {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
