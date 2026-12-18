@@ -8,6 +8,7 @@ from psycopg import AsyncConnection
 
 from app.adapters.kma import latlon_to_grid
 from app.domain.collect.freshness import CITYDATA_WEATHER_STALE_AFTER
+from app.domain.signal import pop
 from app.domain.signal.engine import AreaInputs, SignalInputs, ZoneInfo
 
 _ZONES_SQL = """
@@ -58,6 +59,8 @@ def pick_forecast(rows: list[dict[str, Any]], grid: tuple[int, int] | None) -> d
     own = next((r for r in rows if grid is not None and (r["nx"], r["ny"]) == grid), None)
     return own if own is not None and own["base_time"] >= newest["base_time"] else newest
 
+_PATTERN_SQL = "select area_id, dow, hour, level from app.area_pop_pattern where area_id = any(%(areas)s)"
+
 _STATE_SQL = "select area_id, last_fetched_at, fail_streak from app.collector_state where source = 'ppltn' and area_id = any(%(areas)s)"
 
 _NOISE_SQL = """
@@ -95,17 +98,28 @@ async def load_inputs(
         )
         for z in zrows
     ]
-    areas = {z["area_id"]: AreaInputs(area_id=z["area_id"], area_name=z["area_name"]) for z in zrows}
+    infos = await pop.load_pop_infos(conn, sorted({z["area_id"] for z in zrows}))  # 기존 5곳은 DB 없이 live(자기 자신)
+    areas = {
+        z["area_id"]: AreaInputs(
+            area_id=z["area_id"], area_name=z["area_name"], pop_mode=infos[z["area_id"]].mode, pop_source_name=infos[z["area_id"]].source_name
+        )
+        for z in zrows
+    }
     grids = {z["area_id"]: kma_grid(z["lat"], z["lng"]) for z in zrows}
+    # 인구·날씨 스냅샷, 이력, 수집 상태는 '인구를 빌려 오는 상권 id'로 읽어 요청한 상권에 붙인다(live는 자기 자신 → 결과가 같다)
+    users: dict[str, list[AreaInputs]] = {}
+    for a in areas.values():
+        src = infos[a.area_id].source_id
+        if src is not None:
+            users.setdefault(src, []).append(a)
+    p["areas"] = sorted(users)
     cur = await conn.execute(_LATEST_SQL, p)
     for s in await cur.fetchall():
-        a = areas.get(s["area_id"])
-        if a is None:
-            continue
-        if s["kind"] == "ppltn":
-            a.latest = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "source": s["source"], "fcst": s["fcst"] or [], "lvl": s["congest_lvl"]}
-        else:
-            a.weather_snap = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "weather": s["weather"]}
+        for a in users.get(s["area_id"], []):
+            if s["kind"] == "ppltn":
+                a.latest = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "source": s["source"], "fcst": s["fcst"] or [], "lvl": s["congest_lvl"]}
+            else:
+                a.weather_snap = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "weather": s["weather"]}
     # 서울시 실시간 날씨가 없거나 45분을 넘었으면 가장 최근 기상청 예보로 대체. 어느 쪽을 쓸지는 engine.weather_axis가 고른다.
     cur = await conn.execute(_KMA_SQL)
     kma_rows = list(await cur.fetchall())
@@ -116,14 +130,17 @@ async def load_inputs(
         a.weather_stale = snap is None or not snap["weather"] or now - snap["fetched_at"] > CITYDATA_WEATHER_STALE_AFTER
     cur = await conn.execute(_HISTORY_SQL, p)
     for h in await cur.fetchall():
-        a = areas.get(h["area_id"])
-        if a is not None:
+        for a in users.get(h["area_id"], []):
             a.history[(h["night"], h["hr"], h["congest_lvl"])] = h["n"]
     cur = await conn.execute(_STATE_SQL, p)
     for st in await cur.fetchall():
-        a = areas.get(st["area_id"])
-        if a is not None:
+        for a in users.get(st["area_id"], []):
             a.last_fetched_at, a.fail_streak = st["last_fetched_at"], int(st["fail_streak"])
+    pattern_ids = sorted(a.area_id for a in areas.values() if a.pop_mode == pop.PATTERN)
+    if pattern_ids:  # 평소 패턴: (요일 0=월, 시) → 혼잡 단계
+        cur = await conn.execute(_PATTERN_SQL, {"areas": pattern_ids})
+        for r in await cur.fetchall():
+            areas[r["area_id"]].pattern[(int(r["dow"]), int(r["hour"]))] = r["level"]
     noise: dict[tuple[str, int, int], tuple[float, int]] = {}
     sensors = sorted({z.sensor_id for z in zones if z.sensor_id})
     if sensors:
@@ -148,7 +165,10 @@ select s.fetched_at as snap_fetched_at, s.data_time, s.source, cs.last_fetched_a
 
 async def load_freshness_parts(conn: AsyncConnection[Any], area_id: str) -> dict[str, Any]:
     """(마지막 수집 시각, 자료 기준 시각, 연속 실패, 마지막 자료 출처) — 저장된 신호를 읽을 때 신선도 계산용."""
-    cur = await conn.execute(_FRESH_SQL, {"a": area_id})
+    info = await pop.load_pop_info(conn, area_id)
+    if info.source_id is None:  # 평소 패턴: 실시간 수집이 없다
+        return {"last_fetched_at": None, "data_time": None, "fail_streak": 0, "source": None}
+    cur = await conn.execute(_FRESH_SQL, {"a": info.source_id})
     r = await cur.fetchone()
     assert r is not None
     last: datetime | None = r["last_fetched_at"]

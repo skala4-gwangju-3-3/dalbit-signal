@@ -18,7 +18,7 @@ import yaml
 from _dbenv import client_in_tx, needs_db, rollback_conn
 from _schema import assert_valid
 
-from app.core.areas import AREA_IDS, AreaId, known
+from app.core.areas import ALL_AREA_IDS, AREA_IDS, AreaId, known
 from app.core.auth import Principal
 from app.domain.collect import service as collect_service
 from app.domain.signal import inputs
@@ -39,10 +39,10 @@ def staff(role: str, areas: list[str] | None = None) -> Principal:
 
 def test_area_ids_one_source_matches_literal_and_contract():
     assert AREA_IDS == ("seongsu-cafe", "kondae", "sadang", "garosu", "changdong")  # 화면 순서, 시연 기본(성수) 맨 앞
-    assert get_args(AreaId) == AREA_IDS
+    assert get_args(AreaId) == ALL_AREA_IDS  # 새 6곳(yj-*)까지: 스위치 꺼짐일 때의 가림은 서비스 계층이 한다
     spec = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))
     schemas = spec["components"]["schemas"]
-    assert tuple(schemas["AreaId"]["enum"]) == AREA_IDS
+    assert tuple(schemas["AreaId"]["enum"]) == ALL_AREA_IDS
     zre, cre = re.compile(schemas["ZoneId"]["pattern"]), re.compile(schemas["PublicCode"]["pattern"])
     for p in PREFIX.values():
         assert zre.match(f"{p}-1") and cre.match(f"{p}1-K7QM")

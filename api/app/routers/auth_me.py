@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.core import appsettings, auth, db
+from app.core.areas import YAJANG_IDS, visible_ids
 from app.core.auth import STAFF, Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import client_ip, iso, json_response, key_hash, no_content
@@ -32,6 +33,7 @@ class LoginRequest(BaseModel):
 
 async def build_me(p: Principal) -> dict[str, Any]:
     s = await appsettings.load_all()
+    vis = await visible_ids()  # 스위치 꺼짐이면 새 6곳은 내 상권에서도 뺀다
     store_name = None
     if p.store_id:
         async with db.tx() as conn:
@@ -45,7 +47,7 @@ async def build_me(p: Principal) -> dict[str, Any]:
         "display_name": p.display_name,
         "store_id": str(p.store_id) if p.store_id else None,
         "store_name": store_name,
-        "area_ids": p.area_ids,
+        "area_ids": [a for a in p.area_ids if a not in YAJANG_IDS or a in vis],
         "read_only": p.read_only,
         "demo_mode": bool((s.get("demo") or {}).get("enabled")),
         "night_rule_on": bool((s.get("night_rule") or {}).get("enabled")),
