@@ -84,6 +84,15 @@ def scope_sql(p: Principal) -> tuple[str, list[Any]]:
     return "", []
 
 
+QA_TAG = "[QA시험]"
+# 둘러보기(read_only)는 제목이 [QA시험]으로 시작하는 신고를 목록·개수·지표에서 뺀다. 직원 화면은 그대로(시험이 끝나 is_test가 켜지기 전 구간용).
+QA_HIDE_SQL = f" and coalesce(left(r.text_masked, {len(QA_TAG)}), '') <> '{QA_TAG}'"
+
+
+def qa_hide_sql(p: Principal) -> str:
+    return QA_HIDE_SQL if p.read_only else ""
+
+
 def tab_sql(tab: str) -> str:
     return {
         "review": " and r.needs_review and v.effective_status in ('received','assigned','acked','resolved')",

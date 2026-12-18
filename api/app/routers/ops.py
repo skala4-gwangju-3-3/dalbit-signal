@@ -13,6 +13,7 @@ from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
 from app.core.ratelimit import blocked_mem_count
+from app.domain.reports import view
 
 router = APIRouter()
 
@@ -161,7 +162,7 @@ async def get_ops_brief(request: Request, area_id: str = "all", p: Principal = r
             "   ((r.acked_at is null and v.eff_now > r.ack_due_at) or (r.resolved_at is null and v.eff_now > r.action_due_at)))::int as overdue"
             " from app.reports r join app.v_report_state v on v.id = r.id"
             " where r.area_id = any(%s) and r.created_at >= %s and r.archived_at is null and not r.is_sandbox and not r.is_synthetic"
-            " and not r.is_test and r.status <> 'hidden'",
+            " and not r.is_test and r.status <> 'hidden'" + view.qa_hide_sql(p),
             (scope, since),
         )
         counts = await cur.fetchone() or {"total": 0, "done": 0, "waiting": 0, "overdue": 0}
