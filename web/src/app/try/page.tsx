@@ -147,8 +147,8 @@ export default function Sandbox() {
                 <div className={styles.notice}>
                   <p>
                     <span>연습용 체험입니다.</span>{" "}
-                    <span>여기서는 간단한 규칙으로 분류하고 기본 문안으로 답합니다.</span>{" "}
-                    <span>실제 서비스는 AI가 분류하고 처리반이 확인한 답이 갑니다.</span>{" "}
+                    <span>여기서는 간단한 규칙으로 분류하고 기본 문안으로 회신합니다.</span>{" "}
+                    <span>실제 서비스는 AI가 분류하고 처리반이 확인한 회신이 갑니다.</span>{" "}
                     <span>보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.</span>
                   </p>
                   <p>

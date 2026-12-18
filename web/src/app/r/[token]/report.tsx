@@ -155,7 +155,7 @@ function Form({
             <time dateTime={receipt.reply_due_at}>
               {date(receipt.reply_due_at)}
             </time>
-            {t("까지 답을 드립니다")}
+            {t("까지 회신을 드립니다")}
           </p>
           <a className="btn primary" href={receipt.status_path}>
             {t("내 민원 보기")}

@@ -38,7 +38,7 @@ test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", 
   await page.getByRole("link", { name: "처음 화면" }).click();
   await page.getByRole("link", { name: "민원부터 회신까지 체험" }).click();
   await expect(page).toHaveURL(/\/try$/);
-  await expect(page.getByText("연습용 체험입니다. 여기서는 낱말 규칙으로 분류하고 기본 문안으로 답합니다. 실제 서비스는 AI가 분류하고 처리반이 확인한 답이 갑니다. 보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.")).toBeVisible();
+  await expect(page.getByText("연습용 체험입니다. 여기서는 낱말 규칙으로 분류하고 기본 문안으로 회신합니다. 실제 서비스는 AI가 분류하고 처리반이 확인한 회신이 갑니다. 보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.")).toBeVisible();
   await expect(page.getByText("이름·전화번호는 쓰지 마세요. 급한 위험은 112·119로 연락하세요.")).toBeVisible();
   await page.goto("/login");
   await page.getByRole("link", { name: "← 처음 화면" }).click();
