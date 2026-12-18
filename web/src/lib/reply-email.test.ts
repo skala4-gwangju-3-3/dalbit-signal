@@ -17,6 +17,11 @@ test("회신 이메일은 선택 칸이고, 형식과 동의를 차례로 본다
   expect(emailIssue("a@@b.kr", true)).toBe(BAD_EMAIL);
   expect(emailIssue("a".repeat(250) + "@b.kr", true)).toBe(BAD_EMAIL);
   expect(emailIssue("민원@example.kr", true)).toBe(BAD_EMAIL);
+  expect(emailIssue("a,b@example.kr", true)).toBe(BAD_EMAIL);
+  expect(emailIssue('"a"@example.kr', true)).toBe(BAD_EMAIL);
+  expect(emailIssue("=?utf-8?q?a=0Ab?=@example.kr", true)).toBe(BAD_EMAIL);
+  expect(emailIssue("a@b..kr", true)).toBe(BAD_EMAIL);
+  expect(emailIssue("kim.minwon+1@mail.example.co.kr", true)).toBe("");
   expect(emailIssue(" minwon@example.kr ", false)).toBe(NEED_CONSENT);
   expect(emailIssue(" minwon@example.kr ", true)).toBe("");
   expect(emailIssue("a".repeat(248) + "@b.kr", true)).toBe("");

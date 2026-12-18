@@ -15,7 +15,7 @@ export default function Signal() {
     <>
       <Brand>
         <div className={styles.actions}>
-          <a href="/login">직원 로그인</a>
+          <a href="/login" title="운영진·개발자 전용">직원용 로그인</a>
           <Guide text={publicGuide.signal} />
         </div>
       </Brand>

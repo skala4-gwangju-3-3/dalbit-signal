@@ -1,6 +1,6 @@
 -- 0100_reply_email — 민원인 회신 메일 (2026-12-19)
 -- 민원인이 접수할 때 적은 이메일(선택)로 접수 확인·진행 안내·최종 회신·지자체 이관을 보낸다.
--- 원칙: 더하기만 한다(옛 API 코드가 그대로 동작). 멱등(if not exists / or replace / on conflict). 되돌리기: supabase/rollback/0100_reply_email_down.sql
+-- 원칙: 더하기만 한다(옛 API 코드가 그대로 동작). 멱등(if not exists / or replace / on conflict). 되돌리기: supabase/rollback/0100_reply_email_off.sql → 40초 뒤 0100_reply_email_down.sql
 --   * 스위치: app.settings features.reply_email (기본 false). 꺼져 있으면 API 가 연락처를 저장하지 않아 두 표는 비어 있고 트리거는 아무 일도 안 한다.
 --   * 새 표: report_contacts(이메일 — 개인정보는 이 표에만), mail_outbox(보낼 메일 대기. 주소·본문 없음)
 --   * 트리거: 연락처 저장 → '접수 확인', 회신 승인 → '진행 안내'·'최종 회신', 상태가 지자체 이관으로 → '지자체 이관' 대기를 넣는다
@@ -9,7 +9,8 @@
 -- 1. 연락처 ---------------------------------------------------------------------
 create table if not exists app.report_contacts (
   report_id  uuid primary key references app.reports(id) on delete cascade,
-  email      text not null check (char_length(email) between 6 and 254 and email ~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]{2,}$'),
+  -- 허용 글자만(API·웹과 같은 식). 따옴표·쉼표·괄호·= 같은 글자가 든 주소는 메일 머리줄을 깨뜨린다
+  email      text not null check (char_length(email) between 6 and 254 and email ~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$'),
   consent_at timestamptz not null default now(),
   purge_at   timestamptz not null default now() + interval '30 days'
 );
@@ -21,7 +22,7 @@ create table if not exists app.mail_outbox (
   id          bigint generated always as identity primary key,
   report_id   uuid not null references app.reports(id) on delete cascade,
   kind        text not null check (kind in ('received','progress','final','escalated')),
-  reply_id    uuid references app.replies(id) on delete set null,   -- progress·final 의 회신 글
+  reply_id    uuid references app.replies(id) on delete cascade,    -- progress·final 의 회신 글(글이 지워지면 대기도 같이)
   created_at  timestamptz not null default now(),
   state       text check (state in ('sending','done','failed','skipped')),   -- null = 보낼 차례를 기다림
   attempts    integer not null default 0,
@@ -97,11 +98,14 @@ create trigger mail_enqueue_status after update of status on app.reports
   execute function app.mail_enqueue();
 
 -- 5. 보낼 것이 있나 · 기한 지난 주소 지우기 -------------------------------------------
+-- 스위치가 꺼져 있거나 하루 넘은 대기만 남았으면 API 를 부르지 않는다
 create or replace function app.mail_pending() returns boolean
 language sql stable set search_path = app, pg_temp as $$
-  select exists (select 1 from app.mail_outbox
-                  where (state is null and next_try_at <= now())
-                     or (state = 'sending' and claimed_at < now() - interval '5 minutes'))
+  select coalesce((app.setting('features')->>'reply_email')::boolean, false)
+     and exists (select 1 from app.mail_outbox
+                  where created_at > now() - interval '24 hours'
+                    and ((state is null and next_try_at <= now())
+                      or (state = 'sending' and claimed_at < now() - interval '5 minutes')))
 $$;
 
 create or replace function app.mail_purge() returns integer
@@ -110,9 +114,12 @@ declare n integer;
 begin
   delete from app.report_contacts where purge_at <= now();
   get diagnostics n = row_count;
-  -- 주소가 지워져 못 보내게 된 대기는 닫는다
+  -- 주소가 지워져 못 보내게 됐거나 하루 넘게 못 보낸 대기는 닫는다(맡은 채 멈춘 것 포함). 30일 지난 기록은 지운다
   update app.mail_outbox o set state = 'skipped'
-   where o.state is null and not exists (select 1 from app.report_contacts c where c.report_id = o.report_id);
+   where (o.state is null or (o.state = 'sending' and o.claimed_at < now() - interval '5 minutes'))
+     and (o.created_at <= now() - interval '24 hours'
+          or not exists (select 1 from app.report_contacts c where c.report_id = o.report_id));
+  delete from app.mail_outbox where created_at < now() - interval '30 days';
   return n;
 end $$;
 

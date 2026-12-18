@@ -99,7 +99,9 @@ function view(r: S["ReportDetail"]) {
     p.timeline.push({ kind: r.status, at: r.updated_at });
   if (reply) p.reply = reply;
   p.feedback_allowed = !!reply && !p.feedback_score;
-  if (bucket(r) === "done") p.poll_after_ms = 0;
+  // 지자체 이관 뒤에도 최종 회신이 올 수 있어 멈추지 않는다(시험용 목은 3초).
+  if (bucket(r) === "done")
+    p.poll_after_ms = r.status === "escalated" ? 3000 : 0;
   return p;
 }
 const transitions: Record<string, S["ReportEvent"]["type"]> = {

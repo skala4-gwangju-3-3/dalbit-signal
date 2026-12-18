@@ -24,7 +24,7 @@ for (const path of ["/", "/signal", "/about/data"]) {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(
-      dialog.getByRole("link", { name: /처음부터 둘러보기/ }),
+      dialog.getByRole("link", { name: /3분 체험 시작/ }),
     ).toHaveAttribute("href", "/try");
     // Tab 순환: 링크 → 닫기 → 링크
     await expect(dialog.getByRole("link")).toBeFocused();

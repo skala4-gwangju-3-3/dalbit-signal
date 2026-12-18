@@ -50,7 +50,7 @@ export default function Guide({ text }: { text: GuideText }) {
             <p key={line}>{line}</p>
           ))}
           <div className="guide-actions">
-            <a href="/try">처음부터 둘러보기 →</a>
+            <a href="/try">3분 체험 시작 →</a>
             <button
               type="button"
               onClick={() => {

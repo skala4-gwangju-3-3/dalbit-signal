@@ -26,7 +26,7 @@ const dict: Record<string, string[]> = {
     "Report",
     "Your name and contact details are optional.",
     "We automatically hide phone numbers.",
-    "The duty officer hides any names they spot.",
+    "The response team hides any names they spot.",
     "Send",
     "Retry",
     "Sending",
@@ -44,7 +44,7 @@ const dict: Record<string, string[]> = {
     "举报内容",
     "无需填写姓名和联系方式。",
     "系统会自动隐藏电话号码等信息。",
-    "值班人员发现姓名后会手动遮盖。",
+    "处理组发现姓名后会手动遮盖。",
     "发送",
     "重试",
     "发送中",
@@ -62,7 +62,7 @@ const dict: Record<string, string[]> = {
     "内容",
     "氏名・連絡先の記入は不要です。",
     "電話番号などは自動で伏せます。",
-    "氏名は当番が見つけたら手作業で伏せます。",
+    "氏名は処理班が見つけたら手作業で伏せます。",
     "送信",
     "再送",
     "送信中",
@@ -225,6 +225,10 @@ dict.ko.push("회신은 메일과 이 폰으로 받아요");
 dict.en.push("Replies come by email and to this phone");
 dict.zh.push("回复会发到邮箱和这部手机");
 dict.ja.push("返信はメールとこのスマホに届きます");
+dict.ko.push("지자체 이관 뒤에도 처리반 회신이 오면 이 화면에 보여요.");
+dict.en.push("Even after the handover to the local government, a reply from the response team will appear on this screen.");
+dict.zh.push("即使已移交地方政府，处理组的回复也会显示在此页面。");
+dict.ja.push("自治体への引き継ぎ後も、処理班の返信が届いたらこの画面に表示されます。");
 export function translate(locale: string) {
   const messages = Object.fromEntries(dict[locale].map((v, i) => ["m" + i, v]));
   const t = createTranslator({ locale, messages });

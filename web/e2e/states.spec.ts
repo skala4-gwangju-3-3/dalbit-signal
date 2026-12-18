@@ -279,7 +279,7 @@ test("체험 흐름", async ({ page: p }) => {
   await expect(
     p.getByRole("link", { name: /오늘 밤 신호 보기/ }),
   ).toHaveAttribute("href", "/signal");
-  await p.getByRole("link", { name: /운영 화면 보기/ }).click();
+  await p.getByRole("link", { name: /운영 역할로 둘러보기/ }).click();
   await expect(p).toHaveURL(/\/ops$/);
   await expect(p.getByRole("button", { name: "시험 알림" })).toHaveCount(0);
   await expect(p.getByRole("button", { name: "직원 로그인" })).toHaveCount(0);
@@ -330,21 +330,21 @@ test("민원인 언어와 요청 lang", async ({ page: p }) => {
       "何がありましたか？",
       /氏名.*連絡先/,
       /電話番号.*自動/,
-      /氏名.*当番/,
+      /氏名.*処理班/,
     ],
     [
       "zh",
       "发生了什么事？",
       /姓名.*联系方式/,
       /自动.*电话号码/,
-      /值班人员.*姓名/,
+      /处理组.*姓名/,
     ],
     [
       "en",
       "What happened?",
       /name.*contact details/,
       /automatically.*phone numbers/,
-      /duty officer.*names/,
+      /response team.*names/,
     ],
   ] as const) {
     await p.getByRole("combobox").click();

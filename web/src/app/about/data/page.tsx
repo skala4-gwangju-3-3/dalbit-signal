@@ -58,7 +58,7 @@ export default function About() {
       {(cfg) => (
         <>
           <h1>데이터 출처·개인정보 안내</h1>
-          {cfg.features.sandbox && <a href="/try">직접 체험하기</a>}
+          {cfg.features.sandbox && <a href="/try">3분 체험 시작 →</a>}
           {!d ? (
             <Wait q={q} />
           ) : (
@@ -179,6 +179,9 @@ export default function About() {
               </div>
             </>
           )}
+          {/* / serves a standalone HTML document, not an App Router page. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="foot" href="/">← 처음 화면</a>
         </>
       )}
     </Public>
