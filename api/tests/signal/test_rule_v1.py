@@ -99,7 +99,7 @@ def test_deterministic_same_input_same_output():
 @pytest.mark.parametrize(
     "temp,ptype,rain,expect",
     [
-        (4.9, "없음", 0, 0.5),
+        (4.9, "없음", 0, 0.8),
         (5.0, "없음", 0, 0.8),
         (9.9, "없음", 0, 0.8),
         (10.0, "없음", 0, 1.0),

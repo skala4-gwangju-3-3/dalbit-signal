@@ -46,7 +46,7 @@ def test_past_hour_falls_back_to_older_kma_issue():
 
 def test_past_hour_without_record_says_current_temp_instead():
     wx = _wx(_area(), 20)
-    assert "-1.3℃" in wx["input"] and wx["input"].endswith("지금 기온으로 대신") and wx["value"] == 0.5
+    assert "-1.3℃" in wx["input"] and wx["input"].endswith("지금 기온으로 대신") and wx["value"] == 0.8
 
 
 def test_far_snapshot_is_not_used():

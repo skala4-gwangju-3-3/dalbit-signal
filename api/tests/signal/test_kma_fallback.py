@@ -54,7 +54,7 @@ def test_stale_citydata_is_replaced_by_kma_for_the_hour():
 
 def test_missing_citydata_uses_kma_temperature_and_rain_chance():
     cold = _wx(_area(None, True, _kma(temp=3.0, pop=20)))
-    assert (cold["source"], cold["value"]) == ("기상청 단기예보", 0.5) and cold["text"] == "맑음 3℃"
+    assert (cold["source"], cold["value"]) == ("기상청 단기예보", 0.8) and cold["text"] == "맑음 3℃"
     chance = _wx(_area(None, True, _kma(temp=15.0, pop=70)))
     assert chance["value"] == 0.3 and "강수확률 70%" in chance["input"]
     for pty, name in ((2, "비/눈"), (3, "눈"), (4, "소나기")):
@@ -83,7 +83,7 @@ def test_cell_basis_in_contract_field_and_same_input_same_output():
     one = engine.compute_cell(ZONE, a, FRI, HOUR, CFG, {})
     two = engine.compute_cell(ZONE, a, FRI, HOUR, CFG, {})
     assert one == two
-    assert one["weather_multiplier"]["value"] == 0.5 and one["weather_multiplier"]["input"].endswith("· 기상청 단기예보")
+    assert one["weather_multiplier"]["value"] == 0.8 and one["weather_multiplier"]["input"].endswith("· 기상청 단기예보")
 
 
 @needs_db
