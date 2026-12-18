@@ -16,7 +16,8 @@
 /* 둘러보기에서 꺼진 시간 버튼이 점선 입력칸처럼 보이지 않게 한다. */
 body:has(.guest-bar) .roster .shift button:disabled {border:none;color:var(--ink);font-weight:700;}
 .roster .shift:has(button:is(:focus-visible,:hover)) {outline:2px solid var(--brand);}
-.gap {background:repeating-linear-gradient(-45deg,var(--y-bg) 0 5px,#fffaef 5px 10px);color:var(--y-text);}
+/* 근무 공백: 노란 박스 대신 회색 빗금으로 표시한다. */
+.gap {background:repeating-linear-gradient(-45deg,#e9ecf1 0 5px,var(--surface) 5px 10px);color:var(--ink);border:1px solid #b4bac4;}
 .add-slot {border-style:dashed;color:var(--muted);min-height:44px;}
 .shift-form {display:grid;gap:14px;}
 .shift-form label {display:grid;gap:4px;font-size:14px;font-weight:650;}
