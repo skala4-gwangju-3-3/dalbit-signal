@@ -7,7 +7,7 @@ body {
   font-variant-numeric: tabular-nums;
   padding-bottom: env(safe-area-inset-bottom);
 }
-.mock { text-align: center; background: var(--y-bg); color: var(--y-text); }
+.mock { text-align: center; background: var(--line); color: var(--brand); }
 .inner { width: min(100% - 2 * max(var(--edge), 5vw), 1320px); margin-inline: auto; }
 a { color: var(--brand); text-underline-offset: 4px; touch-action: manipulation; }
 a:focus-visible, button:focus-visible, body button.guide-fab:focus-visible {
@@ -50,7 +50,7 @@ h1 { font-size: clamp(36px, 3.6vw, 52px); }
 .btn.primary { background: var(--brand); color: var(--paper); border-color: var(--brand); }
 .btn:hover { border-color: var(--brand); background: var(--surface); }
 .btn.primary:hover { background: var(--night); }
-.actions p { color: var(--muted); font-size: 14px; margin-top: 8px; text-align: center; }
+.actions p { color: var(--muted); font-size: 14px; margin-top: 8px; text-align: center; text-wrap: balance; }
 
 .sources { background: var(--paper); }
 .data { padding-block: 80px; }
@@ -78,11 +78,11 @@ td { color: var(--muted); font-weight: 400; }
   .sign { font-size: 18px; gap: 4px; }
   .sign img { width: 20px; height: 32px; }
   .hero, .data { display: block; }
-  .hero { min-height: 0; padding-block: 32px 40px; }
-  .copy { margin-bottom: 20px; }
+  .hero { min-height: 0; padding-block: 24px 40px; }
+  .copy { margin-bottom: 12px; }
   h1 { font-size: clamp(28px, 8.8vw, 44px); }
-  .lead { margin-top: 16px; }
-  .note { margin-top: 20px; }
+  .lead { margin-top: 12px; }
+  .note { margin-top: 16px; }
   .actions { gap: 12px; }
   .data { padding-block: 48px; }
   h2 { font-size: 26px; }
@@ -94,5 +94,5 @@ td { color: var(--muted); font-weight: 400; }
   .lead br { display: none; }
   .lead span { display: inline; }
   .bar a, .bar .quiet { font-size: 13px; }
-  .actions p { font-size: 12px; text-wrap: balance; }
+  .actions p { font-size: 12px; }
 }
