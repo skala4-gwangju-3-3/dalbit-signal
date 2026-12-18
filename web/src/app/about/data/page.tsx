@@ -71,8 +71,10 @@ export default function About() {
                   <span className="unit">상봉은 평소 패턴(실시간 아님)입니다.</span>
                 </li>}
                 <li>
-                  가상 신고 {formatNumber(d.synthetic_report_count)}건은 성수카페거리와
-                  건대입구역에만 있습니다.{" "}
+                  가상 신고 {formatNumber(d.synthetic_report_count)}건은{" "}
+                  {cfg.features.yajang
+                    ? "실시간 상권 5곳과 달빛야장 1기 6곳에 나뉘어 있습니다."
+                    : "성수카페거리와 건대입구역에만 있습니다."}{" "}
                   <span className="unit">가게 이름은 가상입니다.</span>
                 </li>
                 <li>운영 지표는 최근 15일간의 신고를 집계합니다.</li>

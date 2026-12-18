@@ -195,7 +195,9 @@ function AllAreas({
                 {areas[a.id]}
               </Button>,
               count == null ? "—" : `${formatNumber(count)}건`,
-              signal.data ? (
+              signal.data?.pop_mode === "pattern" ? (
+                <small key="signal">평소 패턴 · 실시간 아님</small>
+              ) : signal.data ? (
                 <SignalLight key="signal" small value={signal.data.level_now} />
               ) : signal.error ? (
                 "확인 필요"
@@ -241,6 +243,8 @@ function Zones({
   const hour = Number(
     clock(board.data?.computed_at ?? me.server_time).slice(0, 2),
   );
+  // 평소 패턴 상권(상봉)은 실시간 신호가 아니므로 색을 내지 않는다.
+  const pattern = (signal.data?.pop_mode ?? a.pop_mode) === "pattern";
   const zones = a.zones.map((z) => {
     const cell = board.data?.cells.find(
       (c) => c.zone_id === z.id && c.hour === hour,
@@ -250,7 +254,7 @@ function Zones({
       count: rows?.filter((r) => r.zone_id === z.id && isActive(r.status))
         .length,
       cell,
-      color: cell?.level ?? signal.data?.level_now,
+      color: pattern ? undefined : (cell?.level ?? signal.data?.level_now),
     };
   });
   const layers = useRef<((shops: boolean, sensors: boolean) => void) | null>(
@@ -423,7 +427,9 @@ function Zones({
         <h2>구역별 현황</h2>
         <div className="row area-state">
           지금 상권 신호
-          {signal.data ? (
+          {pattern ? (
+            <small>평소 패턴 · 실시간 아님</small>
+          ) : signal.data ? (
             <SignalLight small value={signal.data.level_now} />
           ) : (
             <small>{signal.error ? "확인 필요" : "확인 중"}</small>
