@@ -21,6 +21,8 @@ type PushProps = {
   target: Target;
   onBusy?: (busy: boolean) => void;
   onNotice?: (message: string) => void;
+  /** 알림 영역을 그릴지 정해졌을 때 한 번 알린다(상단 자리 확보용). */
+  onSettle?: (shown: boolean) => void;
   locked?: boolean;
   t?: (s: string) => string;
 };
@@ -28,6 +30,7 @@ export default function Push({
   target,
   onBusy,
   onNotice,
+  onSettle,
   locked,
   t = (s) => s,
 }: PushProps) {
@@ -58,14 +61,17 @@ export default function Push({
       window.removeEventListener("storage", sync);
     };
   }, [refetch, user]);
-  if (
+  const hidden =
     !data?.enabled ||
     !data.vapid_public_key ||
     !state ||
     (user && denied && dismissed) ||
-    (!user && state === "unsupported")
-  )
-    return null;
+    (!user && state === "unsupported");
+  const settled = !!data && (!data.enabled || state !== undefined);
+  useEffect(() => {
+    if (settled) onSettle?.(!hidden);
+  }, [settled, hidden, onSettle]);
+  if (hidden || !data?.vapid_public_key) return null;
   const publicKey = data.vapid_public_key;
   async function change(action: "test" | "off" | "on") {
     set(true);

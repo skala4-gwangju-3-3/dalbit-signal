@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, csrf, Problem, result } from "@/lib/api/client";
 import { Brand, Button } from "@/components/ui";
+import { rememberNav } from "@/lib/nav-hint";
 import Loading from "./loading";
 import { guestRoles, residentRole } from "./roles";
 import styles from "./guest.module.css";
@@ -58,7 +59,10 @@ function Enter({ choice }: { choice: Choice }) {
     pending.current.then(
       () => {
         // The fragment carries the loading line across the document change.
-        if (active) window.location.replace(`${choice.path}#guest-opening`);
+        if (!active) return;
+        // 이동한 첫 화면부터 둘러보기 띠·메뉴 자리를 잡도록 표시 힌트를 남긴다.
+        rememberNav({ role: choice.role, guest: true, pw: 0, ph: 0, aw: 0, pk: 0 });
+        window.location.replace(`${choice.path}#guest-opening`);
       },
       (error) => {
         if (!active) return;
