@@ -136,7 +136,8 @@ function AllAreas({
             map,
             path,
             strokeColor: "#1e2a4a",
-            strokeWeight: 2,
+            strokeWeight: 1,
+            strokeOpacity: 0.55,
             fillColor: "#1e2a4a",
             fillOpacity: 0.25,
           });
@@ -292,7 +293,8 @@ function Zones({
         new k.Polygon({
           path,
           map,
-          strokeWeight: 2,
+          strokeWeight: 1,
+          strokeOpacity: 0.45,
           strokeColor: "#1e2a4a",
           fillOpacity: 0,
           zIndex: 1,
@@ -313,8 +315,8 @@ function Zones({
             path,
             map,
             strokeWeight: 1,
+            strokeOpacity: 0.32,
             strokeColor: "#1e2a4a",
-            strokeOpacity: 0.4,
             fillColor,
             fillOpacity: 0.35,
             zIndex: 1,
@@ -405,7 +407,7 @@ function Zones({
         shapes.forEach((shape) =>
           shape.setOptions({
             strokeWeight: selected ? 2 : 1,
-            strokeOpacity: selected ? 0.9 : dim ? 0.25 : 0.4,
+            strokeOpacity: selected ? 0.85 : dim ? 0.16 : 0.32,
             zIndex: selected ? 2 : 1,
             fillOpacity: selected ? 0.55 : dim ? 0.18 : 0.35,
           }),

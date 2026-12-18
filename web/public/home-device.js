@@ -1,47 +1,38 @@
 (() => {
   const figure = document.querySelector(".shots");
-  const images = [...figure.querySelectorAll(".phone-screen img")];
-  const buttons = [...figure.querySelectorAll(".device-steps button")];
-  const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  let current = 0;
-  let visible = false;
-  let timer;
-
-  function schedule() {
-    clearTimeout(timer);
-    if (!visible || document.hidden || motion.matches || figure.matches(":hover, :focus-within")) return;
-    timer = setTimeout(() => show((current + 1) % images.length), 5200);
-  }
+  const screens = figure.querySelectorAll(".screen");
+  const buttons = figure.querySelectorAll(".device-steps button");
+  const captions = figure.querySelectorAll("figcaption span");
 
   function show(index) {
-    images[current].setAttribute("aria-hidden", "true");
-    buttons[current].removeAttribute("aria-current");
-    current = index;
-    images[current].removeAttribute("aria-hidden");
-    buttons[current].setAttribute("aria-current", "step");
-    schedule();
+    buttons.forEach((button, i) => {
+      if (i === index) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+      captions[i].hidden = i !== index;
+      for (const screen of screens) {
+        const image = screen.children[i];
+        if (i === index) image.removeAttribute("aria-hidden");
+        else image.setAttribute("aria-hidden", "true");
+      }
+    });
   }
 
+  // Decode each pair independently. A missing frame only disables its own step.
   async function start() {
-    for (const image of images.slice(1)) image.src = image.dataset.src;
-    try {
-      await Promise.all(images.map((image) => image.decode()));
-    } catch {
-      // A missing frame must not replace the static preview.
-      return;
-    }
-    buttons.forEach((button, index) => button.addEventListener("click", () => show(index)));
+    await Promise.all(Array.from(buttons, async (button, index) => {
+      const pair = Array.from(screens, (screen) => screen.children[index]);
+      for (const image of pair) {
+        if (image.dataset.src) image.src = image.dataset.src;
+      }
+      try {
+        await Promise.all(pair.map((image) => image.decode()));
+      } catch {
+        return;
+      }
+      button.addEventListener("click", () => show(index));
+      button.disabled = false;
+    }));
     figure.dataset.ready = "";
-    figure.addEventListener("mouseenter", schedule);
-    figure.addEventListener("mouseleave", schedule);
-    figure.addEventListener("focusin", schedule);
-    figure.addEventListener("focusout", () => queueMicrotask(schedule));
-    document.addEventListener("visibilitychange", schedule);
-    motion.addEventListener("change", () => motion.matches ? show(0) : schedule());
-    new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      schedule();
-    }).observe(figure);
   }
 
   window.addEventListener("load", () => requestAnimationFrame(() => requestAnimationFrame(start)));
