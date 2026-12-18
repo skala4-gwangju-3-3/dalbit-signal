@@ -1,7 +1,7 @@
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execSync } from "node:child_process";
 if (process.env.NEXT_PUBLIC_API_MOCKING === "on")
-  execFileSync("npm", ["run", "prepare:mock"], { stdio: "inherit" });
+  execSync("npm run prepare:mock", { stdio: "inherit" });
 else {
   if (existsSync("public/mockServiceWorker.js"))
     unlinkSync("public/mockServiceWorker.js");
