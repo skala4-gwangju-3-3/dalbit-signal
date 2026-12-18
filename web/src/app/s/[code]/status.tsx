@@ -112,7 +112,7 @@ function Receipt({
   return (
     <>
       {p.is_demo_case && (
-        <small>{p.demo_shift_min ? `시험용 시간 이동 +${Math.floor(p.demo_shift_min / 60)}시간` : "시험용 민원"}</small>
+        <small>{p.demo_shift_min ? `가상 민원 · 시간 이동 +${Math.floor(p.demo_shift_min / 60)}시간` : "가상 민원"}</small>
       )}
       <div className="row between">
         <h1>{t("내 민원")}</h1>
