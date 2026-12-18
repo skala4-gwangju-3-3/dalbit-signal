@@ -68,7 +68,7 @@ async def make_report(dbp):
 
     # minutes_ago 기본 0: 시험 신고는 운영 DB에 생긴다. 운영 pg_cron 'dalbit-classify'(1분마다)는 접수 20초가 지난
     # 미처리 신고를 집어 가므로, 기본을 1분 전으로 두면 시험이 refine_report 하기 전에 운영 서버가 먼저 처리해
-    # 'already'가 나왔다(P6i·P8 게이트 간헐 실패). 나이가 필요한 묶음 시험만 minutes_ago 를 따로 준다.
+    # 'already'가 나왔다(게이트에서 간헐 실패). 나이가 필요한 묶음 시험만 minutes_ago 를 따로 준다.
     async def _make(text: str, category: str = "noise", urgency: str = "normal", lang: str = "ko", zone_id: str | None = None, minutes_ago: int = 0):
         for attempt in range(5):  # 번호 4자리가 운영의 기존 신고와 우연히 겹치면(reports_public_code_key) 다른 번호로 다시
             try:

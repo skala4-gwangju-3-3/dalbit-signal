@@ -6,7 +6,7 @@
 겹침 면적으로 정했다. 경계 파일은 저장소에 넣지 않았다(analyze_overlap 를 --geojson 으로 다시 돌리면 같은 표가 나온다).
 사용: uv run python compute_residential.py [--dry-run] [--geojson PATH]
       uv run python compute_residential.py --areas sadang,garosu,changdong --geojson PATH [--dry-run]
-        → (P8) 그 상권만: 영역과 행정동 경계 겹침 10% 이상인 행정동을 골라 같은 기준으로 계산해 넣는다(성수·건대는 건드리지 않음).
+        → 그 상권만: 영역과 행정동 경계 겹침 10% 이상인 행정동을 골라 같은 기준으로 계산해 넣는다(성수·건대는 건드리지 않음).
 """
 
 from __future__ import annotations
@@ -148,7 +148,7 @@ def pick_dongs(overlap: list[tuple], area: str, min_pct: float = OVERLAP_MIN_PCT
 
 
 def main_areas(area_ids: list[str], geojson: Path, dry_run: bool) -> int:
-    """P8: 새 상권의 주거 비율. 성수와 같은 기준(겹침 10% 이상 행정동 합산, 금·토 밤 04시 ÷ 23시)."""
+    """새 상권의 주거 비율. 성수와 같은 기준(겹침 10% 이상 행정동 합산, 금·토 밤 04시 ÷ 23시)."""
     ov = analyze_overlap(geojson, area_ids)
     chosen = {a: pick_dongs(ov, a) for a in area_ids}
     codes = {c for v in chosen.values() for c, _n, _p in v}
@@ -217,7 +217,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--geojson", default=None, help="행정동 경계 geojson(겹침 표 재계산용, 선택)")
-    ap.add_argument("--areas", default=None, help="(P8) 이 상권만 겹침으로 행정동을 골라 계산(쉼표). --geojson 필요")
+    ap.add_argument("--areas", default=None, help="이 상권만 겹침으로 행정동을 골라 계산(쉼표). --geojson 필요")
     args = ap.parse_args()
     if args.areas:
         if not args.geojson:

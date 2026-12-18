@@ -9,7 +9,7 @@ test.afterEach(() => assertClean());
 
 const H = { "X-Requested-With": "dalbit-web" };
 type Ratio = { num: number; den: number };
-// 직원 화면은 1,000 이상에 천 단위 쉼표(P6c) → 기대 글자도 같은 형식으로 만든다
+// 직원 화면은 1,000 이상에 천 단위 쉼표 → 기대 글자도 같은 형식으로 만든다
 const ratioText = (v: Ratio) => (v.den ? `${fmt(v.den)}건 중 ${fmt(v.num)}건` : "자료 없음");
 const CAT: Record<string, string> = category;
 const axesByLabel = Object.fromEntries(Object.entries(axes).map(([key, label]) => [label, key]));
@@ -33,7 +33,7 @@ async function bars(p: Page, name: string): Promise<Record<string, number>> {
   // 막대 숫자도 쉼표가 붙을 수 있다 → 숫자로 바꿔 API count 와 비교
   return Object.fromEntries(items.map(([k, v]) => [k, num(v)]));
 }
-/** 시간대 막대(P10): 24칸 모두 role=img, aria-label 'N시 M건'. 숫자 글자는 최고점 하나뿐이라 aria-label 로 읽는다 */
+/** 시간대 막대: 24칸 모두 role=img, aria-label 'N시 M건'. 숫자 글자는 최고점 하나뿐이라 aria-label 로 읽는다 */
 async function hourBars(p: Page, name: string): Promise<Record<string, number>> {
   const sec = p.locator("section").filter({ has: p.getByRole("heading", { name, exact: true }) }).last();
   const labels = await sec.locator('[role="img"][aria-label]').evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
@@ -41,7 +41,7 @@ async function hourBars(p: Page, name: string): Promise<Record<string, number>> 
     labels.map((l) => /^(\d{1,2})시 ([\d,]+)건$/.exec(l)).filter((m): m is RegExpExecArray => !!m).map((m) => [`${m[1]}시`, num(m[2])]),
   );
 }
-/** /ops 지표 카드(P6d): 큰 값은 정수 %, 보조 글은 'N건 중 M건'. 분모 0이면 '—'·'집계 대상 없음' */
+/** /ops 지표 카드: 큰 값은 정수 %, 보조 글은 'N건 중 M건'. 분모 0이면 '—'·'집계 대상 없음' */
 async function ratioOnPage(p: Page, name: string) {
   const card = p.locator(".ratio").filter({ has: p.getByText(name, { exact: true }) }).first();
   const v = card.locator(".ratio-value");
@@ -233,7 +233,7 @@ test("[DATA-03][O-15] /ops/signal 칸 점수 = 근거 표 = API, 다시 계산�
     const comps = Object.values(c.components) as { score: number | null; weight: number }[];
     // 표 줄 이름(인구·주거·소음)으로 API 축을 찾아 비교(순서 무관)
     const ax = axesByLabel;
-    // 화면은 점수를 소수 한 자리로 쓴다(16 → "16.0", P6c) → 글자가 아니라 숫자로 비교한다. API 점수는 소수 한 자리 이하라 반올림 차이 없음
+    // 화면은 점수를 소수 한 자리로 쓴다(16 → "16.0") → 글자가 아니라 숫자로 비교한다. API 점수는 소수 한 자리 이하라 반올림 차이 없음
     const cellNum = (s: string) => (s === "—" ? "—" : s === "제외" ? "제외" : num(s));
     expect.soft(Object.fromEntries(tbl.map((r) => [r[0], [cellNum(r[1]), cellNum(r[2])]])), `${head} 표 점수·가중치 = API`).toEqual(
       Object.fromEntries(tbl.map((r) => { const x = c.components[ax[r[0]]] ?? { score: NaN, weight: NaN }; return [r[0], [x.score == null ? "—" : x.score, x.score == null && x.weight === 0 ? "제외" : x.weight]]; })),

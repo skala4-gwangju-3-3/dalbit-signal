@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { STATE } from "./global-setup";
-// P5 고도화 S5 셀프 체험(/try): 한 휴대폰으로 주민 → 가게 → 당번 → 회신. 본 상황판(운영 목록·지표·알림)에 안 섞이는지.
+// 셀프 체험(/try): 한 휴대폰으로 주민 → 가게 → 당번 → 회신. 본 상황판(운영 목록·지표·알림)에 안 섞이는지.
 // 스위치 features.sandbox 가 꺼져 있으면 건너뛴다. 체험 신고는 is_sandbox(하루 뒤 자동 보관).
 const errors: string[] = [];
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
@@ -12,7 +12,7 @@ test.afterEach(() => {
   expect(errors, "콘솔 오류 0").toEqual([]);
 });
 
-test("셀프 체험(S5): 한 화면에서 신고→열람→조치→초안→승인, 본 상황판에 안 섞임", async ({ browser, request }) => {
+test("셀프 체험: 한 화면에서 신고→열람→조치→초안→승인, 본 상황판에 안 섞임", async ({ browser, request }) => {
   const cfg = await (await request.get("/api/v1/public/config")).json();
   test.skip(!cfg.features?.sandbox, "features.sandbox 꺼짐");
   const ctx = await browser.newContext({ ...test.info().project.use });

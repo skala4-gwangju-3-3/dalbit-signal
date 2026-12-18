@@ -1,4 +1,4 @@
-"""P7-QA-A API 전수 시험 공통(운영 주소 대상).
+"""API 전수 시험 공통(운영 주소 대상).
 
 - 비밀(.env, generated.env, demo_accounts.env)은 DALBIT_SECRETS(.env 경로, 기본: 저장소 루트의 .env)와 같은 폴더의 파일에서 읽어 환경 변수로만 쓴다. 값은 찍지 않는다.
 - 운영에는 1초 1건 수준으로만 보낸다: Api.call 이 요청 사이 간격을 지킨다(기본 0.6초, QA_GAP_S).
@@ -78,7 +78,7 @@ ALLOW_PROD_RESET = os.environ.get("ALLOW_PROD_RESET") == "1"
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """P7-QA-B R2: reset(시연 초기화·시간 이동)·lockout(IP 잠금) 표식 시험은 운영이면 ALLOW_PROD_RESET=1 일 때만 돈다."""
+    """reset(시연 초기화·시간 이동)·lockout(IP 잠금) 표식 시험은 운영이면 ALLOW_PROD_RESET=1 일 때만 돈다."""
     if ALLOW_PROD_RESET or not targets_prod():
         return
     skip = pytest.mark.skip(reason="운영 시연판 보호: reset·lockout 시험은 ALLOW_PROD_RESET=1 일 때만(qa/README_QA.md)")
@@ -157,7 +157,7 @@ def api(sessions: dict[str, str]):
 
 
 def area_ids_db() -> list[str]:
-    """운영 상권 id(P8: 5곳). 수는 DB(app.areas)에서, 순서는 API 기준(app/core/areas.py AREA_IDS)."""
+    """운영 상권 id(5곳). 수는 DB(app.areas)에서, 순서는 API 기준(app/core/areas.py AREA_IDS)."""
     from app.core.areas import AREA_IDS
 
     ids = [r["id"] for r in sql("select id from app.areas")]

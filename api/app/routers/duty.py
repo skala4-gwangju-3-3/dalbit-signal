@@ -1,4 +1,4 @@
-"""당번표: 지금 당번·다음 당번·빈 시간(duty/now), 근무 칸 보기·통째 바꾸기(duty/roster). 계약: contracts/openapi.yaml(P10).
+"""당번표: 지금 당번·다음 당번·빈 시간(duty/now), 근무 칸 보기·통째 바꾸기(duty/roster). 계약: contracts/openapi.yaml.
 
 근무 칸은 app.duty_roster. 알림 받는 사람 계산(app.push_recipients)과 교대 알림(app.roster_tick)이 같은 표를 본다.
 """

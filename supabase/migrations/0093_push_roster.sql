@@ -1,5 +1,5 @@
--- 0093_push_roster — 웹 푸시 + 당번표 자동 교대 라우팅 (P10, 2026-12-17)
--- 사용자 지시(12/17): "관리자에게 실시간으로 관리 현황이나 알림을 보내는게 있나?" / "바뀌는 당번도 알아서 스위칭되면서 알림이 알아서 가는 그런 프로세스"
+-- 0093_push_roster — 웹 푸시 + 당번표 자동 교대 라우팅 (2026-12-17)
+-- 운영자·당번에게 현황과 알림을 실시간으로 보내고, 당번표가 바뀌면 알림 받는 사람도 자동으로 바뀌게 한다.
 -- 원칙: 더하기만 한다(옛 API 코드가 그대로 동작). 멱등(if not exists / or replace / on conflict). 되돌리기: supabase/rollback/0093_push_roster_down.sql
 --   * 새 표: push_subscriptions(기기), resident_pushes(주민 회신 알림 기록), roster_changes(당번표 바꾼 기록)
 --   * notifications 에 열 추가(area_id, count, starts_at, ends_at, dedupe_key, push_state, pushed_at) + kind 3종(shift_start·handover·duty_gap)
@@ -186,7 +186,7 @@ begin
 end $$;
 
 -- 알림 한 줄의 받는 사람(직원 user_id, 그 사람에게 보일 역할). 빈 결과 = 푸시 안 함(알림함 행만).
--- 규칙(BE_P10_DONE.md 표와 같다)
+-- 규칙
 --   가게(target_store_id) → 그 가게 직원 / 사람(target_user_id) → 그 사람
 --   duty → 근무 칸을 쓰면 지금 칸의 주 당번(+ 기한 임박·지남이면 예비). 칸을 쓰는데 지금 비면 당번 전원 + 운영.
 --          칸을 안 쓰는 상권이면 그 상권 당번 전원
@@ -307,7 +307,7 @@ begin
 end $$;
 
 -- 9. 시연 시간 이동: +24시간(1441분)은 '최종 회신 없이 하루가 지남'을 보여 주는 단추다.
---    P9 운영 QA 실패 원인: 시연 신고에 누가 '진행 안내'를 먼저 보내 두면 replied_at 이 차서 sla_tick 이 인계하지 않았다
+--    운영 시험에서 드러난 문제: 시연 신고에 누가 '진행 안내'를 먼저 보내 두면 replied_at 이 차서 sla_tick 이 인계하지 않았다
 --    (진짜 신고의 기한 규칙 — 진행 안내도 첫 회신으로 친다 — 은 그대로 둔다). 시연 신고만, 최종 회신이 없으면 바로 인계한다.
 create or replace function app.demo_age(p_report uuid, p_minutes integer, p_actor uuid default null)
 returns app.reports language plpgsql set search_path = app, pg_temp as $$

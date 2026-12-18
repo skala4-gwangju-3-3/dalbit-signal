@@ -69,7 +69,7 @@ def test_sla_tick_notifies_once_and_escalates_after_24h(conn):
     assert count_notifs(conn, rid, "ack_overdue") == 0
     conn.execute("select app.sla_tick(%s, %s)", (rid, base + timedelta(minutes=31)))
     conn.execute("select app.sla_tick(%s, %s)", (rid, base + timedelta(minutes=32)))  # 두 번 돌려도 대상마다 1건
-    # P10(0093): 열람 기한 지남은 당번과 운영 둘 다에게(대상마다 한 줄)
+    # 0093: 열람 기한 지남은 당번과 운영 둘 다에게(대상마다 한 줄)
     assert count_notifs(conn, rid, "ack_overdue", "duty") == 1 and count_notifs(conn, rid, "ack_overdue", "ops") == 1
     assert count_notifs(conn, rid, "ack_overdue") == 2
     conn.execute("select app.sla_tick(%s, %s)", (rid, base + timedelta(hours=24, minutes=1)))

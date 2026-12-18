@@ -1,11 +1,11 @@
 import { test, expect, request as pwRequest } from "@playwright/test";
 import { assertClean, open, shot, noHorizontalOverflow, createReport, staffApi, reportId, qrToken, kstStamp } from "./helpers";
 import { btn, row, note, qrArea, selectArea, submitViaUi, merchantFor, kstDay, fitsViewport, num, fmt } from "./helpers_flow";
-// P7-QA-A flow: 역할별 종단(운영 주소). 자기 QA 신고([QA시험])에만 열람·조치·회신·숨김을 한다.
+// 역할별 종단(운영 주소). 자기 QA 신고([QA시험])에만 열람·조치·회신·숨김을 한다.
 // 시연 초기화·+20/+24시간·되돌리기(시연)는 누르지 않는다. 셀프 체험(/try)은 여기서 쓰지 않는다.
 test.afterEach(() => assertClean());
 
-test("[P8][R-01][O-01] 사당역 QR 신고가 운영 목록에 보인다", async ({ browser }) => {
+test("[R-01][O-01] 사당역 QR 신고가 운영 목록에 보인다", async ({ browser }) => {
   const { page: ops } = await open(browser, "ops");
   const response = await ops.request.get("/api/v1/areas");
   expect(response.status()).toBe(200);
@@ -103,7 +103,7 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
 
   // 당번: 탭 → 회신 대기 → 상세 → 초안 → 고침 → 승인
   const { page: duty } = await open(browser, "duty", "당번");
-  // D-01 기본 탭(P6c 규칙): 주소에 탭이 있으면 그 탭이 먼저다
+  // D-01 기본 탭 규칙: 주소에 탭이 있으면 그 탭이 먼저다
   await duty.goto("/m?tab=open");
   await expect(btn(duty, /^처리할 것 [\d,]+$/), "주소 tab=open → 처리할 것").toHaveAttribute("aria-pressed", "true");
   await expect(duty.getByRole("button", { pressed: true }), "눌린 탭은 하나").toHaveCount(1);
@@ -155,7 +155,7 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
   const b = await createReport(`당번 숨기기 시험 ${kstStamp()} 장난 신고입니다.`);
   const { page } = await open(browser, "duty", "당번");
   await page.goto("/m");
-  // 기본 탭은 '회신 대기'일 수 있다(P6c) → 새 신고는 '진행 중' 탭을 직접 눌러 찾는다
+  // 기본 탭은 '회신 대기'일 수 있다 → 새 신고는 '진행 중' 탭을 직접 눌러 찾는다
   await btn(page, /^처리할 것 [\d,]+$/).click();
   await expect(btn(page, /^처리할 것 [\d,]+$/)).toHaveAttribute("aria-pressed", "true");
   for (const [c, act] of [[a.code, "fix"], [b.code, "hide"]] as const) {

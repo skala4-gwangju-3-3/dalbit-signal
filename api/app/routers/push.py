@@ -1,4 +1,4 @@
-"""웹 푸시: 설정 조회, 직원 기기 등록·해제·시험, 주민 신고 한 건 회신 알림 등록·해제. 계약: contracts/openapi.yaml(P10)."""
+"""웹 푸시: 설정 조회, 직원 기기 등록·해제·시험, 주민 신고 한 건 회신 알림 등록·해제. 계약: contracts/openapi.yaml."""
 from __future__ import annotations
 
 import re

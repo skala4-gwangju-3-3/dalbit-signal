@@ -214,7 +214,7 @@ test("자료 출처: 실시간 수집 기간·출처 표기", async ({ browser }
   // 실시간 자료는 DB의 첫·마지막 수집 시각(M13)
   await expect(main).toContainText(/서울시 실시간 인구데이터[\s\S]{0,120}(?:어제 |\d+월 \d+일 )?\d\d:\d\d ~\s*(?:어제 |\d+월 \d+일 )?\d\d:\d\d/);
   await expect(main).toContainText(/서울시 실시간 도시데이터[\s\S]{0,120}\d\d:\d\d ~\s*(?:어제 |\d+월 \d+일 )?\d\d:\d\d/);
-  // 기상청 단기예보: 서버가 3시간마다 모아 저장한 기간(P4에서 연결)
+  // 기상청 단기예보: 서버가 3시간마다 모아 저장한 기간
   await expect(main).toContainText(/기상청 단기예보 조회서비스[\s\S]{0,120}(?:어제 |\d+월 \d+일 )?\d\d:\d\d ~\s*(?:어제 |\d+월 \d+일 )?\d\d:\d\d/);
   await noHorizontalOverflow(p);
   await shot(p, "12-자료출처");

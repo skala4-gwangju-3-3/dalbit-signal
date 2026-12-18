@@ -1,4 +1,4 @@
-"""보안 헤더. API 응답에 붙인다(SPEC 9-2). CORS는 열지 않는다(같은 주소)."""
+"""보안 헤더. API 응답에 붙인다. CORS는 열지 않는다(같은 주소)."""
 from fastapi import Request, Response
 
 _BASE = {

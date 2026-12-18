@@ -190,7 +190,7 @@ test("[D-01][X-06] 당번 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그
     await t.click();
     await expect(t).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator('.tabs [aria-pressed="true"]')).toHaveCount(1);
-    const n = num(await t.innerText(), true); // 쉼표 있는 숫자도(P6c)
+    const n = num(await t.innerText(), true); // 쉼표 있는 숫자도
     // 탭 숫자 = 목록 줄 수(가상 목록 200 넘으면 제외)
     if (n >= 0 && n <= 200) await expect.poll(() => page.locator(".listing article").count(), { message: `탭 '${await t.innerText()}' 숫자와 줄 수` }).toBe(n);
   }
@@ -269,7 +269,7 @@ test("[O-14][O-16][O-18] /ops/signal: 탭 aria-pressed·상권 select·날짜가
   await shot(page, "40-신호-어제");
 });
 
-test("[P8] 전체 상권 요약과 구역 선택은 API 순서와 개수를 따른다", async ({ browser }) => {
+test("전체 상권 요약과 구역 선택은 API 순서와 개수를 따른다", async ({ browser }) => {
   const { page } = await open(browser, "ops");
   const res = await page.request.get("/api/v1/areas");
   expect(res.status()).toBe(200);

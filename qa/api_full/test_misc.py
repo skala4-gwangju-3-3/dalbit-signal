@@ -30,7 +30,7 @@ def test_api24_25_notifications_ok_read_and_denied(api, qr):
     r = api("merchant1").post(f"/api/v1/notifications/{nid}/read")
     assert r.status_code == 204, "두 번 읽음은 그대로 204(멱등)"
     after = api("merchant1").get("/api/v1/notifications").json()
-    # 같은 때 도는 화면 시험이 새 신고를 만들면 새 알림이 더 생긴다(12/17 P14 동시 QA 9≤8 재현) → 그만큼은 빼고 본다.
+    # 같은 때 도는 화면 시험이 새 신고를 만들면 새 알림이 더 생긴다(12/17 다른 시험과 동시에 돌릴 때 9≤8로 재현) → 그만큼은 빼고 본다.
     fresh = sum(1 for x in after["items"] if x["id"] not in ids0 and not x["read_at"])
     assert after["unread"] <= unread0 - 1 + fresh or after["unread"] == 0
     assert next(x for x in after["items"] if x["id"] == nid)["read_at"]
@@ -69,7 +69,7 @@ def test_api26_areas_ok_qr_only_for_ops(api):
 
 
 def test_api26_p8_five_areas_twenty_zones_from_db(api):
-    """P8: 운영자에게 운영 상권 전부(DB 수)가 순서대로, 구역도 DB 수만큼. 새 상권 QR·예보 대 실제·신고 0건 목록이 정상."""
+    """운영자에게 운영 상권 전부(DB 수)가 순서대로, 구역도 DB 수만큼. 새 상권 QR·예보 대 실제·신고 0건 목록이 정상."""
     ids = area_ids_db()
     zones = sql("select id, area_id, qr_token from app.zones where area_id = any(%s) order by id", (ids,))
     r = api("ops").get("/api/v1/areas")
@@ -90,8 +90,8 @@ def test_api26_p8_five_areas_twenty_zones_from_db(api):
         first_zone = next(z["id"] for z in zones if z["area_id"] == a)
         r = api("ops").get(f"/api/v1/reports?zone={first_zone}")
         assert r.status_code == 200, a
-        # 새 상권은 가상 신고를 넣지 않았다(0건). 같은 때 도는 화면 시험(10_roles [P8] 사당역 QR 신고)이
-        # 만든 [QA시험] 신고는 잠깐 보일 수 있으니 뺀다(12/17 P10·P11 동시 QA에서 1건씩 재현).
+        # 새 상권은 가상 신고를 넣지 않았다(0건). 같은 때 도는 화면 시험(10_roles 사당역 QR 신고)이
+        # 만든 [QA시험] 신고는 잠깐 보일 수 있으니 뺀다(12/17 다른 시험과 동시에 돌릴 때 1건씩 재현).
         ids = [i["id"] for i in r.json()["items"]]
         rows = sql("select id, is_test, text_masked from app.reports where id = any(%s::uuid[])", (ids,)) if ids else []
         assert len(rows) == len(ids), a

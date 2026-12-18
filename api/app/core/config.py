@@ -4,7 +4,7 @@ from urllib.parse import quote
 
 
 def database_url() -> str:
-    """풀러 6543(트랜잭션 모드). DATABASE_URL이 없으면 SUPABASE_* 로 조립한다(SPEC 0-2)."""
+    """풀러 6543(트랜잭션 모드). DATABASE_URL이 없으면 SUPABASE_* 로 조립한다."""
     url = os.environ.get("DATABASE_URL")
     if url:
         return url

@@ -2,8 +2,8 @@ import { test, expect, type Browser } from "@playwright/test";
 import { assertClean, open, shot, noHorizontalOverflow, staffApi, kstStamp } from "./helpers";
 import { psql } from "./paths";
 import { btn, row, note, qrArea, selectArea, submitViaUi, merchantFor } from "./helpers_flow";
-// 시연 9단계(MORNING_REPORT.md)를 순서대로. 주민·운영·가게·당번은 각자 문맥.
-// 1~8단계 시험은 태그 없이 돈다(+20/+24/되돌리기/초기화 안 건드림). 9단계까지는 @reset — 리드가 마지막에 따로 돌린다.
+// 시연 9단계를 순서대로. 주민·운영·가게·당번은 각자 문맥.
+// 1~8단계 시험은 태그 없이 돈다(+20/+24/되돌리기/초기화 안 건드림). 9단계까지는 @reset — 마지막에 따로 돌린다.
 test.afterEach(() => assertClean());
 
 async function demo(browser: Browser, step9: boolean) {

@@ -1,4 +1,4 @@
-"""P10 웹 푸시·당번표·현황 요약(운영 주소). API-P10-1~6.
+"""웹 푸시·당번표·현황 요약(운영 주소).
 
 - 가짜 FCM 주소(https://fcm.googleapis.com/fcm/send/qa-…)로만 기기를 등록하고 끝에 지운다. 시험 알림(push/test)은 부르지 않는다
   (그 역할로 알림을 켠 실제 휴대폰이 울린다).
@@ -30,7 +30,7 @@ def _sub() -> dict:
 
 
 def test_p10_push_config_public(api):
-    """[P10-1] 설정: 키가 있으면 공개 키, 켜짐 여부 그대로."""
+    """설정: 키가 있으면 공개 키, 켜짐 여부 그대로."""
     r = api(None).get("/api/v1/public/push/config")
     assert r.status_code == 200
     validate_response("getPushConfig", 200, r.json())
@@ -40,7 +40,7 @@ def test_p10_push_config_public(api):
 
 
 def test_p10_staff_subscribe_fake_fcm_and_delete(api):
-    """[P10-2] 가짜 FCM 주소 등록 → DB 1줄 → 끄기 → 0줄. 허용 목록 밖 주소는 422, 로그인 없으면 401."""
+    """가짜 FCM 주소 등록 → DB 1줄 → 끄기 → 0줄. 허용 목록 밖 주소는 422, 로그인 없으면 401."""
     s = _sub()
     try:
         r = api("duty").post("/api/v1/push/subscriptions", json=s)
@@ -59,7 +59,7 @@ def test_p10_staff_subscribe_fake_fcm_and_delete(api):
 
 
 def test_p10_duty_now_shape(api):
-    """[P10-3] 지금 당번: 상권마다 칸 사용 여부·지금·다음·빈 시간·내 당번 여부."""
+    """지금 당번: 상권마다 칸 사용 여부·지금·다음·빈 시간·내 당번 여부."""
     for role in ("duty", "ops", "merchant1", "gu"):
         r = api(role).get("/api/v1/duty/now")
         assert r.status_code == 200, role
@@ -70,7 +70,7 @@ def test_p10_duty_now_shape(api):
 
 
 def test_p10_roster_put_three_weeks_ahead_then_clear(api):
-    """[P10-4] 근무 칸 통째 바꾸기: 3주 뒤 한 주에만 쓰고 비운다. 겹치면 422, 운영 아니면 403."""
+    """근무 칸 통째 바꾸기: 3주 뒤 한 주에만 쓰고 비운다. 겹치면 422, 운영 아니면 403."""
     frm = (datetime.now(KST) + timedelta(days=21)).replace(hour=12, minute=0, second=0, microsecond=0)
     to = frm + timedelta(days=7)
     q = {"area_id": "seongsu-cafe", "from": frm.isoformat(), "to": to.isoformat()}
@@ -103,7 +103,7 @@ def test_p10_roster_put_three_weeks_ahead_then_clear(api):
 
 
 def test_p10_ops_brief(api):
-    """[P10-5] 단톡방 현황 요약: 600자 이하, 신고 글 없음, 운영·자치구만."""
+    """단톡방 현황 요약: 600자 이하, 신고 글 없음, 운영·자치구만."""
     for role in ("ops", "gu"):
         r = api(role).get("/api/v1/ops/brief")
         assert r.status_code == 200
@@ -115,7 +115,7 @@ def test_p10_ops_brief(api):
 
 
 def test_p10_notifications_new_fields(api):
-    """[P10-6] 알림 목록: area_id·count·starts_at 필드(계약 Notification)."""
+    """알림 목록: area_id·count·starts_at 필드(계약 Notification)."""
     for role in ("ops", "duty", "merchant1", "gu"):
         r = api(role).get("/api/v1/notifications")
         assert r.status_code == 200

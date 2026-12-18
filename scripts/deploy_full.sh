@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 웹 + API 를 운영 주소에 함께 배포한다(P4 통합부터). deploy_backend.sh 와 달리 web/ 도 **작업 트리**를 쓴다.
+# 웹 + API 를 운영 주소에 함께 배포한다. deploy_backend.sh 와 달리 web/ 도 **작업 트리**를 쓴다.
 # 통합 시험을 통과한 판만 올린다: 실행 전에 web 의 lint·typecheck·test·build 와 api 의 pytest 가 통과해야 한다.
 # GitHub 없이 로컬 폴더에서 vercel deploy. 값은 Vercel 환경 변수(vercel env)에서 온다.
 #   사용: scripts/deploy_full.sh            (--prod 배포)

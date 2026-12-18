@@ -1,4 +1,4 @@
-"""목 응답 ↔ openapi 응답 스키마 대응 검사 (P1 리드 추가).
+"""목 응답 ↔ openapi 응답 스키마 대응 검사.
 
 validate_contract.py의 [4]는 manifest에 적힌 schema 이름으로만 검사한다.
 여기서는 manifest의 (operationId, status)로 openapi.yaml에서 **실제 응답 스키마**를 찾아
@@ -18,7 +18,7 @@ import sys
 
 import yaml
 from jsonschema import Draft202012Validator
-from jsonschema_specifications import REGISTRY as SPECS
+from jsonschema_specifications import REGISTRY as BASE_REGISTRY
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
@@ -28,7 +28,7 @@ manifest = json.loads((ROOT / "mock" / "manifest.json").read_text(encoding="utf-
 
 doc = dict(spec)
 doc["$id"] = "urn:dalbit:openapi"
-reg = Registry().with_resource("urn:dalbit:openapi", Resource.from_contents(doc, default_specification=DRAFT202012)).combine(SPECS)
+reg = Registry().with_resource("urn:dalbit:openapi", Resource.from_contents(doc, default_specification=DRAFT202012)).combine(BASE_REGISTRY)
 fc = Draft202012Validator.FORMAT_CHECKER
 try:
     import rfc3339_validator  # noqa: F401  (있으면 date-time 형식이 실제로 검사된다)

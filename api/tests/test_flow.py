@@ -189,7 +189,7 @@ def test_emergency_notice_and_pii_kinds(client, created_reports):
 
 
 def test_list_reports_poll_interval_follows_role(client, merchant, duty, ops, gu):
-    """SPEC 3-4: ops·gu는 ops_ms, merchant·duty는 staff_ms(공개 설정의 poll과 같은 값)."""
+    """ops·gu는 ops_ms, merchant·duty는 staff_ms(공개 설정의 poll과 같은 값)."""
     poll = client.get("/api/v1/public/config").json()["poll"]
     got = {n: who.get("/api/v1/reports", params={"limit": 1}).json()["poll_after_ms"] for n, who in (("merchant", merchant), ("duty", duty), ("ops", ops), ("gu", gu))}
     assert got == {"merchant": poll["staff_ms"], "duty": poll["staff_ms"], "ops": poll["ops_ms"], "gu": poll["ops_ms"]}
@@ -298,8 +298,8 @@ def test_login_wrong_password_401_without_leak(client):
 
 
 def test_login_lock_is_per_email_not_whole_ip(client):
-    """P17: 같은 이메일 5번 실패 → 6번째 429. 같은 IP의 다른 이메일은 잠기지 않는다(IP 한도는 50).
-    행사장 한 IP에서 남의 실패로 발표 기기까지 잠기던 문제(적대평가 A C6)."""
+    """같은 이메일 5번 실패 → 6번째 429. 같은 IP의 다른 이메일은 잠기지 않는다(IP 한도는 50).
+    행사장처럼 한 IP를 여럿이 쓸 때 남의 실패로 다른 기기까지 잠기지 않아야 한다."""
     a = f"lock-a-{uuid.uuid4().hex[:8]}@example.com"
     b = f"lock-b-{uuid.uuid4().hex[:8]}@example.com"
     try:
@@ -339,14 +339,14 @@ def test_report_rate_limit_429_with_retry_after(client, created_reports):
         created_reports.extend(codes)
         assert len(codes) == limit and status == 429
         assert r.json()["code"] == "RATE_LIMITED" and int(r.headers["retry-after"]) >= 1
-        assert r.headers["ratelimit-limit"] == str(limit) and r.headers["ratelimit-remaining"] == "0"  # SPEC 3-5
+        assert r.headers["ratelimit-limit"] == str(limit) and r.headers["ratelimit-remaining"] == "0"
         validate_response("createReport", 429, r.json())
     finally:
         client.cookies.clear()
 
 
 def test_group_final_reply_is_progress_for_unresolved_members(client, duty, created_reports):
-    """묶음 회신: 조치가 끝난 건만 최종 회신, 아직 열린 묶음 구성원에는 같은 글이 '진행 안내'로 달린다(P7-QA-A)."""
+    """묶음 회신: 조치가 끝난 건만 최종 회신, 아직 열린 묶음 구성원에는 같은 글이 '진행 안내'로 달린다."""
     codes = []
     for t in ("시험 신고: 묶음 대표 골목 쓰레기", "시험 신고: 묶음 구성원 골목 쓰레기"):
         r = post_report(client, "KD-2", t)
@@ -370,7 +370,7 @@ def test_group_final_reply_is_progress_for_unresolved_members(client, duty, crea
 
 
 def test_new_device_gets_cookie_on_first_report(client, created_reports):
-    """구역 조회가 CDN 캐시 적중이면 Set-Cookie가 없다 → 쿠키 없이 온 첫 접수 201에 기기 쿠키를 심는다(P7-QA-A)."""
+    """구역 조회가 CDN 캐시 적중이면 Set-Cookie가 없다 → 쿠키 없이 온 첫 접수 201에 기기 쿠키를 심는다."""
     client.cookies.clear()
     r = post_report(client, "KD-2", "시험 신고: 새 기기 쿠키")
     assert r.status_code == 201, r.text
@@ -381,7 +381,7 @@ def test_new_device_gets_cookie_on_first_report(client, created_reports):
 
 
 def test_feedback_limit_is_db_backed_and_progress_is_not_final(client, duty, created_reports):
-    """진행 안내만 받은 신고: 4단계 '회신'·만족도는 아직(409). 만족도 POST 한도는 DB(기기 10분 10, SPEC 3-5)."""
+    """진행 안내만 받은 신고: 4단계 '회신'·만족도는 아직(409). 만족도 POST 한도는 DB(기기 10분 10)."""
     r = post_report(client, "KD-2", "시험 신고: 진행 안내만 받은 신고")
     assert r.status_code == 201, r.text
     code, tok = r.json()["public_code"], r.json()["status_token"]
@@ -457,10 +457,10 @@ def test_demo_reset_age_and_isolation(client, ops, created_reports):
 
 
 def test_sandbox_flow_is_isolated_and_gated(client, duty, created_reports):
-    """셀프 체험(S5): 스위치가 꺼져 있으면 404, 켜면 주민→가게→당번→회신이 한 토큰으로 돌고 본 목록·지표에는 안 섞인다."""
+    """셀프 체험: 스위치가 꺼져 있으면 404, 켜면 주민→가게→당번→회신이 한 토큰으로 돌고 본 목록·지표에는 안 섞인다."""
     from app.core import appsettings
 
-    # 시험은 운영 DB를 쓴다. 운영에서 S5를 켜 두었을 수 있으므로 원래 값을 기억했다가 끝에 되돌린다(P5).
+    # 시험은 운영 DB를 쓴다. 운영에서 셀프 체험을 켜 두었을 수 있으므로 원래 값을 기억했다가 끝에 되돌린다.
     with psycopg.connect(session_dsn()) as conn:
         orig = conn.execute("select coalesce(value->'sandbox', 'false'::jsonb) from app.settings where key = 'features'").fetchone()[0]  # type: ignore[index]
         conn.execute("update app.settings set value = jsonb_set(value, '{sandbox}', 'false') where key = 'features'")

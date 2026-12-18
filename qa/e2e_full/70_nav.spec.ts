@@ -64,13 +64,13 @@ test("[M-03][M-06] '열람' 두 번 눌러도 오류 알림·500 없음", async 
   await expect(alerts(page), "오류 알림 없음").toHaveCount(0);
 });
 
-// P6c 주소 규칙: 탭·필터는 replaceState(기록 안 늘림), 상세를 처음 열 때만 pushState.
+// 주소 규칙: 탭·필터는 replaceState(기록 안 늘림), 상세를 처음 열 때만 pushState.
 // 그래서 휴대폰 뒤로 가기는 먼저 상세(서랍)를 닫고, 그다음 뒤로 가기가 이전 화면이다. 이전 화면까지 뒤로 가기가 두 번을 넘으면 앱 버그.
 const tabRe = (name: string) => new RegExp(`^${name} [\\d,]+$`);
 const reportParam = /[?&]report=/;
 
 test("[M-10][D-01] /m 새로고침: 탭·선택이 정상 기본값으로(깨짐 없음), 뒤로 가기", async ({ browser }) => {
-  // 기본 탭이 아닌 '끝남'을 고른다(기본은 회신 대기 또는 진행 중, P6c). 끝남은 줄이 있어야 상세·뒤로 가기 경로까지 본다.
+  // 기본 탭이 아닌 '끝남'을 고른다(기본은 회신 대기 또는 진행 중). 끝남은 줄이 있어야 상세·뒤로 가기 경로까지 본다.
   const api = await staffApi("duty");
   const counts = (await (await api.get("/api/v1/reports?limit=1")).json()).counts;
   await api.dispose();
@@ -189,7 +189,7 @@ test("[O-14][O-16] /ops/signal 탭·날짜 고른 뒤 새로고침: 정상 화�
 test("[P-02][DEMO-08] /try 진행 중 새로고침: 깨짐 없음(체험 1회)", async ({ browser }) => {
   const { page } = await open(browser, null);
   await page.goto("/try");
-  // 배포판마다 안내 문구가 다르다(P6 진행 중) → 예시 단추 대신 입력 칸(라벨 '신고 내용')에 직접 쓴다
+  // 배포판마다 안내 문구가 다르다 → 예시 단추 대신 입력 칸(라벨 '신고 내용')에 직접 쓴다
   const example = page.getByRole("button", { name: /예시 문장/ });
   if (await example.count()) await example.click();
   else await page.getByLabel(/신고 내용/).fill(`${QA_TAG} 체험 새로고침 시험: 가게 앞 음악이 커요`);

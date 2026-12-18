@@ -106,7 +106,7 @@ async def load_inputs(
             a.latest = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "source": s["source"], "fcst": s["fcst"] or [], "lvl": s["congest_lvl"]}
         else:
             a.weather_snap = {"fetched_at": s["fetched_at"], "data_time": s["data_time"], "weather": s["weather"]}
-    # 서울시 실시간 날씨가 없거나 45분을 넘었으면 가장 최근 기상청 예보로 대체(S4). 어느 쪽을 쓸지는 engine.weather_axis가 고른다.
+    # 서울시 실시간 날씨가 없거나 45분을 넘었으면 가장 최근 기상청 예보로 대체. 어느 쪽을 쓸지는 engine.weather_axis가 고른다.
     cur = await conn.execute(_KMA_SQL)
     kma_rows = list(await cur.fetchall())
     for a in areas.values():

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""P5 운영 지연 측정(평균 1건/초 이하, Vercel 공정 사용 규칙). probe_backend.py + AI 판정·초안 시간(P3·P4).
+"""운영 지연 측정(평균 1건/초 이하, Vercel 공정 사용 규칙). probe_backend.py + AI 판정·초안 시간.
 
 사용: cd api && uv run python ../loadtest/probe_p5.py --n 40 --ai 10 --out ../loadtest/results/2026-12-16/p5_<라벨>.json
 - 라운드마다: 구역·설정·신호·내 신고·접수·직원 목록·직원 신호 (7건, 1초 간격)
 - 앞 --ai 건의 접수는 이어서 classify(실제 Jev) → reply-draft(실제 luna)를 부른다.
-- P3: DB의 ai_classified_at - created_at, ai_source. P4: reply-draft 응답 시간(클라이언트).
+- 접수→분류: DB의 ai_classified_at - created_at, ai_source. 초안: reply-draft 응답 시간(클라이언트).
 - 끝에 만든 신고는 is_test·보관 처리한다(지우지 않음).
 비밀값은 비밀 파일에서 환경 변수로만 읽고 출력하지 않는다.
 """
@@ -122,8 +122,8 @@ def main() -> int:
         if "p95" in v and "n" in v and k not in ("P3_intake_to_classified",):
             print(f"{k:<16} n={v['n']:>3} err={v['errors']} p50={v['p50']:>7} p95={v['p95']:>7} p99={v['p99']:>7} max={v['max']:>7} app={v['app_p50']} db={v['db_p50']}")
     p3 = out["P3_intake_to_classified"]
-    print(f"P3 접수→분류 n={p3['n']} 분류됨={p3['classified']} 출처={p3['ai_sources']} p50={p3['p50']} p95={p3['p95']} max={p3['max']}")
-    print(f"P4 초안 출처={out['P4_draft']['sources']}")
+    print(f"접수→분류 n={p3['n']} 분류됨={p3['classified']} 출처={p3['ai_sources']} p50={p3['p50']} p95={p3['p95']} max={p3['max']}")
+    print(f"초안 출처={out['P4_draft']['sources']}")
     regions = sorted({x["region"] for v in res.values() for x in v})
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps({"base": base, "n_rounds": a.n, "measured_at": time.strftime("%Y-%m-%d %H:%M:%S%z"),

@@ -50,7 +50,7 @@ def test_api10_login_429_after_5_failures(api):
         validate_response("login", 429, r.json())
         assert int(r.headers["retry-after"]) > 0
     finally:
-        # P7-QA-B: 이 시험이 건 로그인 잠금을 스스로 푼다(시연 초기화가 하는 'rate_limits 비우기'의 로그인 몫만).
+        # 이 시험이 건 로그인 잠금을 스스로 푼다(시연 초기화가 하는 'rate_limits 비우기'의 로그인 몫만).
         # 안 풀면 다음 단계(reset 시험·@reset 화면 시험)가 로그인 429로 시작도 못 한다.
         sql("delete from app.rate_limits where key like 'login:%%' and window_start > now() - interval '15 minutes'")
 

@@ -1,4 +1,4 @@
-"""P10 웹 푸시·당번표 시험.
+"""웹 푸시·당번표 시험.
 
 - DB 함수(받는 사람 계산·교대 알림·기한 알림·시연 +24시간)는 실제 Supabase 에서 한 트랜잭션 안에 만들고 롤백한다(남는 것 없음).
   시각은 2027년으로 옮겨 이번 주 실제 근무 칸과 섞이지 않게 한다.
@@ -283,7 +283,7 @@ def test_sla_overdue_goes_to_duty_and_ops(conn):
 
 @needs_db
 def test_demo_age_24h_escalates_even_after_progress_note(conn):
-    """P9 운영 QA 실패 원인: 시연 신고에 진행 안내가 먼저 가 있으면 +24시간에도 인계가 안 됐다."""
+    """운영 시험에서 드러난 문제: 시연 신고에 진행 안내가 먼저 가 있으면 +24시간에도 인계가 안 됐다."""
     now = conn.execute("select now()").fetchone()[0]  # type: ignore[index]
     rid = _report(conn, "SS-2", now, is_demo_case=True)
     conn.execute("insert into app.replies (report_id, lang, approved_text, approved_kind, approved_at) values (%s, 'ko', '진행 안내입니다', 'progress', now())", (rid,))

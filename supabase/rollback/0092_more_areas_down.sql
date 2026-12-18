@@ -2,7 +2,7 @@
 -- 사용: tools/psql_supabase.sh session -v ON_ERROR_STOP=1 -1 -f supabase/rollback/0092_more_areas_down.sql
 --
 -- 1단계(부드럽게, 기본): 새 세 상권을 화면·접수에서 빼기만 한다. 행은 지우지 않는다.
---   * 옛 API 코드(상권 2곳 고정)는 0092 뒤에도 그대로 동작함을 운영 주소에서 확인했다(BE_P8_DONE.md 8절).
+--   * 옛 API 코드(상권 2곳 고정)는 0092 뒤에도 그대로 동작함을 운영 주소에서 확인했다.
 --     그래서 이 단계는 '새 코드 배포 뒤 새 상권에서 문제가 났을 때' 쓴다.
 update app.zones set accepting = false where area_id in ('sadang', 'garosu', 'changdong');
 update app.profiles

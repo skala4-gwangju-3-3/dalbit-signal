@@ -1,5 +1,5 @@
 -- 0001_extensions_roles — contracts/schema.sql §0~§1 를 그대로 옮긴 파일(계약 원본은 contracts/schema.sql). 손으로 고치지 않는다.
--- P2: pg_cron·pg_net 켬(SPEC 0-2). 대시보드 대신 SQL로.
+-- pg_cron·pg_net 켬. 대시보드 대신 SQL로.
 create extension if not exists pg_cron;
 create extension if not exists pg_net with schema extensions;
 -- §0 확장 ---------------------------------------------------------------
@@ -16,7 +16,7 @@ revoke all on schema app from public;
 do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'dalbit_api') then
-    -- 로그인 역할이 아니다(비밀번호 없음). postgres 가 `set local role dalbit_api` 로만 쓴다(P1, SPEC 0-2).
+    -- 로그인 역할이 아니다(비밀번호 없음). postgres 가 `set local role dalbit_api` 로만 쓴다.
     create role dalbit_api nologin noinherit;
   end if;
 end $$;

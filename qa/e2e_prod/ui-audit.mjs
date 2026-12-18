@@ -1,4 +1,4 @@
-// P4 프론트 품질 점검(운영 주소): break-ui·fix-layout-shift·mobile-native·review-animations 기준의 측정만 한다.
+// 프론트 품질 점검(운영 주소): break-ui·fix-layout-shift·mobile-native·review-animations 기준의 측정만 한다.
 // 사용: (qa/e2e_prod 에서) node ui-audit.mjs > 결과.json
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";

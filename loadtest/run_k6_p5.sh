@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# P7 부하 시험(로컬 uvicorn 4워커 → 운영 Supabase). Vercel에는 걸지 않는다. AI_MODE=mock(유료 AI 호출 없음).
+# 부하 시험(로컬 uvicorn 4워커 → 운영 Supabase). Vercel에는 걸지 않는다. AI_MODE=mock(유료 AI 호출 없음).
 #   사용: loadtest/run_k6_p5.sh <라벨> [VUS=150] [DUR_S=300]
 # 결과: loadtest/results/2026-12-16/p5/k6_<라벨>_summary.json, _out.txt, _pgstat.csv
 # 끝나면 이번 시험 신고([부하])를 is_test·보관 처리하고, 띄운 uvicorn을 끈다(자기 프로세스만).

@@ -62,7 +62,7 @@ export async function merchantFor(code: string): Promise<Role> {
 }
 
 /** 목록(/m·/ops)에서 번호가 든 줄: role=article 중 이름에 번호가 든 단추(신고 카드)를 가진 것.
- *  P6c 카드 구조가 바뀌어도 '줄 = article, 카드 = 번호가 든 단추'만 지키면 버틴다. 접힌 <details> 안 줄은 보이지 않으므로 잡히지 않는다. */
+ *  카드 구조가 바뀌어도 '줄 = article, 카드 = 번호가 든 단추'만 지키면 버틴다. 접힌 <details> 안 줄은 보이지 않으므로 잡히지 않는다. */
 export const row = (p: Page, code: string) =>
   p.getByRole("article").filter({ has: p.getByRole("button", { name: new RegExp(esc(code)) }) });
 

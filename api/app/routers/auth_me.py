@@ -19,7 +19,7 @@ from app.routers.public import scale_poll
 
 router = APIRouter()
 LOGIN_LIMIT = 5  # 같은 이메일 10분 실패 한도
-# P17(12/18): IP 키는 따로 넉넉히 둔다. 행사장 한 IP에서 남이 5번 틀리면 발표 기기까지 잠겼다(적대평가 A C6).
+# 행사장처럼 여러 사람이 공인 IP 하나를 같이 쓰면, 남이 5번 틀린 것만으로 같은 IP의 다른 기기까지 잠긴다. 그래서 IP 키 한도는 따로 넓게 둔다.
 LOGIN_IP_LIMIT = 50
 LOGIN_WINDOW_S = 600
 
@@ -111,7 +111,7 @@ GUEST_IP_LIMIT = 120  # 같은 IP 10분(행사장 한 와이파이 = 한 IP라 �
 
 @router.post("/api/v1/auth/guest")
 async def guest_login(request: Request):
-    """P20 심사용 둘러보기. 대회 규칙 '시연 URL은 로그인 없이 바로 사용'에 맞춰 비밀번호 없이
+    """심사용 둘러보기. 대회 규칙 '시연 URL은 로그인 없이 바로 사용'에 맞춰 비밀번호 없이
     운영 상황판을 보기 전용으로 연다. 쿠키마다 다른 손님 id(속도 제한이 서로 안 섞이게),
     바꾸는 요청은 auth._guest_auth 가 전부 403. 끄려면 app.settings features.guest_view=false."""
     s = await appsettings.load_all()

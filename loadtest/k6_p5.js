@@ -1,5 +1,5 @@
-// P7 QR 러시(시나리오 A) + 직원 화면(시나리오 B) 동시 5분. 대상: 로컬 uvicorn 4워커 → 운영 Supabase(서울).
-// PERF_TEST 3-2·3-3. Vercel에는 걸지 않는다. AI_MODE=mock.
+// QR 러시(시나리오 A) + 직원 화면(시나리오 B) 동시 5분. 대상: 로컬 uvicorn 4워커 → 운영 Supabase(서울).
+// Vercel에는 걸지 않는다. AI_MODE=mock.
 // 실행: loadtest/run_k6_p5.sh <라벨>  (비밀값은 비밀 파일에서 환경 변수로만 읽는다)
 import http from "k6/http";
 import { check, sleep } from "k6";

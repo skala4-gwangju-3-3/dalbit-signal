@@ -209,7 +209,7 @@ async def test_grouping_same_zone_same_category(make_report):
 
 
 async def test_demo_case_is_never_grouped(make_report):
-    """시연 신고(is_demo_case)는 같은 구역·유형 신고와 묶이지 않는다(P7-QA-A: 묶이면 회신이 시연 신고로 번졌다)."""
+    """시연 신고(is_demo_case)는 같은 구역·유형 신고와 묶이지 않는다(묶이면 회신이 시연 신고로 번졌다)."""
     w = rand_word()
     demo = await make_report(f"{w} 골목에 쓰레기가 쌓여서 냄새가 심해요", category="trash", minutes_ago=5)
     async with db.tx() as conn:

@@ -1,6 +1,6 @@
 -- 0005_cron — contracts/schema.sql §9 를 그대로 옮긴 파일(계약 원본은 contracts/schema.sql). 손으로 고치지 않는다.
 -- §9 예약 작업(pg_cron + pg_net + Vault) --------------------------------
--- 사용자가 먼저 대시보드에서 pg_cron, pg_net 을 켜고 Vault 에 두 비밀을 넣는다(SPEC.md 12절 U-7):
+-- 배포 전에 Supabase 대시보드에서 pg_cron, pg_net 을 켜고 Vault 에 두 비밀을 넣는다:
 --   select vault.create_secret('https://<배포 주소>', 'dalbit_api_base');
 --   select vault.create_secret('<INTERNAL_CRON_SECRET 과 같은 값>', 'dalbit_internal_secret');
 create or replace function app.call_internal(p_path text, p_body jsonb default '{}', p_timeout_ms integer default 25000)

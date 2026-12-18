@@ -6,18 +6,18 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 SCR = pathlib.Path(__file__).parent / "oas31"
-SPEC_DIR = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent / "contracts"
-spec = yaml.safe_load((SPEC_DIR / "openapi.yaml").read_text(encoding="utf-8"))
+CONTRACT_DIR = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent / "contracts"
+spec = yaml.safe_load((CONTRACT_DIR / "openapi.yaml").read_text(encoding="utf-8"))
 
 # 1) 공식 스키마
 base = json.loads((SCR / "oas31base.json").read_text())
 plain = json.loads((SCR / "oas31.json").read_text())
-from jsonschema_specifications import REGISTRY as SPECS
+from jsonschema_specifications import REGISTRY as BASE_REGISTRY
 extra = [json.loads((SCR / f).read_text()) for f in ("oas31dialect.json", "oas31meta.json")]
 reg = Registry().with_resources([
     (plain["$id"], Resource.from_contents(plain, default_specification=DRAFT202012)),
     (base["$id"], Resource.from_contents(base, default_specification=DRAFT202012)),
-] + [(x["$id"], Resource.from_contents(x, default_specification=DRAFT202012)) for x in extra]).combine(SPECS)
+] + [(x["$id"], Resource.from_contents(x, default_specification=DRAFT202012)) for x in extra]).combine(BASE_REGISTRY)
 errs = []
 for name, sch in (("oas31", plain), ("oas31-base", base)):
     v = Draft202012Validator(sch, registry=reg)
@@ -60,13 +60,13 @@ print(f"[3] schemas={len(schemas)} meta_invalid={meta_bad}")
 
 # 4) 목 예시 검사
 doc = dict(spec); doc["$id"] = "urn:dalbit:openapi"
-sreg = Registry().with_resource("urn:dalbit:openapi", Resource.from_contents(doc, default_specification=DRAFT202012)).combine(SPECS)
-manifest = json.loads((SPEC_DIR / "mock" / "manifest.json").read_text(encoding="utf-8"))
+sreg = Registry().with_resource("urn:dalbit:openapi", Resource.from_contents(doc, default_specification=DRAFT202012)).combine(BASE_REGISTRY)
+manifest = json.loads((CONTRACT_DIR / "mock" / "manifest.json").read_text(encoding="utf-8"))
 mock_bad = 0
 for m in manifest["responses"]:
     if m["file"] is None:
         continue
-    data = json.loads((SPEC_DIR / "mock" / m["file"]).read_text(encoding="utf-8"))
+    data = json.loads((CONTRACT_DIR / "mock" / m["file"]).read_text(encoding="utf-8"))
     v = Draft202012Validator({"$ref": f"urn:dalbit:openapi#/components/schemas/{m['schema']}"}, registry=sreg,
                              format_checker=Draft202012Validator.FORMAT_CHECKER)
     e = list(v.iter_errors(data))

@@ -1,6 +1,6 @@
 """직원 인증·권한. 쿠키(dalbit_session, 암호화) 또는 Authorization: Bearer(Supabase access token).
 
-JWT는 Supabase JWKS(ES256)로 검증하고, 역할·소속은 app.profiles에서 읽는다(SPEC 3-2, 0-10).
+JWT는 Supabase JWKS(ES256)로 검증하고, 역할·소속은 app.profiles에서 읽는다.
 쿠키 인증의 변경 요청(POST 등)은 X-Requested-With: dalbit-web 헤더가 있어야 한다(CSRF).
 """
 from __future__ import annotations
@@ -41,7 +41,7 @@ class Principal:
     store_id: UUID | None = None
     area_ids: list[str] = field(default_factory=list)
     via: str = "bearer"  # bearer | cookie
-    read_only: bool = False  # P20 심사용 둘러보기: 보기만, 바꾸는 요청은 모두 403
+    read_only: bool = False  # 심사용 둘러보기: 보기만, 바꾸는 요청은 모두 403
 
 
 # ---- 쿠키 암호화 -------------------------------------------------------------
@@ -58,7 +58,7 @@ def seal_session(access_token: str, refresh_token: str | None) -> str:
 
 
 def seal_guest(guest_id: str) -> str:
-    """P20 심사용 둘러보기 쿠키. 비밀번호·Supabase 토큰 없이 서버 키로만 봉인한다(위조 불가)."""
+    """심사용 둘러보기 쿠키. 비밀번호·Supabase 토큰 없이 서버 키로만 봉인한다(위조 불가)."""
     return _fernet().encrypt(json.dumps({"guest": guest_id}).encode()).decode()
 
 

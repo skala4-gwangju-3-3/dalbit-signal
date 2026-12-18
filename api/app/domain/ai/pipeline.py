@@ -203,7 +203,7 @@ async def _group(conn: Any, row: dict[str, Any], new_category: str, window_min: 
         "select id, created_at, group_id from app.reports "
         "where zone_id = %s and category = %s::app.category and id <> %s and status in ('received','assigned','acked') "
         "and archived_at is null and not is_sandbox and is_test = %s and abs(extract(epoch from created_at - %s)) <= %s "
-        # 시연 신고·합성 신고와는 묶지 않는다: 묶이면 회신이 시연 신고에 번져 시연(+20h 경고·되돌리기)이 깨진다(P7-QA-A 운영 재현)
+        # 시연 신고·합성 신고와는 묶지 않는다: 묶이면 회신이 시연 신고에 번져 시연(+20h 경고·되돌리기)이 깨진다(운영 시험에서 재현)
         "and not is_demo_case and not is_synthetic "
         "order by created_at, id limit 20",
         (row["zone_id"], new_category, rid, row["is_test"], row["created_at"], window_min * 60),
@@ -471,7 +471,7 @@ async def draft_reply(report_id: Any, actor_id: Any, kind: str = "final") -> dic
     latency = int((time.perf_counter() - t0) * 1000)
     async with db.tx() as conn:
         # 승인(approve_reply)과 같은 순서로 신고 행을 먼저 잠근다. 안 그러면 초안(replies 행 잠금 → 신고 KEY SHARE)과
-        # 승인(신고 FOR UPDATE → replies 행)이 서로 기다려 교착(P5 부하 시험에서 DeadlockDetected 500 재현).
+        # 승인(신고 FOR UPDATE → replies 행)이 서로 기다려 교착(부하 시험에서 DeadlockDetected 500 재현).
         await conn.execute("select 1 from app.reports where id = %s for update", (report_id,))
         cur = await conn.execute(
             "select id from app.replies where report_id = %s and approved_text is null order by draft_created_at desc nulls last limit 1", (report_id,)

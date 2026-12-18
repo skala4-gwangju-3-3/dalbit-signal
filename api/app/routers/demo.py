@@ -1,4 +1,4 @@
-"""시연 도구: 초기화·시간 이동·팀 기기 등록(ops + settings.demo.enabled, 아니면 404). 셀프 체험(S5)은 스위치가 꺼져 있으면 404."""
+"""시연 도구: 초기화·시간 이동·팀 기기 등록(ops + settings.demo.enabled, 아니면 404). 셀프 체험은 스위치가 꺼져 있으면 404."""
 from __future__ import annotations
 
 import hashlib
@@ -134,7 +134,7 @@ async def demo_reset(request: Request, p: Principal = _ops()):
         ids: list[str] = []
         for cat, urg, summary, text in DEMO_CASES:
             # 시연 신고 번호: 'SS2-D' + 무작위 3자. 보관된 예전 시연 건과 겹치면 다시 뽑는다(예전 방식은 시각 기반 704가지라
-            # 초기화를 여러 번 하면 reports_public_code_key 충돌로 500이 났다. P4 운영 종단 시험에서 재현).
+            # 초기화를 여러 번 하면 reports_public_code_key 충돌로 500이 났다. 운영 종단 시험에서 재현).
             for _ in range(20):
                 code = "SS2-D" + "".join(secrets.choice(CROCKFORD) for _ in range(3))
                 cur = await conn.execute("select 1 from app.reports where public_code = %s", (code,))
@@ -234,7 +234,7 @@ async def _sbx_state(conn: Any, sid: UUID, token: str, step: str, expires_at: da
     }
 
 
-# P17(12/18): 행사장은 여러 사람이 공인 IP 하나를 같이 쓴다. 10회면 11번째 방문자부터 첫 단추에서 막혔다(적대평가 A C5).
+# 행사장은 여러 사람이 공인 IP 하나를 같이 쓴다. 한도가 10회면 11번째 방문자부터 첫 단추에서 막힌다.
 # 체험은 유료 AI를 부르지 않는다(낱말 규칙). 접수 시연 한도(IP 10분 300회)보다 낮게 둔다.
 SBX_IP_10M = 200
 
@@ -242,7 +242,7 @@ SBX_IP_10M = 200
 @router.post("/api/v1/demo/sandbox")
 async def sandbox_start(body: SandboxStartRequest, request: Request):
     await _sandbox_on()
-    await enforce_db(request, "sbx", SBX_IP_10M, 600, per="ip")  # POST 한도는 DB(SPEC 3-5). 인스턴스 메모리는 운영에서 인스턴스마다 따로 센다
+    await enforce_db(request, "sbx", SBX_IP_10M, 600, per="ip")  # POST 한도는 DB로 센다. 인스턴스 메모리는 운영에서 인스턴스마다 따로 센다
     text = normalize(body.text)
     if not text:
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "text", "reason": "empty"}])

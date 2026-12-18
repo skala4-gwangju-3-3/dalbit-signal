@@ -1,4 +1,4 @@
-"""예보 대 실제(S2). 15시에 고정한 그 시각 인구 예측과 그 시각 실제 수집 혼잡도를 맞춰 본다."""
+"""예보 대 실제. 15시에 고정한 그 시각 인구 예측과 그 시각 실제 수집 혼잡도를 맞춰 본다."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta

@@ -5,7 +5,7 @@ info:
   summary: QR 민원 접수 → 열람 → 조치 → 회신, 오늘 밤 신호, 운영 지표
   description: |
     계약 기준 파일. 프론트(Next.js)와 백엔드(FastAPI)는 이 파일만 보고 따로 만든다.
-    바꾸려면 SPEC.md 3-6 '계약 변경 절차'를 따른다.
+    바꿀 때는 목 응답(`contracts/mock/`)과 생성 타입(`web/src/lib/api/schema.d.ts`)도 함께 맞춘다.
 
     공통 규칙
     - 모든 경로는 같은 도메인의 `/api/*` 아래다(Vercel Services 또는 Next.js rewrites). CORS를 열지 않는다.
@@ -13,7 +13,7 @@ info:
     - 모든 응답에 `X-Request-Id`, `Server-Timing`(app, db, ai 구간 ms) 헤더가 붙는다.
     - 오류 본문은 언제나 `Error` 스키마다. `message`는 화면에 그대로 보여도 되는 한국어다.
     - 화면 문구(상태·유형 이름)는 프론트의 `labels.ts`가 코드값으로 바꾼다. 서버는 코드값만 보낸다.
-    - 폴링: 응답의 `poll_after_ms`를 따른다(SPEC.md 3-4). 서버가 부하에 따라 늘릴 수 있다.
+    - 폴링: 응답의 `poll_after_ms`를 따른다. 서버가 부하에 따라 늘릴 수 있다.
 
     인증
     - 주민: 로그인 없음. 내 신고 조회는 `public_code` + `t`(status_token)가 모두 맞아야 한다.
@@ -23,11 +23,11 @@ info:
     - 내부(`/api/internal/*`): `X-Internal-Secret` 헤더. 브라우저는 부르지 않는다.
     - 시연(`/api/v1/demo/*`): ops 역할 + 서버 설정 `demo_mode=true`일 때만. 아니면 404(존재를 숨긴다).
 
-    역할(`x-roles`, 1.0.0 리드 고정)
+    역할(`x-roles`, 1.0.0에서 고정)
     - 모든 operation에 `x-roles`가 있다. 값: `public`(로그인 없음), `merchant`·`duty`·`ops`·`gu`(직원), `internal`(X-Internal-Secret).
     - 로그인했지만 목록에 없는 역할 → 403 `FORBIDDEN`. 단 `/api/v1/demo/*`는 404(존재를 숨김).
-    - merchant는 배정된 가게(`store_ids`에 자기 `store_id`)가 있는 신고·알림·할 일만. 남의 신고 id → 403(M3 판정).
-    - gu는 읽기 전용(변경 경로가 x-roles에 없다). 서버 권한 검사가 유일한 방어선이다(DB는 dalbit_api 한 역할, SPEC 4-2).
+    - merchant는 배정된 가게(`store_ids`에 자기 `store_id`)가 있는 신고·알림·할 일만. 남의 신고 id → 403.
+    - gu는 읽기 전용(변경 경로가 x-roles에 없다). 서버 권한 검사가 유일한 방어선이다(DB는 dalbit_api 한 역할).
 servers:
   - url: http://localhost:3000
     description: 로컬(Next.js가 /api/*를 FastAPI 8000으로 넘김)
@@ -127,7 +127,7 @@ paths:
         → 저장·배정(한 트랜잭션) → 응답. 원문은 어디에도 저장하지 않는다.
         분류 결과는 응답에 넣지 않는다. 접수증 화면이 이어서 `classifyReport`를 부른다.
         요청에 기기 쿠키 `dalbit_did`가 없으면 201·200 응답에 새로 심는다(구역 조회가 CDN 캐시 적중이면 쿠키가 안 실리므로).
-        429에는 `Retry-After`·`RateLimit-Limit`·`RateLimit-Remaining` 헤더가 붙는다(SPEC 3-5).
+        429에는 `Retry-After`·`RateLimit-Limit`·`RateLimit-Remaining` 헤더가 붙는다.
       security: []
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1021,7 +1021,7 @@ paths:
       tags: [signals]
       operationId: getSignalCompare
       x-roles: [merchant, duty, ops, gu]
-      summary: 15시 예보 대 실제(S2)
+      summary: 15시 예보 대 실제
       parameters:
         - $ref: '#/components/parameters/AreaQuery'
         - in: query
@@ -1044,7 +1044,7 @@ paths:
       tags: [staff]
       operationId: listActions
       x-roles: [merchant, duty, ops]
-      summary: 오늘 할 일(S1, 가게)
+      summary: 오늘 할 일(가게)
       parameters:
         - in: query
           name: date
@@ -1122,7 +1122,7 @@ paths:
       tags: [ops]
       operationId: getMonthlyReport
       x-roles: [duty, ops, gu]
-      summary: 기간 리포트(C1). 숫자는 DB, 문장은 AI(숫자 대조 통과분만)
+      summary: 기간 리포트. 숫자는 DB, 문장은 AI(숫자 대조 통과분만)
       x-feature-flag: report_narrative
       parameters:
         - in: query
@@ -1228,7 +1228,7 @@ paths:
       tags: [demo]
       operationId: sandboxStart
       x-roles: [public]
-      summary: 셀프 체험 시작(S5). 로그인 없음, demo_mode일 때만
+      summary: 셀프 체험 시작. 로그인 없음, demo_mode일 때만
       security: []
       x-feature-flag: sandbox
       requestBody:
@@ -1519,7 +1519,7 @@ components:
       enum: [seongsu-cafe, kondae, sadang, garosu, changdong]
       description: |
         운영 상권 5곳(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
-        sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17(P8) 추가.
+        sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17에 추가했다.
     ZoneId:
       type: string
       pattern: '^(SS|KD|SD|GR|CD)-[1-9]$'
@@ -1602,13 +1602,13 @@ components:
       additionalProperties: false
       required: [actions, compare, i18n, sandbox, photo, web_push, report_narrative, turnstile, what_if, map]
       properties:
-        actions: { type: boolean, description: S1 예방 조치 }
-        compare: { type: boolean, description: S2 예보 대 실제 }
-        i18n: { type: boolean, description: S3 다국어 }
-        sandbox: { type: boolean, description: S5 셀프 체험 }
-        photo: { type: boolean, description: C2 사진. 꺼져 있으면 업로드 길이 없다 }
+        actions: { type: boolean, description: 예방 조치 }
+        compare: { type: boolean, description: 예보 대 실제 }
+        i18n: { type: boolean, description: 다국어 }
+        sandbox: { type: boolean, description: 셀프 체험 }
+        photo: { type: boolean, description: 사진. 꺼져 있으면 업로드 길이 없다 }
         web_push: { type: boolean, description: C 웹 푸시 }
-        report_narrative: { type: boolean, description: C1 리포트 문장 }
+        report_narrative: { type: boolean, description: 리포트 문장 }
         turnstile: { type: boolean, description: 신고 폼 봇 확인 }
         what_if: { type: boolean, description: 가정 바꿔 보기 }
         map: { type: boolean, description: 카카오맵. false면 구역 목록 }
@@ -1890,7 +1890,7 @@ components:
         area_ids:
           type: array
           items: { $ref: '#/components/schemas/AreaId' }
-        read_only: { type: boolean, description: 'P20 심사용 둘러보기면 true. 바꾸는 버튼을 숨기거나 막는다' }
+        read_only: { type: boolean, description: '심사용 둘러보기면 true. 바꾸는 버튼을 숨기거나 막는다' }
         demo_mode: { type: boolean }
         night_rule_on: { type: boolean, description: 01~09시 확인·조치 기한을 09시부터 세는 규칙 }
         features: { $ref: '#/components/schemas/FeatureFlags' }
@@ -2619,11 +2619,11 @@ components:
         narrative:
           type: [string, 'null']
           maxLength: 800
-          description: AI 문장 속 숫자가 metrics와 다르거나 AI를 못 쓰면(상한·실패) 버리고 metrics 숫자를 그대로 넣은 규칙 문장으로 바꾼다(P7-QA-B). 그것도 못 만들 때만 null
+          description: AI 문장 속 숫자가 metrics와 다르거나 AI를 못 쓰면(상한·실패) 버리고 metrics 숫자를 그대로 넣은 규칙 문장으로 바꾼다. 그것도 못 만들 때만 null
         narrative_checked: { type: boolean }
         control_area:
           type: [object, 'null']
-          description: C3 대조 상권 밤 매출(2025 분석 결과). 없으면 null
+          description: 대조 상권 밤 매출(2025 분석 결과). 없으면 null
           properties:
             name: { type: string }
             note: { type: string }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P8 모바일 Lighthouse(운영 주소, 3회 중앙값). Lighthouse 12 기본 모바일 설정(느린 4G·CPU 4배 감속 모의).
+"""모바일 Lighthouse(운영 주소, 3회 중앙값). Lighthouse 12 기본 모바일 설정(느린 4G·CPU 4배 감속 모의).
 
 사용: cd api && uv run python ../loadtest/lighthouse_p5.py --label before --out ../loadtest/results/2026-12-16/p5/lh
 - /r/<QR>(신고 화면)과 /s/<접수번호>?t=(내 신고) 두 화면. /s 용 신고는 [측정] 글로 하나 만들고 끝에 is_test·보관 처리한다.

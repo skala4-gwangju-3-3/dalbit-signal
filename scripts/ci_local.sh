@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 로컬 기준 CI(GitHub Actions 없음, SPEC 0-7). 위에서 아래로 실패하면 멈춘다.
+# 로컬 기준 CI(GitHub Actions 없음). 위에서 아래로 실패하면 멈춘다.
 #   사용: scripts/ci_local.sh            (DB·배포 주소에는 닿지 않는 검사만)
 set -euo pipefail
 cd "$(dirname "$0")/.."

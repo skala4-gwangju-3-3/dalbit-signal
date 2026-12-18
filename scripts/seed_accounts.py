@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """시연 계정 8개(가게 3·당번 3·운영 1·자치구 1)를 Supabase Auth에 만들고 app.profiles에 역할을 넣는다. 멱등.
-P10: 당번 2명(duty2·duty3, 성수·건대 담당) 추가 + 이번 주 밤 근무 칸(성수·건대) + 시연 초기화용 settings.demo_duty.
+당번 2명(duty2·duty3, 성수·건대 담당) 추가 + 이번 주 밤 근무 칸(성수·건대) + 시연 초기화용 settings.demo_duty.
 
 - 서비스 키(SUPABASE_SERVICE_ROLE_KEY)는 이 스크립트 실행 때만 쓴다(배포 환경에 넣지 않는다).
 - 비밀번호는 새로 무작위로 만들어 비밀 파일과 같은 폴더의 demo_accounts.env(권한 600, 저장소 밖)에만 쓴다. 화면에 찍지 않는다.
@@ -30,7 +30,7 @@ ACCOUNTS = [
     ("duty", "duty", None, "김당번"),  # 12/17 '당번' → '김당번'(당번표에 '당번 당번'으로 보이던 것)
     ("ops", "ops", None, "상인회 운영"),
     ("gu", "gu", None, "자치구 담당"),
-    ("duty2", "duty", None, "박당번"),  # 가상 이름. 성수·건대 담당(P10 당번표)
+    ("duty2", "duty", None, "박당번"),  # 가상 이름. 성수·건대 담당(당번표)
     ("duty3", "duty", None, "최당번"),
 ]
 AREAS = {"duty2": ["seongsu-cafe", "kondae"], "duty3": ["seongsu-cafe", "kondae"]}  # 없으면 표 기본값(운영 상권 전체)

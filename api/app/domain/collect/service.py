@@ -1,7 +1,7 @@
 """외부 자료 수집(B-14). 5분마다 불린다.
 
 - ppltn: 운영 상권(app/core/areas.py, 5곳)을 매번. citydata: 마지막 수집이 25분 이상 전일 때만. sdot: 주간 파일이라 항상 skipped.
-- kma(S4): KMA_SERVICE_KEY가 있고 마지막 호출이 3시간 이상 전일 때만. 상권 중심의 기상청 격자마다 한 번(5곳 → 격자 3개,
+- kma: KMA_SERVICE_KEY가 있고 마지막 호출이 3시간 이상 전일 때만. 상권 중심의 기상청 격자마다 한 번(5곳 → 격자 3개,
   하루 3×8=24회, 개발계정 한도 10,000회). 실패해도 전체에 영향 없음.
 - 외부 호출은 제한된 동시 호출(COLLECT_CONCURRENCY)로, 전체 마감(COLLECT_DEADLINE_S, pg_cron 타임아웃 25초보다 짧게) 안에서만.
   저장은 한 트랜잭션. `on conflict (area_id, kind, data_time) do nothing`.

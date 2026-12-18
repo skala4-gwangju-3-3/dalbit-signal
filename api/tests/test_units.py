@@ -83,7 +83,7 @@ def test_staff_poll_interval_by_role():
     assert [poll_after_ms(poll, r) for r in ("merchant", "duty", "ops", "gu")] == [3000, 3000, 5000, 5000]
     assert poll_after_ms({"staff_ms": 3000, "ops_ms": 5000, "scale": 2}, "ops") == 10000
     assert poll_after_ms({"staff_ms": 3000, "ops_ms": 5000, "scale": 0.5}, "duty") == 3000  # 1 미만 배율은 무시
-    assert poll_after_ms({}, "gu") == 5000 and poll_after_ms({}, "merchant") == 3000  # 설정이 비어도 SPEC 기본값
+    assert poll_after_ms({}, "gu") == 5000 and poll_after_ms({}, "merchant") == 3000  # 설정이 비어도 기본값
 
 
 class Body(BaseModel):
@@ -135,7 +135,7 @@ def _status_row(**kw):  # noqa: ANN003, ANN202
 
 
 def test_public_status_progress_note_is_not_final_reply():
-    """진행 안내(progress)만 받은 신고: replied_at(첫 회신)은 있어도 '회신' 단계·만족도는 아직이다(P7-QA-A)."""
+    """진행 안내(progress)만 받은 신고: replied_at(첫 회신)은 있어도 '회신' 단계·만족도는 아직이다."""
     from app.routers.public_reports import build_public_status
 
     t1 = datetime(2026, 12, 16, 12, 30, tzinfo=UTC)
@@ -156,7 +156,7 @@ def test_rate_limit_headers_on_429():
 
 
 def test_prod_reset_guard_detects_remote_db(monkeypatch):
-    """P7-QA-B R2: 원격(운영) DB를 가리키면 시연 초기화 시험을 건너뛴다. localhost면 돈다."""
+    """원격(운영) DB를 가리키면 시연 초기화 시험을 건너뛴다. localhost면 돈다."""
     from tests import conftest as c
 
     monkeypatch.setattr(c, "HAVE_DB", True)

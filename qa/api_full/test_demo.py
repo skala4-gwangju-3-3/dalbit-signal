@@ -100,7 +100,7 @@ def test_api37_sandbox_validation_422():
 
 @pytest.mark.lockout
 def test_api37_sandbox_many_per_ip():
-    """P17: 체험 시작은 IP당 10분 200회(DB). 행사장처럼 한 IP에서 12명이 연달아 시작해도 막히지 않는다.
+    """체험 시작은 IP당 10분 200회(DB). 행사장처럼 한 IP에서 12명이 연달아 시작해도 막히지 않는다.
     200회를 넘기는 429 경계는 운영에 부하를 주지 않도록 로컬 api/tests 에서만 본다."""
     codes = [Api().post("/api/v1/demo/sandbox", json={"text": f"[QA시험] 체험 여러 명 {i}", "lang": "ko"}).status_code for i in range(12)]
     assert 429 not in codes, codes

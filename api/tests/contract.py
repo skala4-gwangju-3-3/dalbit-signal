@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
-SPEC_PATH = Path(__file__).resolve().parents[2] / "contracts" / "openapi.yaml"
+OPENAPI_PATH = Path(__file__).resolve().parents[2] / "contracts" / "openapi.yaml"
 
 
 def _fix_off(node: Any) -> Any:
@@ -24,7 +24,7 @@ def _fix_off(node: Any) -> Any:
 
 @functools.cache
 def spec() -> dict[str, Any]:
-    return _fix_off(yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8")))  # type: ignore[no-any-return]
+    return _fix_off(yaml.safe_load(OPENAPI_PATH.read_text(encoding="utf-8")))  # type: ignore[no-any-return]
 
 
 @functools.cache

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""배포 주소 지연 측정(표준 라이브러리만). Vercel 정책상 평균 1건/초 이하로만 보낸다(SPEC 0-5).
+"""배포 주소 지연 측정(표준 라이브러리만). Vercel 정책상 평균 1건/초 이하로만 보낸다.
 
 경로 이름:
   health        GET /api/health                        (DB select 1)
@@ -204,7 +204,7 @@ def main():
         sys.exit("PROBE_ZONE_TOKEN 환경 변수가 필요하다(구역 QR 토큰)")
     rate = (args.concurrency / args.period) if args.concurrency > 1 else (1 / args.interval)
     if rate > 1.0 + 1e-9 and "localhost" not in args.base and "127.0.0.1" not in args.base:
-        sys.exit(f"평균 {rate:.2f}건/초는 Vercel 운영 주소에 너무 많다(1건/초 이하, SPEC 0-5)")
+        sys.exit(f"평균 {rate:.2f}건/초는 Vercel 운영 주소에 너무 많다(1건/초 이하)")
 
     all_rows = []
     if args.cold:

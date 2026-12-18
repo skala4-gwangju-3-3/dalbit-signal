@@ -1,4 +1,4 @@
--- 0007_kma_weather — 기상청 단기예보를 DB에 남긴다(P4). contracts/schema.sql 에도 같은 내용이 있다(멱등, 여러 번 돌려도 안전).
+-- 0007_kma_weather — 기상청 단기예보를 DB에 남긴다. contracts/schema.sql 에도 같은 내용이 있다(멱등, 여러 번 돌려도 안전).
 -- 되돌리기: drop table app.weather_forecasts cascade; (뷰는 0003 의 원래 정의로 다시 만들고, data_sources.kma.kind 는 'api_on_demand' 로)
 
 create table if not exists app.weather_forecasts (

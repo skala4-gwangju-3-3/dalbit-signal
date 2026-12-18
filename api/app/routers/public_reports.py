@@ -112,7 +112,7 @@ async def create_report(
     body_hash = hashlib.sha256(f"{body.qr_token}|{body.lang}|{text}".encode()).digest()
     did = request.cookies.get("dalbit_did")
     # 기기 쿠키가 없으면 여기서 만든다. 구역 조회(GET zones)는 CDN이 캐시하므로(public, s-maxage) 캐시 적중 응답에는
-    # Set-Cookie가 없다 → 새 기기가 쿠키 없이 접수까지 오면 기기 한도가 빠진다(P7-QA-A 운영 실측). 첫 접수부터 센다.
+    # Set-Cookie가 없다 → 새 기기가 쿠키 없이 접수까지 오면 기기 한도가 빠진다(운영 실측). 첫 접수부터 센다.
     new_did = None if did else secrets.token_urlsafe(18)
     did = did or new_did
     dh = device_hash(did) if did else None
@@ -305,7 +305,7 @@ async def get_public_report(public_code: str, request: Request, t: str | None = 
 
 @router.post("/api/v1/public/reports/{public_code}/feedback")
 async def send_feedback(public_code: str, body: FeedbackRequest, request: Request, t: str | None = None):
-    await enforce_db(request, "feedback", 10, 600, per="device", fallback=public_code)  # POST 한도는 DB(SPEC 3-5)
+    await enforce_db(request, "feedback", 10, 600, per="device", fallback=public_code)  # POST 한도는 DB로 센다
     _check_code_token(public_code, t)
     async with db.tx() as conn:
         cur = await conn.execute(

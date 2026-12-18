@@ -15,7 +15,7 @@ BASE = "r.archived_at is null and not r.is_sandbox and r.status <> 'hidden'"
 
 def _stable(fn, tries: int = 8):
     # 두 번 부르는 사이에 같은 때 도는 화면 시험이 [QA시험] 신고를 만들거나 정리(is_test)하면 차이가 1 흔들린다
-    # (12/17 P12 동시 QA에서 113≠114 1회, 단독 재실행 통과) → 같은 값이 나올 때까지 더 기다린다.
+    # (12/17 다른 시험과 동시에 돌릴 때 113≠114가 1회 나왔고 단독 재실행은 통과) → 같은 값이 나올 때까지 더 기다린다.
     last = None
     for _ in range(tries):
         a, b = fn()
@@ -137,7 +137,7 @@ def test_data02_week_report_equals_db(api):
     frm = datetime.combine(f, datetime.min.time(), tzinfo=UTC) - timedelta(hours=9)
     end = datetime.combine(t + timedelta(days=1), datetime.min.time(), tzinfo=UTC) - timedelta(hours=9)
     # API 와 DB 를 읽는 사이에 예약 작업(기한 지난 건 자치구 인계)이나 같은 때 도는 시험이 상태를 바꿀 수 있다
-    # (12/17 P14 동시 QA: assigned 4→3, escalated 7→8 한 건 이동) → 같은 순간 값이 맞을 때까지 다시 읽는다.
+    # (12/17 다른 시험과 동시에 돌릴 때 assigned 4→3, escalated 7→8로 한 건이 옮겨 갔다) → 같은 순간 값이 맞을 때까지 다시 읽는다.
     for _ in range(6):
         r = api("ops").get("/api/v1/metrics/report", params={"from": f.isoformat(), "to": t.isoformat()})
         assert r.status_code == 200
@@ -192,7 +192,7 @@ def test_data03_signal_score_equals_basis(api):
     cfg = sql("select value from app.settings where key = 'signal'")[0]["value"]
     th = (cfg.get("thresholds") or {"yellow": 40, "red": 70})
     checked = 0
-    for area in area_ids_db():  # 운영 상권 전부(P8: 5곳). 수는 DB에서 읽는다
+    for area in area_ids_db():  # 운영 상권 전부(5곳). 수는 DB에서 읽는다
         j = api("ops").get(f"/api/v1/signals?area={area}").json()
         for c in _cells(j):
             comp = c["components"]

@@ -276,7 +276,7 @@ def test_parse_row_and_combine():
     assert c == {4: 4.0, 23: 6.0}
 
 
-# ---------- P8: 운영 상권 5곳 ----------
+# ---------- 운영 상권 5곳 ----------
 
 
 def test_areas_table_and_parse():

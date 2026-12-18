@@ -11,12 +11,12 @@
 -- 원칙
 --   * 모든 업무 표는 app 스키마(Data API에 노출하지 않는다) + RLS 켬 + anon·authenticated 정책 없음.
 --   * FastAPI는 풀러 6543(트랜잭션 모드, prepare_threshold=None)에 postgres.<ref> 로 접속하고,
---     트랜잭션마다 `set local role dalbit_api` 로 권한을 내린다(P1 리드 결정: dalbit_api 는 로그인 역할이 아니다.
+--     트랜잭션마다 `set local role dalbit_api` 로 권한을 내린다(dalbit_api 는 로그인 역할이 아니다.
 --     비밀번호·풀러 사용자 정의 역할이 필요 없다. 권한 검사는 dalbit_api 기준으로 그대로 동작한다).
 --   * 신고 원문 열, 내 신고 토큰 열은 없다. IP 원본은 저장하지 않는다(해시만, 24시간).
 --   * report_events 는 추가만, signals(daily_15) 는 덮어쓰기 금지 — 트리거로 막는다.
 --   * 시각은 timestamptz. 한국 시각 판단은 'Asia/Seoul' 로 바꿔서 한다. pg_cron 은 UTC 기준이다.
--- 되돌리기: 개발 중에는 `drop schema app cascade;` 뒤 다시 올린다(운영 DB에서는 금지, SPEC.md 4-7).
+-- 되돌리기: 개발 중에는 `drop schema app cascade;` 뒤 다시 올린다(운영 DB에서는 금지).
 -- =====================================================================
 
 -- §0 확장 ---------------------------------------------------------------
@@ -33,7 +33,7 @@ revoke all on schema app from public;
 do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'dalbit_api') then
-    -- 로그인 역할이 아니다(비밀번호 없음). postgres 가 `set local role dalbit_api` 로만 쓴다(P1, SPEC 0-2).
+    -- 로그인 역할이 아니다(비밀번호 없음). postgres 가 `set local role dalbit_api` 로만 쓴다.
     create role dalbit_api nologin noinherit;
   end if;
 end $$;
@@ -142,7 +142,7 @@ create table app.profiles (
   role         app.staff_role not null,
   store_id     uuid references app.stores(id),
   display_name text not null,
-  area_ids     text[] not null default '{seongsu-cafe,kondae,sadang,garosu,changdong}',  -- 0092(P8)에서 5곳
+  area_ids     text[] not null default '{seongsu-cafe,kondae,sadang,garosu,changdong}',  -- 0092에서 5곳
   active       boolean not null default true,
   created_at   timestamptz not null default now(),
   check (role <> 'merchant' or store_id is not null)
@@ -331,7 +331,7 @@ create table app.collector_state (
   primary key (source, area_id)
 );
 
--- 기상청 단기예보(getVilageFcst) 뽑은 값. 신호 계산이 서울시 실시간 날씨가 없거나 오래됐을 때 대체로 쓴다(S4)
+-- 기상청 단기예보(getVilageFcst) 뽑은 값. 신호 계산이 서울시 실시간 날씨가 없거나 오래됐을 때 대체로 쓴다
 create table if not exists app.weather_forecasts (
   id         bigint generated always as identity primary key,
   fetched_at timestamptz not null default now(),
@@ -584,7 +584,7 @@ begin
 end $$;
 
 -- AI 비용 상한. env<>'prod' 는 누적 dev_total_cap_usd(기본 1.00) 하드 스톱.
--- prod 는 하루·전체 상한. 상한을 올리는 것은 사용자 승인 사항(settings.ai_budget 수정 기록이 남는다).
+-- prod 는 하루·전체 상한. 상한을 올리는 것은 운영자 승인 사항(settings.ai_budget 수정 기록이 남는다).
 create or replace function app.ai_budget_ok(p_env text, p_est_usd numeric)
 returns boolean language plpgsql set search_path = app, pg_temp as $$
 declare
@@ -741,7 +741,7 @@ grant select on app.v_report_state, app.v_data_coverage, app.v_zone_sensor, app.
 alter default privileges in schema app revoke all on tables from public;
 
 -- §9 예약 작업(pg_cron + pg_net + Vault) --------------------------------
--- 사용자가 먼저 대시보드에서 pg_cron, pg_net 을 켜고 Vault 에 두 비밀을 넣는다(SPEC.md 12절 U-7):
+-- 배포 전에 Supabase 대시보드에서 pg_cron, pg_net 을 켜고 Vault 에 두 비밀을 넣는다:
 --   select vault.create_secret('https://<배포 주소>', 'dalbit_api_base');
 --   select vault.create_secret('<INTERNAL_CRON_SECRET 과 같은 값>', 'dalbit_internal_secret');
 create or replace function app.call_internal(p_path text, p_body jsonb default '{}', p_timeout_ms integer default 25000)
@@ -860,10 +860,10 @@ insert into app.data_sources (id, name, provider, dataset_id, url, use, kind, pe
  ('kakao', '카카오맵', '카카오', null, 'https://apis.map.kakao.com/', '운영 화면 지도', 'external_service', null, null, null, null, 80)
 on conflict (id) do nothing;
 
--- §11 운영 상권 5곳(P8, 2026-12-17) — supabase/migrations/0092_more_areas.sql 과 같다. 위 §2~§5 제약·기본값은 이미 5곳 기준으로 고쳐 두었고,
+-- §11 운영 상권 5곳(2026-12-17) — supabase/migrations/0092_more_areas.sql 과 같다. 위 §2~§5 제약·기본값은 이미 5곳 기준으로 고쳐 두었고,
 --     아래 drop/add 는 기존 DB에 덧바를 때를 위한 것(멱등).
--- 0092_more_areas — 운영 상권 2곳 → 5곳 (P8, 2026-12-17)
--- 사용자 지시(12/17 09시): "그 성수랑 건대만 있고 다른곳은 왜 안하는지?" / "운영상권은 몇개까지 추가할건데?"
+-- 0092_more_areas — 운영 상권 2곳 → 5곳 (2026-12-17)
+-- 운영 상권을 성수·건대 2곳에서 사당역·가로수길·창동을 더한 5곳으로 늘린다.
 -- 새 3곳: 사당역(POI029, SD) · 가로수길(POI059, GR) · 창동 신경제 중심지(POI079, CD).
 -- 원칙
 --   * 기존 행(성수·건대 상권·구역 id·qr_token·가게·신고)은 지우거나 바꾸지 않는다. 예외: 운영·당번·구청 계정의 area_ids 를 5곳으로 넓힌다.
@@ -955,9 +955,9 @@ update app.data_sources
  where id = 'permits' and period_to < '2026-12-17 00:00+09';  -- 새 여섯 구 파일은 12/17에 받았다(성동·광진은 12/16)
 
 
--- §12 웹 푸시·당번표 자동 교대(P10, 2026-12-17) — supabase/migrations/0093_push_roster.sql 과 같다(멱등). 되돌리기: supabase/rollback/0093_push_roster_down.sql
--- 0093_push_roster — 웹 푸시 + 당번표 자동 교대 라우팅 (P10, 2026-12-17)
--- 사용자 지시(12/17): "관리자에게 실시간으로 관리 현황이나 알림을 보내는게 있나?" / "바뀌는 당번도 알아서 스위칭되면서 알림이 알아서 가는 그런 프로세스"
+-- §12 웹 푸시·당번표 자동 교대(2026-12-17) — supabase/migrations/0093_push_roster.sql 과 같다(멱등). 되돌리기: supabase/rollback/0093_push_roster_down.sql
+-- 0093_push_roster — 웹 푸시 + 당번표 자동 교대 라우팅 (2026-12-17)
+-- 운영자·당번에게 현황과 알림을 실시간으로 보내고, 당번표가 바뀌면 알림 받는 사람도 자동으로 바뀌게 한다.
 -- 원칙: 더하기만 한다(옛 API 코드가 그대로 동작). 멱등(if not exists / or replace / on conflict). 되돌리기: supabase/rollback/0093_push_roster_down.sql
 --   * 새 표: push_subscriptions(기기), resident_pushes(주민 회신 알림 기록), roster_changes(당번표 바꾼 기록)
 --   * notifications 에 열 추가(area_id, count, starts_at, ends_at, dedupe_key, push_state, pushed_at) + kind 3종(shift_start·handover·duty_gap)
@@ -1144,7 +1144,7 @@ begin
 end $$;
 
 -- 알림 한 줄의 받는 사람(직원 user_id, 그 사람에게 보일 역할). 빈 결과 = 푸시 안 함(알림함 행만).
--- 규칙(BE_P10_DONE.md 표와 같다)
+-- 규칙
 --   가게(target_store_id) → 그 가게 직원 / 사람(target_user_id) → 그 사람
 --   duty → 근무 칸을 쓰면 지금 칸의 주 당번(+ 기한 임박·지남이면 예비). 칸을 쓰는데 지금 비면 당번 전원 + 운영.
 --          칸을 안 쓰는 상권이면 그 상권 당번 전원
@@ -1265,7 +1265,7 @@ begin
 end $$;
 
 -- 9. 시연 시간 이동: +24시간(1441분)은 '최종 회신 없이 하루가 지남'을 보여 주는 단추다.
---    P9 운영 QA 실패 원인: 시연 신고에 누가 '진행 안내'를 먼저 보내 두면 replied_at 이 차서 sla_tick 이 인계하지 않았다
+--    운영 시험에서 드러난 문제: 시연 신고에 누가 '진행 안내'를 먼저 보내 두면 replied_at 이 차서 sla_tick 이 인계하지 않았다
 --    (진짜 신고의 기한 규칙 — 진행 안내도 첫 회신으로 친다 — 은 그대로 둔다). 시연 신고만, 최종 회신이 없으면 바로 인계한다.
 create or replace function app.demo_age(p_report uuid, p_minutes integer, p_actor uuid default null)
 returns app.reports language plpgsql set search_path = app, pg_temp as $$

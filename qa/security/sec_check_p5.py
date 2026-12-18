@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P5 운영 보안 점검(품질_보안_점검표 3절 + SPEC 9절). 대상: 운영 주소. 요청은 평균 1건/초 이하.
+"""운영 보안 점검. 대상: 운영 주소. 요청은 평균 1건/초 이하.
 
 사용: cd api && uv run python ../qa/security/sec_check_p5.py [--ratelimit] [--cost-cap] --out ../qa/security/p5_result.json
 - 비밀값(시연 계정·키)은 비밀 파일에서 환경 변수로만 읽고 출력하지 않는다.

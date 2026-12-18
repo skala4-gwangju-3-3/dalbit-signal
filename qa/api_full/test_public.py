@@ -248,7 +248,7 @@ def test_api07_feedback_device_429(qr):
 
 # ---- API-08 getPublicSignal ---------------------------------------------------
 def test_api08_public_signal_ok_and_404(api):
-    for area in area_ids_db():  # 운영 상권 전부(P8: 5곳)
+    for area in area_ids_db():  # 운영 상권 전부(5곳)
         r = api(None).get(f"/api/v1/public/signal?area={area}")
         assert r.status_code == 200, area
         validate_response("getPublicSignal", 200, r.json())

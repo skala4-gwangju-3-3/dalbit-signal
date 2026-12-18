@@ -1,9 +1,9 @@
-"""schema.sql 을 실제 Supabase 에 '임시 스키마 + ROLLBACK' 으로 올려 본다(P1 리드 검사).
+"""schema.sql 을 실제 Supabase 에 '임시 스키마 + ROLLBACK' 으로 올려 본다.
 
 - app 스키마 → p1_check, 역할 dalbit_api → p1chk_api 로 이름만 바꾼 사본을 만든다.
 - 한 트랜잭션 안에서: 스키마 적용 → pg_smoke.sql(T1~T15) → 실제 pg_cron/pg_net 등록 확인 → ROLLBACK.
 - 끝나면 p1_check 스키마·p1chk_api 역할·cron 작업이 남지 않았는지 따로 확인한다.
-- PostGIS 는 extensions 스키마에 미리 켜 둔다(리드 허용). pg_cron·pg_net 은 트랜잭션 안에서만 켜고 되돌린다.
+- PostGIS 는 extensions 스키마에 미리 켜 둔다. pg_cron·pg_net 은 트랜잭션 안에서만 켜고 되돌린다.
 
 사용: .venv/bin/python tools/schema_dryrun.py <schema.sql> <pg_smoke.sql>
 """

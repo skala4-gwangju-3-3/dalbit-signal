@@ -17,7 +17,7 @@ SECRETS_PATH = Path(os.environ.get("DALBIT_SECRETS") or REPO / ".env")  # 비밀
 ARCHIVE_DIR = Path(os.environ.get("DALBIT_DATA_DIR") or R / "본선준비" / "데이터" / "수집")  # 수집 원자료(저장소 밖)
 DOCS_LOG = REPO / "docs" / "적재_기록.md"
 
-# 운영 상권(순서 = 화면 순서). 적재 도구는 모두 이 표를 본다(P8: 2곳 → 5곳).
+# 운영 상권(순서 = 화면 순서). 적재 도구는 모두 이 표를 본다(처음 2곳에서 5곳으로 늘렸다).
 # id → (OA-21285 POI 코드, 서울시 실시간 장소명(citydata AREA_NM), 가게 이름 앞 짧은 이름)
 AREAS: dict[str, tuple[str, str, str]] = {
     "seongsu-cafe": ("POI068", "성수카페거리", "성수"),
@@ -27,7 +27,7 @@ AREAS: dict[str, tuple[str, str, str]] = {
     "changdong": ("POI079", "창동 신경제 중심지", "창동"),
 }
 FIRST_AREAS = ("seongsu-cafe", "kondae")  # 12/16까지 운영하던 두 곳(이미 적재 끝)
-NEW_AREAS = ("sadang", "garosu", "changdong")  # P8에서 더한 세 곳
+NEW_AREAS = ("sadang", "garosu", "changdong")  # 나중에 더한 세 곳
 
 
 def parse_areas(text: str | None, default: tuple[str, ...]) -> list[str]:

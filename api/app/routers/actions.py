@@ -1,4 +1,4 @@
-"""예방 조치(S1): 내 가게의 오늘 할 일, 이행 기록."""
+"""예방 조치: 내 가게의 오늘 할 일, 이행 기록."""
 from __future__ import annotations
 
 from datetime import UTC, datetime

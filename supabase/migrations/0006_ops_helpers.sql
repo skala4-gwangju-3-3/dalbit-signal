@@ -1,4 +1,4 @@
--- 0006 운영 보조 함수(P3-BE). 되돌리기: drop function app.cron_status(); drop function app.cron_http_recent(integer);
+-- 0006 운영 보조 함수. 되돌리기: drop function app.cron_status(); drop function app.cron_http_recent(integer);
 -- 예약 작업의 마지막 실행과 상태를 운영 화면에 보인다. cron·net 스키마는 dalbit_api 가 직접 못 읽으므로 security definer 로 감싼다.
 create or replace function app.cron_status()
 returns table (job text, last_run_at timestamptz, last_status text)

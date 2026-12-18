@@ -51,7 +51,7 @@ def targets_prod_db() -> bool:
 
 
 ALLOW_PROD_RESET = os.environ.get("ALLOW_PROD_RESET") == "1"
-# 시연 초기화·시간 이동처럼 운영 시연판 전체를 바꾸는 시험(P7-QA-B R2). 운영 DB면 ALLOW_PROD_RESET=1 일 때만 돈다.
+# 시연 초기화·시간 이동처럼 운영 시연판 전체를 바꾸는 시험. 운영 DB면 ALLOW_PROD_RESET=1 일 때만 돈다.
 prod_reset = pytest.mark.skipif(
     targets_prod_db() and not ALLOW_PROD_RESET,
     reason="운영 DB에서 시연 초기화를 하지 않음(시연판 보호). 돌리려면 ALLOW_PROD_RESET=1 (qa/README_QA.md)",

@@ -215,7 +215,7 @@ def test_api21_final_before_resolve_409_progress_ok(api, qr):
     s = Api().get(f"/api/v1/public/reports/{b['public_code']}?t={b['status_token']}").json()
     assert s["reply"] and s["reply"]["kind"] == "progress"
     assert any(t["kind"] == "progress_note" for t in s["timeline"])
-    # 진행 안내는 '회신' 단계가 아니다: 4단계 표시·만족도는 최종 회신 뒤에만(SPEC 209 접수→열람→조치→회신, openapi kind=progress '상태는 그대로')
+    # 진행 안내는 '회신' 단계가 아니다: 4단계 표시·만족도는 최종 회신 뒤에만(접수→열람→조치→회신, openapi kind=progress '상태는 그대로')
     assert s["step"] != "replied" and s["steps"][3]["done_at"] is None, (s["step"], s["steps"])
     assert s["feedback_allowed"] is False, "진행 안내만 받은 주민에게 만족도를 묻는다"
     r = api("gu").post(f"/api/v1/reports/{rid}/reply", json={"text": "자치구가 보내는 회신입니다.", "kind": "progress"})

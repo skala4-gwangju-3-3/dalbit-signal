@@ -73,7 +73,7 @@ export interface paths {
          *     → 저장·배정(한 트랜잭션) → 응답. 원문은 어디에도 저장하지 않는다.
          *     분류 결과는 응답에 넣지 않는다. 접수증 화면이 이어서 `classifyReport`를 부른다.
          *     요청에 기기 쿠키 `dalbit_did`가 없으면 201·200 응답에 새로 심는다(구역 조회가 CDN 캐시 적중이면 쿠키가 안 실리므로).
-         *     429에는 `Retry-After`·`RateLimit-Limit`·`RateLimit-Remaining` 헤더가 붙는다(SPEC 3-5).
+         *     429에는 `Retry-After`·`RateLimit-Limit`·`RateLimit-Remaining` 헤더가 붙는다.
          */
         post: operations["createReport"];
         delete?: never;
@@ -654,7 +654,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 15시 예보 대 실제(S2) */
+        /** 15시 예보 대 실제 */
         get: operations["getSignalCompare"];
         put?: never;
         post?: never;
@@ -671,7 +671,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 오늘 할 일(S1, 가게) */
+        /** 오늘 할 일(가게) */
         get: operations["listActions"];
         put?: never;
         post?: never;
@@ -722,7 +722,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 기간 리포트(C1). 숫자는 DB, 문장은 AI(숫자 대조 통과분만) */
+        /** 기간 리포트. 숫자는 DB, 문장은 AI(숫자 대조 통과분만) */
         get: operations["getMonthlyReport"];
         put?: never;
         post?: never;
@@ -809,7 +809,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 셀프 체험 시작(S5). 로그인 없음, demo_mode일 때만 */
+        /** 셀프 체험 시작. 로그인 없음, demo_mode일 때만 */
         post: operations["sandboxStart"];
         delete?: never;
         options?: never;
@@ -923,7 +923,7 @@ export interface components {
         FieldReason: "required" | "too_long" | "too_short" | "empty" | "invalid_value" | "contains_phone" | "contains_address" | "contains_money" | "contains_promise" | "contains_link" | "contains_pii";
         /**
          * @description 운영 상권 5곳(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
-         *     sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17(P8) 추가.
+         *     sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17에 추가했다.
          * @enum {string}
          */
         AreaId: "seongsu-cafe" | "kondae" | "sadang" | "garosu" | "changdong";
@@ -994,19 +994,19 @@ export interface components {
          */
         Freshness: "fresh" | "stale" | "replay" | "missing";
         FeatureFlags: {
-            /** @description S1 예방 조치 */
+            /** @description 예방 조치 */
             actions: boolean;
-            /** @description S2 예보 대 실제 */
+            /** @description 예보 대 실제 */
             compare: boolean;
-            /** @description S3 다국어 */
+            /** @description 다국어 */
             i18n: boolean;
-            /** @description S5 셀프 체험 */
+            /** @description 셀프 체험 */
             sandbox: boolean;
-            /** @description C2 사진. 꺼져 있으면 업로드 길이 없다 */
+            /** @description 사진. 꺼져 있으면 업로드 길이 없다 */
             photo: boolean;
             /** @description C 웹 푸시 */
             web_push: boolean;
-            /** @description C1 리포트 문장 */
+            /** @description 리포트 문장 */
             report_narrative: boolean;
             /** @description 신고 폼 봇 확인 */
             turnstile: boolean;
@@ -1228,7 +1228,7 @@ export interface components {
             /** @description 가상 상호(예 시연 가게 4) */
             store_name: string | null;
             area_ids: components["schemas"]["AreaId"][];
-            /** @description P20 심사용 둘러보기면 true. 바꾸는 버튼을 숨기거나 막는다 */
+            /** @description 심사용 둘러보기면 true. 바꾸는 버튼을 숨기거나 막는다 */
             read_only?: boolean;
             demo_mode: boolean;
             /** @description 01~09시 확인·조치 기한을 09시부터 세는 규칙 */
@@ -1762,10 +1762,10 @@ export interface components {
         };
         PeriodReport: {
             metrics: components["schemas"]["MetricsSummary"];
-            /** @description AI 문장 속 숫자가 metrics와 다르거나 AI를 못 쓰면(상한·실패) 버리고 metrics 숫자를 그대로 넣은 규칙 문장으로 바꾼다(P7-QA-B). 그것도 못 만들 때만 null */
+            /** @description AI 문장 속 숫자가 metrics와 다르거나 AI를 못 쓰면(상한·실패) 버리고 metrics 숫자를 그대로 넣은 규칙 문장으로 바꾼다. 그것도 못 만들 때만 null */
             narrative: string | null;
             narrative_checked: boolean;
-            /** @description C3 대조 상권 밤 매출(2025 분석 결과). 없으면 null */
+            /** @description 대조 상권 밤 매출(2025 분석 결과). 없으면 null */
             control_area: {
                 name?: string;
                 note?: string;

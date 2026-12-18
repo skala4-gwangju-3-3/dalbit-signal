@@ -28,7 +28,7 @@ class AreaInputs:
     area_name: str
     latest: dict[str, Any] | None = None  # 최신 ppltn 스냅샷: fetched_at, data_time, source, fcst
     weather_snap: dict[str, Any] | None = None  # 최신 citydata 스냅샷(weather 포함)
-    weather_stale: bool = False  # citydata 날씨가 신선도 기준(45분)을 넘었다 → 기상청 예보가 있으면 그쪽을 쓴다(S4)
+    weather_stale: bool = False  # citydata 날씨가 신선도 기준(45분)을 넘었다 → 기상청 예보가 있으면 그쪽을 쓴다
     kma_forecast: dict[str, Any] | None = None  # 가장 최근 기상청 단기예보: {fetched_at, base_time, rows:[{dt,temp,pop,pty,sky}]}
     # 관측 횟수: {(밤 날짜, 시, 혼잡 단계): 횟수}
     history: dict[tuple[date, int, str], int] = field(default_factory=dict)

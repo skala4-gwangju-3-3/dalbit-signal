@@ -1,4 +1,4 @@
-"""S4: 서울시 실시간(citydata) 날씨가 없거나 오래되면 기상청 단기예보로 대체하고, 어느 쪽을 썼는지 근거에 남긴다."""
+"""서울시 실시간(citydata) 날씨가 없거나 오래되면 기상청 단기예보로 대체하고, 어느 쪽을 썼는지 근거에 남긴다."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta

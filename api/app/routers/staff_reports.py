@@ -81,7 +81,7 @@ STAFF_RPM = 600
 
 
 def rate_staff(p: Principal) -> None:
-    # P17(12/18): 계정당 1분 120회면 같은 계정을 3~4대가 열 때(무대·영상·리허설) 429가 났다(적대평가 A C7). 600으로.
+    # 계정당 1분 120회면 같은 계정을 3~4대가 열 때(무대·영상·리허설) 429가 났다. 그래서 600으로 둔다.
     ok, retry = mem_hit(f"staff:{p.user_id}", STAFF_RPM, 60)
     if not ok:
         raise ApiError(429, "RATE_LIMITED", retry_after_s=retry, headers=rl_headers(STAFF_RPM))
@@ -106,7 +106,7 @@ DETAIL_SQL = view.CORE_SELECT.replace("  from app.reports r\n", "," + DETAIL_EXT
 
 
 def poll_after_ms(poll: dict[str, Any], role: str) -> int:
-    """SPEC 3-4: ops·gu는 ops_ms(기본 5초), merchant·duty는 staff_ms(기본 3초). 운영 배율(scale)은 1 이상만 반영."""
+    """ops·gu는 ops_ms(기본 5초), merchant·duty는 staff_ms(기본 3초). 운영 배율(scale)은 1 이상만 반영."""
     key, default = ("ops_ms", 5000) if role in ("ops", "gu") else ("staff_ms", 3000)
     return int(poll.get(key, default) * max(float(poll.get("scale", 1)), 1))
 
@@ -407,7 +407,7 @@ async def mask_text(rid: RidPath, body: MaskRequest, request: Request, p: Princi
 
 @router.post("/api/v1/reports/{id}/reply-draft")
 async def create_reply_draft(rid: RidPath, request: Request, p: Principal = require_roles(*DUTY_OPS)):
-    await enforce_db(request, "draft", 10, 60, ident=f"u:{p.user_id}")  # 유료 AI를 부르는 POST → DB 한도(SPEC 0-6·3-5)
+    await enforce_db(request, "draft", 10, 60, ident=f"u:{p.user_id}")  # 유료 AI를 부르는 POST → DB 한도
     async with db.tx() as conn:
         cur = await conn.execute("select status::text as status from app.reports where id = %s and archived_at is null", (rid,))
         r = await cur.fetchone()
@@ -445,7 +445,7 @@ async def approve_reply(rid: RidPath, body: ReplyRequest, request: Request, p: P
             members.append({"id": rid, "status": r["status"], "lang": r["lang"]})
         for m in members:
             # 묶음의 다른 신고는 조치가 끝났을 때(resolved·escalated)만 최종 회신이 된다. 아니면 같은 글을 '진행 안내'로 단다
-            # (같은 회신이 달리되 주민에게 '회신 완료'·만족도를 먼저 보여 주지 않는다. P7-QA-A 운영 재현).
+            # (같은 회신이 달리되 주민에게 '회신 완료'·만족도를 먼저 보여 주지 않는다. 운영 시험에서 재현).
             kind = body.kind if (m["id"] == rid or m["status"] in ("resolved", "escalated")) else "progress"
             cur = await conn.execute(
                 "update app.replies set approved_text = %s, approved_text_ko = %s, approved_kind = %s, approved_by = %s, approved_at = now() "

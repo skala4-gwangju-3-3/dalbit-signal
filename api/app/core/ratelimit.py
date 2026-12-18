@@ -1,4 +1,4 @@
-"""속도 제한. POST는 DB(app.rl_hit, 여러 인스턴스에서 정확), GET은 인스턴스 메모리 고정 창(SPEC 3-5)."""
+"""속도 제한. POST는 DB(app.rl_hit, 여러 인스턴스에서 정확), GET은 인스턴스 메모리 고정 창."""
 from __future__ import annotations
 
 import time
@@ -48,14 +48,14 @@ def blocked_mem_count() -> int:
 
 
 def rl_headers(limit: int) -> dict[str, str]:
-    """SPEC 3-5: 429에는 Retry-After(ApiError가 붙인다), RateLimit-Limit, RateLimit-Remaining."""
+    """429에는 Retry-After(ApiError가 붙인다), RateLimit-Limit, RateLimit-Remaining."""
     return {"RateLimit-Limit": str(limit), "RateLimit-Remaining": "0"}
 
 
 async def enforce_db(
     request: Request, scope: str, limit: int, window_s: int, per: str = "ip", fallback: str | None = None, ident: str | None = None
 ) -> None:
-    """POST 한도는 DB(app.rl_hit)로 센다(SPEC 3-5: 여러 함수 인스턴스에서 정확해야 한다). 넘으면 429.
+    """POST 한도는 DB(app.rl_hit)로 센다(여러 함수 인스턴스에서 정확해야 한다). 넘으면 429.
     per='device': 기기 쿠키(없으면 fallback), per='ip': 클라이언트 IP, ident를 주면 그 값(예: 사용자 id)."""
     from app.core import db  # 순환 import 피함
 

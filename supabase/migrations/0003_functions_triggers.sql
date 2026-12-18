@@ -131,7 +131,7 @@ begin
 end $$;
 
 -- AI 비용 상한. env<>'prod' 는 누적 dev_total_cap_usd(기본 1.00) 하드 스톱.
--- prod 는 하루·전체 상한. 상한을 올리는 것은 사용자 승인 사항(settings.ai_budget 수정 기록이 남는다).
+-- prod 는 하루·전체 상한. 상한을 올리는 것은 운영자 승인 사항(settings.ai_budget 수정 기록이 남는다).
 create or replace function app.ai_budget_ok(p_env text, p_est_usd numeric)
 returns boolean language plpgsql set search_path = app, pg_temp as $$
 declare

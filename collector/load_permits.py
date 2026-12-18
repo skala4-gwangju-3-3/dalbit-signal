@@ -1,4 +1,4 @@
-"""구별 일반음식점 인허가(성동·광진 OA-18655/18656, P8에서 동작·관악·서초·강남·도봉 LOCALDATA_072404_<구>, 노원은 같은 fetch_permits.py 로 NW) → app.permit_restaurants,
+"""구별 일반음식점 인허가(성동·광진 OA-18655/18656, 동작·관악·서초·강남·도봉 LOCALDATA_072404_<구>, 노원은 같은 fetch_permits.py 로 NW) → app.permit_restaurants,
 시드 가게(구역마다 3곳) 갱신.
 
 - 영업 중(TRDSTATEGBN=01)만. 쓰는 열은 MGTNO·TRDSTATEGBN·UPTAENM·X·Y(+검증용 RDNWHLADDR). 상호(BPLCNM)·전화(SITETEL) 열은
