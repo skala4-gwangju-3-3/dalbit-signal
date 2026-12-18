@@ -77,3 +77,9 @@ export const noise = {
   weekly_file: "주간 평균, 실시간 아님",
   none: "소음 센서 없음(축 제외)",
 };
+
+// 상권 고르기 묶음 제목. 달빛야장 1기 6곳을 서울시 실시간 장소 5곳과 섞지 않는다(스위치 꺼짐이면 6곳이 없어 묶음을 안 그린다).
+export const areaGroup = (v: string) =>
+  v === "all" ? "" : v.startsWith("yj-") ? "달빛야장 1기" : "실시간 데이터 상권";
+export const areaGroups = (options: readonly string[]) =>
+  options.some((v) => v.startsWith("yj-")) ? areaGroup : undefined;

@@ -166,7 +166,7 @@ export default function Board() {
   const yajang = rows.filter(({ id, query }) => isYajang(id) &&
     !(query.error instanceof Problem && [404, 422].includes(query.error.status)));
   const enabled = yajang.some(({ id, query }) => query.data?.area_id === id);
-  const title = "서울 달빛야장 6곳 (2026년 9월 선정)";
+  const title = "서울 달빛야장 1기 6곳 (2026년 9월 선정)";
   return (
     <>
       <div>
@@ -193,10 +193,10 @@ export default function Board() {
               {yajang.map(({ id }) => <a key={id} href={`#${id}`}>{areas[id]}</a>)}
             </nav>
             <SignalTable rows={yajang} title={title} hours={hours} />
-            <h2 className={styles.heading}>기준 상권 5곳</h2>
+            <h2 className={styles.heading}>실시간 데이터 상권 5곳</h2>
           </>
         )}
-        <SignalTable rows={base} title={enabled ? "기준 상권 5곳" : "오늘 밤 신호"} hours={hours} />
+        <SignalTable rows={base} title={enabled ? "실시간 데이터 상권 5곳" : "오늘 밤 신호"} hours={hours} />
         {noForecast && (
           <p className={styles.note}>
             <span className="unit">회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.</span>{" "}

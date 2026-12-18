@@ -41,7 +41,7 @@ export default function Share({ area }: { area: S["AreaId"] | "all" }) {
       if (guest) {
         setFallback(
           text ||
-            `${areaOptions[area]} 운영 현황\n${location.origin}/ops?area=${area}`,
+            `${areaOptions[area]}${area.startsWith("yj-") ? "(달빛야장 1기)" : ""} 운영 현황\n${location.origin}/ops?area=${area}`,
         );
         setHint(
           text

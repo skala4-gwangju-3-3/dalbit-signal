@@ -70,7 +70,7 @@ async def test_db_has_five_areas_twenty_zones_and_seed_stores():
     async with rollback_conn() as conn:
         cur = await conn.execute(
             "select id, poi_code, code_prefix, geom_source, is_demo_primary, extensions.st_isvalid(geom) as ok, cardinality(admin_dong_codes) as dongs"
-            " from app.areas"
+            " from app.areas where id not like 'yj-%'"  # 달빛야장 6곳(0094)은 따로 본다
         )
         areas = {r["id"]: r for r in await cur.fetchall()}
         assert set(areas) == set(AREA_IDS)
@@ -82,7 +82,7 @@ async def test_db_has_five_areas_twenty_zones_and_seed_stores():
             "select z.id, z.area_id, z.zone_no, z.qr_token, z.is_provisional, extensions.st_isempty(z.geom) as empty,"
             " (select count(*)::int from app.stores s where s.zone_id = z.id and s.active) as stores,"
             " (select count(*)::int from app.stores s where s.zone_id = z.id and s.active and extensions.st_contains(z.geom, s.geom)) as inside"
-            " from app.zones z order by z.id"
+            " from app.zones z where z.area_id not like 'yj-%' order by z.id"
         )
         zones = await cur.fetchall()
         assert len(zones) == 20

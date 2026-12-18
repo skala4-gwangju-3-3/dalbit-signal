@@ -31,8 +31,8 @@ async function render(mock: string, errors: Record<string, number> = {}) {
 
 test("달빛야장 여섯 곳으로 바로 가고 그 뒤에 기존 상권 다섯 곳을 표시한다", async () => {
   const html = await render("yajang");
-  expect(html).toContain("서울 달빛야장 6곳 (2026년 9월 선정)");
-  expect(html).toContain("기준 상권 5곳");
+  expect(html).toContain("서울 달빛야장 1기 6곳 (2026년 9월 선정)");
+  expect(html).toContain("실시간 데이터 상권 5곳");
   expect(Array.from(html.matchAll(/data-area="([^"]+)"/g), (m) => m[1])).toEqual([
     "yj-kondae-mat", "yj-sadang-orak", "yj-sadang1", "yj-serosu", "yj-changdong-st", "yj-sangbong",
     "seongsu-cafe", "kondae", "sadang", "garosu", "changdong",
@@ -55,7 +55,7 @@ test("달빛야장 여섯 곳으로 바로 가고 그 뒤에 기존 상권 다�
     }
   }
   expect(html.match(/실시간 · 사당역 값/g)).toHaveLength(2);
-  expect(html.split("기준 상권 5곳").at(-1)).not.toMatch(/실시간 ·|평소 패턴/);
+  expect(html.split("실시간 데이터 상권 5곳").at(-1)).not.toMatch(/실시간 ·|평소 패턴/);
 });
 
 test("꺼진 야장은 제목과 오류 없이 숨기고 정적 대응표는 항상 남긴다", async () => {

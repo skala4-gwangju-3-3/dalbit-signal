@@ -63,7 +63,7 @@ export default function Signal() {
           <table aria-label="달빛야장별 인구 기준">
             <thead>
               <tr>
-                <th scope="col">달빛야장 6곳</th>
+                <th scope="col">달빛야장 1기 6곳</th>
                 <th scope="col">인구 기준</th>
                 <th scope="col">표시 방식</th>
               </tr>

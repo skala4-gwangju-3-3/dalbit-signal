@@ -63,6 +63,11 @@ export default function About() {
                   운영 상권: 성수카페거리, 건대입구역, 사당역, 가로수길,{" "}
                   <span className="unit">창동 신경제 중심지</span>
                 </li>
+                {cfg.features.yajang && <li>
+                  달빛야장 1기 6곳(2026년 9월 선정): 건대맛의거리·사당오락·사당1동·세로수길·창동상점가는{" "}
+                  <span className="unit">가까운 실시간 장소의 인구를 빌려 쓰고,</span>{" "}
+                  <span className="unit">상봉은 평소 패턴(실시간 아님)입니다.</span>
+                </li>}
                 <li>
                   가상 신고 {formatNumber(d.synthetic_report_count)}건은 성수카페거리와
                   건대입구역에만 있습니다.{" "}
