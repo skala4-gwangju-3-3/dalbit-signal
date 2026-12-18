@@ -97,7 +97,7 @@
 .now { border: 2px solid var(--brand); border-radius: 8px; padding: 2px; }
 .nowTag { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 700; color: var(--brand); line-height: 1.2; }
 .nowHead { color: var(--brand); box-shadow: inset 0 -2px 0 var(--brand); }
-.patternOnly { color: var(--muted); }
+.patternOnly { display: block; color: var(--muted); white-space: normal; }
 .raw { margin-top: 12px; }
 .raw > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-height: var(--tap); padding: 8px 0; cursor: pointer; }
 .raw > summary span { font-size: 14px; color: var(--muted); }
