@@ -36,7 +36,7 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
 .y{background:var(--y-bg);color:var(--y-text)}.y i{background:var(--yellow)}
 .r{background:var(--r-bg);color:var(--r-text)}.r i{background:var(--red)}
 .title{font-size:15px;font-weight:700;color:var(--brand);margin:16px 0 8px}
-#lanes{position:relative;display:grid;grid-template-columns:100px repeat(2,1fr) 14px repeat(2,1fr) 14px repeat(2,1fr) 14px repeat(2,1fr) 36px;grid-template-rows:repeat(6,92px);column-gap:14px;row-gap:0}
+#lanes{position:relative;display:grid;grid-template-columns:100px repeat(2,1fr) 14px repeat(2,1fr) 14px repeat(2,1fr) 14px repeat(2,1fr) 36px;grid-template-rows:repeat(4,116px);column-gap:14px;row-gap:0}
 .lane{grid-column:1/-1;border-top:1px solid var(--line);z-index:0}
 .lane:nth-of-type(odd){background:var(--surface)}
 .lname{grid-column:1;display:flex;align-items:center;font-size:16px;font-weight:700;color:var(--brand);padding-left:8px;z-index:1}
@@ -83,7 +83,7 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
       </div>
     </div>
     <div class="arrow">→</div>
-    <div class="formula"><b>(0.5·인구 + 0.3·주거 + 0.2·소음) × 날씨</b><span>주거는 23시 이후 ×1.2 · 정해진 계산식, AI는 쓰지 않음 · 18시~02시 20개 구역</span></div>
+    <div class="formula"><b>(0.5·인구 + 0.3·주거 + 0.2·소음) × 날씨</b><span>주거는 23시 이후 ×1.2 · 날씨는 비·눈이면 ×0.9(기온은 영향 없음) · 정해진 계산식, AI는 쓰지 않음 · 18시~02시 20개 구역</span></div>
     <div class="arrow">→</div>
     <div class="light">
       <div class="g"><i></i>40점 미만 초록</div>
@@ -94,31 +94,27 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
 
   <div class="title">민원에서 회신까지 (왼쪽에서 오른쪽으로 시간이 흐릅니다)</div>
   <div id="lanes">
-    <div class="lane" style="grid-row:1"></div><div class="lane" style="grid-row:2"></div><div class="lane" style="grid-row:3"></div>
-    <div class="lane" style="grid-row:4"></div><div class="lane" style="grid-row:5"></div><div class="lane" style="grid-row:6"></div>
+    <div class="lane" style="grid-row:1"></div><div class="lane" style="grid-row:2"></div><div class="lane" style="grid-row:3"></div><div class="lane" style="grid-row:4"></div>
     <div class="lname" style="grid-row:1">민원인</div>
     <div class="lname" style="grid-row:2"><div>AI·서버<small>Jev · luna</small></div></div>
-    <div class="lname" style="grid-row:3">가게</div>
-    <div class="lname" style="grid-row:4">상생지원단</div>
-    <div class="lname" style="grid-row:5"><div>운영<small>상황판·근무표</small></div></div>
-    <div class="lname" style="grid-row:6">지자체</div>
+    <div class="lname" style="grid-row:3">상생지원단</div>
+    <div class="lname" style="grid-row:4"><div>운영<small>지자체 포함</small></div></div>
 
     <div class="step" id="s1" style="grid-row:1;grid-column:2/4"><b><em>1</em>골목 QR로 민원</b><span>설치·로그인 없음 · 4개 언어 · 이메일은 선택</span></div>
     <div class="step ai" id="s2" style="grid-row:2;grid-column:5/7"><b><em>2</em>개인정보 가림 → Jev 판정</b><span>유형·긴급도 · 1.5초 · 실패하면 낱말 규칙</span></div>
-    <div class="step" id="s3" style="grid-row:3;grid-column:8/10"><b><em>3</em>열람하고 조치 기록</b><span>열람 30분 · 조치 2시간 안에</span></div>
-    <div class="step human" id="s4" style="grid-row:4;grid-column:8/10"><b><em>4</em>분류 확인, 초안 고치기</b><span>알림은 구역·유형·기한만</span></div>
-    <div class="step ai" id="s5" style="grid-row:2;grid-column:11/13"><b><em>5</em>GPT-6 luna 회신 초안</b><span>외국어 요약도 · 2.5초 · 실패하면 기본 문안</span></div>
-    <div class="step human" id="s6" style="grid-row:4;grid-column:11/13"><b><em>6</em>사람이 승인해야 회신</b><span>초안에 주소·전화·금액·보상 약속이 있으면 서버가 버림</span></div>
-    <div class="step" id="s7" style="grid-row:1;grid-column:11/13"><b><em>7</em>내 민원 화면에서 회신 확인</b><span>누구나 확인 · 이메일을 적었으면(선택) 메일로도</span></div>
-    <div class="step ops" id="o1" style="grid-row:5;grid-column:2/10"><b>접수부터 회신까지 기한과 처리 현황을 한 화면에서 봄</b><span>근무표를 짜면 알림 받을 사람이 자동으로 정해짐 · 민원 위험도 확인</span></div>
-    <div class="step ops" id="g1" style="grid-row:6;grid-column:11/13"><b>접수 뒤 24시간 넘기면 이관</b><span>지자체와 운영 화면에 자동 표시</span></div>
+    <div class="step human" id="s3" style="grid-row:3;grid-column:8/10"><b><em>3</em>열람, 가게와 조치, 분류 확인</b><span>열람 30분 · 조치 2시간 안에 · 알림은 구역·유형·기한만</span></div>
+    <div class="step ai" id="s4" style="grid-row:2;grid-column:11/13"><b><em>4</em>GPT-6 luna 회신 초안</b><span>외국어 요약도 · 2.5초 · 실패하면 기본 문안</span></div>
+    <div class="step human" id="s5" style="grid-row:3;grid-column:11/13"><b><em>5</em>초안 고치고 승인해야 회신</b><span>초안에 주소·전화·금액·보상 약속이 있으면 서버가 버림</span></div>
+    <div class="step" id="s6" style="grid-row:1;grid-column:11/13"><b><em>6</em>내 민원 화면에서 회신 확인</b><span>누구나 확인 · 이메일을 적었으면(선택) 메일로도</span></div>
+    <div class="step ops" id="o1" style="grid-row:4;grid-column:2/10"><b>접수부터 회신까지 기한과 처리 현황을 한 화면에서 봄</b><span>근무표를 짜면 알림 받을 사람이 자동으로 정해짐 · 민원 위험도 확인</span></div>
+    <div class="step ops" id="g1" style="grid-row:4;grid-column:11/13"><b>접수 뒤 24시간 넘기면 이관</b><span>지자체 이관 목록(운영 화면)에 자동 표시</span></div>
   </div>
   <div class="legend"><span><i class="h"></i>상생지원단이 확인·승인하는 일</span><span><i></i>화면·서버가 하는 일</span><span><i class="a"></i>AI가 하는 일</span><span><i class="d"></i>보기·관리</span><span style="margin-left:auto">민원 글은 가린 글만 저장 · AI에는 가린 글만 보냄 · 긴급도는 AI 혼자 올리지 못함</span></div>
 
   <div class="infra">
     <div><h3>화면과 서버</h3><p>Next.js와 FastAPI를 Vercel 서울 리전에 한 주소로 올림</p></div>
     <div><h3>저장과 예약 작업</h3><p>Supabase PostgreSQL·PostGIS. pg_cron이 수집 5분, 기한 점검 1분, 알림 20초, 예보 15시를 호출</p></div>
-    <div><h3>알림과 회신 메일</h3><p>직원 웹 푸시(브라우저 표준, 가게·상생지원단·운영). 민원인은 메일(선택·동의, 네이버 SMTP)과 내 민원</p></div>
+    <div><h3>알림과 회신 메일</h3><p>직원 웹 푸시(브라우저 표준, 상생지원단·운영만). 민원인은 메일(선택·동의, 네이버 SMTP)과 내 민원</p></div>
     <div><h3>지도</h3><p>카카오맵(운영 화면). 카카오 로컬은 수집 때 음식점 좌표 검증에만 사용</p></div>
   </div>
   <svg id="wires"></svg>
@@ -128,11 +124,10 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
 const LINKS=[
  ['s1','s2','h','접수는 AI를 기다리지 않음'],
  ['s2','s3','h','직원 웹 푸시'],
- ['s2','s4','h',''],
- ['s4','s5','h',''],
- ['s5','s6','v',''],
- ['s6','s7','up',''],
- ['s6','g1','down','24시간 안에 못 하면'],
+ ['s3','s4','h',''],
+ ['s4','s5','v',''],
+ ['s5','s6','up',''],
+ ['s5','g1','down','24시간 안에 못 하면'],
 ];
 function draw(){
   const svg=document.getElementById('wires'),card=document.getElementById('card'),cb=card.getBoundingClientRect();
