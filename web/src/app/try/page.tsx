@@ -44,7 +44,7 @@ export default function Sandbox() {
             "조치 완료",
             "resolve",
             2,
-            "불편을 해결했다면 조치 완료를 눌러 보세요.",
+            "현장에서 조치했다면 조치 완료를 눌러 보세요.",
           ],
           resolved: [
             "처리반",
@@ -121,7 +121,7 @@ export default function Sandbox() {
               <nav className={styles.top} aria-label="돌아가기">
                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                 <a className="foot" href="/">← 처음 화면</a>
-                <Link className="foot" href="/guest">← 역할 다시 고르기</Link>
+                <Link className="foot" href="/guest">화면별로 둘러보기</Link>
               </nav>
               <div className="row between">
                 <strong>셀프 체험</strong>

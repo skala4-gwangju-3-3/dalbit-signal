@@ -279,7 +279,7 @@ test("체험 흐름", async ({ page: p }) => {
   await expect(
     p.getByRole("link", { name: /오늘 밤 신호 보기/ }),
   ).toHaveAttribute("href", "/signal");
-  await p.getByRole("link", { name: /운영 화면 보기/ }).click();
+  await p.getByRole("link", { name: /운영 역할로 둘러보기/ }).click();
   await expect(p).toHaveURL(/\/ops$/);
   await expect(p.getByRole("button", { name: "시험 알림" })).toHaveCount(0);
   await expect(p.getByRole("button", { name: "직원 로그인" })).toHaveCount(0);
