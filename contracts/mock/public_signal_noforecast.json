@@ -1,0 +1,73 @@
+{
+  "area_id": "seongsu-cafe",
+  "area_name": "성수카페거리",
+  "date": "2026-12-18",
+  "run": "live",
+  "level_now": "green",
+  "freshness": "fresh",
+  "fetched_at": "2026-12-18T21:35:00+09:00",
+  "data_time": "2026-12-18T21:10:00+09:00",
+  "rule_version": "v1",
+  "reason": "금 21시 초록(31점) · 인구 '보통' · 주택가 한 블록 · 소음 센서 1대 평균 51dB · 흐림 3℃",
+  "hours": [
+    {
+      "hour": 18,
+      "level": "green",
+      "score": 22
+    },
+    {
+      "hour": 19,
+      "level": "green",
+      "score": 26
+    },
+    {
+      "hour": 20,
+      "level": "green",
+      "score": 29
+    },
+    {
+      "hour": 21,
+      "level": "green",
+      "score": 31
+    },
+    {
+      "hour": 22,
+      "level": "green",
+      "score": 30
+    },
+    {
+      "hour": 23,
+      "level": "green",
+      "score": 27
+    },
+    {
+      "hour": 0,
+      "level": "green",
+      "score": 21
+    },
+    {
+      "hour": 1,
+      "level": "green",
+      "score": 14
+    },
+    {
+      "hour": 2,
+      "level": "green",
+      "score": 9
+    }
+  ],
+  "night_hours": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ]
+}

@@ -31,8 +31,8 @@ async def test_public_signal_schema_headers_and_404(monkeypatch):
             assert res.status_code == 200 and res.headers["cache-control"] == PUBLIC
             body = res.json()
             assert_valid("PublicSignal", body)
-            assert body["area_id"] == area and body["run"] == "live" and len(body["hours"]) == 9
-            assert [h["hour"] for h in body["hours"]] == [18, 19, 20, 21, 22, 23, 0, 1, 2]
+            assert body["area_id"] == area and body["run"] == "live" and len(body["night_hours"]) == 12
+            assert [h["hour"] for h in body["hours"]] == body["night_hours"]
         res = await c.get("/api/v1/public/signal", params={"area": "nowhere"})
         assert res.status_code == 404 and res.json()["code"] == "NOT_FOUND"
         assert_valid("Error", res.json())
@@ -61,7 +61,7 @@ async def test_board_live_computed_schema(monkeypatch):
         assert res.status_code == 200
         assert_valid("SignalBoard", body)
         assert body["assumed"] is False and body["what_if"] is None and body["run"] == "live"
-        assert [z["id"] for z in body["zones"]] == ["SS-1", "SS-2", "SS-3", "SS-4"] and len(body["cells"]) == 36
+        assert [z["id"] for z in body["zones"]] == ["SS-1", "SS-2", "SS-3", "SS-4"] and len(body["cells"]) == 48
         assert body["weights"] == {"population": 0.5, "residential": 0.3, "noise": 0.2} and body["thresholds"] == {"yellow": 40, "red": 70}
         assert body["freshness"] in ("fresh", "stale", "replay", "missing")
         for cell in body["cells"]:
@@ -104,12 +104,12 @@ async def test_board_validation_errors(monkeypatch):
 @pytest.mark.asyncio
 async def test_board_reads_frozen_daily_15_exactly(monkeypatch):
     async with client_in_tx(monkeypatch, principal("merchant")) as (c, conn):
-        assert await _freeze_sample(conn) == (72, False)
+        assert await _freeze_sample(conn) == (96, False)
         res = await c.get("/api/v1/signals", params={"area": "seongsu-cafe", "run": "daily_15", "date": DAY.isoformat()})
         body = res.json()
         assert res.status_code == 200 and body["run"] == "daily_15" and body["date"] == "2099-01-02" and body["assumed"] is False
         assert_valid("SignalBoard", body)
-        assert len(body["cells"]) == 36 and all(c_["components"]["population"]["input"] == "'약간 붐빔'(가정값)" for c_ in body["cells"])
+        assert len(body["cells"]) == 48 and all(c_["components"]["population"]["input"] == "'약간 붐빔'(가정값)" for c_ in body["cells"])
         # 같은 날 live는 저장분이 없으면 (오늘 이후 날짜) 읽을 때 계산한다. daily_15 읽기는 항상 저장분 그대로
         res2 = await c.get("/api/v1/signals", params={"area": "seongsu-cafe", "run": "daily_15", "date": "2099-02-02"})
         assert res2.status_code == 200 and res2.json()["cells"] == []
@@ -133,7 +133,7 @@ async def test_compare_counts_match_the_table(monkeypatch):
         assert res.status_code == 200
         assert_valid("SignalCompare", body)
         by = {row["hour"]: row for row in body["rows"]}
-        assert len(body["rows"]) == 9 and body["forecast_computed_at"] is not None
+        assert len(body["rows"]) == 12 and body["forecast_computed_at"] is not None
         assert by[21]["match"] is True and by[22]["match"] is False and by[23]["match"] is None  # 23시는 20분 차이라 실제 자료 없음
         assert by[22]["forecast_congest"] == "약간 붐빔" and by[22]["actual_congest"] == "붐빔" and by[23]["actual_congest"] is None
         assert (body["matched"], body["total"]) == (1, 2) == (sum(1 for x in body["rows"] if x["match"] is True), sum(1 for x in body["rows"] if x["match"] is not None))
@@ -169,7 +169,7 @@ async def test_internal_recompute_live_writes_rolled_back_and_idempotent(monkeyp
         assert res.status_code == 200
         body = res.json()
         assert_valid("RecomputeResult", body)
-        assert (body["run"], body["cells_written"], body["already_frozen"]) == ("live", 36, False)
+        assert (body["run"], body["cells_written"], body["already_frozen"]) == ("live", 48, False)
         again = await c.post("/api/internal/signals/recompute", json={"run": "live", "date": "2099-01-02"}, headers=h)
         assert again.json()["cells_written"] == 180  # 상권 5곳 × 구역 4 × 밤 9시간
         n = (await (await conn.execute("select count(*)::int as n from app.signals where run = 'live' and target_date = '2099-01-02'")).fetchone())["n"]
@@ -184,5 +184,5 @@ async def test_internal_recompute_live_writes_rolled_back_and_idempotent(monkeyp
         second = await service.recompute("daily_15", None, ["kondae"], now=now)
         assert_valid("RecomputeResult", first)
         assert_valid("RecomputeResult", second)
-        assert (first["cells_written"], first["already_frozen"]) == (36, False)
+        assert (first["cells_written"], first["already_frozen"]) == (48, False)
         assert (second["cells_written"], second["already_frozen"]) == (0, True)
