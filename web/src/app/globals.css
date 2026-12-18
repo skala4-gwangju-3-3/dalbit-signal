@@ -1981,3 +1981,7 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
   .share-wrap {position:static;}
   .share-wrap .share-fallback {position:fixed;left:12px;right:12px;top:auto;bottom:16px;width:auto;}
 }
+/* 데이터 안내 화면: 모바일에서 링크 한 줄이 손가락 크기보다 낮았다. */
+@media (width < 720px) {
+  h1 + a[href="/try"], .sources td a {display:inline-flex;align-items:center;min-height:44px;}
+}
