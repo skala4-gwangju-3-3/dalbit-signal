@@ -115,7 +115,12 @@ function Receipt({
       </small>
       <StepBar report={p} t={t} />
       {p.status !== "replied" && p.status !== "hidden" && (
-        <Push target={{ code: p.public_code, token }} t={t} />
+        <>
+          <Push target={{ code: p.public_code, token }} t={t} />
+          <small>
+            {t("회신이 오면 이 화면에 보여 드려요. 알림을 켜 두면 폰 알림도 와요")}
+          </small>
+        </>
       )}
       {p.status === "escalated" ? (
         <Banner tone="yellow">

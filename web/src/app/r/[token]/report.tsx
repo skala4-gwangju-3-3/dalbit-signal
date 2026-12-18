@@ -6,6 +6,7 @@ import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import { type S } from "@/lib/labels";
 import { load, store, draft } from "@/lib/time";
+import { readMyReports, saveMyReport, statusHref } from "@/lib/my-reports";
 import { useLanguage } from "@/components/language";
 import { Public } from "@/components/public";
 import { Button, ErrorState, Wait, TextArea, Card } from "@/components/ui";
@@ -71,11 +72,8 @@ function Form({
 }) {
   const key = "dalbit.draft." + token;
   const [value, set] = useState(() => load(key, { text: "", key: "" }));
-  const [my] = useState(() =>
-    load<string[]>("dalbit.my", []).filter(
-      (p) => typeof p === "string" && p.startsWith("/s/"),
-    ),
-  );
+  const [my] = useState(() => readMyReports());
+  const [pushShown, shown] = useState(true);
   const [receipt, done] = useState<S["CreateReportResponse"]>();
   const [error, fail] = useState<unknown>();
   const [busy, sending] = useState(false);
@@ -109,10 +107,11 @@ function Form({
       );
       done(r);
       store(key);
-      store("dalbit.my", [
-        r.status_path,
-        ...my.filter((p) => p !== r.status_path),
-      ]);
+      saveMyReport({
+        code: r.public_code,
+        token: r.status_token,
+        zone: zone.zone_name,
+      });
       void api
         .POST("/api/v1/public/reports/{public_code}/classify", {
           params: {
@@ -157,7 +156,35 @@ function Form({
             </time>
             {t("까지 회신을 드립니다")}
           </p>
-          <a className="btn primary" href={receipt.status_path}>
+          <h2>{t("회신은 이 폰으로 받아요")}</h2>
+          <ol className="reply-steps">
+            {pushShown && (
+              <li>
+                {t(
+                  "[회신 오면 알림 받기]를 켜면 처리반 회신이 도착할 때 폰 알림이 와요",
+                )}
+              </li>
+            )}
+            <li>
+              {t(
+                "이 폰에 내 민원이 저장돼요. QR을 다시 찍거나 이 주소로 오면 바로 볼 수 있어요",
+              )}
+            </li>
+            <li>{t("다른 폰에서 보려면 주소를 복사해 두세요")}</li>
+          </ol>
+          <Push
+            primary
+            onSettle={shown}
+            target={{
+              code: receipt.public_code,
+              token: receipt.status_token,
+            }}
+            t={t}
+          />
+          <a
+            className={pushShown ? "btn" : "btn primary"}
+            href={receipt.status_path}
+          >
             {t("내 민원 보기")}
           </a>
           <Button
@@ -174,14 +201,6 @@ function Form({
             {t("주소 복사")}
           </Button>
           <span role="status">{copied}</span>
-          <Push
-            target={{
-              code: receipt.public_code,
-              token: receipt.status_token,
-            }}
-            t={t}
-          />
-          <small>{t("이 화면을 캡처하거나 주소를 저장해 두세요")}</small>
         </Card>
       </>
     );
@@ -192,6 +211,7 @@ function Form({
         {selector}
       </div>
       {notice}
+      <MyReports list={my} t={t} date={date} />
       <form
         className="stack"
         onSubmit={(e) => {
@@ -251,19 +271,42 @@ function Form({
           <a href="/about/data">{t("자세히 보기")}</a>
         </small>
       </form>
-      {my.length > 0 && (
-        <details>
-          <summary>내 민원 {my.length}건 보기</summary>
-          {my.map((p) => (
-            <a className="btn" key={p} href={p}>
-              {p.split("?")[0].slice(3)}
-            </a>
-          ))}
-        </details>
-      )}
       <a className="foot" href="/about/data">
         {t("데이터 출처·개인정보 안내")}
       </a>
     </>
+  );
+}
+
+function MyReports({
+  list,
+  t,
+  date,
+}: {
+  list: ReturnType<typeof readMyReports>;
+  t: (s: string) => string;
+  date: (iso: string) => string;
+}) {
+  if (list.length === 0) return null;
+  const head = `${t("이 폰에서 넣은 민원")} ${list.length}${t("건")} — ${t("회신 확인하기")}`;
+  if (list.length === 1)
+    return (
+      <a className="btn" href={statusHref(list[0])}>
+        {head}
+      </a>
+    );
+  return (
+    <details>
+      <summary>{head}</summary>
+      <ul className="stack">
+        {list.map((r, i) => (
+          <li key={r.code}>
+            <a className={i === 0 ? "btn primary" : "btn"} href={statusHref(r)}>
+              {r.code} · {r.zone} · {date(new Date(r.at).toISOString())}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
