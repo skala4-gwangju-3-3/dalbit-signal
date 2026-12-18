@@ -1,10 +1,10 @@
 import type { S } from "@/lib/labels";
 
-// 민원인 카드는 로그인 세션 없이 /try(연습 체험)로 간다. 다른 네 역할과 다르게 움직이므로 설명에 밝힌다.
+// 민원인 카드는 로그인 세션 없이 첫 화면의 사용법 영상 칸으로 간다. 다른 네 역할과 다르게 움직이므로 설명에 밝힌다.
 export const residentRole = {
   name: "민원인",
-  description: "연습 체험 — 실제 가게로 가지 않아요. 민원부터 회신까지 해 봐요.",
-  path: "/try",
+  description: "사용법 영상 보기 — QR로 민원을 보내고 회신을 받는 모습을 짧게 보여 드려요.",
+  path: "/#howto",
 } as const;
 
 export const guestRoles = [

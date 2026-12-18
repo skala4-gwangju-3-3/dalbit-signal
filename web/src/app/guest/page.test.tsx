@@ -18,8 +18,9 @@ test.each(["", "role=resident", "role=constructor"])(
   "역할을 고르지 않았거나 지원하지 않으면 다섯 카드를 표시한다 (%s)",
   (search) => {
     const html = render(search);
-    expect(html).toContain('href="/try"');
-    expect(html).toContain("연습 체험 — 실제 가게로 가지 않아요.");
+    expect(html).toContain('href="/#howto"');
+    expect(html).toContain("사용법 영상 보기 — QR로 민원을 보내고");
+    expect(html).not.toContain("/try");
     expect(html.match(/<button/g)).toHaveLength(4);
     for (const name of ["민원인", "가게 사장", "처리반", "운영", "지자체"])
       expect(html).toContain(name);
