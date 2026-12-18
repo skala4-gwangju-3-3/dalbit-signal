@@ -370,69 +370,72 @@ export function p10Tests() {
     expect(state.writes[4].body).toEqual({ endpoint });
   });
 
-  test("P10 민원인 회신 구독과 해제·아이폰 안내·서버 끔", async ({ page }) => {
-    const state = await intercept(page);
-    const code = fixture<S["PublicReportStatus"]>(
-      "public_report_received",
-    ).public_code;
-    const path = `/s/${code}?t=local-test`;
-    await page.goto(path);
-    await button(page, "회신 오면 알림 받기").click();
-    await expect(page.getByText("회신이 오면 알려 드릴게요")).toBeVisible();
-    await button(page, "끄기").click();
-    await expect(button(page, "회신 오면 알림 받기")).toBeVisible();
-    expect(state.writes).toEqual([
-      {
-        method: "POST",
-        path: `/public/reports/${code}/push?t=local-test`,
-        body: {
-          endpoint,
-          keys: { p256dh: "test-public", auth: "test-auth" },
-          open_path: path,
-        },
-      },
-      {
-        method: "DELETE",
-        path: `/public/reports/${code}/push?t=local-test`,
-        body: { endpoint },
-      },
-    ]);
-    await page.addInitScript(() =>
-      Object.defineProperty(navigator, "userAgent", { value: "iPhone Safari" }),
-    );
-    await page.reload();
-    await expect(
-      page.getByText(
-        "아이폰은 홈 화면에 추가하면 알림을 받을 수 있어요. 이 화면에서도 회신이 바로 보여요.",
-      ),
-    ).toBeVisible();
-    await widths(page);
-    state.enabled = false;
-    const config = page.waitForResponse(/push\/config/);
-    await page.reload();
-    await config;
+  test("P10 민원인 화면(QR 접수·접수증·내 민원)은 알림 권한을 묻지 않고 알림 체크가 없다", async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { asked: number };
+      w.asked = 0;
+      Notification.requestPermission = () => {
+        w.asked++;
+        return Promise.resolve("denied");
+      };
+    });
+    const asked = () =>
+      page.evaluate(() => (window as unknown as { asked: number }).asked);
+    const gone = async () => {
+      await expect(page.getByText(/알림 받기|이 폰으로 알림|알림 허용|폰 알림/)).toHaveCount(0);
+      await expect(page.locator(".notify-check, .notify-note, .push-control")).toHaveCount(0);
+    };
+    await page.goto("/r/h3Nc8sYd1QeK6uWa");
+    await page.getByRole("textbox").fill("가게 앞에 쓰레기가 쌓였어요.");
+    await gone();
+    await button(page, "보내기").click();
+    await expect(page.locator(".receipt-code")).toContainText("SS2-K7QM");
+    await expect(page.getByRole("heading", { name: "회신은 내 민원 화면으로 받아요" })).toBeVisible();
+    await gone();
+    await page.getByRole("link", { name: "내 민원 보기" }).click();
     await expect(page.locator(".steps")).toBeVisible();
-    await expect(page.locator(".push-control")).toHaveCount(0);
+    await gone();
+    expect(await asked()).toBe(0);
+    await page.goto("/s/SS2-K7QM?t=local-test");
+    await gone();
+    expect(await asked()).toBe(0);
   });
 
-  test("P10 같은 기기의 직원과 민원인 구독을 구분한다", async ({ page }) => {
-    const state = await intercept(page, "duty");
-    await page.goto("/m");
-    await button(page, "알림 켜기").click();
-    await expect(button(page, "시험 알림")).toBeVisible();
-    const code = fixture<S["PublicReportStatus"]>(
-      "public_report_received",
-    ).public_code;
-    await page.goto(`/s/${code}?t=local-test`);
-    await button(page, "회신 오면 알림 받기").click();
-    await button(page, "끄기").click();
-    await expect(button(page, "회신 오면 알림 받기")).toBeVisible();
-    await page.goto("/m");
-    await expect(button(page, "시험 알림")).toBeVisible();
-    expect(state.writes.at(-1)).toMatchObject({
-      method: "DELETE",
-      path: `/public/reports/${code}/push?t=local-test`,
-    });
+  test("P10 QR 접수 이메일 형식이 틀리면 브라우저 말풍선 대신 앱 문구가 뜬다", async ({ page }) => {
+    for (const [lang, bad, text] of [
+      ["ko", "이메일 주소를 다시 확인해 주세요", ""],
+      ["en", "Please check your email address", ""],
+      ["zh", "请重新确认邮箱地址", ""],
+      ["ja", "メールアドレスをもう一度確認してください", ""],
+    ]) {
+      void text;
+      await page.goto("/r/h3Nc8sYd1QeK6uWa?mock=mail");
+      await page.evaluate((l) => localStorage.setItem("dalbit.language", JSON.stringify(l)), lang);
+      await page.goto("/r/h3Nc8sYd1QeK6uWa?mock=mail");
+      await page.getByRole("textbox").first().fill("가게 앞에 쓰레기가 쌓였어요.");
+      await page.locator('input[type="email"]').fill("abc@");
+      await page.locator("form button[type=submit]").click();
+      await expect(page.getByText(bad)).toBeVisible();
+      expect(
+        await page.locator("form").evaluate((f) => (f as HTMLFormElement).noValidate),
+      ).toBe(true);
+    }
+  });
+
+  test("접수 중단 화면에는 처음 화면으로 가는 링크가 4개 언어로 있다", async ({ page }) => {
+    for (const [lang, link] of [
+      ["ko", "처음 화면으로"],
+      ["en", "Back to the start page"],
+      ["zh", "返回首页"],
+      ["ja", "最初の画面へ"],
+    ]) {
+      await page.goto("/r/h3Nc8sYd1QeK6uWa?mock=closed");
+      await page.evaluate((l) => localStorage.setItem("dalbit.language", JSON.stringify(l)), lang);
+      await page.goto("/r/h3Nc8sYd1QeK6uWa?mock=closed");
+      const a = page.getByRole("link", { name: link });
+      await expect(a).toBeVisible();
+      await expect(a).toHaveAttribute("href", "/");
+    }
   });
 
   test("P10 직원 지원 안 함·거부·아이폰·서버 끔", async ({ page }) => {

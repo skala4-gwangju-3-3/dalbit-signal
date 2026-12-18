@@ -1,7 +1,6 @@
 "use client";
 import { DeadEnd } from "@/app/s/dead-end";
 import { useCallback, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
@@ -21,7 +20,6 @@ import {
 const poll = (p: S["PublicReportStatus"]) => receiptPoll(p);
 // 내 민원에서 나갈 길. 번역 사전(messages.ts)을 건드리지 않게 이 화면에만 둔다.
 const home = { ko: "처음 화면", en: "Home", zh: "首页", ja: "ホーム" } satisfies Record<S["Lang"], string>;
-const Push = dynamic(() => import("@/components/push"), { ssr: false });
 export default function Status({
   code,
   token,
@@ -131,9 +129,8 @@ function Receipt({
       <StepBar report={p} t={t} />
       {p.status !== "replied" && p.status !== "hidden" && (
         <>
-          <Push target={{ code: p.public_code, token }} t={t} />
           <small>
-            {t("회신이 오면 이 화면에 보여 드려요. 알림을 켜 두면 폰 알림도 와요")}
+            {t("회신이 오면 이 화면에 보여 드려요")}
           </small>
         </>
       )}
