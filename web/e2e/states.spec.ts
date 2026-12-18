@@ -282,11 +282,9 @@ test("체험 흐름", async ({ page: p }) => {
   await p.getByRole("link", { name: /운영 화면 보기/ }).click();
   await expect(p).toHaveURL(/\/ops$/);
   await expect(p.getByRole("button", { name: "시험 알림" })).toHaveCount(0);
-  await p.getByRole("button", { name: "직원 로그인" }).click();
-  await expect(p).toHaveURL(/\/login$/);
-  await expect(
-    p.getByRole("link", { name: /역할 골라 둘러보기/ }),
-  ).toHaveAttribute("href", "/guest");
+  await expect(p.getByRole("button", { name: "직원 로그인" })).toHaveCount(0);
+  await p.getByRole("button", { name: "처음으로" }).click();
+  await expect(p).toHaveURL(/\/$/);
 });
 test("화면 아래쪽 선택칸은 위로 열고, 글자 검색·창 크기 변경을 지원한다", async ({
   page: p,

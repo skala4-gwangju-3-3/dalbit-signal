@@ -3,43 +3,47 @@
 .opening:target:has(~ main:empty) { display: block; order: 1; }
 .opening:target ~ main:empty { display: none; }
 
-/* One line on desktop: tag · role · note · actions. Narrow screens drop the
-   note, then the role description, before anything wraps. */
+/* 항상 한 줄: [데모 체험] [역할 화면 ▾] ··· [처음으로]. 넓은 화면에서만 설명·안내를 덧붙인다. */
 .bar {
-  flex-wrap: wrap;
-  text-align: center;
-}
-
-.bar p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 2px 12px;
-  line-height: 1.4;
-}
-.tag {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.14);
-  font-size: 13px;
-  font-weight: 700;
+  flex-wrap: nowrap;
+  min-height: 44px;
   white-space: nowrap;
 }
-.role b { font-weight: 700; }
-.note { color: rgb(255 255 255 / 0.72); }
-.bar .actions { display: flex; gap: inherit; }
+.tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  font-size: 12px;
+  font-weight: 700;
+}
+.bar .role {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+.desc,
+.note {
+  display: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgb(255 255 255 / 0.78);
+}
+.bar .home { margin-left: auto; }
 
 dialog[open]:has(.bar) {
-  scroll-padding-top: calc(116px + env(safe-area-inset-top));
+  scroll-padding-top: calc(56px + env(safe-area-inset-top));
 }
 
-@media (max-width: 1279px) {
-  .note { display: none; }
+@media (min-width: 900px) {
+  .desc { display: block; flex: 0 1 auto; }
 }
-@media (max-width: 899px) {
-  .desc { display: none; }
+@media (min-width: 1280px) {
+  .note { display: block; flex: none; }
 }
 @media (max-width: 720px) {
-  html:has(.bar) { scroll-padding-top: calc(116px + env(safe-area-inset-top)); }
+  html:has(.bar) { scroll-padding-top: calc(56px + env(safe-area-inset-top)); }
 }
