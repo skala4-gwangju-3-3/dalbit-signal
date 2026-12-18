@@ -28,8 +28,17 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "0.0.0.0"
 
 
+_DEV_FALLBACK_ENVS = {"local", "test", "ci", "loadtest"}
+
+
 def _secret(name: str) -> bytes:
-    return os.environ.get(name, "dev-" + name).encode()
+    """HMAC 비밀. 비어 있으면 로컬·시험에서만 공개 상수로 대신하고, 그 밖(prod·preview)에서는 막는다(실패는 닫힌다)."""
+    v = os.environ.get(name)
+    if v:
+        return v.encode()
+    if os.environ.get("APP_ENV", "local") in _DEV_FALLBACK_ENVS:
+        return ("dev-" + name).encode()
+    raise RuntimeError(f"{name} 가 비어 있다")
 
 
 def hmac_hex(secret_name: str, value: str, n: int = 32) -> str:
