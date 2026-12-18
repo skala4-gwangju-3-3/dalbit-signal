@@ -17,7 +17,7 @@
      - `ratelimit`: POST는 `error_429.json`(429, `Retry-After: 120`)
      - `unauth`: 직원 경로는 `error_401.json`(401)
    - `mail`: 회신 메일 켜짐. 새 파일 없이 핸들러가 기본 응답을 고친다(공개 설정 `features.reply_email=true`, 이메일을 실은 접수는 `reply_mail=true`, 직원 상세 `reply_mail={sent:1,pending:0,failed:0}`). 기본 목은 그대로 꺼짐이다.
-4. 메모리 상태: 변경 API(`ackReport`, `resolveReport`, `undoReportAction`, `reassignReport`, `maskReportText`, `approveReply`, `escalateReport`, `hideReport`, `demoAgeReport`)는 메모리의 신고를 바꾸고 `report_detail.json` 모양으로 돌려준다. 이어지는 `listReports`·`getReport`·`getPublicReport`가 바뀐 상태를 보여 준다. 그래서 목만으로 접수 → 열람 → 조치 → 회신 → 내 신고 화면 회신 도착까지 한 번에 돈다.
+4. 메모리 상태: 변경 API(`ackReport`, `resolveReport`, `undoReportAction`, `reassignReport`, `maskReportText`, `approveReply`, `escalateReport`, `hideReport`, `demoAgeReport`)는 메모리의 민원을 바꾸고 `report_detail.json` 모양으로 돌려준다. 이어지는 `listReports`·`getReport`·`getPublicReport`가 바뀐 상태를 보여 준다. 그래서 목만으로 접수 → 열람 → 조치 → 회신 → 내 민원 화면 회신 도착까지 한 번에 돈다.
    - `createReport` 뒤 `getPublicReport`는 `public_report_received.json`, `approveReply` 뒤에는 `public_report_replied.json` 모양.
    - `demoAgeReport`: minutes=1441이면 그 건만 `status=escalated`, 0이면 처음 상태로.
 5. 지연: 기본 응답에 80\~200ms 무작위 지연(실제 배포 p95 목표 300ms 안쪽을 흉내).
@@ -28,12 +28,12 @@
 | 파일 | 스키마 | 쓰는 곳 |
 |---|---|---|
 | health.json | Health | 상태 |
-| public_config.json | PublicConfig | 주민 화면 공통 |
+| public_config.json | PublicConfig | 민원인 화면 공통 |
 | public_zone.json / error_404_qr.json | PublicZone / Error | `/r/[token]` |
 | create_report_201.json / create_report_201_emergency.json | CreateReportResponse | 접수증(긴급 안내 포함) |
 | error_422_text.json / error_429.json | Error | 입력 오류, 속도 제한 |
 | public_report_received.json / _replied.json / _escalated.json | PublicReportStatus | `/s/[code]` |
-| error_404.json | Error | 없는 신고·틀린 토큰 |
+| error_404.json | Error | 없는 민원·틀린 토큰 |
 | public_signal.json | PublicSignal | 공개 신호(18\~02시 9칸) |
 | public_signal_noforecast.json | PublicSignal | 공개 신호, 01\~02시 인구 예측 없음(회색 칸 시험용)(`?mock=noforecast`) |
 | data_sources.json | DataSourceList | `/about/data` |
