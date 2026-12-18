@@ -5,6 +5,7 @@ import { api, Problem, result } from "../../lib/api/client";
 import { fresh, keys, level, type S } from "../../lib/labels";
 import { areas, isYajang } from "../../lib/ops-labels";
 import { clock } from "../../lib/time";
+import { WhyLive } from "../../components/why-live";
 import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
 
@@ -141,9 +142,9 @@ function Area({ id, query, hours }: Row & { hours: number[] }) {
   );
 }
 
-function SignalTable({ rows, title, hours }: { rows: Row[]; title: string; hours: number[] }) {
+function SignalTable({ rows, title, hours, tone }: { rows: Row[]; title: string; hours: number[]; tone?: "yj" | "live" }) {
   return (
-    <table className={styles.board} aria-label={title}>
+    <table className={styles.board} aria-label={title} data-tone={tone}>
       <thead>
         <tr>
           <th scope="col">상권</th>
@@ -186,17 +187,20 @@ export default function Board() {
         ) : (
           <Times signals={loaded} />
         )}
+        {enabled && <WhyLive />}
         {enabled && (
           <>
             <h2 className={styles.heading}>{title}</h2>
+            <p className={styles.groupNote}>서울시 선정 6곳 · 옆 실시간 상권 자료로 계산</p>
             <nav className={styles.jump} aria-label="달빛야장 신호 바로가기">
               {yajang.map(({ id }) => <a key={id} href={`#${id}`}>{areas[id]}</a>)}
             </nav>
-            <SignalTable rows={yajang} title={title} hours={hours} />
+            <SignalTable rows={yajang} title={title} hours={hours} tone="yj" />
             <h2 className={styles.heading}>실시간 데이터 상권 5곳</h2>
+            <p className={styles.groupNote}>서울시 실시간 인구 자료가 있는 곳</p>
           </>
         )}
-        <SignalTable rows={base} title={enabled ? "실시간 데이터 상권 5곳" : "오늘 밤 신호"} hours={hours} />
+        <SignalTable rows={base} title={enabled ? "실시간 데이터 상권 5곳" : "오늘 밤 신호"} hours={hours} tone={enabled ? "live" : undefined} />
         {noForecast && (
           <p className={styles.note}>
             <span className="unit">회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.</span>{" "}

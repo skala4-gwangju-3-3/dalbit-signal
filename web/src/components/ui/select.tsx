@@ -16,6 +16,11 @@ type Props<T extends string> = {
   labels?: Record<T, string>;
   // 묶음 제목: 값마다 묶음 이름을 돌려주면 이름이 바뀌는 곳에 제목(빈 문자열이면 구분선)을 그린다.
   groups?: (v: T) => string;
+  groupNotes?: Record<string, string>;
+  // 묶음별 배경(data-tone), 항목 옆 작은 설명, 닫힌 버튼의 꼬리표.
+  tones?: (v: T) => string | undefined;
+  hints?: (v: T) => string | undefined;
+  tags?: (v: T) => string | undefined;
   value?: T;
   defaultValue?: T;
   onChange?: (value: T) => void;
@@ -29,6 +34,10 @@ export function Select<T extends string>({
   options,
   labels,
   groups,
+  groupNotes,
+  tones,
+  hints,
+  tags,
   value,
   defaultValue,
   onChange,
@@ -42,6 +51,7 @@ export function Select<T extends string>({
   const text = (v: T) => labels?.[v] ?? v;
   const [active, move] = useState<number | null>(null);
   const open = active !== null;
+  const tall = !!groups;
   const current = Math.max(0, options.indexOf(selected));
   function close() {
     search.current.text = "";
@@ -58,7 +68,7 @@ export function Select<T extends string>({
     const button = trigger.current!,
       box = list.current!;
     // A long filter menu should open below its trigger, even halfway down a phone page.
-    const maxHeight = 380;
+    const maxHeight = tall ? Math.min(innerHeight - 24, 640) : 380;
     if (
       below &&
       innerHeight - button.getBoundingClientRect().bottom < maxHeight + 12
@@ -71,7 +81,7 @@ export function Select<T extends string>({
     Object.assign(box.style, {
       left: `${r.left}px`,
       minWidth: `${r.width}px`,
-      width: mobile ? `${r.width}px` : "max-content",
+      width: mobile && !tall ? `${r.width}px` : "max-content",
       maxWidth: `${document.documentElement.clientWidth - r.left - 4}px`,
       maxHeight: `${maxHeight}px`,
     });
@@ -99,7 +109,7 @@ export function Select<T extends string>({
       window.removeEventListener("scroll", outside, true);
       window.removeEventListener("resize", close);
     };
-  }, [open, below]);
+  }, [open, below, tall]);
   useLayoutEffect(() => {
     if (active === null) return;
     const box = list.current!;
@@ -173,6 +183,11 @@ export function Select<T extends string>({
         onCompositionEnd={(e) => type(e.data)}
       >
         {selected ? text(selected) : "선택 없음"}
+        {selected && tags?.(selected) && (
+          <span className="tag" data-tone={tones?.(selected)}>
+            {tags(selected)}
+          </span>
+        )}
         <svg
           width="14"
           height="14"
@@ -204,14 +219,19 @@ export function Select<T extends string>({
                   role="presentation"
                   className="group"
                   data-bare={!groups(v) || undefined}
+                  data-tone={tones?.(v)}
                 >
                   {groups(v)}
+                  {groupNotes?.[groups(v)] && (
+                    <small>{groupNotes[groups(v)]}</small>
+                  )}
                 </div>
               )}
             <div
               role="option"
               id={`${id}-${i}`}
               data-value={v}
+              data-tone={tones?.(v)}
               aria-selected={v === selected}
               data-active={i === active}
               onPointerMove={(e) => {
@@ -219,7 +239,10 @@ export function Select<T extends string>({
               }}
               onClick={() => choose(i)}
             >
-              {text(v)}
+              <span className="opt-text">
+                {text(v)}
+                {hints?.(v) && <small className="hint">{hints(v)}</small>}
+              </span>
               {selected === v && (
                 <svg
                   width="14"

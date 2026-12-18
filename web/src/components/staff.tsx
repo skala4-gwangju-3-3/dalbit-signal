@@ -11,7 +11,7 @@ import dynamic from "next/dynamic";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import { type S, category, status, urgency } from "@/lib/labels";
-import { areas, shortZone } from "@/lib/ops-labels";
+import { areaGroups, areas, shortZone } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { loadReports, nextStep, type ReportFilter } from "@/lib/reports";
 import {
@@ -21,7 +21,27 @@ import {
 const Push = dynamic(() => import("./push"), { ssr: false });
 export const PushNotice = createContext("");
 
-export function FirstReport({ area }: { area?: string }) {
+export function FirstReport({ area, scope }: { area?: string; scope?: string }) {
+  if (scope?.startsWith("yj-")) {
+    return (
+      <div className="queue-empty first-report yajang-empty">
+        <EmptyState>아직 들어온 신고가 없어요</EmptyState>
+        <small>
+          <span className="unit">달빛야장 1기는 QR 안내판을 붙이기 전이라</span>{" "}
+          <span className="unit">실제 신고가 아직 없어요.</span>{" "}
+          <span className="unit">신호·구역·가게 목록은 준비돼 있어요.</span>
+        </small>
+        <a className="btn" href="/ops?area=seongsu-cafe">
+          가상 신고로 처리 흐름 보기 → 성수카페거리
+        </a>
+        {area && (
+          <a className="btn" href={`/ops/print/qr?area=${encodeURIComponent(area)}`}>
+            QR 인쇄
+          </a>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="queue-empty first-report">
       <EmptyState>아직 들어온 신고가 없습니다</EmptyState>
@@ -184,6 +204,7 @@ export function AreaSelect({
       label="상권"
       options={me.area_ids}
       labels={areas}
+      {...areaGroups(me.area_ids)}
       value={value}
       onChange={change}
     />
