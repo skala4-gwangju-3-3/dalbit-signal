@@ -15,7 +15,7 @@ __pycache__/
 .ruff_cache/
 
 # 노드·Next
-node_modules/
+node_modules
 qa/e2e_prod/node_modules
 qa/e2e_full/node_modules
 .next/
