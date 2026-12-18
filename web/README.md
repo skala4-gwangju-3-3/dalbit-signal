@@ -5,9 +5,9 @@ Node 22, npm, Next.js 16.5.2 App Router, React 19, TypeScript 5.9.3. 명령은 `
 ## 처음 실행
 
 1. `npm ci` — 로컬 Pretendard 가변 글꼴과 타입 검사에 필요한 목 자료를 준비합니다.
-2. `npm run dev` — 브라우저 MSW를 켜고 `http://localhost:3000`에서 개발합니다. 화면 위에 ‘목 자료’가 표시됩니다. 실제 계정 정보나 실제 신고를 입력하지 마세요.
-3. `http://localhost:3000/r/h3Nc8sYd1QeK6uWa`에서 신고 → 접수증 → 내 신고를 엽니다. 같은 브라우저의 다른 탭에서 `/m` → 첫 신고 → 열람 → 조치 완료 → 정리함 → 초안 만들기 → 수정 → 승인 → 확인합니다. 내 신고 탭으로 돌아가 회신을 봅니다. 목의 변경 상태는 같은 출처 브라우저 저장소에서만 공유됩니다. 새 브라우저 컨텍스트에서 초기 상태로 시작합니다.
-4. 가게 `/m?mock=merchant`, 운영(지자체 이관 포함) `/ops`, 지자체 이관 목록 `/ops?status=escalated`, 신호 `/ops/signal`, 시스템 `/ops/system`, QR `/ops/print/qr`, 출처 `/about/data`, 체험 `/try?mock=enabled`, 개발용 부품 `/_dev/components`.
+2. `npm run dev` — 브라우저 MSW를 켜고 `http://localhost:3000`에서 개발합니다. 화면 위에 ‘목 자료’가 표시됩니다. 실제 계정 정보나 실제 민원을 입력하지 마세요.
+3. `http://localhost:3000/r/h3Nc8sYd1QeK6uWa`에서 민원 → 접수증 → 내 민원을 엽니다. 같은 브라우저의 다른 탭에서 `/m` → 첫 민원 → 열람 → 조치 완료 → 정리함 → 초안 만들기 → 수정 → 승인 → 확인합니다. 내 민원 탭으로 돌아가 회신을 봅니다. 목의 변경 상태는 같은 출처 브라우저 저장소에서만 공유됩니다. 새 브라우저 컨텍스트에서 초기 상태로 시작합니다.
+4. 가게 `/m?mock=merchant`, 운영(지자체 이관 포함) `/ops`, 지자체 이관 목록 `/ops?status=escalated`, 신호 `/ops/signal`, 시스템 `/ops/system`, QR `/ops/print/qr`, 출처 `/about/data`, 사용법 영상 `/#howto`, 개발용 부품 `/_dev/components`.
 
 ## 실제 API와 빌드
 
@@ -20,12 +20,12 @@ Node 22, npm, Next.js 16.5.2 App Router, React 19, TypeScript 5.9.3. 명령은 `
 
 ## 목 상태 확인
 
-주소 `?mock=` → `localStorage`의 `dalbit.mock` → 기본값 순서입니다. 이미 쿼리가 있는 내 신고 주소는 `&mock=`을 씁니다. `scripts/mock.mjs`는 OpenAPI operationId, 메서드, 경로, 허용 역할과 `mock/manifest.json`을 연결합니다. 공통 `slow`, `error`, `offline`, `empty`, `denied`, 직원 `unauth`, POST `ratelimit`을 지원합니다. 목록이 없는 화면은 빈 상태 대신 해당 입력·중단 안내를 씁니다.
+주소 `?mock=` → `localStorage`의 `dalbit.mock` → 기본값 순서입니다. 이미 쿼리가 있는 내 민원 주소는 `&mock=`을 씁니다. `scripts/mock.mjs`는 OpenAPI operationId, 메서드, 경로, 허용 역할과 `mock/manifest.json`을 연결합니다. 공통 `slow`, `error`, `offline`, `empty`, `denied`, 직원 `unauth`, POST `ratelimit`을 지원합니다. 목록이 없는 화면은 빈 상태 대신 해당 입력·중단 안내를 씁니다.
 
-- 신고: `invalid_qr`, `closed`, `too_long`, `emergency`, `offline_send`, `error_send`. 전송만 실패시키는 두 상태에서는 같은 글을 유지하고 시나리오를 해제해 재시도합니다.
-- 내 신고: `not_found`, `replied`, `escalated`. 로그인: `wrong_password`.
+- 민원 접수: `invalid_qr`, `closed`, `too_long`, `emergency`, `offline_send`, `error_send`. 전송만 실패시키는 두 상태에서는 같은 글을 유지하고 시나리오를 해제해 재시도합니다.
+- 내 민원: `not_found`, `replied`, `escalated`. 로그인: `wrong_password`.
 - 처리: `merchant`, `duty`, `conflict`, `ai_fallback`, `rejected`, `forbidden`. 운영: `ops`, `gu`, `large`(200건), `many`(1,001건), `long`(긴 이름·글). 신호: `stale`, `replay`, `disabled`.
-- 목의 시각·신고·인증·AI·수치는 계약 예시이며 실제 통계가 아닙니다. 모의 서비스 워커는 오프라인 서비스나 푸시용이 아닙니다.
+- 목의 시각·민원·인증·AI·수치는 계약 예시이며 실제 통계가 아닙니다. 모의 서비스 워커는 오프라인 서비스나 푸시용이 아닙니다.
 
 ## 검증
 
