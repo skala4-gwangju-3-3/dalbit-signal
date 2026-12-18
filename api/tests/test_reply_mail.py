@@ -95,9 +95,17 @@ def test_smtp_conf_and_switch(monkeypatch):
     monkeypatch.delenv("MAIL_SMTP_USER", raising=False)
     monkeypatch.delenv("MAIL_SMTP_PASSWORD", raising=False)
     assert mail.smtp_conf() is None
+    monkeypatch.delenv("MAIL_SMTP_HOST", raising=False)
+    monkeypatch.delenv("MAIL_SMTP_PORT", raising=False)
+    monkeypatch.delenv("MAIL_FROM", raising=False)
     monkeypatch.setenv("MAIL_SMTP_USER", SENDER)
-    monkeypatch.setenv("MAIL_SMTP_PASSWORD", "abcd efgh ijkl mnop")
-    assert mail.smtp_conf() == ("smtp.gmail.com", 465, SENDER, "abcdefghijklmnop")
+    monkeypatch.setenv("MAIL_SMTP_PASSWORD", " app-password\n")
+    assert mail.smtp_conf() == ("smtp.gmail.com", 465, SENDER, "app-password", SENDER)
+    monkeypatch.setenv("MAIL_SMTP_HOST", "smtp.naver.com")
+    monkeypatch.setenv("MAIL_SMTP_USER", "sender")  # 로그인 아이디가 주소 꼴이 아니면 보내는 주소를 따로 줘야 한다
+    assert mail.smtp_conf() is None
+    monkeypatch.setenv("MAIL_FROM", "sender@naver.com")
+    assert mail.smtp_conf() == ("smtp.naver.com", 465, "sender", "app-password", "sender@naver.com")
     monkeypatch.setenv("MAIL_SMTP_PORT", "x")
     assert mail.smtp_conf() is None
 
@@ -228,6 +236,7 @@ def sent(monkeypatch) -> list[EmailMessage]:
         return [None] * len(msgs)
 
     monkeypatch.setattr(mail, "_smtp_send", fake)
+    monkeypatch.setattr(mail, "_pause_until", 0.0)
     return box
 
 
@@ -393,6 +402,10 @@ async def test_retry_then_fail_and_auto_escalation_and_purge(conn, sent):
     rid = _rid(conn, code)
     o = conn.execute("select state, attempts, last_error, next_try_at > now() as later from app.mail_outbox where report_id = %s", (rid,)).fetchone()
     assert (o["state"], o["attempts"], o["last_error"], o["later"]) == (None, 1, "SMTPServerDisconnected", True)  # 접수는 201, 메일은 나중에 다시
+    # 즉시 발송이 통째로 실패하면 5분 동안은 요청 안에서 보내지 않는다(cron 에만 맡김) → 다음 접수는 대기만 남기고 바로 끝난다
+    code2 = _post(_qr(conn), "[QA시험] 회신 메일 재시도 2", reply_email=ADDR, reply_email_consent=True).json()["public_code"]
+    assert conn.execute("select state, attempts from app.mail_outbox where report_id = %s", (_rid(conn, code2),)).fetchone() == {"state": None, "attempts": 0}
+    conn.execute("update app.mail_outbox set state = 'skipped' where report_id = %s", (_rid(conn, code2),))
     await db.open_pool()
     try:
         assert (await mail.dispatch())["claimed"] == 0  # 아직 다시 보낼 때가 아니다

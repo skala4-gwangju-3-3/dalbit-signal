@@ -55,8 +55,9 @@ grant usage, select on all sequences in schema app to dalbit_api;
 
 -- 4. 대기 넣기(트리거) -------------------------------------------------------------
 -- API 코드가 아니라 DB 에 둔다: 자동 이관(sla_tick)·수동 이관·묶음 회신이 모두 같은 길을 지난다.
+-- security definer + 예외 삼키기: 누가(어떤 역할이) 회신·상태를 바꾸든, 메일 대기를 못 넣는 일이 접수·회신 승인·이관을 실패시키지 않는다.
 create or replace function app.mail_enqueue() returns trigger
-language plpgsql set search_path = app, pg_temp as $$
+language plpgsql security definer set search_path = app, pg_temp as $$
 begin
   if tg_table_name = 'report_contacts' then
     insert into app.mail_outbox (report_id, kind) values (new.report_id, 'received') on conflict do nothing;
@@ -78,7 +79,11 @@ begin
     end if;
   end if;
   return null;
+exception when others then
+  raise warning 'mail_enqueue 건너뜀(%): %', tg_table_name, sqlstate;
+  return null;
 end $$;
+revoke all on function app.mail_enqueue() from public;
 
 drop trigger if exists mail_enqueue_contact on app.report_contacts;
 create trigger mail_enqueue_contact after insert on app.report_contacts

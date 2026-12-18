@@ -31,8 +31,9 @@ KST = timezone(timedelta(hours=9))
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")  # DB 제약(app.report_contacts)·웹 검사와 같은 식
 EMAIL_DAILY_LIMIT = 5  # 같은 이메일로 하루에 받는 민원 수
-SMTP_TIMEOUT_S = 8.0
-IMMEDIATE_BUDGET_S = 6.0  # 요청 안 즉시 발송 상한(넘으면 cron 이 마저)
+SMTP_TIMEOUT_S = 5.0
+IMMEDIATE_BUDGET_S = 4.0  # 요청 안 즉시 발송 상한(넘으면 cron 이 마저). 웹 푸시와 같은 4초라 응답이 더 늦어지지 않는다
+PAUSE_AFTER_FAIL_S = 300.0  # 즉시 발송이 통째로 실패하면(SMTP 접속 불가 등) 5분 동안은 cron 에만 맡긴다 → 접수·승인 응답이 매번 느려지지 않게
 MAX_ATTEMPTS = 5
 RETRY_MIN = (1, 5, 15, 60)  # n번째 실패 뒤 기다리는 분
 STALE_HOURS = 24  # 만든 지 하루 넘은 미발송 메일은 건너뜀
@@ -45,17 +46,19 @@ def clean_email(value: str | None) -> str | None:
 
 
 # ---- 스위치·환경 변수 ----------------------------------------------------------
-def smtp_conf() -> tuple[str, int, str, str] | None:
-    """(호스트, 포트, 계정, 비밀번호). 계정·비밀번호가 없으면 None. 값은 로그에 남기지 않는다."""
+def smtp_conf() -> tuple[str, int, str, str, str] | None:
+    """(호스트, 포트, 계정, 비밀번호, 보내는 주소). 계정·비밀번호가 없으면 None. 값은 로그에 남기지 않는다.
+    보내는 주소는 MAIL_FROM, 없으면 계정(네이버·Gmail 은 로그인한 계정의 주소로만 보낼 수 있다)."""
     user = os.environ.get("MAIL_SMTP_USER", "").strip()
-    pw = os.environ.get("MAIL_SMTP_PASSWORD", "").replace(" ", "")  # Gmail 앱 비밀번호는 네 글자씩 띄어 보여 준다
-    if not user or not pw:
+    pw = os.environ.get("MAIL_SMTP_PASSWORD", "").strip()
+    sender = os.environ.get("MAIL_FROM", "").strip() or user
+    if not user or not pw or "@" not in sender:
         return None
     try:
         port = int(os.environ.get("MAIL_SMTP_PORT", "465"))
     except ValueError:
         return None
-    return os.environ.get("MAIL_SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com", port, user, pw
+    return os.environ.get("MAIL_SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com", port, user, pw, sender
 
 
 async def enabled() -> bool:
@@ -187,11 +190,12 @@ def build(row: dict[str, Any], sender: str) -> EmailMessage:
         if reply else ""
     )
     foot = "".join(f'<p style="margin:6px 0">{e(x)}</p>' for x in tx["foot"])
+    keep = "word-break:keep-all" if lang == "ko" else ""  # 한국어는 낱말 중간에서 줄을 바꾸지 않는다(중국어·일본어에 쓰면 줄이 안 바뀐다)
     body = (
         f'<!doctype html><html lang="{lang}"><body style="margin:0;padding:24px 16px;background:#f4f5f7">'
         f'<div style="max-width:560px;margin:0 auto;padding:28px 24px;background:#fff;border-radius:16px;'
         f"font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;"
-        f'font-size:18px;line-height:1.6;color:#111">'
+        f'font-size:18px;line-height:1.6;color:#111;overflow-wrap:break-word;{keep}">'
         f'<p style="margin:0 0 4px;font-size:15px;color:#555">{e(tx["brand"])}</p>'
         f'<h1 style="margin:0 0 16px;font-size:24px;line-height:1.35">{e(tx["subject"][kind])}</h1>'
         f'<table role="presentation" style="border-collapse:collapse;font-size:18px">{rows}</table>'
@@ -215,14 +219,24 @@ def build(row: dict[str, Any], sender: str) -> EmailMessage:
 
 
 # ---- 보내기 -------------------------------------------------------------------
-def _smtp_send(msgs: list[EmailMessage], conf: tuple[str, int, str, str], deadline: float | None) -> list[str | None]:
+def _tls() -> ssl.SSLContext:
+    """인증서 묶음을 certifi 로 고정한다(서버리스 이미지에 시스템 인증서가 없어도 같은 결과)."""
+    try:
+        import certifi
+
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
+def _smtp_send(msgs: list[EmailMessage], conf: tuple[str, int, str, str, str], deadline: float | None) -> list[str | None]:
     """한 연결로 여러 통. 통마다 None(성공) 또는 오류 종류 이름. 접속·로그인이 깨지면 남은 통 모두 같은 오류."""
     if os.environ.get("MAIL_DRY_RUN") == "1":  # 시험: 네트워크 없이 보낸 것으로 본다(실제 주소로 보내지 않게)
         return [None] * len(msgs)
-    host, port, user, pw = conf
+    host, port, user, pw, _sender = conf
     out: list[str | None] = []
     try:
-        ctx = ssl.create_default_context()
+        ctx = _tls()
         if port == 465:
             server: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=SMTP_TIMEOUT_S, context=ctx)
         else:
@@ -282,7 +296,7 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
     try:
         async with db.tx() as conn:
             rows = await (await conn.execute(ROWS, (ids,))).fetchall()
-        msgs = [build(r, conf[2]) for r in rows]
+        msgs = [build(r, conf[4]) for r in rows]
         results = await asyncio.to_thread(_smtp_send, msgs, conf, deadline) if msgs else []
     except Exception as e:  # noqa: BLE001  만들다·보내다 깨지면 선점을 풀어 cron 이 다시 하게 한다
         log.warning("mail dispatch failed: %s", type(e).__name__)
@@ -312,14 +326,21 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
     return {"enabled": True, "claimed": len(ids), "sent": len(sent), "failed": len(failed), "skipped": len(gone)}
 
 
+_pause_until = 0.0  # 이 시각(monotonic)까지는 요청 안에서 보내지 않는다(인스턴스 메모리)
+
+
 async def send_now(report_ids: Iterable[UUID | str]) -> None:
     """커밋 뒤 같은 요청 안에서 바로 발송. 무슨 일이 있어도 예외를 밖으로 내지 않는다(응답을 막지 않음)."""
+    global _pause_until
     try:
         ids = [x for x in report_ids if x]
-        if not ids or not await enabled():
+        if not ids or time.monotonic() < _pause_until or not await enabled():
             return
-        await asyncio.wait_for(dispatch(ids, budget_s=IMMEDIATE_BUDGET_S), timeout=IMMEDIATE_BUDGET_S + SMTP_TIMEOUT_S)
+        res = await asyncio.wait_for(dispatch(ids, budget_s=IMMEDIATE_BUDGET_S), timeout=IMMEDIATE_BUDGET_S + SMTP_TIMEOUT_S)
+        if res.get("failed") and not res.get("sent"):
+            _pause_until = time.monotonic() + PAUSE_AFTER_FAIL_S
     except Exception as e:  # noqa: BLE001
+        _pause_until = time.monotonic() + PAUSE_AFTER_FAIL_S
         log.warning("mail send_now skipped: %s", type(e).__name__)
 
 
