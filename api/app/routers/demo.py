@@ -268,13 +268,25 @@ async def demo_reset(request: Request, p: Principal = _ops()):
         await conn.execute("update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where archived_at is not null)")
         cur = await conn.execute("delete from app.rate_limits")
         cleared = cur.rowcount
-        # 기존 5곳 120건(1기 yj-* 제외)
-        cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null and area_id <> all(%s)", (list(YAJANG_IDS),))
+        # 성수·건대 120건(1기 yj-*와 사당·가로수길·창동 제외)
+        not_base = list(YAJANG_IDS) + list(synthetic.EXTRA_IDS)
+        cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null and area_id <> all(%s)", (not_base,))
         have = (await cur.fetchone() or {"n": 0})["n"]
         if have < synthetic.COUNT:
-            cur = await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null and area_id <> all(%s)", (list(YAJANG_IDS),))
+            cur = await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null and area_id <> all(%s)", (not_base,))
             async with conn.cursor() as c2:
                 await c2.executemany(synthetic.INSERT_SQL, [synthetic.insert_params(r) for r in rows])
+        # 사당역·가로수길·창동 75건: 모자라면 보관 후 새 세대로 다시 넣는다(1기와 같은 방식, 접수번호 겹침 방지).
+        cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null and area_id = any(%s)", (list(synthetic.EXTRA_IDS),))
+        ex_have = (await cur.fetchone() or {"n": 0})["n"]
+        if ex_have < synthetic.EXTRA_COUNT:
+            cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and area_id = any(%s)", (list(synthetic.EXTRA_IDS),))
+            ex_gen = (await cur.fetchone() or {"n": 0})["n"]
+            cur = await conn.execute("select public_code from app.reports where public_code like any(%s)", ([p + "%" for p in synthetic.EXTRA_CODE_PREFIXES],))
+            ex_taken = {r["public_code"] for r in await cur.fetchall()}
+            await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null and area_id = any(%s)", (list(synthetic.EXTRA_IDS),))
+            async with conn.cursor() as c2:
+                await c2.executemany(synthetic.INSERT_SQL, [synthetic.insert_params(r) for r in synthetic.build_extra_rows(generation=ex_gen, taken=ex_taken)])
         # 달빛야장 1기 6곳: 기능 스위치가 켜져 있을 때만. 꺼져 있으면 남아 있는 1기 가상 신고도 보관 처리(꺼짐 = 기존 5곳 그대로).
         if await yajang_on():
             cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null and area_id = any(%s)", (list(YAJANG_IDS),))
