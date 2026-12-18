@@ -17,14 +17,9 @@
    "label": "민원인 (QR)"
   },
   {
-   "id": "store",
-   "type": "external",
-   "label": "가게"
-  },
-  {
    "id": "duty",
    "type": "external",
-   "label": "처리반"
+   "label": "상생지원단"
   },
   {
    "id": "push",
@@ -113,7 +108,7 @@
    "from": "api",
    "to": "push",
    "y": 252,
-   "label": "가게·처리반 알림 (글 없음, 최대 4초)",
+   "label": "상생지원단 알림 (글 없음, 최대 4초)",
    "variant": "default"
   },
   {
@@ -153,16 +148,8 @@
    "from": "api",
    "to": "db",
    "y": 454,
-   "label": "확신 낮으면 처리반 확인, 같은 유형 묶기",
+   "label": "확신 낮으면 상생지원단 확인, 같은 유형 묶기",
    "variant": "default"
-  },
-  {
-   "id": "m9",
-   "from": "push",
-   "to": "store",
-   "y": 544,
-   "label": "웹 푸시",
-   "variant": "dashed"
   },
   {
    "id": "m10",
@@ -174,7 +161,7 @@
   },
   {
    "id": "m11",
-   "from": "store",
+   "from": "duty",
    "to": "api",
    "y": 600,
    "label": "열람 ack (30분, 긴급 10분)",
@@ -182,7 +169,7 @@
   },
   {
    "id": "m12",
-   "from": "store",
+   "from": "duty",
    "to": "api",
    "y": 628,
    "label": "조치 기록 (120분, 긴급 30분)",
@@ -286,16 +273,16 @@
   },
   {
    "id": "m23",
-   "from": "store",
+   "from": "duty",
    "to": "api",
    "y": 1178,
-   "label": "민원 위험도, 오늘 할 일",
+   "label": "민원 위험도, 가게별 오늘 할 일",
    "variant": "default"
   },
   {
    "id": "m24",
    "from": "api",
-   "to": "store",
+   "to": "duty",
    "y": 1206,
    "label": "신호 · 할 일",
    "variant": "return"
