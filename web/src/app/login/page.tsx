@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { api, result, Problem, csrf } from "@/lib/api/client";
+import styles from "./login.module.css";
 import { Button, Field, Brand, ErrorState } from "@/components/ui";
 export default function Login() {
   const [error, fail] = useState<unknown>();
@@ -38,6 +39,21 @@ export default function Login() {
       <Brand />
       <main className="phone stack">
         <h1>직원 로그인</h1>
+        <section className={styles.notice} aria-labelledby="login-only">
+          <strong id="login-only">운영진·개발자 전용 로그인이에요</strong>
+          <p>
+            심사위원이나 방문하신 분은 로그인 없이 둘러볼 수 있어요. 아래 둘
+            중 하나를 눌러 보세요.
+          </p>
+          <div className={styles.actions}>
+            <a className="btn big" href="/try">
+              3분 체험 시작 →
+            </a>
+            <a className="btn big" href="/guest">
+              화면별로 둘러보기 →
+            </a>
+          </div>
+        </section>
         <form className="stack" onSubmit={submit}>
           <Field
             label="이메일"
@@ -70,7 +86,6 @@ export default function Login() {
             로그인
           </Button>
         </form>
-        <a className="btn big" href="/guest">역할 골라 둘러보기 →</a>
         {/* / serves a standalone HTML document, not an App Router page. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="foot" href="/">← 처음 화면</a>
