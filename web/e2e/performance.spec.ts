@@ -28,7 +28,7 @@ const status = JSON.parse(
   readFileSync("../contracts/mock/create_report_201.json", "utf8"),
 ).status_path;
 for (const [name, path, ready] of [
-  ["home", "/", "figure img"],
+  ["home", "/", "figure .phone img"],
   ["report", "/r/h3Nc8sYd1QeK6uWa", "textarea"],
   ["status", status, ".steps"],
   ["ops", "/ops", ".zone"],

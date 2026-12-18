@@ -1,6 +1,30 @@
 // A static document needs no hydration scripts or request-specific CSP nonce.
 export const dynamic = "force-static";
 
+const roles = [
+  { cls: "ops", href: "/guest?role=ops", name: "상인회 운영", text: "상권 신호와 모든 신고를 한눈에 봐요." },
+  { cls: "res", href: "/try", name: "주민", text: "불편한 점을 써서 보내고 회신을 받아요." },
+  { cls: "shop", href: "/guest?role=merchant", name: "가게 사장", text: "받은 신고를 열람하고 오늘 조치를 확인해요." },
+  { cls: "duty", href: "/guest?role=duty", name: "당번", text: "가게 회신을 승인하고 근무표를 봐요." },
+  { cls: "gu", href: "/guest?role=gu", name: "자치구", text: "24시간 안에 회신이 없는 신고를 넘겨받아요." },
+];
+
+const flow = [
+  { time: "15:00", title: "오늘 밤 신호 예보", text: "상권별 불편 위험을 초록·노랑·빨강으로 정해 고정합니다." },
+  { time: "17:00", title: "장사 전 할 일", text: "예보가 노랑·빨강이면 가게에 장사 전 할 일이 갑니다." },
+  { time: "18:00~06:00", title: "주민 QR 신고", text: "AI가 분류하고 당번이 확인합니다." },
+  { time: "24시간 안", title: "회신 또는 자치구", text: "가게와 당번이 답합니다. 회신이 없으면 자치구로 넘어갑니다." },
+];
+
+const areas = [
+  ["건대맛의거리", "건대입구역"],
+  ["사당오락·사당1동", "사당역"],
+  ["세로수길", "가로수길"],
+  ["창동상점가", "창동 신경제 중심지"],
+];
+
+const dots = '<span class="dots" aria-hidden="true"><i class="g"></i><i class="y"></i><i class="r"></i></span>';
+
 export function GET() {
   const mock = process.env.NEXT_PUBLIC_API_MOCKING === "on";
   return new Response(
@@ -15,45 +39,103 @@ export function GET() {
   <link rel="icon" href="/icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" as="image" href="/home-ops.webp" type="image/webp" media="(min-width: 960px)" fetchpriority="high">
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="/home.css">
 </head>
 <body>
   ${mock ? '<div class="mock" role="note">목 자료</div>' : ""}
+  <header class="top">
+    <div class="inner bar">
+      <div class="sign"><img src="/mark.svg" width="20" height="32" alt=""><span><span class="moon">달빛</span>신호등</span></div>
+      <nav aria-label="주요 링크">
+        <a href="/signal">오늘 밤 신호</a>
+        <a href="/about/data">데이터 출처</a>
+      </nav>
+      <a class="quiet" href="/login">직원 로그인</a>
+    </div>
+  </header>
   <main>
-    <header>
-      <div class="inner">
-        <div class="mast">
-          <div class="sign"><img src="/mark.svg" width="20" height="32" alt=""><span><span class="moon">달빛</span>신호등</span></div>
-          <a href="/login">직원 로그인</a>
-        </div>
-        <div class="intro">
-          <div>
-            <h1><span class="moon">달빛</span>신호등</h1>
-            <p><span>서울 열린데이터로 오늘 밤 상권별 불편 위험을 미리 알리고,</span> <span>주민 신고는 가게와 상인회 당번이 받아 조치하고 답합니다.</span></p>
-            <small lang="en">Tonight's nuisance-risk signal for Seoul night streets, and resident reports answered by shops and the merchants' duty team.</small>
-            <ol>
-              <li><span class="unit">오후 3시,</span> 오늘 밤 <span class="unit">신호 예보를 고정합니다</span></li>
-              <li><span class="unit">예보가 노랑·빨강이면</span> 가게에 <span class="unit">장사 전 할 일이 갑니다</span></li>
-              <li>주민 신고는 AI가 분류하고, 당번이 확인해 답합니다</li>
-            </ol>
-            <nav>
-              <a class="start" href="/signal">오늘 밤 신호 보기 <span aria-hidden="true">→</span></a>
-              <a class="try" href="/try">신고부터 회신까지 체험 <span aria-hidden="true">→</span></a>
-              <a class="try guest" style="flex-wrap:wrap;row-gap:2px" href="/guest"><span>역할 골라 둘러보기 <span aria-hidden="true">→</span></span> <small>주민·가게·당번·운영·자치구 · 로그인 없이</small></a>
-              <a href="/about/data">데이터 출처</a>
-            </nav>
+    <section class="hero">
+      <div class="hero-grid">
+        <div class="copy">
+          <p class="eyebrow">2026 서울 야간경제 활성화 해커톤 · 불좀켜줄래 팀</p>
+          <h1>오늘 밤 민원, <span class="unit">장사 전에</span> <span class="unit">먼저 봅니다</span></h1>
+          <p class="lead">서울 열린데이터로 상권별 불편 위험을 오후 3시에 예보합니다. 주민 QR 신고는 가게와 상인회 당번이 받아 24시간 안에 회신하고, 회신이 없으면 자치구로 넘어갑니다.</p>
+          <div class="actions">
+            <a class="btn primary" href="/try">신고부터 회신까지 체험하기 <span aria-hidden="true">→</span></a>
+            <a class="btn" href="/guest">역할 골라 둘러보기</a>
           </div>
-          <figure>
-            <img class="phone" src="/report.webp" width="780" height="1040" loading="lazy" alt="성수카페거리 2구역 주민 신고 화면과 24시간 이내 회신 안내">
-            <img class="board" src="/signal.webp" width="712" height="450" loading="lazy" alt="5개 상권의 저녁 6시부터 새벽 6시까지 시간별 신호, 12월 18일 밤 실제 계산값">
-            <figcaption>화면 예시 · 주민 신고와 <span class="unit">12월 18일 밤 실제 신호</span></figcaption>
-          </figure>
+          <p class="note">로그인 없이 · 주민·가게·당번·상인회·자치구</p>
         </div>
+        <figure class="shots">
+          <div class="win">
+            <div class="winbar"><span>상인회 운영 화면 · 성수카페거리 · 둘러보기 모드</span></div>
+            <img class="ops" src="/home-ops.webp" width="1400" height="884" loading="eager" fetchpriority="high" decoding="async" alt="상인회 운영 화면: 성수카페거리 구역별 지도, 처리할 신고 목록, 전체 상권 지표">
+          </div>
+          <div class="phone"><img class="report" src="/home-report.webp" width="780" height="1488" loading="eager" decoding="async" alt="주민 신고 화면: 불편한 점을 적어 보내는 입력 칸"></div>
+          <figcaption>운영 화면과 주민 신고 화면 · 둘러보기의 가상 신고 자료</figcaption>
+        </figure>
       </div>
-    </header>
+    </section>
+
+    <section class="band" aria-labelledby="flow-h">
+      <div class="inner">
+        <h2 id="flow-h">하루 흐름</h2>
+        <ol class="flow">
+          ${flow
+            .map(
+              (f) => `<li><div class="when">${dots}<span class="time">${f.time}</span></div><h3>${f.title}</h3><p>${f.text}</p></li>`,
+            )
+            .join("\n          ")}
+        </ol>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="role-h">
+      <div class="inner">
+        <h2 id="role-h">누가 쓰나요</h2>
+        <p class="sub">모두 로그인 없이 바로 열어 볼 수 있습니다.</p>
+        <ul class="roles">
+          ${roles
+            .map(
+              (r) => `<li class="${r.cls}"><a href="${r.href}"><span class="name">${r.name}</span><span class="desc">${r.text}</span>${r.cls === "ops" ? '<img class="peek" src="/home-ops.webp" width="1400" height="884" loading="lazy" decoding="async" alt="">' : ""}<span class="open">열어 보기 <span aria-hidden="true">→</span></span></a></li>`,
+            )
+            .join("\n          ")}
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="data-h">
+      <div class="inner data">
+        <div>
+          <h2 id="data-h">상권과 데이터</h2>
+          <p>서비스 대상은 서울 달빛야장입니다. 1기 6곳은 2026년 9월에 선정됐습니다.</p>
+          <p>서울시 실시간 인구 자료는 주요 121장소에만 있고 1기 상권은 그 밖에 있습니다. 그래서 바로 옆 실시간 상권 5곳의 실제 자료로 신호를 계산합니다. 인구 자료는 5분마다 오고, 신호는 10분마다 다시 계산합니다.</p>
+          <p>1기 상권은 아직 QR을 붙이기 전이라 실제 신고가 없습니다. 둘러보기의 가상 신고는 합성 자료이고, 실시간 상권 5곳에만 있습니다.</p>
+          <a class="more" href="/about/data">데이터 출처 자세히 <span aria-hidden="true">→</span></a>
+        </div>
+        <table>
+          <caption>달빛야장 1기와 신호 계산에 쓰는 실시간 상권</caption>
+          <thead><tr><th scope="col">달빛야장 1기</th><th scope="col">빌려 쓰는 실시간 상권</th></tr></thead>
+          <tbody>
+            ${areas.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join("\n            ")}
+            <tr><th scope="row">상봉</th><td>가까운 곳 없음, 같은 요일 평소 패턴은 설명에만 씀</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
+  <footer>
+    <div class="inner foot">
+      <p>2026 서울 야간경제 활성화 해커톤 · 불좀켜줄래 팀</p>
+      <nav aria-label="바닥 링크">
+        <a href="https://github.com/skala4-gwangju-3-3/dalbit-signal" rel="noopener">공개 저장소</a>
+        <a href="/about/data">데이터 출처·개인정보</a>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>`,
     { headers: { "Content-Type": "text/html; charset=utf-8" } },
