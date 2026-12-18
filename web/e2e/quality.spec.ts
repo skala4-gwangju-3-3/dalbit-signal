@@ -66,18 +66,19 @@ for (const [name, path, selector] of routes)
     await expect(brand.locator(".moon")).toHaveCSS("color", "rgb(241, 232, 200)");
     if (name === "home") {
       await expect(p).toHaveURL("/");
-      await expect(p.locator("h1")).toHaveText("달빛신호등");
-      await expect(p.locator("ol li")).toHaveText([
-        "오후 3시, 오늘 밤 신호 예보를 고정합니다",
-        "예보가 노랑·빨강이면 가게에 장사 전 할 일이 갑니다",
-        "주민 신고는 AI가 분류하고, 당번이 확인해 답합니다",
+      await expect(p.locator("h1")).toHaveText("오늘 밤 민원, 장사 전에 먼저 봅니다");
+      await expect(p.locator(".flow li .time")).toHaveText([
+        "15:00",
+        "17:00",
+        "18:00~06:00",
+        "24시간 안",
       ]);
-      await expect(p.locator("figure .board")).toHaveAttribute(
-        "alt", "5개 상권의 저녁 6시부터 새벽 6시까지 시간별 신호, 12월 18일 밤 실제 계산값",
-      );
-      await expect(p.locator("figcaption")).toHaveText("화면 예시 · 주민 신고와 12월 18일 밤 실제 신호");
-      for (const href of ["/signal", "/try", "/guest", "/login", "/about/data"])
-        await expect(p.locator(`a[href="${href}"]`)).toBeVisible();
+      await expect(p.locator(".roles li")).toHaveCount(5);
+      await expect(p.locator(".shots .ops")).toHaveAttribute("loading", "eager");
+      await expect(p.locator(".shots .phone img")).toHaveAttribute("loading", "eager");
+      await expect(p.locator("figcaption")).toHaveText("운영 화면과 주민 신고 화면 · 둘러보기의 가상 신고 자료");
+      for (const href of ["/signal", "/try", "/guest", "/login", "/about/data", "/guest?role=ops", "/guest?role=merchant", "/guest?role=duty", "/guest?role=gu"])
+        await expect(p.locator(`a[href="${href}"]:visible`).first()).toBeVisible();
     }
     if (name === "ops" || name === "gu") {
       await expect(p.getByText(/현장 확인 전 임시 경계/)).toHaveCount(1);
@@ -98,9 +99,9 @@ for (const [name, path, selector] of routes)
       });
       expect.soft(size.x, `${name} ${width}`).toBeLessThanOrEqual(0);
       if (name === "home" && width === 1440) {
-        const board = p.locator("figure .board");
-        await expect(board).toHaveJSProperty("naturalWidth", 1424);
-        await expect(board).toHaveCSS("width", "712px");
+        const ops = p.locator(".shots .ops");
+        await expect(ops).toHaveJSProperty("naturalWidth", 1400);
+        await expect(ops).toBeVisible();
       }
       if (name === "ops") {
         const layout = await p.evaluate(() => {
