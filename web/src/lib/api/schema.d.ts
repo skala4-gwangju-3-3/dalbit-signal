@@ -3175,6 +3175,8 @@ export interface operations {
                 from?: string;
                 to?: string;
                 include_synthetic?: boolean;
+                /** @description 이 상권만 집계해요. 없으면 전체. 맡은 상권이 아니면 403. */
+                area?: components["schemas"]["AreaId"];
             };
             header?: never;
             path?: never;

@@ -1116,6 +1116,10 @@ paths:
         - in: query
           name: include_synthetic
           schema: { type: boolean, default: false }
+        - in: query
+          name: area
+          description: 이 상권만 집계해요. 없으면 전체. 맡은 상권이 아니면 403.
+          schema: { $ref: '#/components/schemas/AreaId' }
       responses:
         '200':
           description: OK

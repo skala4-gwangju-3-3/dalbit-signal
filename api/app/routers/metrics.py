@@ -1,12 +1,14 @@
 """지표(처리율·24시간 안 회신·분포·경보). duty·ops·gu."""
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Query, Request
 
 from app.core import appsettings, db
+from app.core.areas import is_visible
 from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
@@ -14,6 +16,7 @@ from app.domain.metrics import narrative
 from app.domain.reports.view import QA_HIDE_SQL
 
 router = APIRouter()
+_AREA_RE = re.compile(r"[a-z0-9-]+")
 CATEGORIES = ["noise", "trash", "passage", "smoking", "outdoor_area", "safety", "other"]
 
 BASE_WHERE = (
@@ -47,9 +50,13 @@ from app.reports r
 """ + BASE_WHERE
 
 
-async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthetic: bool, hide_qa: bool = False) -> dict[str, Any]:
+async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthetic: bool, hide_qa: bool = False, area: str | None = None) -> dict[str, Any]:
     prm = (frm, to, include_synthetic)
-    bw = BASE_WHERE + (QA_HIDE_SQL if hide_qa else "")  # 둘러보기: [QA시험] 신고 제외
+    # 상권 조건: 라우터가 상권 id를 확인한 뒤에만 넘기므로(영문 소문자·숫자·하이픈) 문장에 바로 넣어도 안전하다.
+    if area is not None and not _AREA_RE.fullmatch(area):
+        raise ValueError("bad area")
+    area_sql = f" and r.area_id = '{area}'" if area else ""
+    bw = BASE_WHERE + area_sql + (QA_HIDE_SQL if hide_qa else "")  # 둘러보기: [QA시험] 신고 제외
     cur = await conn.execute(SUMMARY_SQL.replace(BASE_WHERE, bw), prm)
     a = await cur.fetchone()
     cur = await conn.execute("select r.status::text as k, count(*)::int as n from app.reports r" + bw + " group by 1", prm)
@@ -67,12 +74,13 @@ async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthe
     cur = await conn.execute(
         "select r.zone_id, count(*)::int as count_10m from app.reports r where r.created_at > now() - make_interval(mins => %s)"
         " and r.archived_at is null and not r.is_sandbox and not r.is_synthetic and not r.is_test"
-        + (QA_HIDE_SQL if hide_qa else "") + " group by 1 having count(*) >= %s",
+        + area_sql + (QA_HIDE_SQL if hide_qa else "") + " group by 1 having count(*) >= %s",
         (int(zs.get("window_min", 10)), int(zs.get("threshold", 100))),
     )
     alerts = [{**x, "threshold": int(zs.get("threshold", 100))} for x in await cur.fetchall()]
     cur = await conn.execute(
-        "select count(*)::int as den, count(*) filter (where done_at is not null)::int as num from app.actions where target_date >= %s and target_date <= %s",
+        "select count(*)::int as den, count(*) filter (where done_at is not null)::int as num from app.actions where target_date >= %s and target_date <= %s"
+        + (f" and zone_id in (select id from app.zones where area_id = '{area}')" if area else ""),
         ((frm.astimezone(UTC) + timedelta(hours=9)).date(), (to.astimezone(UTC) + timedelta(hours=9)).date()),
     )
     act = await cur.fetchone() or {"den": 0, "num": 0}
@@ -96,15 +104,20 @@ async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthe
 @router.get("/api/v1/metrics/summary")
 async def get_metrics_summary(
     request: Request, from_: datetime | None = Query(default=None, alias="from"), to: datetime | None = None,
-    include_synthetic: bool = True, p: Principal = require_roles("duty", "ops", "gu"),
+    include_synthetic: bool = True, area: str | None = None, p: Principal = require_roles("duty", "ops", "gu"),
 ):
     now = datetime.now(UTC)
     to = to or now + timedelta(minutes=1)
     frm = from_ or (to - timedelta(days=15))
     if frm >= to:
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "from", "reason": "invalid_value"}])
+    if area is not None:
+        if not _AREA_RE.fullmatch(area) or not await is_visible(area):
+            raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "area", "reason": "invalid_value"}])
+        if area not in (p.area_ids or []):
+            raise ApiError(403, "FORBIDDEN", "맡은 상권이 아니에요.")
     async with db.tx() as conn:
-        body = await compute_summary(conn, frm, to, include_synthetic, p.read_only)
+        body = await compute_summary(conn, frm, to, include_synthetic, p.read_only, area)
     return json_response(body, cache=PRIVATE_NO_STORE)
 
 
