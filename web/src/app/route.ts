@@ -91,15 +91,15 @@ export function GET() {
       <div class="copy">
         <h1 id="headline">오늘 밤 야장,<br> 어느 골목을 살필까요?</h1>
         <p class="lead">오후 3시, 서울 야장 주변의 불편 위험을 예보해요.<br> 골목 QR로 소음·쓰레기 민원을 보내면 가게가 조치하고 <span>야간 생활민원 처리반이 회신해요.</span></p>
-        <p class="note">회원가입·로그인 없이 바로 체험</p>
+        <p class="note">회원가입·로그인 없이 바로 둘러보기</p>
         <div class="actions">
           <div>
-            <a class="btn primary" href="/try" aria-describedby="try-note">3분 체험 시작</a>
-            <p id="try-note">가상 민원을 직접 보내고 처리반 회신까지 따라가요</p>
+            <a class="btn primary" href="#howto" aria-describedby="howto-note">사용법 영상 보기</a>
+            <p id="howto-note">민원인·처리반·지자체가 어떻게 쓰는지 짧게 보여 드려요</p>
           </div>
           <div>
             <a class="btn" href="/guest" aria-describedby="role-note">화면별로 둘러보기</a>
-            <p id="role-note">가게·처리반·운영·지자체 화면을 골라 봐요 (보기 전용)</p>
+            <p id="role-note">가게·처리반·운영 화면을 골라 봐요 (보기 전용)</p>
           </div>
         </div>
       </div>
@@ -138,11 +138,19 @@ export function GET() {
         </table>
       </div>
     </section>
+    <section id="howto" class="howto" aria-labelledby="howto-h">
+      <div class="inner">
+        <h2 id="howto-h">사용법 영상</h2>
+        <p>민원인·처리반·지자체가 어떻게 쓰는지 짧게 보여 드려요. 소리는 꺼져 있어요.</p>
+        <video id="howto-video" src="/media/howto.mp4" poster="/media/howto-poster.jpg" muted playsinline loop controls preload="metadata" width="1280" height="720"><track kind="captions" src="/media/howto.vtt" srclang="ko" label="한국어"></video>
+      </div>
+    </section>
   </main>
   <footer class="inner foot">
     <p>2026 서울 야간경제 활성화 해커톤 · 불좀켜줄래 팀</p>
     <p>시연용 가상 민원은 실제 가게로 전송되지 않아요.</p>
   </footer>
+  <script src="/howto.js" defer></script>
   <script src="/guide.js" defer></script>
 </body>
 </html>`,

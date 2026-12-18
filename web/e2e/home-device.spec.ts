@@ -86,7 +86,7 @@ test("홈 기기: 마우스·키보드·일시정지가 모두 풀리면 남은 
   await expect(current).toHaveText("QR 민원 접수");
 });
 
-test("홈 기기: 체험과 미리보기가 첫 화면에 들어오고 도움말과 겹치지 않는다", async ({ page }) => {
+test("홈 기기: 첫 단추와 미리보기가 첫 화면에 들어오고 도움말과 겹치지 않는다", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768], [390, 844], [375, 812]]) {

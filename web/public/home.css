@@ -96,3 +96,9 @@ td { color: var(--muted); font-weight: 400; }
   .bar a, .bar .quiet { font-size: 13px; }
   .actions p { font-size: 12px; }
 }
+
+/* 사용법 영상: 홈 내용 폭에 맞춰 16:9로 둔다. */
+.howto { padding-block: 64px 80px; scroll-margin-top: 8px; }
+.howto p { margin-top: 12px; color: var(--muted); }
+.howto video { display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; height: auto; margin-top: 24px; background: var(--night); border: 1px solid var(--line); border-radius: var(--radius); object-fit: contain; }
+@media (width < 960px) { .howto { padding-block: 40px 56px; } .howto h2 { font-size: 26px; } }

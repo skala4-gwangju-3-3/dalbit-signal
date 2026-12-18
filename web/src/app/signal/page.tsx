@@ -93,7 +93,8 @@ export default function Signal() {
           <span className="unit">가정값 · 실제 예보 아님</span>
         </p>
         <footer className="row">
-          <a className="btn primary" href="/try">민원부터 회신까지 체험하기 →</a>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a className="btn primary" href="/#howto">사용법 영상 보기 →</a>
           {/* / serves a standalone HTML document, not an App Router page. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a className="foot" href="/">처음 화면</a>

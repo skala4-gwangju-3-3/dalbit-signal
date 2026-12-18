@@ -31,6 +31,7 @@ test("안내 버튼은 닫힌 채로 시작하고 창을 미리 그리지 않는
   expect(html).toContain('aria-expanded="false"');
   expect(html).not.toContain('role="dialog"');
   expect(html).not.toContain("/try");
+  expect(html).not.toContain("3분 체험");
 });
 
 test("둘러보기(게스트) 직원 화면에만 안내 버튼이 있다", () => {

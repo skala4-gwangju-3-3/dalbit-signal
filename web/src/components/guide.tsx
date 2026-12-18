@@ -50,7 +50,8 @@ export default function Guide({ text }: { text: GuideText }) {
             <p key={line}>{line}</p>
           ))}
           <div className="guide-actions">
-            <a href="/try">3분 체험 시작 →</a>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/#howto">사용법 영상 보기 →</a>
             <button
               type="button"
               onClick={() => {

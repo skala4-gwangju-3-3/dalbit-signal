@@ -42,12 +42,12 @@ export default function Login() {
         <section className={styles.notice} aria-labelledby="login-only">
           <strong id="login-only">운영진·개발자 전용 로그인이에요</strong>
           <p>
-            심사위원이나 방문하신 분은 로그인 없이 둘러볼 수 있어요. 아래 둘
-            중 하나를 눌러 보세요.
+            심사위원이나 방문하신 분은 로그인 없이 둘러볼 수 있어요.
           </p>
           <div className={styles.actions}>
-            <a className="btn big" href="/try">
-              3분 체험 시작 →
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a className="btn big" href="/#howto">
+              사용법 영상 보기 →
             </a>
             <a className="btn big" href="/guest">
               화면별로 둘러보기 →

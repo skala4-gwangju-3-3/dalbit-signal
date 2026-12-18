@@ -1,8 +1,9 @@
 // 첫 화면(정적 HTML)용 둘러보기 안내. 저절로 열리지 않고, 버튼을 누른 사람에게만 창이 열린다.
 (function () {
   var lines = [
-    "‘3분 체험 시작’을 누르고 예시 문장을 넣어 보세요. 가상 민원 접수부터 가게 조치, 처리반 회신 승인까지 직접 해 볼 수 있어요.",
-    "‘화면별로 둘러보기’에서 가게·처리반·운영·지자체 화면을 골라 볼 수 있어요. 직원 화면은 보기 전용이고, 민원인을 고르면 3분 체험으로 이어져요. 둘 다 회원가입이나 로그인은 필요 없어요."
+    "아래 ‘사용법 영상’에서 민원인·처리반·지자체가 어떻게 쓰는지 짧게 볼 수 있어요.",
+    "‘화면별로 둘러보기’에서 가게·처리반·운영 화면(지자체 이관 목록은 운영 화면 안)을 골라 볼 수 있어요. 보기 전용이라 실제 민원은 바뀌지 않아요.",
+    "‘민원 위험도’는 누구나 바로 볼 수 있어요. 회원가입이나 로그인은 필요 없어요."
   ];
   var fab = document.createElement("button");
   fab.type = "button";
@@ -41,13 +42,22 @@
     box = el("div", "guide-box");
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-labelledby", "guide-title");
-    var h = el("h2", "", "어떻게 체험하나요?");
+    var h = el("h2", "", "어떻게 둘러보나요?");
     h.id = "guide-title";
     box.appendChild(h);
     lines.forEach(function (t) { box.appendChild(el("p", "", t)); });
     var row = el("div", "guide-actions");
-    var a = el("a", "", "3분 체험 시작 →");
-    a.href = "/try";
+    var a = el("a", "", "사용법 영상 보기 →");
+    a.href = "#howto";
+    a.addEventListener("click", function (e) {
+      var t = document.getElementById("howto");
+      if (!t) return;
+      e.preventDefault();
+      var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      close();
+      t.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+      history.replaceState(null, "", "#howto");
+    });
     var c = el("button", "", "닫기");
     c.type = "button";
     c.addEventListener("click", function () { close(); fab.focus(); });
