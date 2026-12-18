@@ -68,7 +68,7 @@ export default function Editor({
       .filter((p) => p.user_id !== exclude)
       .map((p) => (
         <option key={p.user_id} value={p.user_id}>
-          {p.display_name} · {p.push_devices ? "알림 켜짐" : "알림 꺼짐"}
+          {p.display_name}
         </option>
       ));
   return (
@@ -83,6 +83,13 @@ export default function Editor({
         </p>
       ) : (
         <fieldset className="shift-form" disabled={busy}>
+          {people.some(
+            (p) => [primary, backup].includes(p.user_id) && !p.push_devices,
+          ) && (
+            <small aria-live="polite">
+              근무 전에 알림을 켜도록 안내해 주세요.
+            </small>
+          )}
           <label>
             날짜
             <select value={date} onChange={(e) => setDate(e.target.value)}>
@@ -148,13 +155,6 @@ export default function Editor({
             <p role="alert">
               이 상권에 배정된 당번이 없어요. 담당자 등록을 확인해 주세요.
             </p>
-          )}
-          {people.some(
-            (p) => [primary, backup].includes(p.user_id) && !p.push_devices,
-          ) && (
-            <small className="gap-label" aria-live="polite">
-              알림 꺼짐 · 근무 전에 알림을 켜도록 안내해 주세요.
-            </small>
           )}
         </fieldset>
       )}
