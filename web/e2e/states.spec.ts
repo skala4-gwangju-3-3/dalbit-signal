@@ -150,8 +150,6 @@ test("권한과 꺼진 기능", async ({ page: p }) => {
   await p.goto("/ops/signal?mock=disabled");
   await expect(p.locator(".cell").first()).toBeVisible();
   await expect(p.getByText("가정 바꿔 보기")).toHaveCount(0);
-  await p.goto("/try");
-  await expect(p.getByText("지금은 체험을 할 수 없습니다")).toBeVisible();
 });
 test("접수 중단, 느린 응답, 500 오류와 글 복구", async ({ page: p }) => {
   await p.goto(report + "?mock=closed");
@@ -257,34 +255,6 @@ test("신호 지연, 재생, 예보 비교", async ({ page: p }) => {
   await expect(matched).toBeVisible();
   await expect(matched.locator("dd")).toHaveText(/^2칸\s*3칸 중$/);
   await expect(matched.getByText("3칸 중", { exact: true })).toBeVisible();
-});
-test("체험 흐름", async ({ page: p }) => {
-  await p.goto("/try?mock=enabled");
-  await expect(p.locator('[aria-current="step"]')).toContainText("민원 접수");
-  await p.getByRole("button", { name: "예시 문장 넣기" }).click();
-  await expect(p.locator("textarea")).not.toHaveValue("");
-  await p.locator("textarea").fill("너무 시끄러워요");
-  for (const name of [
-    "보내기",
-    "열람 확인",
-    "조치 완료",
-    "초안 만들기",
-    "회신 승인",
-  ])
-    await p.getByRole("button", { name, exact: true }).click();
-  await expect(p.getByText("다시 체험")).toBeVisible();
-  await expect(p.locator('[aria-current="step"]')).toContainText(
-    "민원인이 회신 받음",
-  );
-  await expect(
-    p.getByRole("link", { name: /오늘 밤 신호 보기/ }),
-  ).toHaveAttribute("href", "/signal");
-  await p.getByRole("link", { name: /운영 역할로 둘러보기/ }).click();
-  await expect(p).toHaveURL(/\/ops$/);
-  await expect(p.getByRole("button", { name: "시험 알림" })).toHaveCount(0);
-  await expect(p.getByRole("button", { name: "직원 로그인" })).toHaveCount(0);
-  await p.getByRole("button", { name: "처음으로" }).click();
-  await expect(p).toHaveURL(/\/$/);
 });
 test("화면 아래쪽 선택칸은 위로 열고, 글자 검색·창 크기 변경을 지원한다", async ({
   page: p,

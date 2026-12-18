@@ -20,7 +20,6 @@ const routes: [string, string, string][] = [
   ["signal", "/ops/signal", ".basis"],
   ["system", "/ops/system", "table"],
   ["print", "/ops/print/qr", "canvas"],
-  ["try", "/try?mock=enabled", "textarea"],
   ["gu", "/ops?mock=gu", ".zone"],
 ];
 async function ready(p: Page, path: string, selector: string) {
@@ -65,8 +64,8 @@ for (const [name, path, selector] of routes)
     if (name === "home") {
       await expect(p).toHaveURL("/");
       await expect(p.locator("h1")).toHaveText("오늘 밤 야장, 어느 골목을 살필까요?");
-      await expect(p.locator(".note")).toHaveText("회원가입·로그인 없이 바로 체험");
-      await expect(p.locator(".actions")).toContainText("가상 민원");
+      await expect(p.locator(".note")).toHaveText("회원가입·로그인 없이 바로 둘러보기");
+      await expect(p.locator(".actions")).toContainText("사용법");
       await expect(p.locator(".actions a")).toHaveCount(2);
       await expect(p.locator(".device-steps button")).toHaveText([
         "오늘 밤 신호", "QR 민원 접수", "처리반 회신",
@@ -79,7 +78,7 @@ for (const [name, path, selector] of routes)
         await expect(p.locator(`.shots .${device} img`).first()).toHaveAttribute("loading", "eager");
       }
       await expect(p.locator("figcaption")).toHaveText(/오후 3시 예보/);
-      for (const href of ["/signal", "/try", "/guest", "/login", "/about/data"])
+      for (const href of ["/signal", "#howto", "/guest", "/login", "/about/data"])
         await expect(p.locator(`a[href="${href}"]:visible`).first()).toBeVisible();
     } else {
       await expect(brand.locator(".moon")).toHaveText("달빛");

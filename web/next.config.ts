@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_API_MOCKING:
       process.env.NEXT_PUBLIC_API_MOCKING === "on" ? "on" : "off",
   },
+  // 옛 QR·README·발표자료의 /try 주소는 첫 화면의 사용법 영상 칸으로 넘긴다.
+  async redirects() {
+    return [
+      { source: "/try", destination: "/#howto", permanent: true },
+      { source: "/try/:path*", destination: "/#howto", permanent: true },
+    ];
+  },
   async rewrites() {
     return process.env.NODE_ENV === "development" &&
       process.env.NEXT_PUBLIC_API_MOCKING !== "on"

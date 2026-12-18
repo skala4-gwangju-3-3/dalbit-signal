@@ -240,8 +240,6 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         list.unread = list.items.filter((n) => !n.read_at).length;
       }
       if (id === "logout") store("dalbit.mock.role");
-      if (id === "getPublicConfig" && sc === "enabled")
-        (data as S["PublicConfig"]).features.sandbox = true;
       if (id === "getPublicZone" && ["closed", "empty"].includes(sc))
         (data as S["PublicZone"]).accepting = false;
       if (id === "createReport") {
@@ -444,25 +442,6 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
             signal.fetched_at = signal.data_time = null;
           }
         }
-      }
-      if (id === "sandboxStep") {
-        const s = fixture<"SandboxState">("sandbox_start");
-        s.step =
-          body.action === "ack"
-            ? "acked"
-            : body.action === "resolve"
-              ? "resolved"
-              : body.action === "draft"
-                ? "drafted"
-                : "replied";
-        if (s.step === "drafted")
-          s.draft = fixture<"ReplyDraft">("reply_draft_template");
-        if (s.step === "replied") {
-          s.report = fixture<"PublicReportStatus">("public_report_replied");
-          if (s.report.reply)
-            s.report.reply.text = body.reply_text ?? s.report.reply.text;
-        }
-        return json(s);
       }
       return match.status === 204
         ? new HttpResponse(null, { status: 204 })
