@@ -48,6 +48,7 @@ export default function Push({
   );
   const [busy, set] = useState(false);
   const [message, say] = useState("");
+  const [doing, doingSet] = useState<"test" | "off" | "on" | "">("");
   const [dismissed, dismiss] = useState(() => user && load<boolean>(dismissedKey, false));
   const denied = data?.enabled && data.vapid_public_key && state === "denied";
   useEffect(() => {
@@ -70,7 +71,6 @@ export default function Push({
     !data?.enabled ||
     !data.vapid_public_key ||
     !state ||
-    (user && denied && dismissed) ||
     (!user && state === "unsupported");
   const settled = !!data && (!data.enabled || state !== undefined);
   useEffect(() => {
@@ -80,6 +80,7 @@ export default function Push({
   const publicKey = data.vapid_public_key;
   async function change(action: "test" | "off" | "on") {
     set(true);
+    doingSet(action);
     onBusy?.(true);
     say("");
     // 직원 화면은 머리줄 높이가 변하지 않게, 결과 문구를 오른쪽 위 알림창으로 보낸다.
@@ -107,6 +108,7 @@ export default function Push({
     } finally {
       refetch();
       set(false);
+      doingSet("");
       onBusy?.(false);
     }
   }
@@ -116,6 +118,8 @@ export default function Push({
       <StaffPush
         state={state}
         busy={busy}
+        doing={doing}
+        dismissed={!!dismissed}
         disabled={!!disabled}
         change={change}
         dismissNotice={() => {
@@ -207,12 +211,16 @@ export default function Push({
 function StaffPush({
   state,
   busy,
+  doing,
+  dismissed,
   disabled,
   change,
   dismissNotice,
 }: {
   state: string;
   busy: boolean;
+  doing: string;
+  dismissed: boolean;
   disabled: boolean;
   change: (action: "test" | "off" | "on") => void;
   dismissNotice: () => void;
@@ -246,7 +254,7 @@ function StaffPush({
       >
         <summary className="btn" aria-label={on ? "알림 설정, 켜짐" : "알림 설정, 꺼짐"}>
           <i className="push-dot" data-on={on || undefined} aria-hidden="true" />
-          알림 설정
+          {busy ? (doing === "on" ? "켜는 중…" : doing === "off" ? "끄는 중…" : "보내는 중…") : "알림 설정"}
         </summary>
         <div className="push-panel">
           {on ? (
@@ -264,11 +272,19 @@ function StaffPush({
           ) : state === "denied" ? (
             <>
               <p>{deniedNotice}</p>
-              <div className="push-actions">
-                <Button aria-label="알림 안내 닫기" onClick={dismissNotice}>
-                  닫기
-                </Button>
-              </div>
+              {!dismissed && (
+                <div className="push-actions">
+                  <Button
+                    aria-label="알림 안내 닫기"
+                    onClick={() => {
+                      dismissNotice();
+                      if (panel.current) panel.current.open = false;
+                    }}
+                  >
+                    닫기
+                  </Button>
+                </div>
+              )}
             </>
           ) : state === "install" ? (
             <p>아이폰은 공유 → 홈 화면에 추가를 누른 뒤 그 아이콘으로 열고 알림을 켜세요. (iOS 16.4 이상)</p>

@@ -2079,3 +2079,15 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 /* 값 칸은 한 줄로 두고 이름 칸만 줄바꿈한다(좁은 카드에서 "1 / 회"로 쪼개지던 문제). */
 .meta-list dd {white-space:nowrap;flex:none;}
 .meta-list dt {min-width:0;}
+/* 좁은 폭: 오른쪽 묶음이 열을 넘어 로고를 덮지 않게 열 안에서 줄이고, 긴 계정 이름만 말줄임. */
+@media (width < 1024px) {
+  .nav-end {max-width:100%;}
+  .nav-end > * {flex:none;}
+  .nav-end > .account {flex:0 1 auto;min-width:0;}
+  .account .user {flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .account button {flex:none;}
+}
+/* 360~479px: 계정 이름은 줄여도 잘림(…)이 되므로 감춘다. 역할은 아래 메뉴·화면 제목에 있다. */
+@media (width < 480px) {
+  .nav-end .account .user {display:none;}
+}
