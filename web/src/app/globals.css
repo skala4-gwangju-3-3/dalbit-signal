@@ -402,8 +402,8 @@ body:has(.phone) > .banner {
   font-weight: 600;
 }
 .mock {
-  background: var(--y-bg);
-  color: var(--y-text);
+  background: #eceff4;
+  color: #3b4557;
 }
 .green {
   --lit: var(--green);
@@ -891,7 +891,7 @@ body:has(dialog[open]) .report-scroll {
   width:4px; border-radius:4px; background:#899ab1; pointer-events:none;
 }
 .health.check:before {
-  background: var(--yellow);
+  background: #6b7686;
 }
 .health.failed:before {background:var(--red);}
 .health.weekly:before {background:#8892a3;}
@@ -918,7 +918,7 @@ body:has(dialog[open]) .report-scroll {
   .refresh-status .health {min-height:var(--sm);}
 }
 .refresh-status .weekly {background:var(--surface);color:var(--muted);}
-.refresh-status .check {background:var(--y-bg);color:var(--y-text);}
+.refresh-status .check {background:#eceff4;color:#3b4557;}
 .report-placeholder {width:120px;height:var(--sm);}
 .spot-list {display:grid;grid-template-columns:minmax(0,1fr) max-content minmax(56px,20%);gap:3px 8px;}
 .spot {font-size:14px;color:var(--muted);}
@@ -1838,7 +1838,7 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .duty-strip a,.duty-strip:is(a) {text-decoration:underline;text-underline-offset:3px;}
 .duty-strip a:hover,.duty-strip:is(a):hover {text-decoration-thickness:2px;}
 .duty-strip > a:first-of-type {margin-left:auto;}
-.gap-label {border-radius:5px;padding:2px 8px;background:var(--y-bg);color:var(--y-text);font-weight:650;}
+.gap-label {border-radius:5px;padding:2px 8px;background:#eceff4;color:#3b4557;font-weight:650;}
 @media (width < 768px) {
   .duty-strip > a:first-of-type {margin-left:0;}
   .duty-strip > a {min-height:44px;display:flex;align-items:center;}
@@ -1987,7 +1987,7 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 /* 운영 서랍: 둘러보기 띠는 맨 위에서 스크롤로 사라지고, 제목+닫기는 계속 붙어 있다 */
 .drawer .guest-bar {position:static;}
 .drawer > .stack > .row.between:first-child {
-  position:sticky;top:0;z-index:25;background:var(--bg,#fff);
+  position:sticky;top:-24px;z-index:25;background:var(--bg,#fff);
   padding-block:10px;border-bottom:1px solid var(--line);
 }
 .duty-strips {display:flex;flex-wrap:wrap;gap:6px;}
