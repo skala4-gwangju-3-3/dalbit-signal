@@ -145,7 +145,7 @@ export function GET() {
         <p><span>민원인과 관리자(상생지원단·운영)가</span> <span>쓰는 방법을 나눠 보여 드려요.</span></p>
         <div class="howto-tabs" role="group" aria-label="영상 고르기">
           <button type="button" class="on" aria-pressed="true" data-src="/media/howto-resident.mp4?v=0621" data-poster="/media/howto-resident-poster.jpg?v=0621" data-vtt="/media/howto-resident.vtt">민원인용</button>
-          <button type="button" aria-pressed="false" data-src="/media/howto-staff.mp4?v=0621" data-poster="/media/howto-staff-poster.jpg?v=0621" data-vtt="/media/howto-staff.vtt">관리자용 <span class="sub">상생지원단·운영</span></button>
+          <button type="button" aria-pressed="false" data-src="/media/howto-staff.mp4?v=0622" data-poster="/media/howto-staff-poster.jpg?v=0622" data-vtt="/media/howto-staff.vtt">관리자용 <span class="sub">상생지원단·운영</span></button>
         </div>
         <video id="howto-video" src="/media/howto-resident.mp4?v=0621" poster="/media/howto-resident-poster.jpg?v=0621" muted playsinline controls preload="metadata" width="1920" height="1080"><track kind="captions" src="/media/howto-resident.vtt" srclang="ko" label="한국어"></video>
       </div>
