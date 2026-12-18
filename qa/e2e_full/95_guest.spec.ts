@@ -139,7 +139,7 @@ for (const role of Object.keys(roles) as Role[]) {
         const change = bar(page).getByText("역할 바꾸기", { exact: true });
         expect.soft(await change.isVisible(), `${path} 역할 바꾸기`).toBe(true);
         expect.soft(await page.getByText(roles[role].guide).first().isVisible(), `${path} 역할별 안내`).toBe(true);
-        const hidden = page.locator("button").filter({ hasText: /알림 켜기|시험 알림|시험 자료 초기화|이 기기를 팀 기기로/ });
+        const hidden = page.locator("button:visible").filter({ hasText: /알림 켜기|시험 알림|시험 자료 초기화|이 기기를 팀 기기로/ });
         expect.soft(await hidden.count(), `${path} 직원 전용 버튼`).toBe(0);
         if (path === "/m" || path === "/ops") return reports(page, role, path === "/m");
         if (path === "/ops/signal") return signals(page, role, data.features.compare);

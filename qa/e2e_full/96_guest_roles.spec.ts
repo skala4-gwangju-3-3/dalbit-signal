@@ -63,13 +63,14 @@ test("QR 인쇄 주소는 설명과 예시만 제공한다", async ({ page, auth
 });
 
 for (const role of Object.keys(roles) as Role[]) {
-  test(`${roles[role].name} · ${roles[role].home} 쿠키 삭제 뒤 새로고침하면 /guest`, async ({ page, auth }) => {
+  test(`${roles[role].name} · ${roles[role].home} 쿠키 삭제 뒤 새로고침하면 로그인 화면과 둘러보기 링크`, async ({ page, auth }) => {
     await asGuest(page, role, () => page.goto(`/guest?role=${role}`));
     expect((await page.context().cookies()).some((c) => c.name === "dalbit_session")).toBe(true);
     await page.context().clearCookies();
     await page.reload();
-    await expect(page).toHaveURL("/guest");
-    await chooser(page);
+    // 직원 화면의 기존 흐름: 세션이 없으면 로그인으로 가고, 거기서 역할 고르기로 다시 들어간다.
+    await expect(page).toHaveURL(/\/login\?next=/);
+    await expect(page.getByRole("link", { name: /역할 골라 둘러보기/ })).toHaveAttribute("href", "/guest");
     expect(auth).toEqual([guestPath]);
   });
 }

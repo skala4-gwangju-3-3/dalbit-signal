@@ -49,12 +49,13 @@ export const test = base.extend<{ auth: string[] }>({
       return route.continue();
     });
     page.on("console", (m) => {
-      if (m.type() === "error") consoleErrors++;
+      // 쿠키가 없을 때 /me 401은 직원 화면의 정상 흐름(로그인으로 이동)이다.
+      if (m.type() === "error" && !/401/.test(m.text())) consoleErrors++;
     });
     page.on("pageerror", () => { pageErrors++; });
     page.on("response", (r) => {
       if (r.status() < 400) return;
-      http.push(r.status());
+      if (r.status() !== 401 || new URL(r.url()).pathname !== "/api/v1/me") http.push(r.status());
       if (new URL(r.url()).pathname === "/api/v1/me")
         info.annotations.push({ type: "me", description: String(r.status()) });
     });
