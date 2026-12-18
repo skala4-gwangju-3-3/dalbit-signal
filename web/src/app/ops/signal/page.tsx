@@ -323,7 +323,7 @@ function Signal({ me }: { me: S["Me"] }) {
     </main>
   );
 }
-// On a phone four zone columns fit without truncating any of the twelve hours.
+// On a phone four zone columns fit without truncating any of the nine hours.
 const compact = () =>
   matchMedia("(max-width: 719px), (1024px <= width < 1200px)");
 function watchWidth(notify: () => void) {
@@ -359,7 +359,7 @@ function Board({
   }
   const cell =
     b.cells.find((c) => c.zone_id + ":" + c.hour === selected) ??
-    // Default to the current hour (18~05); outside the night window, the first hour.
+    // Default to the current hour (18~02); outside the night window, the first hour.
     b.cells.find(
       (c) =>
         c.zone_id === b.zones[0]?.id &&

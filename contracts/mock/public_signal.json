@@ -18,10 +18,7 @@
     23,
     0,
     1,
-    2,
-    3,
-    4,
-    5
+    2
   ],
   "hours": [
     {
@@ -68,21 +65,6 @@
       "hour": 2,
       "level": "green",
       "score": 9
-    },
-    {
-      "hour": 3,
-      "level": "green",
-      "score": 8
-    },
-    {
-      "hour": 4,
-      "level": "green",
-      "score": 7
-    },
-    {
-      "hour": 5,
-      "level": "green",
-      "score": 6
     }
   ],
   "pop_mode": "live",

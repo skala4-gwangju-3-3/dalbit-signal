@@ -61,7 +61,7 @@
   .board { display: grid; gap: 12px; padding: 0; background: transparent; border: none; }
   .board thead { display: none; }
   .board tbody { display: block; padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
-  .board tr { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px 4px; }
+  .board tr { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px 4px; }
   .board th:first-child, .board td[colspan] { width: auto; grid-column: 1 / -1; }
   .board :is(th, td), .board tbody tr:last-child > * { padding: 0; }
   .board tbody + tbody tr:first-child > * { border-top: none; }
@@ -69,8 +69,8 @@
   .loading { height: 120px; }
 }
 @media (width < 720px) {
-  /* 12칸은 6칸씩 두 줄(저녁 18~23시, 자정 이후 0~5시)로 둔다. */
-  .board tr { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 4px; }
+  /* 9칸은 5칸+4칸 두 줄(저녁 18~22시, 23시~02시)로 둔다. */
+  .board tr { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px; }
 }
 @media (width < 540px) {
   .page:global(.stack) { gap: 16px; }

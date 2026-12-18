@@ -41,7 +41,7 @@ test("달빛야장 여섯 곳으로 바로 가고 그 뒤에 기존 상권 다�
     expect(html).toContain(`href="#${id}">${areas[id]}</a>`);
     const row = html.split(`data-area="${id}"`)[1].split("</tbody>")[0];
     expect(row).toContain(`id="${id}"`);
-    expect(row.match(/<td aria-label=/g)).toHaveLength(12);
+    expect(row.match(/<td aria-label=/g)).toHaveLength(9);
     if (id === "yj-sangbong") {
       expect(row).toContain('data-mode="pattern"');
       expect(row).toContain("평소 패턴 · 실시간 아님");

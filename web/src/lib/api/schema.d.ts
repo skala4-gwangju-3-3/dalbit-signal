@@ -1185,7 +1185,7 @@ export interface components {
             /** @example v1 */
             rule_version: string;
             reason?: string;
-            /** @description 오늘 밤에 보여 줄 모든 시간대(기본 18~05시, 18시부터 06시 전까지 12칸). hours에 없는 시각은 서울시 인구 예측이 닿지 않은 칸이라 '예측 없음'으로 보여 준다 */
+            /** @description 오늘 밤에 보여 줄 모든 시간대(기본 18~02시 9칸, 18·19·20·21·22·23·0·1·2시). hours에 없는 시각은 서울시 인구 예측이 닿지 않은 칸이라 '예측 없음'으로 보여 준다 */
             night_hours: number[];
             pop_mode: components["schemas"]["PopMode"];
             /** @description pop_mode=borrowed일 때 값을 빌려 온 관측 장소 이름(예 건대입구역). 그 밖에는 null */
@@ -1705,7 +1705,7 @@ export interface components {
                 id: components["schemas"]["ZoneId"];
                 name: string;
             }[];
-            /** @description 보여 줄 시간대(기본 18~05시, 서울시 야간경제 18~06시 12칸) */
+            /** @description 보여 줄 시간대(기본 18~02시 9칸) */
             hours: number[];
             cells: components["schemas"]["SignalCell"][];
         };

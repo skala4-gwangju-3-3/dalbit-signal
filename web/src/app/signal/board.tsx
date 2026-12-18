@@ -10,8 +10,8 @@ import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
 
 type Signal = S["PublicSignal"];
-// 서울시 야간경제 18~06시. 서버 응답의 night_hours가 있으면 그것을 쓰고, 없을 때만 이 값을 쓴다.
-const nightHours = [18, 19, 20, 21, 22, 23, 0, 1, 2, 3, 4, 5];
+// 오늘 밤 신호 18~02시 9칸. 서버 응답의 night_hours가 있으면 그것을 쓰고, 없을 때만 이 값을 쓴다.
+const nightHours = [18, 19, 20, 21, 22, 23, 0, 1, 2];
 const seoulHour = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Seoul",
   hour: "numeric",
@@ -21,7 +21,8 @@ const seoulHour = new Intl.DateTimeFormat("en-US", {
 // level_now is a snapshot. Use its query receipt time, not the render clock.
 function badgeTime(updatedAt: number, hours: number[]) {
   const hour = Number(seoulHour.format(updatedAt));
-  return hours.includes(hour) ? "지금" : "저녁 6시";
+  if (hours.includes(hour)) return "지금";
+  return hour < 6 ? "새벽 2시" : "저녁 6시"; // 03~05시: 마지막 칸(02시) 기준
 }
 
 const hourNow = () => Number(seoulHour.format(Date.now()));
@@ -199,7 +200,7 @@ export default function Board() {
         <h1>오늘 밤 신호</h1>
         <p className="guide">
           {enabled ? "인구와 날씨로, 상권마다" : "서울시 실시간 인구 예측과 날씨로, 상권마다"}{" "}
-          <span className="unit">저녁 6시부터 새벽 6시까지</span>{" "}
+          <span className="unit">저녁 6시부터 새벽 2시까지</span>{" "}
           <span className="unit">밤 불편 위험을 미리 계산합니다.</span>
         </p>
         <small>
@@ -214,6 +215,7 @@ export default function Board() {
         )}
         {enabled && <WhyLive />}
         <Legend />
+        {now < 6 && !hours.includes(now) && <p className={styles.allGreen} role="status">오늘 밤 신호는 새벽 2시까지예요</p>}
         {allGreen && (
           <p className={styles.allGreen} role="status">
             오늘 밤은 모두 초록 — 노랑·빨강이면 가게에 할 일이 갑니다

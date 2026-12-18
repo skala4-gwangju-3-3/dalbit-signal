@@ -33,8 +33,8 @@
 | error_422_text.json / error_429.json | Error | 입력 오류, 속도 제한 |
 | public_report_received.json / _replied.json / _escalated.json | PublicReportStatus | `/s/[code]` |
 | error_404.json | Error | 없는 신고·틀린 토큰 |
-| public_signal.json | PublicSignal | 공개 신호(18\~05시 12칸) |
-| public_signal_noforecast.json | PublicSignal | 공개 신호, 03\~05시 인구 예측 없음(`?mock=noforecast`) |
+| public_signal.json | PublicSignal | 공개 신호(18\~02시 9칸) |
+| public_signal_noforecast.json | PublicSignal | 공개 신호, 01\~02시 인구 예측 없음(회색 칸 시험용)(`?mock=noforecast`) |
 | data_sources.json | DataSourceList | `/about/data` |
 | me_merchant.json / me_duty.json / me_ops.json | Me | 역할별 화면 |
 | error_401.json / error_403.json / error_409.json / error_500.json | Error | 공통 오류 |
