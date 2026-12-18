@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """배포된 브라우저 번들(HTML + /_next/static 의 JS·CSS)에 서버 전용 비밀 이름·값이 있는지 검사한다.
 
-- 비밀 값은 R/본선준비/비밀/{.env,generated.env,demo_accounts.env} 에서 읽어 대조만 하고 찍지 않는다.
+- 비밀 값은 비밀 파일(.env, 위치는 DALBIT_SECRETS)과 같은 폴더의 {generated.env,demo_accounts.env} 에서 읽어 대조만 하고 찍지 않는다.
 - NEXT_PUBLIC_* 값(브라우저로 가는 것이 정상)은 값 대조에서 뺀다. 이름 대조는 서버 전용 이름만 한다.
 사용: python3 scripts/scan_bundle.py [--base https://dalbit-signal.vercel.app]
 종료 코드: 0 = 통과, 1 = 발견.
@@ -9,13 +9,16 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import ssl
 import sys
 import urllib.request
 from pathlib import Path
 
-SECRETS = Path("<local>/secrets")
+# 비밀 파일(.env) 경로: DALBIT_SECRETS, 없으면 저장소 루트의 .env. generated.env 등은 같은 폴더에서 찾는다.
+SECRETS_ENV = Path(os.environ.get("DALBIT_SECRETS") or Path(__file__).resolve().parents[1] / ".env")
+SECRETS = SECRETS_ENV.resolve().parent
 PAGES = ["/login", "/about/data", "/ops", "/ops/signal", "/ops/system", "/ops/print/qr", "/m", "/r/x", "/s/x?t=x", "/try"]
 SERVER_NAMES = [
     "SEOUL_OPENAPI_KEY", "SEOUL_SUBWAY_API_KEY", "KMA_SERVICE_KEY", "KAKAO_REST_API_KEY", "SUPABASE_PROJECT_REF",
@@ -29,7 +32,7 @@ ASSET = re.compile(r"""/_next/static/[A-Za-z0-9_\-./~%]+?\.(?:js|css)""")
 def load_values() -> dict[str, str]:
     out: dict[str, str] = {}
     for name in (".env", "generated.env", "demo_accounts.env"):
-        f = SECRETS / name
+        f = SECRETS_ENV if name == ".env" else SECRETS / name
         if not f.exists():
             continue
         for line in f.read_text(encoding="utf-8").splitlines():

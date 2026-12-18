@@ -7,8 +7,10 @@ set -euo pipefail
 LABEL="${1:?라벨}"; VUS="${2:-150}"; DUR_S="${3:-300}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/loadtest/results/2026-12-16/p5"; mkdir -p "$OUT"
-SECRETS="<local>/secrets"
-set -a; source "$SECRETS/.env"; source "$SECRETS/generated.env"; set +a
+APP_ROOT="$ROOT"
+SECRETS_ENV="${DALBIT_SECRETS:-$APP_ROOT/.env}"   # 비밀 파일(.env) 경로. 없으면 저장소 루트의 .env
+SECRETS="$(dirname "$(realpath "$SECRETS_ENV")")"  # generated.env·demo_accounts.env 는 같은 폴더에서 찾는다
+set -a; source "$SECRETS_ENV"; source "$SECRETS/generated.env"; set +a
 # 시연 계정 파일은 셸 확장 없이 그대로 읽는다(비밀번호의 특수 문자 보호, conftest._load 와 같은 규칙)
 while IFS= read -r line; do
   [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue

@@ -3,8 +3,10 @@
 #   smoke | c1 | c10 | cold
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SECRETS="${DALBIT_SECRETS:-<local>/secrets}"
-set -a; source "$SECRETS/.env"; source "$SECRETS/generated.env"; set +a
+APP_ROOT="$PWD"
+SECRETS_ENV="${DALBIT_SECRETS:-$APP_ROOT/.env}"   # 비밀 파일(.env) 경로. 없으면 저장소 루트의 .env
+SECRETS="$(dirname "$(realpath "$SECRETS_ENV")")"  # generated.env·demo_accounts.env 는 같은 폴더에서 찾는다
+set -a; source "$SECRETS_ENV"; source "$SECRETS/generated.env"; set +a
 export PROBE_ZONE_TOKEN="$(tools/psql_supabase.sh session -Atc "select qr_token from app.zones where id='SS-2'")"
 export PROBE_SECRET="$INTERNAL_CRON_SECRET"
 BASE="${BASE:-https://dalbit-signal.vercel.app}"

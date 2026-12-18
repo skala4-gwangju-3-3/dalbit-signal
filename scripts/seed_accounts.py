@@ -3,7 +3,7 @@
 P10: 당번 2명(duty2·duty3, 성수·건대 담당) 추가 + 이번 주 밤 근무 칸(성수·건대) + 시연 초기화용 settings.demo_duty.
 
 - 서비스 키(SUPABASE_SERVICE_ROLE_KEY)는 이 스크립트 실행 때만 쓴다(배포 환경에 넣지 않는다).
-- 비밀번호는 새로 무작위로 만들어 R/본선준비/비밀/demo_accounts.env(권한 600, 저장소 밖)에만 쓴다. 화면에 찍지 않는다.
+- 비밀번호는 새로 무작위로 만들어 비밀 파일과 같은 폴더의 demo_accounts.env(권한 600, 저장소 밖)에만 쓴다. 화면에 찍지 않는다.
 사용: cd api && uv run python ../scripts/seed_accounts.py [--rotate]   (--rotate: 이미 있는 계정도 비밀번호를 새로 만든다)
 """
 from __future__ import annotations
@@ -20,7 +20,9 @@ import httpx
 import psycopg
 from psycopg.types.json import Jsonb
 
-SECRETS = Path(os.environ.get("DALBIT_SECRETS", "<local>/secrets"))
+# 비밀 파일(.env) 경로: DALBIT_SECRETS, 없으면 저장소 루트의 .env. demo_accounts.env 는 같은 폴더에 쓴다.
+SECRETS_ENV = Path(os.environ.get("DALBIT_SECRETS") or Path(__file__).resolve().parents[1] / ".env")
+SECRETS = SECRETS_ENV.resolve().parent
 ACCOUNTS = [
     ("merchant1", "merchant", 0, "성수 2구역 가게 A"),
     ("merchant2", "merchant", 1, "성수 2구역 가게 B"),
@@ -41,7 +43,7 @@ DOMAIN = "dalbit-signal.vercel.app"
 
 def load_env() -> dict[str, str]:
     env: dict[str, str] = {}
-    for f in (SECRETS / ".env",):
+    for f in (SECRETS_ENV,):
         for line in f.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:

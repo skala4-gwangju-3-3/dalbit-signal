@@ -3,9 +3,11 @@
 #   사용: scripts/vercel_env_sync.sh NAME [NAME...]      (이미 있으면 지우고 다시 넣는다)
 #   서비스 키(SUPABASE_SERVICE_ROLE_KEY)는 배포 환경에 넣지 않는다(스크립트 전용).
 set -euo pipefail
-SECRETS="${DALBIT_SECRETS:-<local>/secrets}"
 cd "$(dirname "$0")/.."
-set -a; source "$SECRETS/.env"; [ -f "$SECRETS/generated.env" ] && source "$SECRETS/generated.env"; set +a
+APP_ROOT="$PWD"
+SECRETS_ENV="${DALBIT_SECRETS:-$APP_ROOT/.env}"   # 비밀 파일(.env) 경로. 없으면 저장소 루트의 .env
+SECRETS="$(dirname "$(realpath "$SECRETS_ENV")")"  # generated.env·demo_accounts.env 는 같은 폴더에서 찾는다
+set -a; source "$SECRETS_ENV"; [ -f "$SECRETS/generated.env" ] && source "$SECRETS/generated.env"; set +a
 # 고정값(비밀 아님)
 export AI_ENV="${AI_ENV:-prod}" AI_DAILY_CAP_USD="${AI_DAILY_CAP_USD:-0.50}" DATA_MODE="${DATA_MODE:-live}" APP_BASE_URL="https://dalbit-signal.vercel.app"
 export AI_MODE="${AI_MODE:-mock}" APP_ENV="${APP_ENV:-prod}"

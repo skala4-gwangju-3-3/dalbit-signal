@@ -3,8 +3,9 @@
 import { chromium } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 const BASE = process.env.BASE_URL ?? "https://dalbit-signal.vercel.app";
-const STATE = process.env.DALBIT_E2E_STATE ?? "<scratch>/e2e_prod/state";
+const STATE = process.env.DALBIT_E2E_STATE ?? join(fileURLToPath(new URL("../../.qa-state/e2e_prod/state", import.meta.url)));
 const qr = readFileSync(join(STATE, "qr.txt"), "utf8").trim();
 const out = {};
 const browser = await chromium.launch();

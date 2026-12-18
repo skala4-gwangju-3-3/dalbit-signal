@@ -34,6 +34,9 @@ loadtest/results/**/*.csv
 !loadtest/results/.gitkeep
 !loadtest/results/2026-12-16/*.csv
 
+# QA 로그인 상태·시험 출력(비밀값 포함 가능, 커밋하지 않는다)
+.qa-state/
+
 # 기타
 .DS_Store
 *.log

@@ -134,7 +134,7 @@ def main() -> int:
         f"| 다른 장소 {ast.other_place}줄, 깨진 {ast.broken}, 이상 {ast.bad} | {la.kst_iso(ast.first_fetched)} ~ {la.kst_iso(ast.last_fetched)} | 두 번째 실행 넣은 줄 0 |"
     )
     s0.append("")
-    s0.append("재현 명령(저장소의 `collector/`에서, 비밀 파일 `R/본선준비/비밀/.env`는 코드가 직접 읽는다. 값은 출력하지 않는다):")
+    s0.append("재현 명령(저장소의 `collector/`에서, 비밀 파일(`.env`, 위치는 DALBIT_SECRETS)은 코드가 직접 읽는다. 값은 출력하지 않는다):")
     s0.append("")
     s0.append("```")
     s0.append("cd collector && uv sync")

@@ -9,7 +9,9 @@ from urllib.parse import quote
 import psycopg
 import pytest
 
-SECRETS = Path(os.environ.get("DALBIT_SECRETS", "<local>/secrets"))
+# 비밀 파일(.env) 경로: DALBIT_SECRETS, 없으면 저장소 루트의 .env. generated.env 등은 같은 폴더에서 찾는다.
+SECRETS_ENV = Path(os.environ.get("DALBIT_SECRETS") or Path(__file__).resolve().parents[2] / ".env")
+SECRETS = SECRETS_ENV.resolve().parent
 
 
 def _load(path: Path) -> None:
@@ -22,8 +24,8 @@ def _load(path: Path) -> None:
             os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
 
 
-for _f in (".env", "generated.env", "demo_accounts.env"):
-    _load(SECRETS / _f)
+for _f in (SECRETS_ENV, SECRETS / "generated.env", SECRETS / "demo_accounts.env"):
+    _load(_f)
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("AI_MODE", "mock")
 os.environ.setdefault("AI_ENV", "ci")

@@ -8,7 +8,8 @@ from urllib.parse import quote
 
 import pytest
 
-SECRETS = Path(__file__).resolve().parents[4] / "본선준비" / "비밀" / ".env"
+# 비밀 파일(.env) 경로: DALBIT_SECRETS, 없으면 저장소 루트의 .env
+SECRETS = Path(os.environ.get("DALBIT_SECRETS") or Path(__file__).resolve().parents[3] / ".env")
 WANT = ("SUPABASE_POOLER_HOST", "SUPABASE_PROJECT_REF", "SUPABASE_DB_PASSWORD")
 
 

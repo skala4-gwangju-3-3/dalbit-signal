@@ -1,11 +1,12 @@
 import { defineConfig } from "@playwright/test";
-// P7-QA-A 전 기능 종단 시험(운영 주소 대상). 실제 API·DB·AI.
-// 운영에는 1초 1건 수준만 보낸다(SPEC 0-5): workers 1, 순서대로.
+import { join } from "node:path";
+// 전 기능 종단 시험(운영 주소 대상). 실제 API·DB·AI.
+// 운영에는 1초 1건 수준만 보낸다: workers 1, 순서대로.
 // 태그: @reset(시연 초기화·시간 이동 — 마지막에 따로), @lockout(로그인 잠금 — 맨 마지막).
-// 로그인 상태·QR 토큰·만든 신고 번호는 저장소 밖(QA_STATE, 기본 스크래치)에 둔다.
+// 로그인 상태·QR 토큰·만든 신고 번호는 git이 무시하는 .qa-state/(QA_STATE 로 바꿀 수 있다)에 둔다.
 const base = process.env.BASE_URL ?? "https://dalbit-signal.vercel.app";
-const scratch = "<scratch>/qa";
-// P7-QA-B R2: 운영(localhost가 아닌 주소)에서는 @reset·@lockout 을 ALLOW_PROD_RESET=1 일 때만 돌린다(시연판 보호).
+const scratch = process.env.QA_OUT ?? join(__dirname, "..", "..", ".qa-state", "e2e_full");
+// 운영(localhost가 아닌 주소)에서는 @reset·@lockout 을 ALLOW_PROD_RESET=1 일 때만 돌린다(시연판 보호).
 const isLocal = /localhost|127\.0\.0\.1|\[::1\]/.test(base);
 const guardProd = !isLocal && process.env.ALLOW_PROD_RESET !== "1";
 export default defineConfig({

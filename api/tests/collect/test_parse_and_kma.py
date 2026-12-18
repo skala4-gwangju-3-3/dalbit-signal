@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -14,7 +15,8 @@ from app.domain.collect.freshness import freshness
 
 KST = seoul.KST
 DATA = Path(__file__).resolve().parent / "data" / "replay_sample.jsonl"
-RAW_ROOT = Path(__file__).resolve().parents[4] / "본선준비" / "데이터" / "수집"
+# 수집 원자료(저장소 밖). 없으면 그 시험은 건너뛴다.
+RAW_ROOT = Path(os.environ.get("DALBIT_DATA_DIR") or Path(__file__).resolve().parents[4] / "본선준비" / "데이터" / "수집")
 NOW = datetime(2026, 12, 16, 4, 0, tzinfo=KST)
 
 

@@ -1,7 +1,7 @@
 """AI 평가: 서버와 같은 어댑터·질문·가림으로 Jev(분류)와 luna(회신 초안)를 잰다.
 
   uv run python qa/ai/eval.py --mode recorded              # 0원 재생(녹화 results_v1.jsonl)
-  set -a; source <R>/본선준비/비밀/.env; set +a            # 값은 출력하지 않는다
+  set -a; source .env; set +a                               # 값은 출력하지 않는다(DALBIT_SECRETS 로 다른 파일도 가능)
   uv run python qa/ai/eval.py --mode live --budget 0.05    # 실제 호출(약 $0.02)
 
 live는 실행 전에 누적 비용(장부 ai_cost.jsonl 합계와 DB app.ai_calls 합계 중 큰 값)이 $4.5를 넘으면 거부한다.
@@ -38,7 +38,7 @@ from app.domain.ai.pipeline import decide_review  # noqa: E402
 from app.domain.ai.templates import contains_marker, default_reply, validate_reply  # noqa: E402
 
 R = HERE.parents[2]
-COST_FILE = R / "본선준비" / "야간개발" / "ai_cost.jsonl"
+COST_FILE = Path(os.environ.get("AI_COST_LEDGER") or R / "본선준비" / "야간개발" / "ai_cost.jsonl")  # 장부 파일(저장소 밖)
 STAGE = "P3_BE_eval"
 HARD_STOP = 4.5
 SAFE = ("쓰러", "숨을", "피를", "싸움", "패싸움", "주먹", "불꽃", "타는", "가스", "밀치", "빠질", "collapsed", "진입로")
@@ -401,7 +401,7 @@ def write_reports(res: dict[str, Any], out_dir: Path) -> None:
 
 def load_env_file() -> None:
     """비밀 파일에서 필요한 변수만 환경 변수로 올린다(값은 출력하지 않는다). 이미 있는 값은 덮어쓰지 않는다."""
-    f = R / "본선준비" / "비밀" / ".env"
+    f = Path(os.environ.get("DALBIT_SECRETS") or HERE.parents[1] / ".env")
     want = ("JEV_API_KEY", "OPENAI_API_KEY", "SUPABASE_PROJECT_REF", "SUPABASE_DB_PASSWORD", "SUPABASE_POOLER_HOST")
     if not f.exists():
         return

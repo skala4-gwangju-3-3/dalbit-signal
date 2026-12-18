@@ -14,7 +14,8 @@ import pytest_asyncio
 from app.core import appsettings, db
 from app.domain.ai import breaker, cache, recorded
 
-ENV_FILE = Path(__file__).resolve().parents[4] / "본선준비" / "비밀" / ".env"
+# 비밀 파일(.env) 경로: DALBIT_SECRETS, 없으면 저장소 루트의 .env
+ENV_FILE = Path(os.environ.get("DALBIT_SECRETS") or Path(__file__).resolve().parents[3] / ".env")
 _DB_NAMES = ("SUPABASE_PROJECT_REF", "SUPABASE_DB_PASSWORD", "SUPABASE_POOLER_HOST")
 
 

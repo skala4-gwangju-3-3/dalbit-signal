@@ -1,14 +1,12 @@
 import { request, type FullConfig } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync, chmodSync } from "node:fs";
+import { dirname, join } from "node:path";
 // 비밀값은 파일에서 읽고 화면·로그에 찍지 않는다.
-export const STATE =
-  process.env.DALBIT_E2E_STATE ??
-  "<scratch>/e2e_prod/state";
-const SECRETS =
-  "<local>/secrets";
 const ROOT = join(__dirname, "..", "..");
+export const STATE = process.env.DALBIT_E2E_STATE ?? join(ROOT, ".qa-state", "e2e_prod", "state");
+// 비밀 파일(.env) 경로: DALBIT_SECRETS, 없으면 저장소 루트의 .env. demo_accounts.env 는 같은 폴더에서 읽는다.
+const SECRETS = dirname(realpathSync(process.env.DALBIT_SECRETS || join(ROOT, ".env")));
 function env(file: string) {
   const out: Record<string, string> = {};
   for (const line of readFileSync(join(SECRETS, file), "utf8").split("\n")) {

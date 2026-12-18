@@ -37,7 +37,7 @@ def run_lh(url: str, out: Path) -> dict:
     raw = out.read_text()
     if "?t=" in url:
         raw = raw.replace(url.split("?t=")[1], "<token>")
-    if "/r/" in url:  # QR 토큰도 저장소에 남기지 않는다(P4 규칙: 토큰은 저장소 밖)
+    if "/r/" in url:  # QR 토큰도 저장소에 남기지 않는다
         raw = raw.replace(url.rsplit("/r/", 1)[1], "<SS-2-QR>")
     out.write_text(raw)
     return {

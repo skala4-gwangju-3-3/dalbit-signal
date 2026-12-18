@@ -1,7 +1,7 @@
 """P7-QA-A API 전수 시험 공통(운영 주소 대상).
 
-- 비밀(.env, generated.env, demo_accounts.env)은 파일에서 읽어 환경 변수로만 쓴다. 값은 찍지 않는다.
-- 운영에는 1초 1건 수준으로만 보낸다(SPEC 0-5): Api.call 이 요청 사이 간격을 지킨다(기본 0.6초, QA_GAP_S).
+- 비밀(.env, generated.env, demo_accounts.env)은 DALBIT_SECRETS(.env 경로, 기본: 저장소 루트의 .env)와 같은 폴더의 파일에서 읽어 환경 변수로만 쓴다. 값은 찍지 않는다.
+- 운영에는 1초 1건 수준으로만 보낸다: Api.call 이 요청 사이 간격을 지킨다(기본 0.6초, QA_GAP_S).
 - 시험이 만든 신고는 글 앞에 QA_TAG 를 붙이고, 세션 끝에 DB에서 is_test 표시 + 보관 처리한다(삭제하지 않음).
 - 응답 모양은 contracts/openapi.yaml 과 jsonschema 로 대조한다(api/tests/contract.py 재사용).
 """
@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]  # dalbit-app
 sys.path.insert(0, str(ROOT / "api"))
 from tests.contract import validate_response, validate_schema
 
-SECRETS = Path(os.environ.get("DALBIT_SECRETS", "<local>/secrets"))
+SECRETS_ENV = Path(os.environ.get("DALBIT_SECRETS") or ROOT / ".env")
+SECRETS = SECRETS_ENV.resolve().parent
 BASE = os.environ.get("BASE_URL", "https://dalbit-signal.vercel.app").rstrip("/")
 GAP_S = float(os.environ.get("QA_GAP_S", "0.6"))
 QA_TAG = "[QA시험]"
@@ -44,8 +45,8 @@ def _load(path: Path) -> None:
             os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
 
 
-for _f in (".env", "generated.env", "demo_accounts.env"):
-    _load(SECRETS / _f)
+for _f in (SECRETS_ENV, SECRETS / "generated.env", SECRETS / "demo_accounts.env"):
+    _load(_f)
 
 
 def dsn() -> str:

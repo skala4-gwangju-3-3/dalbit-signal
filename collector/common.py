@@ -10,11 +10,11 @@ from pathlib import Path
 
 import psycopg
 
-R = Path(os.environ.get("DALBIT_ROOT", "<local>"))
-REPO = R / "dalbit-app"
+REPO = Path(__file__).resolve().parents[1]  # 저장소 루트
+R = Path(os.environ.get("DALBIT_ROOT") or REPO.parent)  # 원자료·보관 자료를 두는 상위 폴더
 RAW = R / "작업기록" / "분석" / "원자료"
-SECRETS_PATH = Path(os.environ.get("DALBIT_SECRETS", str(R / "본선준비" / "비밀" / ".env")))
-ARCHIVE_DIR = R / "본선준비" / "데이터" / "수집"
+SECRETS_PATH = Path(os.environ.get("DALBIT_SECRETS") or REPO / ".env")  # 비밀 파일(.env). 값은 출력하지 않는다
+ARCHIVE_DIR = Path(os.environ.get("DALBIT_DATA_DIR") or R / "본선준비" / "데이터" / "수집")  # 수집 원자료(저장소 밖)
 DOCS_LOG = REPO / "docs" / "적재_기록.md"
 
 # 운영 상권(순서 = 화면 순서). 적재 도구는 모두 이 표를 본다(P8: 2곳 → 5곳).

@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test";
-// 운영 주소 종단 시험(P4). 실제 API·실제 DB·실제 AI·실제 카카오 지도.
-// 운영에는 1초 1건 수준만 보낸다(SPEC 0-5): workers 1, 순서대로.
-// 로그인 상태·QR 토큰은 저장소 밖(DALBIT_E2E_STATE, 기본 스크래치)에 둔다.
+import { join } from "node:path";
+// 운영 주소 종단 시험. 실제 API·실제 DB·실제 AI·실제 카카오 지도.
+// 운영에는 1초 1건 수준만 보낸다: workers 1, 순서대로.
+// 로그인 상태·QR 토큰은 git이 무시하는 .qa-state/(DALBIT_E2E_STATE 로 바꿀 수 있다)에 둔다.
 const base = process.env.BASE_URL ?? "https://dalbit-signal.vercel.app";
 const shots = process.env.SHOTS_DIR ?? "../../docs/통합_스크린샷";
 export default defineConfig({
@@ -14,7 +15,7 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   reporter: [["list"]],
-  outputDir: "<scratch>/e2e_prod/pw-out",
+  outputDir: join(__dirname, "..", "..", ".qa-state", "e2e_prod", "pw-out"),
   metadata: { shots },
   use: {
     baseURL: base,
