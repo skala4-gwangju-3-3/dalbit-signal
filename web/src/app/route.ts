@@ -24,7 +24,7 @@ const previews = [
     wideAlt: "처리반이 열어 본 소음 민원 상세 화면",
     phone: "duty",
     alt: "처리반의 회신 글과 회신 승인 버튼",
-    caption: "처리반이 가상 민원의 회신을 승인해요",
+    caption: "접수증에서 ‘회신 오면 알림 받기’를 켜면 그 폰에 알림이 와요. 로그인·전화번호 없이 ‘내 민원’ 주소로도 회신을 볼 수 있어요.",
   },
 ];
 
@@ -77,7 +77,7 @@ export function GET() {
       <div class="sign"><img src="/mark.svg" width="24" height="36" alt=""><span>달빛신호등</span></div>
       <nav aria-label="주요 링크">
         <a href="/signal">오늘 밤 신호</a>
-        <a class="quiet" href="/login">직원용 로그인</a>
+        <a class="quiet" href="/login" title="운영진·개발자 전용">직원용 로그인</a>
       </nav>
     </div>
   </header>
@@ -90,11 +90,11 @@ export function GET() {
         <div class="actions">
           <div>
             <a class="btn primary" href="/try" aria-describedby="try-note">3분 체험 시작</a>
-            <p id="try-note">가상 민원 접수부터 회신까지</p>
+            <p id="try-note">가상 민원을 직접 보내고 처리반 회신까지 따라가요</p>
           </div>
           <div>
-            <a class="btn" href="/guest" aria-describedby="role-note">역할 골라 보기</a>
-            <p id="role-note">가게·처리반 등 5가지 역할</p>
+            <a class="btn" href="/guest" aria-describedby="role-note">화면별로 둘러보기</a>
+            <p id="role-note">가게·처리반·운영·지자체 화면을 골라 봐요 (보기 전용)</p>
           </div>
         </div>
       </div>
@@ -103,10 +103,18 @@ export function GET() {
           <div class="tablet"><div class="screen">${frames(true)}</div></div>
           <div class="phone"><div class="screen">${frames(false)}</div></div>
         </div>
-        <div class="device-steps" role="group" aria-label="미리보기 단계 선택">
-          ${previews.map(({ label }, i) => `<button type="button" disabled aria-label="${i + 1}단계: ${label}"${i === 0 ? ' aria-current="step"' : ""}>${label}</button>`).join("")}
+        <div class="device-controls">
+          <div class="device-steps" role="group" aria-label="미리보기 단계 선택">
+            ${previews.map(({ label }, i) => `<button type="button" disabled aria-label="${i + 1}단계: ${label}"${i === 0 ? ' aria-current="step"' : ""}>${label}</button>`).join("")}
+          </div>
+          <button type="button" class="device-toggle" disabled aria-label="미리보기 일시정지" title="미리보기 일시정지">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path class="pause" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/>
+              <path class="play" d="M4 1.5 14 8 4 14.5z"/>
+            </svg>
+          </button>
         </div>
-        <figcaption aria-live="polite">${previews.map(({ caption }, i) => `<span${i === 0 ? "" : " hidden"}>${caption}</span>`).join("")}</figcaption>
+        <figcaption aria-live="off">${previews.map(({ caption }, i) => `<span${i === 0 ? "" : ' aria-hidden="true"'}>${caption}</span>`).join("")}</figcaption>
       </figure>
     </section>
     <section class="sources" aria-labelledby="data-h">

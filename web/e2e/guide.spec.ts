@@ -49,6 +49,10 @@ test("첫 화면 주 버튼은 3분 체험 시작(/try)", async ({ page }) => {
   await expect(
     page.getByRole("link", { name: "3분 체험 시작" }),
   ).toHaveAttribute("href", "/try");
+  const guest = page.getByRole("link", { name: "화면별로 둘러보기" });
+  await expect(guest).toHaveAttribute("href", "/guest");
+  await expect(guest).toHaveAccessibleDescription(/가게·처리반·운영·지자체.*보기 전용/);
+  await expect(page.getByRole("link", { name: "직원용 로그인" })).toHaveAttribute("title", "운영진·개발자 전용");
 });
 
 test("둘러보기 역할 화면에는 있고, /try·직원 로그인 화면에는 없다", async ({
