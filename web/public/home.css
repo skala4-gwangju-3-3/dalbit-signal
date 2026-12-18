@@ -14,14 +14,15 @@ a:focus-visible, button:focus-visible, body button.guide-fab:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 4px;
 }
-.top { padding-top: env(safe-area-inset-top); }
+.top { background: var(--night); padding-top: env(safe-area-inset-top); }
 .bar, .bar nav, .sign, .bar a { display: flex; align-items: center; }
-.bar { justify-content: space-between; min-height: 80px; border-bottom: 1px solid var(--line); }
-.sign { gap: 8px; font-weight: 600; font-size: 22px; letter-spacing: -.03em; color: var(--brand); }
+.bar { justify-content: space-between; min-height: 72px; }
+.sign { gap: 8px; font-weight: 600; font-size: 22px; letter-spacing: -.03em; color: var(--paper); }
 .bar nav { gap: 32px; }
-.bar a { min-height: var(--tap); text-decoration: none; font-weight: 500; }
+.bar a { min-height: var(--tap); text-decoration: none; font-weight: 500; color: var(--paper); }
+.top a:focus-visible { outline-color: var(--paper); }
 .bar a:hover { text-decoration: underline; }
-.bar .quiet { color: var(--muted); font-size: 14px; }
+.bar .quiet { color: #c9cfdc; font-size: 14px; }
 
 /* 체험 입구와 미리보기는 같은 축에 둔다. */
 .hero, .data {
@@ -72,7 +73,7 @@ td { color: var(--muted); font-weight: 400; }
 }
 @media (width < 960px) {
   .inner { max-width: 640px; }
-  .bar { min-height: 64px; }
+  .bar { min-height: 56px; }
   .bar nav { gap: 16px; font-size: 14px; }
   .sign { font-size: 18px; gap: 4px; }
   .sign img { width: 20px; height: 32px; }
