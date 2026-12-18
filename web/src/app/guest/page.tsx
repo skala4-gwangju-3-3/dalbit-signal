@@ -22,7 +22,14 @@ export default function Guest() {
   // 오늘 밤 민원 위험도에서 온 운영 역할은 신호 화면으로 바로 간다.
   const toSignal = useSearchParams().get("to") === "signal" && found?.role === "ops";
   const selected = found && toSignal ? { ...found, path: "/ops/signal" } : found;
-  if (selected) return <Enter key={selected.path} choice={selected} />;
+  // 직원으로 로그인한 채 둘러보기 링크를 누르면 보기 전용 세션이 직원 로그인을 덮어쓴다. 먼저 묻는다.
+  const signed = useSigned();
+  const [confirmed, confirm] = useState(false);
+  if (selected) {
+    if (signed === "checking") return <Loading />;
+    if (signed !== "none" && !confirmed) return <SignedIn signed={signed} go={() => confirm(true)} />;
+    return <Enter key={selected.path} choice={selected} />;
+  }
   return (
     <>
       <Brand />
@@ -46,6 +53,52 @@ export default function Guest() {
         </div>
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="foot" href="/">← 처음 화면</a>
+      </main>
+    </>
+  );
+}
+
+type Signed = "checking" | "none" | { name: string; home: string };
+
+function useSigned(): Signed {
+  const [signed, set] = useState<Signed>("checking");
+  useEffect(() => {
+    let live = true;
+    result(api.GET("/api/v1/me", { signal: AbortSignal.timeout(8000) })).then(
+      (me) => {
+        if (!live) return;
+        const staff = me && me.read_only !== true;
+        set(
+          staff
+            ? { name: me.display_name, home: me.role === "merchant" || me.role === "duty" ? "/m" : "/ops" }
+            : "none",
+        );
+      },
+      () => live && set("none"),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return signed;
+}
+
+function SignedIn({ signed, go }: { signed: { name: string; home: string }; go: () => void }) {
+  return (
+    <>
+      <Brand />
+      <main className="phone stack">
+        <h1>직원 계정으로 로그인돼 있어요</h1>
+        <p>
+          지금 {signed.name} 계정으로 로그인돼 있어요. 둘러보기(보기 전용)로 바꾸면 이 로그인이 풀리고
+          처리 단추를 쓸 수 없어요.
+        </p>
+        <a className="btn primary big" href={signed.home}>
+          내 화면으로 돌아가기
+        </a>
+        <Button className="big" onClick={go}>
+          로그인 풀고 둘러보기
+        </Button>
       </main>
     </>
   );
