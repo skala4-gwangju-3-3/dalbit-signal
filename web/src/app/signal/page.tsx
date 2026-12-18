@@ -13,24 +13,18 @@ export const metadata = { title: "오늘 밤 신호 · 달빛신호등" };
 export default function Signal() {
   return (
     <>
-      <Guide text={publicGuide.signal} />
       <Brand>
-        <a href="/login">직원 로그인</a>
+        <div className={styles.actions}>
+          <a href="/login">직원 로그인</a>
+          <Guide text={publicGuide.signal} />
+        </div>
       </Brand>
-      <main className={`wrap stack ${styles.page}`}>
+      <main className={styles.page}>
         <Queries>
           <Board />
         </Queries>
-        <p className="guide">
-          <a href="/guest?role=ops&to=signal">겨울엔 모두 초록이에요. 운영 화면에서 따뜻한 금요일 밤(붐빔·20℃) 가정으로 보기 →</a>{" "}
-          <span className="unit">가정값 · 실제 예보 아님</span>
-        </p>
-        <small className="guide">
-          <span className="unit">소음: 11월 같은 시간대 평균 · 실시간 아님.</span>{" "}
-          <span className="unit">실시간 소음 API 연결 전이라</span>{" "}
-          <span className="unit">지난달 평균을 씁니다.</span>
-        </small>
-        <div className={`card ${styles.rules}`}>
+        <details className={styles.rules}>
+          <summary>신호 계산 방법과 출처</summary>
           <p>
             <strong>
               점수 = (인구 0.5 + <span className="unit">주거 근접 0.3</span>{" "}
@@ -64,9 +58,9 @@ export default function Signal() {
             <span className="unit">예보와 다를 수 있습니다.</span>
           </p>
           <a className="foot" href="/about/data">쓰는 데이터와 출처 보기 →</a>
-        </div>
+        </details>
         <details className={styles.reference}>
-          <summary><h2 className={styles.heading}>달빛야장별 인구 기준</h2></summary>
+          <summary>달빛야장별 인구 기준</summary>
           <table aria-label="달빛야장별 인구 기준">
             <thead>
               <tr>
@@ -94,6 +88,10 @@ export default function Signal() {
           </table>
           <PatternSource />
         </details>
+        <p className={styles.warm}>
+          <a href="/guest?role=ops&to=signal">따뜻한 금요일 밤(붐빔·20℃) 가정으로 보기</a>{" "}
+          <span className="unit">가정값 · 실제 예보 아님</span>
+        </p>
         <footer className="row">
           <a className="btn primary" href="/try">민원부터 회신까지 체험하기 →</a>
           {/* / serves a standalone HTML document, not an App Router page. */}
