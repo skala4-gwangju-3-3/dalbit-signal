@@ -168,7 +168,8 @@ async function demo(browser: Browser, step9: boolean) {
     await expect(mine).toContainText("지자체 이관", { timeout: 30000 });
     await shot(op, "flow-demo-9-이관");
     await mine.getByRole("button", { name: /^\s*되돌리기\s*$/ }).click();
-    await expect(mine.locator(".shift")).not.toContainText("시간 이동", { timeout: 30000 });
+    // 인계 뒤엔 "지자체에 넘김" 배지도 같은 .shift라 가상 민원 배지만 집는다
+    await expect(mine.locator(".shift").filter({ hasText: "가상" })).not.toContainText("시간 이동", { timeout: 30000 });
     await mine.getByRole("button", { name: "닫기" }).click();
     await op.getByRole("button", { name: /^처리할 것 [\d,]+$/ }).click();
     await op.locator(".more summary").click();
