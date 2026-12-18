@@ -75,7 +75,7 @@ test("AI 제공자와 모델의 원래 표기와 버전을 보존한다", () => 
 });
 test("알림과 교대 예약 작업은 한국어로 표시한다", () => {
   expect(ops.systems["dalbit-push"]).toBe("알림 발송");
-  expect(ops.systems["dalbit-roster"]).toBe("처리반 교대");
+  expect(ops.systems["dalbit-roster"]).toBe("상생지원단 교대");
 });
 test("한국 시각", () => {
   expect(dateTime("2026-12-19T12:40:00Z")).toBe("12월 19일(토) 21:40");

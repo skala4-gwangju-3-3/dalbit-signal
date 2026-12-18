@@ -25,8 +25,8 @@ test("[M-04][X-06] 가게 '조치 완료' 대화 상자: Esc·닫기·포커스 
   await page.keyboard.press("Escape");
 });
 
-test("[D-06][D-09][D-10][D-11][D-12][X-06] 처리반 상세: 승인 확인·고치기·가리기·숨기기·지자체 이관하기 대화 상자", async ({ browser }) => {
-  const c = await createReport("대화 상자 점검 — 골목 소음(50_dialogs 처리반)");
+test("[D-06][D-09][D-10][D-11][D-12][X-06] 상생지원단 상세: 승인 확인·고치기·가리기·숨기기·지자체 이관하기 대화 상자", async ({ browser }) => {
+  const c = await createReport("대화 상자 점검 — 골목 소음(50_dialogs 상생지원단)");
   const m = await staffApi("merchant1");
   const id = await reportId(m, c.code);
   expect((await m.post(`/api/v1/reports/${id}/ack`)).status()).toBe(200);
@@ -46,7 +46,7 @@ test("[D-06][D-09][D-10][D-11][D-12][X-06] 처리반 상세: 승인 확인·고�
   await dialogChecks(page, details.getByRole("button", { name: /^진행 안내 보내기$/ }), /이 글로 민원인에게 회신합니다/);
   for (const name of ["분류 고치기", "개인정보 가리기", "민원 숨기기", "지자체 이관하기"])
     await dialogChecks(page, details.getByRole("button", { name: new RegExp(`^${name}$`) }), new RegExp(name));
-  await shot(page, "50-처리반-상세");
+  await shot(page, "50-상생지원단-상세");
 });
 
 test("[O-05][X-06] 운영 상세 서랍: role=dialog '민원 상세'·Esc·닫기·포커스 복귀", async ({ browser }) => {

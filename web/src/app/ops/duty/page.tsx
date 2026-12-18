@@ -159,7 +159,7 @@ function Board({
         )}
       </div>
       {hasAlertsOff && (
-        <small>알림이 꺼진 처리반은 근무 전에 알림을 켜 주세요.</small>
+        <small>알림이 꺼진 상생지원단은 근무 전에 알림을 켜 주세요.</small>
       )}
       <div className="week-grid">
         {dates.map((date) => {
@@ -213,7 +213,7 @@ function Board({
                         )
                       )}
                       <div>
-                        처리반 {shift.user_name} {device(shift.user_id)}
+                        상생지원단 {shift.user_name} {device(shift.user_id)}
                       </div>
                       <div>
                         예비 {shift.backup_user_name || "없음"}{" "}
@@ -227,7 +227,7 @@ function Board({
                     <b>
                       {clock(gap.starts_at)}~{clock(gap.ends_at)}
                     </b>
-                    <span>처리반 없음</span>
+                    <span>상생지원단 없음</span>
                   </div>
                 ))}
                 {editable ? (

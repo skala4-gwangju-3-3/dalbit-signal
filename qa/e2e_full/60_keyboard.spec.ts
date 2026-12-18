@@ -27,7 +27,7 @@ test("[R-04][R-10][X-06] 키보드: 주민 QR → 글 → 보내기 → 접수�
   await expect(page.locator("body")).toContainText(code);
 });
 
-test("[M-03][M-04][D-04][D-06][X-06] 키보드: 가게 열람 → 조치 완료 선택, 처리반 초안 → 승인 → 확인", async ({ browser }) => {
+test("[M-03][M-04][D-04][D-06][X-06] 키보드: 가게 열람 → 조치 완료 선택, 상생지원단 초안 → 승인 → 확인", async ({ browser }) => {
   const c = await createReport("키보드 점검 — 가게 앞 소음(60_keyboard)");
   // 가게
   const { page } = await open(browser, "merchant1");
@@ -90,7 +90,7 @@ test("[M-03][M-04][D-04][D-06][X-06] 키보드: 가게 열람 → 조치 완료 
   await duty.keyboard.press("Enter");
   await expect(confirm).toHaveCount(0);
   await expect(details.locator(".reply").or(details.getByText("(QA 키보드)")).first()).toContainText("(QA 키보드)");
-  await shot(duty, "60-키보드-처리반승인");
+  await shot(duty, "60-키보드-상생지원단승인");
   // 신고자 화면에 회신
   const pub = (await open(browser, null)).page;
   await pub.goto(c.statusPath);

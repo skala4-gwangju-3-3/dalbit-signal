@@ -68,7 +68,7 @@ for (const [name, path, selector] of routes)
       await expect(p.locator(".actions")).toContainText("사용법");
       await expect(p.locator(".actions a")).toHaveCount(2);
       await expect(p.locator(".device-steps button")).toHaveText([
-        "민원 위험도", "QR 민원 접수", "처리반 회신",
+        "민원 위험도", "QR 민원 접수", "상생지원단 회신",
       ]);
       await expect(p.locator(".data tbody tr")).toHaveCount(6);
       await expect(p.locator(".data")).toContainText("창동 5곳");
@@ -175,7 +175,7 @@ test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
   await p.getByText("보내기", { exact: true }).click();
   await expect(p.locator(".ticket")).toBeVisible();
 });
-test("처리반 목록 200건에서도 탭 높이 유지", async ({ page: p }) => {
+test("상생지원단 목록 200건에서도 탭 높이 유지", async ({ page: p }) => {
   await ready(p, "/m?mock=large", ".tabs button");
   await expect(p.locator("article")).toHaveCount(200);
   for (const width of [1024, 1440]) {
@@ -187,7 +187,7 @@ test("처리반 목록 200건에서도 탭 높이 유지", async ({ page: p }) =
         return r.top < box.top || r.bottom > box.bottom;
       });
     });
-    expect(clipped, `${width}px 처리반 탭 잘림`).toBe(false);
+    expect(clipped, `${width}px 상생지원단 탭 잘림`).toBe(false);
   }
 });
 test("운영 200건 선택 응답 시간", async ({ page: p }) => {

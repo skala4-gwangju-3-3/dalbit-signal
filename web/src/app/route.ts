@@ -19,11 +19,11 @@ const previews = [
     caption: "QR로 접수한 가상 민원을 구역별로 모아 봐요",
   },
   {
-    label: "처리반 회신",
+    label: "상생지원단 회신",
     tablet: "detail",
-    wideAlt: "처리반이 열어 본 소음 민원 상세 화면",
+    wideAlt: "상생지원단이 열어 본 소음 민원 상세 화면",
     phone: "duty",
-    alt: "처리반의 회신 글과 회신 승인 버튼",
+    alt: "상생지원단의 회신 글과 회신 승인 버튼",
     caption: "로그인·전화번호 없이 ‘내 민원’ 주소로 회신을 볼 수 있고, 메일을 적으면 메일로도 받아요.",
   },
 ];
@@ -62,7 +62,7 @@ export function GET() {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f8fa">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="description" content="서울 야장 주변의 불편 예보와 QR 민원 접수, 처리반 회신을 직접 체험하는 시연 서비스">
+  <meta name="description" content="서울 야장 주변의 불편 예보와 QR 민원 접수, 상생지원단 회신을 직접 체험하는 시연 서비스">
   <title>달빛신호등 · 서울 야장 주변의 불편 예보와 민원 회신</title>
   <link rel="icon" href="/icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -95,7 +95,7 @@ export function GET() {
         <div class="actions">
           <div>
             <a class="btn primary" href="#howto" aria-describedby="howto-note">사용법 영상 보기</a>
-            <p id="howto-note"><span>민원인·처리반·지자체가</span> <span>쓰는 모습을</span> <span>짧게 보여 드려요</span></p>
+            <p id="howto-note"><span>민원인·상생지원단·지자체가</span> <span>쓰는 모습을</span> <span>짧게 보여 드려요</span></p>
           </div>
           <div>
             <a class="btn" href="/guest" aria-describedby="role-note">화면별로 둘러보기</a>
@@ -141,7 +141,7 @@ export function GET() {
     <section id="howto" class="howto" aria-labelledby="howto-h">
       <div class="inner">
         <h2 id="howto-h">사용법 영상</h2>
-        <p>민원인·처리반·지자체가 어떻게 쓰는지 짧게 보여 드려요. 소리는 꺼져 있어요.</p>
+        <p>민원인·상생지원단·지자체가 어떻게 쓰는지 짧게 보여 드려요. 소리는 꺼져 있어요.</p>
         <video id="howto-video" src="/media/howto.mp4" poster="/media/howto-poster.jpg" muted playsinline loop controls preload="metadata" width="1280" height="720"><track kind="captions" src="/media/howto.vtt" srclang="ko" label="한국어"></video>
       </div>
     </section>

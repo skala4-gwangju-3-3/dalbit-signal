@@ -238,7 +238,7 @@ test("E13 출처 원문", async ({ page: p }) => {
     p.getByText("서울특별시·KT, 서울시 통신데이터", { exact: true }),
   ).toBeVisible();
 });
-test("E16 키보드 민원과 처리반 승인", async ({ page: p }) => {
+test("E16 키보드 민원과 상생지원단 승인", async ({ page: p }) => {
   await p.goto(report);
   await byKey(p, p.getByRole("textbox"));
   await p.keyboard.insertText(text);

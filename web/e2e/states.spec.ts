@@ -291,7 +291,7 @@ test("민원인 언어와 요청 lang", async ({ page: p }) => {
   await expect(hint).toHaveText([
     "이름·연락처는 쓰지 않아도 됩니다.",
     "전화번호 등은 자동으로 가립니다.",
-    "처리반이 이름을 발견하면 직접 가립니다.",
+    "상생지원단이 이름을 발견하면 직접 가립니다.",
   ]);
   for (const [code, title, ...sentences] of [
     [
@@ -299,21 +299,21 @@ test("민원인 언어와 요청 lang", async ({ page: p }) => {
       "何がありましたか？",
       /氏名.*連絡先/,
       /電話番号.*自動/,
-      /氏名.*処理班/,
+      /氏名.*共生支援団/,
     ],
     [
       "zh",
       "发生了什么事？",
       /姓名.*联系方式/,
       /自动.*电话号码/,
-      /处理组.*姓名/,
+      /共生支援团.*姓名/,
     ],
     [
       "en",
       "What happened?",
       /name.*contact details/,
       /automatically.*phone numbers/,
-      /response team.*names/,
+      /Coexistence Support Team.*names/,
     ],
   ] as const) {
     await p.getByRole("combobox").click();

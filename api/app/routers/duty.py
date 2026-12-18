@@ -173,7 +173,7 @@ def validate_shifts(frm: datetime, to: datetime, shifts: list[ShiftIn]) -> list[
         if not (MIN_SHIFT <= b - a <= MAX_SHIFT):
             raise _bad(f"shifts.{i}", "근무 칸은 15분에서 24시간 사이여야 해요.")
         if s.backup_user_id is not None and s.backup_user_id == s.user_id:
-            raise _bad(f"shifts.{i}.backup_user_id", "예비 처리반원은 주 처리반과 다른 사람이어야 해요.")
+            raise _bad(f"shifts.{i}.backup_user_id", "예비 상생지원단원은 주 상생지원단과 다른 사람이어야 해요.")
         out.append((a, b, s.user_id, s.backup_user_id))
     out.sort(key=lambda x: x[0])
     for x, y in zip(out, out[1:], strict=False):
@@ -198,7 +198,7 @@ async def put_duty_roster(body: DutyRosterPut, request: Request, p: Principal = 
             )
             ok = {r["user_id"] for r in await cur.fetchall()}
             if ok != people:
-                raise _bad("shifts", "처리반 역할이 아니거나 이 상권을 맡지 않은 사람이 있어요.")
+                raise _bad("shifts", "상생지원단 역할이 아니거나 이 상권을 맡지 않은 사람이 있어요.")
         await conn.execute("select pg_advisory_xact_lock(hashtext('dalbit_roster:' || %s))", (body.area_id,))
         cur = await conn.execute(
             "select starts_at, ends_at, user_id, backup_user_id from app.duty_roster where area_id = %s and starts_at >= %s and starts_at < %s order by starts_at",

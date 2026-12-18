@@ -65,7 +65,7 @@ async function demo(browser: Browser, step9: boolean) {
   await shot(shop, "flow-demo-3-가게");
 
   // 4. 당번 초안 → 한 낱말 고쳐 승인
-  const { page: duty } = await open(browser, "duty", "처리반");
+  const { page: duty } = await open(browser, "duty", "상생지원단");
   await duty.goto("/m");
   await btn(duty, /^회신 대기 \d+/).click();
   const dr = row(duty, code);
@@ -86,7 +86,7 @@ async function demo(browser: Browser, step9: boolean) {
   await confirm.getByRole("button", { name: /^\s*회신 승인\s*$/ }).click();
   const t5 = Date.now();
   await expect(confirm).toHaveCount(0);
-  await shot(duty, "flow-demo-4-처리반승인");
+  await shot(duty, "flow-demo-4-상생지원단승인");
 
   // 5. 주민 내 신고 회신 도착(RT-03)
   await me.getByRole("link", { name: /내 민원 보기/ }).click();

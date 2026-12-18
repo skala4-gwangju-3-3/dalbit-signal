@@ -23,7 +23,7 @@ test("[R-01][O-01] 사당역 QR 민원이 운영 목록에 보인다", async ({ 
   await noHorizontalOverflow(ops);
 });
 
-test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D-04][D-05][D-06] 주민→가게(열람·되돌리기·조치)→처리반(초안·고침·승인)→주민 회신·만족도", async ({ browser }) => {
+test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D-04][D-05][D-06] 주민→가게(열람·되돌리기·조치)→상생지원단(초안·고침·승인)→주민 회신·만족도", async ({ browser }) => {
   const cfg = await (await (await pwRequest.newContext({ baseURL: test.info().project.use.baseURL })).get("/api/v1/public/config")).json();
   // 주민: QR 화면
   const { page: me } = await open(browser, null, "주민");
@@ -102,7 +102,7 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   await opsApi.dispose();
 
   // 당번: 탭 → 회신 대기 → 상세 → 초안 → 고침 → 승인
-  const { page: duty } = await open(browser, "duty", "처리반");
+  const { page: duty } = await open(browser, "duty", "상생지원단");
   // D-01 기본 탭 규칙: 주소에 탭이 있으면 그 탭이 먼저다
   await duty.goto("/m?tab=open");
   await expect(btn(duty, /^처리할 것 [\d,]+$/), "주소 tab=open → 처리할 것").toHaveAttribute("aria-pressed", "true");
@@ -135,7 +135,7 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   await expect(confirm).toHaveCount(0);
   await expect(duty.getByText("회신을 보냈습니다")).toBeVisible();
   await noHorizontalOverflow(duty);
-  await shot(duty, "flow-roles-05-처리반-승인");
+  await shot(duty, "flow-roles-05-상생지원단-승인");
 
   // 주민: 회신 도착(5초 안) → 4칸 모두 → 만족도
   await expect(me.getByText(mark)).toBeVisible({ timeout: 10000 });
@@ -150,10 +150,10 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   await shot(me, "flow-roles-06-주민-회신만족도");
 });
 
-test("[D-09][D-12][D-11] 처리반: 자기 QA 민원을 고치기(재분류)·지자체 이관하기, 다른 QA 민원 숨기기", async ({ browser }) => {
-  const a = await createReport(`처리반 재분류·이관 시험 ${kstStamp()} 가게 앞 담배 연기가 들어와요.`);
-  const b = await createReport(`처리반 숨기기 시험 ${kstStamp()} 장난 민원입니다.`);
-  const { page } = await open(browser, "duty", "처리반");
+test("[D-09][D-12][D-11] 상생지원단: 자기 QA 민원을 고치기(재분류)·지자체 이관하기, 다른 QA 민원 숨기기", async ({ browser }) => {
+  const a = await createReport(`상생지원단 재분류·이관 시험 ${kstStamp()} 가게 앞 담배 연기가 들어와요.`);
+  const b = await createReport(`상생지원단 숨기기 시험 ${kstStamp()} 장난 민원입니다.`);
+  const { page } = await open(browser, "duty", "상생지원단");
   await page.goto("/m");
   // 기본 탭은 '회신 대기'일 수 있다 → 새 신고는 '진행 중' 탭을 직접 눌러 찾는다
   await btn(page, /^처리할 것 [\d,]+$/).click();
@@ -174,10 +174,10 @@ test("[D-09][D-12][D-11] 처리반: 자기 QA 민원을 고치기(재분류)·�
       await d.getByLabel("이유").fill("QA 시험 재분류");
       const save = d.getByRole("button", { name: /^\s*저장\s*$/ });
       await expect(save).toBeEnabled({ timeout: 15000 });
-      await shot(page, "flow-roles-07-처리반-고치기");
+      await shot(page, "flow-roles-07-상생지원단-고치기");
       await save.click();
       await expect(d).toHaveCount(0);
-      await expect(page.getByText("처리반 수정").filter({ visible: true }).first(), "배지 '처리반 수정'(D-09)").toBeVisible();
+      await expect(page.getByText("상생지원단 수정").filter({ visible: true }).first(), "배지 '상생지원단 수정'(D-09)").toBeVisible();
       await btn(page, /^지자체 이관하기$/).click();
       const e = page.getByRole("dialog", { name: "지자체 이관하기" });
       await e.getByLabel("이유").fill("QA 시험 이관");
@@ -266,7 +266,7 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await expect(fix.getByRole("button", { name: /^\s*저장\s*$/ })).toBeEnabled({ timeout: 15000 });
   await fix.getByRole("button", { name: /^\s*저장\s*$/ }).click();
   await expect(fix).toHaveCount(0);
-  await expect(drawer.getByText("처리반 수정").first()).toBeVisible();
+  await expect(drawer.getByText("상생지원단 수정").first()).toBeVisible();
   await drawer.getByRole("button", { name: /^\s*지자체 이관하기\s*$/ }).click();
   const e = page.getByRole("dialog", { name: "지자체 이관하기" });
   await e.getByLabel("이유").fill("QA 시험 운영 이관");

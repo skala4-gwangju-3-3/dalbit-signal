@@ -15,7 +15,7 @@ test("서울 월요일부터 다음 월요일 직전까지, 연말·자정 경�
     ends_at: at("2027-01-04", "02:00"),
   });
   expect(gapLabel(span(dates[1], "02:00", "06:00"), now)).toBe(
-    "내일 02:00~06:00 처리반 없음",
+    "내일 02:00~06:00 상생지원단 없음",
   );
   expect(nextLabel(at(dates[4], "22:00"))).toBe("금 22:00");
 });
@@ -44,8 +44,8 @@ test("교체할 때 다른 근무는 그대로 두고 읽기 전용 필드는 �
         ...slot,
         area_id,
         id: 1,
-        user_name: "김처리반",
-        backup_user_name: "박처리반",
+        user_name: "김상생",
+        backup_user_name: "박상생",
       },
     ],
   };

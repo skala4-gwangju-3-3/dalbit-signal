@@ -31,7 +31,7 @@ test("전체 상권에서 한 상권으로 좁히고 구역별 QR을 인쇄한�
   );
 });
 
-test("360px 처리반과 가게 목록에서 창동 구역과 민원 번호가 한 줄에 남는다", async ({
+test("360px 상생지원단과 가게 목록에서 창동 구역과 민원 번호가 한 줄에 남는다", async ({
   page,
 }) => {
   const { items }: S["ReportList"] = JSON.parse(

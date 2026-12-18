@@ -25,10 +25,10 @@ test("지자체 이관 뒤 열어 둔 화면에 새로고침 없이 최종 회�
   await p.reload();
   await expect(p.getByText("지자체 이관 목록에 올렸어요")).toBeVisible();
   await expect(
-    p.getByText("지자체 이관 뒤에도 처리반 회신이 오면 이 화면에 보여요"),
+    p.getByText("지자체 이관 뒤에도 상생지원단 회신이 오면 이 화면에 보여요"),
   ).toBeVisible();
   await expect(p.getByText("회신이 왔습니다")).toHaveCount(0);
-  // 화면은 그대로 두고, 처리반이 최종 회신을 승인한다
+  // 화면은 그대로 두고, 상생지원단이 최종 회신을 승인한다
   expect(
     await post(`/reports/${id}/reply`, {
       text: "현장을 확인해 조치했습니다.",

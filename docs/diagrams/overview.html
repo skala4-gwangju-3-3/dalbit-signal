@@ -99,7 +99,7 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
     <div class="lname" style="grid-row:1">민원인</div>
     <div class="lname" style="grid-row:2"><div>AI·서버<small>Jev · luna</small></div></div>
     <div class="lname" style="grid-row:3">가게</div>
-    <div class="lname" style="grid-row:4">처리반</div>
+    <div class="lname" style="grid-row:4">상생지원단</div>
     <div class="lname" style="grid-row:5"><div>운영<small>상황판·근무표</small></div></div>
     <div class="lname" style="grid-row:6">지자체</div>
 
@@ -113,12 +113,12 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
     <div class="step ops" id="o1" style="grid-row:5;grid-column:2/10"><b>접수부터 회신까지 기한과 처리 현황을 한 화면에서 봄</b><span>근무표를 짜면 알림 받을 사람이 자동으로 정해짐 · 민원 위험도 확인</span></div>
     <div class="step ops" id="g1" style="grid-row:6;grid-column:11/13"><b>접수 뒤 24시간 넘기면 이관</b><span>지자체와 운영 화면에 자동 표시</span></div>
   </div>
-  <div class="legend"><span><i class="h"></i>처리반이 확인·승인하는 일</span><span><i></i>화면·서버가 하는 일</span><span><i class="a"></i>AI가 하는 일</span><span><i class="d"></i>보기·관리</span><span style="margin-left:auto">민원 글은 가린 글만 저장 · AI에는 가린 글만 보냄 · 긴급도는 AI 혼자 올리지 못함</span></div>
+  <div class="legend"><span><i class="h"></i>상생지원단이 확인·승인하는 일</span><span><i></i>화면·서버가 하는 일</span><span><i class="a"></i>AI가 하는 일</span><span><i class="d"></i>보기·관리</span><span style="margin-left:auto">민원 글은 가린 글만 저장 · AI에는 가린 글만 보냄 · 긴급도는 AI 혼자 올리지 못함</span></div>
 
   <div class="infra">
     <div><h3>화면과 서버</h3><p>Next.js와 FastAPI를 Vercel 서울 리전에 한 주소로 올림</p></div>
     <div><h3>저장과 예약 작업</h3><p>Supabase PostgreSQL·PostGIS. pg_cron이 수집 5분, 기한 점검 1분, 알림 20초, 예보 15시를 호출</p></div>
-    <div><h3>알림과 회신 메일</h3><p>직원 웹 푸시(브라우저 표준, 가게·처리반·운영). 민원인은 메일(선택·동의, 네이버 SMTP)과 내 민원</p></div>
+    <div><h3>알림과 회신 메일</h3><p>직원 웹 푸시(브라우저 표준, 가게·상생지원단·운영). 민원인은 메일(선택·동의, 네이버 SMTP)과 내 민원</p></div>
     <div><h3>지도</h3><p>카카오맵(운영 화면). 카카오 로컬은 수집 때 음식점 좌표 검증에만 사용</p></div>
   </div>
   <svg id="wires"></svg>

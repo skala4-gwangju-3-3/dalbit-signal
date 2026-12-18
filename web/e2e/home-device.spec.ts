@@ -23,7 +23,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     const steps = [
       ["1단계: 민원 위험도", "forecast-small", "signal-small", "오후 3시"],
       ["2단계: QR 민원 접수", "ops-small", "report-med", "가상 민원"],
-      ["3단계: 처리반 회신", "detail-small", "duty-med", "내 민원"],
+      ["3단계: 상생지원단 회신", "detail-small", "duty-med", "내 민원"],
     ];
 
     const bounds = await figure.boundingBox();
@@ -57,10 +57,10 @@ test("홈 기기: 직접 고르면 그 단계부터 시간을 다시 센다", as
   const figure = await openPreview(page);
   const current = figure.locator("button[aria-current=step]");
   await page.clock.fastForward(4500);
-  await figure.getByRole("button", { name: "3단계: 처리반 회신" }).click();
-  await expect(current).toHaveText("처리반 회신");
+  await figure.getByRole("button", { name: "3단계: 상생지원단 회신" }).click();
+  await expect(current).toHaveText("상생지원단 회신");
   await page.clock.fastForward(5400);
-  await expect(current).toHaveText("처리반 회신");
+  await expect(current).toHaveText("상생지원단 회신");
   await page.clock.fastForward(100);
   await expect(current).toHaveText("민원 위험도");
 });

@@ -8,7 +8,7 @@ const dict: Record<string, string[]> = {
     "민원 내용",
     "이름·연락처는 쓰지 않아도 됩니다.",
     "전화번호 등은 자동으로 가립니다.",
-    "처리반이 이름을 발견하면 직접 가립니다.",
+    "상생지원단이 이름을 발견하면 직접 가립니다.",
     "보내기",
     "다시 보내기",
     "접수 중",
@@ -26,7 +26,7 @@ const dict: Record<string, string[]> = {
     "Report",
     "Your name and contact details are optional.",
     "We automatically hide phone numbers.",
-    "The response team hides any names they spot.",
+    "The Coexistence Support Team hides any names they spot.",
     "Send",
     "Retry",
     "Sending",
@@ -44,7 +44,7 @@ const dict: Record<string, string[]> = {
     "投诉内容",
     "无需填写姓名和联系方式。",
     "系统会自动隐藏电话号码等信息。",
-    "处理组发现姓名后会手动遮盖。",
+    "共生支援团发现姓名后会手动遮盖。",
     "发送",
     "重试",
     "发送中",
@@ -62,7 +62,7 @@ const dict: Record<string, string[]> = {
     "内容",
     "氏名・連絡先の記入は不要です。",
     "電話番号などは自動で伏せます。",
-    "氏名は処理班が見つけたら手作業で伏せます。",
+    "氏名は共生支援団が見つけたら手作業で伏せます。",
     "送信",
     "再送",
     "送信中",
@@ -213,10 +213,10 @@ dict.ko.push("회신 받을 이메일 (선택)", "적어 두면 처리 현황과
 dict.en.push("Email for replies (optional)", "If you add it, we will email you progress updates and the reply.", "You get them even after closing this screen.", "I agree to the use of my email for sending replies", "We collect: email · Used for: sending progress updates and replies", "Deleted: 7 days after the final reply (or 30 days after the report if there is no reply)", "Your report is accepted even if you do not agree.", "Please check your email address", "To get replies by email, please tick the consent box", "We will email you progress updates", "A confirmation email is on its way to the address you gave.", "Progress updates and the reply will go to the same address.", "If you do not see it, check your spam folder.", "We do not collect your name or phone number. Email is collected only if you enter it, used only to send replies, and deleted 7 days after the final reply. Only the text with phone numbers etc. masked is stored, and sent to AI (OpenAI etc., possibly overseas servers) for classification and translation. Email is not sent to AI. A retention period for report text has not been set yet.");
 dict.zh.push("接收回复的邮箱（选填）", "填写后，我们会通过邮件发送处理进度和回复。", "即使关闭此页面也能收到。", "我同意将邮箱用于发送回复", "收集内容：邮箱 · 用途：发送处理进度和回复", "删除时间：最终回复7天后（如无回复，则受理30天后）", "不同意也可以提交投诉。", "请重新确认邮箱地址", "如需通过邮件接收回复，请勾选同意", "我们会通过邮件发送处理进度", "受理确认邮件将发送到您填写的邮箱。", "进度通知和回复也会发送到同一地址。", "如果没有看到邮件，请检查垃圾邮件箱。", "不收集姓名和电话号码。邮箱仅在您填写时收集，只用于发送回复，并在最终回复7天后删除。仅保存已遮盖电话号码等的内容，并发送给AI（OpenAI等，可能位于境外服务器）用于分类和翻译。邮箱不会发送给AI。投诉内容的保存期限尚未确定。");
 dict.ja.push("返信を受け取るメールアドレス（任意）", "入力すると、対応状況と返信をメールでお送りします。", "この画面を閉じても受け取れます。", "返信の送信にメールアドレスを使うことに同意します", "受け取るもの：メールアドレス · 使い道：対応状況と返信の送信", "削除時期：最終返信の7日後（返信がなくても受付から30日後）", "同意しなくても相談は受け付けます。", "メールアドレスをもう一度確認してください", "メールで返信を受け取るには、同意にチェックしてください", "対応状況をメールでお送りします", "入力いただいたメールアドレスに受付確認メールが届きます。", "進捗のお知らせと返信も同じアドレスにお送りします。", "メールが見当たらない場合は迷惑メールフォルダをご確認ください。", "氏名・電話番号は受け取りません。メールアドレスは入力した方からのみ受け取り、返信の送信にだけ使い、最終返信の7日後に削除します。電話番号などを伏せた文だけを保存し、分類・翻訳のためAI（OpenAIなど、海外サーバーの可能性あり）に送ります。メールアドレスはAIに送りません。相談内容の保存期間は未定です。");
-dict.ko.push("지자체 이관 뒤에도 처리반 회신이 오면 이 화면에 보여요.");
-dict.en.push("Even after the handover to the local government, a reply from the response team will appear on this screen.");
-dict.zh.push("即使已移交地方政府，处理组的回复也会显示在此页面。");
-dict.ja.push("自治体への引き継ぎ後も、処理班の返信が届いたらこの画面に表示されます。");
+dict.ko.push("지자체 이관 뒤에도 상생지원단 회신이 오면 이 화면에 보여요.");
+dict.en.push("Even after the handover to the local government, a reply from the Coexistence Support Team will appear on this screen.");
+dict.zh.push("即使已移交地方政府，共生支援团的回复也会显示在此页面。");
+dict.ja.push("自治体への引き継ぎ後も、共生支援団の返信が届いたらこの画面に表示されます。");
 dict.ko.push("회신은 메일과 내 민원 화면으로 받아요", "회신은 내 민원 화면으로 받아요");
 dict.en.push("Replies come by email and on your report screen", "Replies come on your report screen");
 dict.zh.push("回复会发到邮箱和“我的举报”页面", "回复会显示在“我的举报”页面");

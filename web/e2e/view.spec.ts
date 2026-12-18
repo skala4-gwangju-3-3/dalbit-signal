@@ -71,7 +71,7 @@ test("신호 날짜 포커스, 탭·날짜·근거 복원과 가정 제출", asy
   await expect(page.locator(".hatch .basis")).toBeVisible();
 });
 
-test("처리반 탭 새로고침과 열람 후 다음 단추 포커스", async ({ page }) => {
+test("상생지원단 탭 새로고침과 열람 후 다음 단추 포커스", async ({ page }) => {
   await page.goto("/m?mock=duty");
   await page.getByRole("button", { name: /끝남/ }).click();
   await expect(page).toHaveURL(/tab=done/);

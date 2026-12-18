@@ -343,7 +343,7 @@ export function ReportCard({
       <ReportLocation r={r} />
       <strong>
         {merchant && r.is_flagged
-          ? "처리반이 확인 중입니다"
+          ? "상생지원단이 확인 중입니다"
           : r.summary_ko?.trim().split("\n")[0] ||
             `${r.zone_name} ${category[r.category]} 민원`}
       </strong>

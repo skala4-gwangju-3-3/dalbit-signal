@@ -31,7 +31,7 @@ test("셀프 체험: 한 화면에서 민원→열람→조치→초안→승인
   await button(p, "열람").click();
   await expect(button(p, "조치 완료")).toBeVisible();
   await button(p, "조치 완료").click();
-  await expect(p.getByRole("heading", { name: "지금은 처리반 역할입니다" })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "지금은 상생지원단 역할입니다" })).toBeVisible();
   await button(p, "초안 만들기").click();
   await expect(button(p, "승인")).toBeVisible();
   const draft = await p.getByRole("textbox").inputValue();
