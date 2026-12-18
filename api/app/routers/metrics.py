@@ -20,6 +20,14 @@ BASE_WHERE = (
     " and r.created_at >= %s and r.created_at < %s and (%s or not r.is_synthetic)"
 )
 
+HOTSPOT_DAYS = 7
+HOTSPOT_MIN = 3
+HOTSPOT_SQL = (
+    "select r.zone_id, z.name as zone_name, r.category::text as category, count(*)::int as count"
+    " from app.reports r join app.zones z on z.id = r.zone_id" + BASE_WHERE + " and r.created_at >= %s"
+    f" group by 1, 2, 3 having count(*) >= {HOTSPOT_MIN} order by count desc, r.zone_id limit 5"
+)
+
 SUMMARY_SQL = """
 select count(*)::int as received,
   count(*) filter (where r.resolved_at is not null)::int as processed_num,
@@ -50,11 +58,8 @@ async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthe
         "select extract(hour from r.created_at at time zone 'Asia/Seoul')::int as h, count(*)::int as n from app.reports r" + BASE_WHERE + " group by 1", prm
     )
     hours = {x["h"]: x["n"] for x in await cur.fetchall()}
-    cur = await conn.execute(
-        "select r.zone_id, z.name as zone_name, r.category::text as category, count(*)::int as count from app.reports r join app.zones z on z.id = r.zone_id"
-        + BASE_WHERE + " group by 1, 2, 3 order by count desc, r.zone_id limit 5",
-        prm,
-    )
+    # 반복 지점(계약): 같은 구역·같은 유형이 최근 7일(기간 끝 기준) 안 3건 이상, 많은 순 최대 5곳. 없으면 빈 목록.
+    cur = await conn.execute(HOTSPOT_SQL, (*prm, max(frm, to - timedelta(days=HOTSPOT_DAYS))))
     hotspots = await cur.fetchall()
     zs = await appsettings.get("zone_alert", {}) or {}
     cur = await conn.execute(

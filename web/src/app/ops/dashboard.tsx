@@ -763,7 +763,7 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
       <section className="hotspots">
         <div className="row between">
           <h3>
-            반복 지점 <small>전체 상권 기준</small>
+            반복 지점 <small>같은 구역·유형 7일 안 3건 이상</small>
           </h3>
           {spots.length > 3 && (
             <Button onClick={() => show(true)}>전체 보기</Button>
@@ -772,7 +772,7 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
         {spots.length ? (
           <div className="spot-list">{spots.slice(0, 5)}</div>
         ) : (
-          <small>반복된 민원이 없습니다</small>
+          <small>반복 지점 없음</small>
         )}
         {all && (
           <Drawer title="반복 지점" close={() => show(false)}>
