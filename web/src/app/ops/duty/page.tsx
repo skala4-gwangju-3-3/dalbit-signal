@@ -38,7 +38,8 @@ function Schedule({ me }: { me: S["Me"] }) {
             change={(area) => updateView({ area })}
           />
         </div>
-        {me.role !== "ops" && (
+        {/* 둘러보기 운영 역할도 바꿀 수 없으니 같은 안내를 보여 준다(점선 버튼의 이유). */}
+        {(me.role !== "ops" || me.read_only) && (
           <small>보기 전용 · 운영 담당자만 바꿀 수 있어요</small>
         )}
       </div>
