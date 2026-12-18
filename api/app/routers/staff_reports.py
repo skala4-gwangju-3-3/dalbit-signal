@@ -89,7 +89,7 @@ def rate_staff(p: Principal) -> None:
 
 # ---- 읽기 -----------------------------------------------------------------
 DETAIL_EXTRA = """
-       r.text_masked, r.ai_flags, r.ai_model, r.ai_cat_p, r.ai_urg_p, r.ai_attempted_at, r.ai_classified_at, r.ai_latency_ms, r.store_ids,
+       r.text_masked, r.ai_model, r.ai_cat_p, r.ai_urg_p, r.ai_attempted_at, r.ai_classified_at, r.ai_latency_ms, r.store_ids,
        r.resolve_code::text as resolve_code, r.resolve_memo, r.feedback_score,
        (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'display_name', s.display_name, 'category', s.category, 'is_synthetic', s.is_synthetic,
                 'distance_m', round(extensions.st_distance(s.geom::extensions.geography, extensions.st_centroid(zz.geom)::extensions.geography))::int) order by u.o), '[]'::jsonb)
@@ -149,9 +149,10 @@ async def load_detail(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
                     undo_until = until
             break
     review = await appsettings.get("ai_review", {}) or {}
-    text = r["text_masked"] if view.can_see_text(p, r, float(review.get("flag_p_min", 0.5))) else None
+    pii_min = float(review.get("flag_p_min", 0.5))
+    text = r["text_masked"] if view.can_see_text(p, r, pii_min) else None
     return view.detail(
-        r, p, text_masked=text, ai_row=r, stores=stores, events=events, draft=draft, approved=approved,
+        r, p, pii_min=pii_min, text_masked=text, ai_row=r, stores=stores, events=events, draft=draft, approved=approved,
         resolve_code=r["resolve_code"], resolve_memo=r["resolve_memo"], feedback_score=r["feedback_score"], undo_until=undo_until,
     )
 
@@ -188,6 +189,7 @@ async def list_reports(
     win = int(thr.get("window_min", 10))
     threshold = int(thr.get("threshold", 100))
     poll = await appsettings.get("poll", {}) or {}
+    pii_min = float(((await appsettings.get("ai_review", {})) or {}).get("flag_p_min", 0.5))
     async with db.tx() as conn:
         cur = await conn.execute(view.CORE_SELECT + where + " order by r.created_at desc limit %s", wparams + [limit])
         rows = await cur.fetchall()
@@ -217,7 +219,7 @@ async def list_reports(
         )
         alerts = [{**a, "threshold": threshold} for a in await cur.fetchall()]
     body = {
-        "items": [view.core(r, p) for r in rows],
+        "items": [view.core(r, p, pii_min) for r in rows],
         "removed_ids": removed,
         "counts": counts,
         "zone_alerts": alerts,

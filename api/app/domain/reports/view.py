@@ -7,13 +7,14 @@ from typing import Any
 
 from app.core.auth import Principal
 from app.core.http import iso, status_token
+from app.domain.reports.redact import summary_for
 
 OPEN = ("received", "assigned", "acked")
 
 CORE_SELECT = """
 select r.id, r.public_code, r.zone_id, z.name as zone_name, r.area_id,
        v.effective_status::text as status, r.status::text as raw_status, r.category::text as category, r.urgency::text as urgency,
-       r.summary_ko, r.ai_source::text as ai_source, r.ai_confidence, r.needs_review, r.review_reasons, r.is_flagged,
+       r.summary_ko, r.ai_flags, r.ai_source::text as ai_source, r.ai_confidence, r.needs_review, r.review_reasons, r.is_flagged,
        r.emergency_notice, r.created_at, r.updated_at, r.ack_due_at, r.action_due_at, r.reply_due_at,
        r.acked_at, r.resolved_at, r.replied_at, v.ack_remaining_s, v.action_remaining_s, v.reply_remaining_s,
        cardinality(r.store_ids) as store_count, r.group_id,
@@ -38,7 +39,7 @@ def deadline(created_at: datetime, due_at: datetime, done_at: datetime | None, r
     return {"due_at": iso(due_at), "done_at": iso(done_at), "remaining_s": int(remaining_s), "state": state}
 
 
-def core(r: dict[str, Any], p: Principal) -> dict[str, Any]:
+def core(r: dict[str, Any], p: Principal, pii_min: float = 0.5) -> dict[str, Any]:
     demo_path = None
     if r["is_demo_case"] and p.role == "ops" and not p.read_only:  # 둘러보기에는 신고자 상태 링크(쓰기 가능한 토큰)를 주지 않는다
         demo_path = f"/s/{r['public_code']}?t={status_token(r['public_code'])}"
@@ -51,7 +52,7 @@ def core(r: dict[str, Any], p: Principal) -> dict[str, Any]:
         "status": r["status"],
         "category": r["category"],
         "urgency": r["urgency"],
-        "summary_ko": r["summary_ko"],
+        "summary_ko": summary_for(p.role, r["summary_ko"], r, pii_min),
         "ai_source": r["ai_source"],
         "ai_confidence": float(r["ai_confidence"]) if r["ai_confidence"] is not None else None,
         "needs_review": r["needs_review"],
@@ -102,6 +103,7 @@ def detail(
     r: dict[str, Any],
     p: Principal,
     *,
+    pii_min: float = 0.5,
     text_masked: str | None,
     ai_row: dict[str, Any],
     stores: list[dict[str, Any]],
@@ -113,7 +115,7 @@ def detail(
     feedback_score: int | None,
     undo_until: datetime | None,
 ) -> dict[str, Any]:
-    out = core(r, p)
+    out = core(r, p, pii_min)
     flags = ai_row.get("ai_flags") or {}
     lang_ko = r["lang"] == "ko"
     summary = r["summary_ko"]
