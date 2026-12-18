@@ -485,9 +485,8 @@ export function p10Tests() {
       "Jev 1.14.0 (TypeSafe)",
       "GPT-6 luna (OpenAI)",
     ]);
-    await expect(page.getByRole("link", { name: /OA-18655/ })).toHaveText(
-      "서울 열린데이터광장 OA-18655, OA-18656 외 LOCALDATA_072404 구별 6종",
-    );
+    await expect(page.getByRole("link", { name: "OA-18655" })).toHaveAttribute("href", /OA-18655/);
+    await expect(page.getByRole("link", { name: "OA-18656" })).toHaveAttribute("href", /OA-18656/);
     await widths(page);
   });
 
