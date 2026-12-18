@@ -13,7 +13,7 @@ async function chooser(page: Page) {
     await expect(card(page, name)).toBeVisible();
     await expect(page.getByText(guide)).toBeVisible();
   }
-  await expect(card(page, "주민")).toBeVisible();
+  await expect(card(page, "민원인")).toBeVisible();
   await expect(page.getByText("민원을 내고 처리 과정을 확인해요.")).toBeVisible();
   await checkScreen(page, "guest");
 }
@@ -33,9 +33,9 @@ test("첫 화면에서 다섯 역할을 차례로 바꾼다", async ({ page, aut
     await expect(bar(page).getByText("나가기", { exact: true })).toBeVisible();
     await bar(page).getByText("역할 바꾸기", { exact: true }).click();
     await expect(page).toHaveURL("/guest");
-    await expect(card(page, "주민")).toBeVisible();
+    await expect(card(page, "민원인")).toBeVisible();
   }
-  await card(page, "주민").click();
+  await card(page, "민원인").click();
   await expect(page).toHaveURL("/try");
   await expect(page.locator('.journey [aria-current="step"]')).toContainText("민원 접수");
   expect(auth).toEqual(Object.keys(roles).map(() => guestPath));
@@ -119,7 +119,7 @@ for (const role of ["resident", "gu", "ops"] as const) {
       ["민원 접수", ["보내기"]],
       ["가게 열람·조치", ["열람 확인", "조치 완료"]],
       ["처리반 회신 승인", ["초안 만들기", "회신 승인"]],
-      ["주민이 회신 받음", []],
+      ["민원인이 회신 받음", []],
     ] as const) {
       await expect(page.locator('.journey [aria-current="step"]')).toContainText(stage);
       if (role === "resident") await checkScreen(page, `try-${stage}`);
