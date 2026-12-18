@@ -13,6 +13,8 @@
 .roster .shift small[data-off=true] {color:var(--r-text);font-weight:650;}
 .roster .shift button {position:static;justify-content:start;min-height:0;padding:0;background:none;border:none;line-height:1.5;}
 .roster .shift button::after {position:absolute;content:"";inset:0;transform:none;}
+/* 둘러보기에서 꺼진 시간 버튼이 점선 입력칸처럼 보이지 않게 한다. */
+body:has(.guest-bar) .roster .shift button:disabled {border:none;color:var(--ink);font-weight:700;}
 .roster .shift:has(button:is(:focus-visible,:hover)) {outline:2px solid var(--brand);}
 .gap {background:repeating-linear-gradient(-45deg,var(--y-bg) 0 5px,#fffaef 5px 10px);color:var(--y-text);}
 .add-slot {border-style:dashed;color:var(--muted);min-height:44px;}
