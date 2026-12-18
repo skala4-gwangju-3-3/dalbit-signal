@@ -15,8 +15,8 @@ Node 22, npm, Next.js 16.5.2 App Router, React 19, TypeScript 5.9.3. 명령은 `
 - `npm run dev:api`는 목을 끄고 `/api/*`를 `http://127.0.0.1:8000/api/*`로 전달합니다. 별도 FastAPI가 필요합니다. 로그인은 HttpOnly 쿠키를 씁니다. 모드 전환 시 기존 목 탭은 닫고 새로 여세요.
 - `npm run build && npm start`는 기본적으로 목 없는 웹 빌드입니다. 실제 서비스에서는 같은 출처 `/api/*`를 FastAPI에 연결합니다. `next start`만으로는 API를 제공하지 않습니다. 개발용 rewrite는 운영에 적용하지 않습니다.
 - `NEXT_PUBLIC_API_MOCKING=on npm run build && npm start`는 로컬 시연용 목 빌드입니다. **배포하지 마세요.** `npm run e2e`도 이 빌드를 만드므로 끝난 뒤 실제 연동 전에 반드시 목 없이 다시 빌드하세요.
-- 카카오맵은 `NEXT_PUBLIC_KAKAO_MAP_JS_KEY`를 빌드 전에 설정합니다. 등록된 출처는 `http://localhost:3000`, `https://dalbit-signal.vercel.app`입니다. 키 없음·스위치 꺼짐·다른 출처·SDK 오류·5초 지연이면 구역 목록을 사용합니다. CSP는 통합 전 Report-Only입니다. 서버 비밀값은 웹에 넣지 마세요.
-- 다음 개발 서버가 `AGENTS.md`를 자동 생성할 수 있습니다. `public/fonts`, `public/mockServiceWorker.js`, `src/mocks/fixtures.json`은 생성물입니다. 목을 끈 빌드는 워커와 예시 데이터를 제거합니다.
+- 카카오맵은 `NEXT_PUBLIC_KAKAO_MAP_JS_KEY`를 빌드 전에 설정합니다. 등록된 출처는 `http://localhost:3000`, `https://dalbit-signal.vercel.app`입니다. 키 없음·스위치 꺼짐·다른 출처·SDK 오류·5초 지연이면 구역 목록을 사용합니다. CSP는 강제 적용합니다(`src/proxy.ts`가 요청마다 nonce를 만들어 `Content-Security-Policy` 헤더에 넣습니다). 서버 비밀값은 웹에 넣지 마세요.
+- `public/fonts`, `public/mockServiceWorker.js`, `src/mocks/fixtures.json`은 생성물입니다. 목을 끈 빌드는 워커와 예시 데이터를 제거합니다.
 
 ## 목 상태 확인
 
@@ -34,5 +34,5 @@ Node 22, npm, Next.js 16.5.2 App Router, React 19, TypeScript 5.9.3. 명령은 `
 - `npx playwright install chromium` 후 3000번을 비우고 `npm run e2e` — E01~E20, 화면 상태, axe, 느린 4G, 긴 글 등. `test-results/screens/`에 390·1440 캡처를 남깁니다. 키 없이 시험합니다.
 - `npm run check:dev` — 개발용 부품 및 브라우저 컨텍스트에서 SDK 요청을 가로채는 오류·시간 초과 시험입니다. 실제 지도 성공 시험은 아닙니다.
 - `npm run perf` — 3123번에서 목 코드 없는 웹 + Playwright가 로컬 API만 Node MSW로 연결한 시험입니다. 외부 API 또는 운영 측정이 아닙니다. 느린 4G(지연 150ms, 수신 1.6Mbps, 송신 0.75Mbps), 캐시 끔, 너비 390·1440, Layout Instability / LCP 관찰값을 출력합니다.
-- 세 브라우저 명령은 빌드 폴더를 공유하므로 한 번에 하나씩 실행합니다. 결과는 `docs/검증결과.txt`, 인계는 `docs/작업로그.md`에 있습니다.
-- `BASE_URL=<통합 시험 주소> npm run e2e:deployed`는 로컬 서버를 띄우지 않는 E01~E12 진입점입니다. 현재 시나리오는 목의 고정 번호·날짜·역할·상태에 의존합니다. 실서버에서는 테스트 계정 세션, 격리된 시연 데이터, 실제 응답에서 번호를 얻는 단언과 오류 유도 절차가 필요합니다. 운영 주소를 대상으로 그대로 실행하지 마세요. 배포·실기기·Lighthouse 검증은 리드가 진행합니다.
+- 세 브라우저 명령은 빌드 폴더를 공유하므로 한 번에 하나씩 실행합니다.
+- `BASE_URL=<통합 시험 주소> npm run e2e:deployed`는 로컬 서버를 띄우지 않는 E01~E12 진입점입니다. 현재 시나리오는 목의 고정 번호·날짜·역할·상태에 의존합니다. 실서버에서는 테스트 계정 세션, 격리된 시연 데이터, 실제 응답에서 번호를 얻는 단언과 오류 유도 절차가 필요합니다. 운영 주소를 대상으로 그대로 실행하지 마세요. 배포·실기기·Lighthouse 검증은 별도로 진행합니다.

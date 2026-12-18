@@ -1,6 +1,6 @@
 # 목 응답(mock) 사용 규칙
 
-- 모든 JSON은 `../openapi.yaml`의 스키마를 통과한다. 검사(저장소 루트에서): `.venv/bin/python tools/validate_contract.py` 와 `.venv/bin/python tools/check_mocks.py`(manifest의 operationId·status로 openapi의 실제 응답 스키마를 찾아 검사, date-time 형식 포함). 1.0.0(2026-12-16 P1) 결과: 62개 시나리오 실패 0, 고아 파일 0.
+- 모든 JSON은 `../openapi.yaml`의 스키마를 통과한다. 검사(저장소 루트에서): `.venv/bin/python tools/validate_contract.py` 와 `.venv/bin/python tools/check_mocks.py`(manifest의 operationId·status로 openapi의 실제 응답 스키마를 찾아 검사, date-time 형식 포함). 계약 1.0.0 시점(2026-12-16) 결과는 62개 시나리오 실패 0, 고아 파일 0이었다. 이후 계약에 작업이 추가되어, 2026-12-18에 다시 돌린 `check_mocks.py`는 문제 10건으로 끝난다(2xx 목이 없는 작업 7개: `guestLogin`·`getPushConfig`·`sendTestPush`·`getDutyNow`·`getDutyRoster`·`putDutyRoster`·`getOpsBrief`, `notifications.json`이 알림 스키마와 어긋남). 이 목은 갱신하지 않았다.
 - 기준 시각은 2026-12-18(금) 21:40 KST다(시연 밤). 숫자는 화면 모양을 보기 위한 가짜 값이다. 실제 통계처럼 쓰지 않는다.
 - `manifest.json`이 `operationId × status × scenario → file`을 정한다. `file: null`은 본문 없는 204다.
 
@@ -49,5 +49,5 @@
 | metrics_summary.json | MetricsSummary | 운영 지표(합성 120건 포함 표시) |
 | ops_status.json | OpsStatus | 시스템 상태 |
 | demo_reset.json / demo_device.json | DemoResetResult / DemoDeviceResult | 시연 단추 |
-| period_report.json | PeriodReport | C1 리포트(`?mock=enabled`, 기본은 404 = 스위치 꺼짐) |
-| sandbox_start.json / sandbox_replied.json | SandboxState | `/try` S5(`?mock=enabled`, 기본은 404) |
+| period_report.json | PeriodReport | 기간 리포트(`?mock=enabled`, 기본은 404 = 스위치 꺼짐) |
+| sandbox_start.json / sandbox_replied.json | SandboxState | `/try` 체험(`?mock=enabled`, 기본은 404) |
