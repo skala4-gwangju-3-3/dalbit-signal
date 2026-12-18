@@ -48,7 +48,7 @@ export function ReplyEmailField({
       <label htmlFor={id}>{t("회신 받을 이메일 (선택)")}</label>
       <input
         id={id}
-        type="email"
+        type="text"
         inputMode="email"
         autoComplete="email"
         autoCapitalize="none"
@@ -69,6 +69,7 @@ export function ReplyEmailField({
             <input
               type="checkbox"
               checked={value.consent}
+              disabled={busy}
               aria-invalid={value.issue === NEED_CONSENT}
               aria-describedby={describe(id + "consent", NEED_CONSENT)}
               onChange={(e) => set({ consent: e.target.checked })}

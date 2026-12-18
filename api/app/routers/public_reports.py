@@ -133,7 +133,13 @@ async def create_report(
         if body.reply_email_consent is not True:
             raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "reply_email_consent", "reason": "required"}])
         if limits:  # 같은 이메일로 하루 5건까지(팀 기기는 한도 없음). 주소 대신 해시로 센다
-            limits.append((f"mail:{key_hash(email.lower())}", 86400, mail.EMAIL_DAILY_LIMIT))
+            async with db.tx() as conn:
+                cur = await conn.execute(
+                    "select allowed from app.rl_hit(%s, %s, %s)", (f"mail:{key_hash(email.lower())}", 86400, mail.EMAIL_DAILY_LIMIT)
+                )
+                hit = await cur.fetchone()
+            if hit is not None and not hit["allowed"]:
+                email = None  # 넘으면 민원은 그대로 받고 메일만 보내지 않는다(남이 그 주소로 먼저 채워도 진짜 민원이 막히지 않게)
 
     shown = await visible_ids()  # 스위치 꺼짐이면 새 6곳 QR로는 접수하지 않는다(없는 QR과 같은 404)
     blocked_retry: int | None = None
@@ -163,7 +169,10 @@ async def create_report(
                     replay = await cur.fetchone()
                     # 첫 응답을 못 받고 이메일을 적어 다시 보낸 경우: 같은 민원에 주소만 더한다(이미 있으면 그대로) → 접수증의 메일 안내가 거짓이 되지 않는다
                     if replay is not None and email and bytes(replay["idem_body_hash"] or b"") == body_hash:
-                        await conn.execute("insert into app.report_contacts (report_id, email) values (%s, %s) on conflict do nothing", (replay["id"], email))
+                        await conn.execute(
+                            "insert into app.report_contacts (report_id, email) values (%s, %s) on conflict (report_id) do update set email = excluded.email",
+                            (replay["id"], email),
+                        )
                 if blocked_retry is None and replay is None:
                     cur = await conn.execute(
                         INSERT_SQL,
@@ -187,9 +196,14 @@ async def create_report(
     if replay is not None:
         if bytes(replay["idem_body_hash"] or b"") != body_hash:
             raise ApiError(409, "IDEMPOTENCY_MISMATCH")
+        has_mail = bool(email)
         if email:
             await mail.send_now([replay["id"]])
-        return _with_did(json_response(_create_body(replay["public_code"], replay["created_at"], replay["reply_due_at"], replay["emergency_notice"], bool(email)), 200), request, new_did)
+        elif await mail.enabled():  # 이메일 없이 다시 보냈어도 처음에 적은 주소가 있으면 메일이 간다 → 접수증도 그렇게 알린다
+            async with db.tx() as conn:
+                cur = await conn.execute("select 1 from app.report_contacts where report_id = %s", (replay["id"],))
+                has_mail = await cur.fetchone() is not None
+        return _with_did(json_response(_create_body(replay["public_code"], replay["created_at"], replay["reply_due_at"], replay["emergency_notice"], has_mail), 200), request, new_did)
     if row is None:
         async with db.tx() as conn:
             cur = await conn.execute("select accepting from app.zones where qr_token = %s and area_id = any(%s)", (body.qr_token, shown))

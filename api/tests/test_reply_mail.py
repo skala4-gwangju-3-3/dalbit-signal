@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from email import message_from_bytes
 from email.message import EmailMessage
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -38,7 +39,8 @@ SENDER = "sender@example.com"
     [
         ("a@b.co", True), ("  kim.minwon+1@example.com  ", True), ("", False), (None, False), ("abc", False), ("a@b", False),
         ("a b@c.com", False), ("a@b.c", False), ("a@@b.com", False), ("a@b.com\nBcc: x@y.com", False), ("x" * 250 + "@b.com", False),
-        ("민원@example.com", False),
+        ("민원@example.com", False), ("a,b@example.com", False), ('"a"@example.com', False), ("a(b)@example.com", False),
+        ("=?utf-8?q?a=0Ab?=@example.com", False), ("a@b..com", False), ("a@-.c", False), ("kim_minwon%x@mail.example.co.kr", True),
     ],
 )
 def test_clean_email(value, ok):
@@ -46,6 +48,17 @@ def test_clean_email(value, ok):
     assert (out is not None) is ok
     if ok:
         assert out == value.strip()
+
+
+def test_same_address_rule_in_api_db_and_web():
+    """주소 검사식은 API·DB 제약·웹이 글자 하나까지 같아야 한다(한 곳만 느슨하면 저장은 되는데 메일을 못 만드는 주소가 생긴다)."""
+    root = Path(__file__).resolve().parents[2]
+    pat = mail.EMAIL_RE.pattern
+    assert f"email ~ '{pat}'" in (root / "supabase/migrations/0100_reply_email.sql").read_text(encoding="utf-8")
+    assert f"const EMAIL = /{pat}/;" in (root / "web/src/lib/reply-email.ts").read_text(encoding="utf-8")
+    # 받아 주는 주소는 모두 메일 머리줄에 그대로 실린다(갈라지거나 예외가 나지 않는다)
+    for addr in ("a@b.co", "kim.minwon+1@example.com", "A_b%c-d@x-y.example.kr"):
+        assert mail.build({**_row("received"), "email": addr}, SENDER)["To"] == addr
 
 
 def _row(kind: str, lang: str = "ko", reply: str | None = None) -> dict:
@@ -316,6 +329,11 @@ def test_resend_with_same_key_adds_address_once(conn, sent):
     rid = _rid(conn, first.json()["public_code"])
     assert conn.execute("select count(*) as n from app.report_contacts where report_id = %s", (rid,)).fetchone()["n"] == 1
     assert _outbox(conn, rid) == [("received", "done")] and len(sent) == 1
+    # 이메일 없이 또 보내도 접수증은 사실대로(주소가 있으니 메일이 간다). 주소를 고쳐 보내면 뒤 메일은 고친 주소로 간다
+    with TestClient(app) as cl:
+        assert cl.post("/api/v1/public/reports", json=base, headers=key).json()["reply_mail"] is True
+        cl.post("/api/v1/public/reports", json={**base, "reply_email": "fixed@example.com", "reply_email_consent": True}, headers=key)
+    assert conn.execute("select email from app.report_contacts where report_id = %s", (rid,)).fetchone()["email"] == "fixed@example.com"
 
 
 @local_db
@@ -343,9 +361,41 @@ def test_switch_off_keeps_old_flow(conn, sent):
 @local_db
 def test_same_address_daily_limit(conn, sent):
     addr = f"limit-{uuid.uuid4().hex[:8]}@example.com"
-    codes = [_post(_qr(conn), f"[QA시험] 회신 메일 한도 {i}", reply_email=addr, reply_email_consent=True).status_code for i in range(mail.EMAIL_DAILY_LIMIT + 1)]
-    assert codes == [201] * mail.EMAIL_DAILY_LIMIT + [429]
+    res = [_post(_qr(conn), f"[QA시험] 회신 메일 한도 {i}", reply_email=addr, reply_email_consent=True) for i in range(mail.EMAIL_DAILY_LIMIT + 1)]
+    # 한도를 넘어도 민원은 받는다. 메일만 보내지 않고 접수증에도 메일 안내를 싣지 않는다(남이 그 주소를 먼저 채워도 진짜 민원이 막히지 않게)
+    assert [r.status_code for r in res] == [201] * (mail.EMAIL_DAILY_LIMIT + 1)
+    assert [r.json().get("reply_mail", False) for r in res] == [True] * mail.EMAIL_DAILY_LIMIT + [False]
     assert len(sent) == mail.EMAIL_DAILY_LIMIT
+    assert conn.execute("select count(*) as n from app.report_contacts where report_id = %s", (_rid(conn, res[-1].json()["public_code"]),)).fetchone()["n"] == 0
+
+
+@local_db
+def test_broken_row_fails_alone_and_daily_cap_holds_queue(conn, sent, monkeypatch):
+    real = mail.build
+    bad: list[str] = []
+
+    def build(row, sender):  # noqa: ANN001
+        if row["public_code"] in bad:
+            raise ValueError("address parts cannot contain CR or LF")
+        return real(row, sender)
+
+    monkeypatch.setattr(mail, "build", build)
+    first = _post(_qr(conn), "[QA시험] 회신 메일 정상 1", reply_email=ADDR, reply_email_consent=True).json()["public_code"]
+    with TestClient(app) as cl:
+        key = {"Idempotency-Key": str(uuid.uuid4())}
+        base = {"qr_token": _qr(conn), "text": "[QA시험] 회신 메일 못 만드는 행", "lang": "ko"}
+        broken = cl.post("/api/v1/public/reports", json=base, headers=key).json()["public_code"]
+        bad.append(broken)
+        assert cl.post("/api/v1/public/reports", json={**base, "reply_email": ADDR, "reply_email_consent": True}, headers=key).status_code == 200
+    # 메일을 만들 수 없는 행은 그 행만 실패로 닫힌다(다시 맡지 않는다). 접수는 그대로 되고 다른 메일도 간다
+    assert _outbox(conn, _rid(conn, broken)) == [("received", "failed")] and _outbox(conn, _rid(conn, first)) == [("received", "done")]
+    assert conn.execute("select last_error from app.mail_outbox where report_id = %s", (_rid(conn, broken),)).fetchone()["last_error"] == "ValueError"
+    # 하루 발송 상한에 닿으면 보내지 않고 대기에 둔다(접수는 201)
+    monkeypatch.setattr(mail, "DAILY_SEND_CAP", 0)
+    n = len(sent)
+    held = _post(_qr(conn), "[QA시험] 회신 메일 하루 상한", reply_email=ADDR, reply_email_consent=True)
+    assert held.status_code == 201 and _outbox(conn, _rid(conn, held.json()["public_code"])) == [("received", None)] and len(sent) == n
+    conn.execute("update app.mail_outbox set state = 'skipped' where report_id = %s", (_rid(conn, held.json()["public_code"]),))
 
 
 async def _staff(c: psycopg.Connection) -> Principal:
@@ -412,6 +462,13 @@ async def test_retry_then_fail_and_auto_escalation_and_purge(conn, sent):
         conn.execute("update app.mail_outbox set attempts = %s, next_try_at = now() where report_id = %s", (mail.MAX_ATTEMPTS - 1, rid))
         assert (await mail.dispatch())["failed"] == 1
         assert _outbox(conn, rid) == [("received", "failed")]
+        # 다섯 번 맡고도 못 끝낸 행(보내다 죽은 경우)은 다시 맡지 않고 실패로 닫는다. 스위치가 꺼져 있으면 cron 은 API 를 부르지 않는다
+        conn.execute("update app.mail_outbox set state = null, next_try_at = now() where report_id = %s", (rid,))
+        assert conn.execute("select app.mail_pending() as p").fetchone()["p"] is True
+        _features(conn, False)
+        assert conn.execute("select app.mail_pending() as p").fetchone()["p"] is False
+        _features(conn, True)
+        assert (await mail.dispatch())["claimed"] == 0 and _outbox(conn, rid) == [("received", "failed")]
         async with db.tx() as ac:
             assert await mail.detail_state(ac, rid) == {"sent": 0, "pending": 0, "failed": 1}
         # 자동 이관(sla_tick 과 같은 상태 변경) → 대기 → cron 발송

@@ -2,15 +2,14 @@ import type { S } from "./labels";
 
 export const BAD_EMAIL = "이메일 주소를 다시 확인해 주세요";
 export const NEED_CONSENT = "이메일로 회신을 받으려면 동의에 체크해 주세요";
-// 서버와 같은 규칙: 앞뒤 공백을 뺀 뒤 254자 이하, 영문·숫자·기호(ASCII)만, 이 정규식.
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const ASCII = /^[\x21-\x7e]+$/;
+// 서버·DB와 글자 하나까지 같은 식(api/tests/test_reply_mail.py 가 세 곳을 대조한다): 앞뒤 공백을 뺀 뒤 6~254자, 영문·숫자와 . _ % + - 만.
+const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
 
 // 빈 칸은 선택 칸이라 문제없음("").
 export function emailIssue(email: string, consent: boolean): string {
   const v = email.trim();
   if (!v) return "";
-  if (v.length > 254 || !ASCII.test(v) || !EMAIL.test(v)) return BAD_EMAIL;
+  if (v.length < 6 || v.length > 254 || !EMAIL.test(v)) return BAD_EMAIL;
   return consent ? "" : NEED_CONSENT;
 }
 
