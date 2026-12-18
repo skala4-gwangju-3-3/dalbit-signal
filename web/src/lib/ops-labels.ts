@@ -128,3 +128,10 @@ export const areaGroups = (options: readonly string[]) =>
   options.some((v) => v.startsWith("yj-"))
     ? { groups: areaGroup, groupNotes, tones: tone, hints: areaHint, tags: areaTag }
     : undefined;
+
+// 운영 현황 지표 제목: 상권을 골랐으면 그 상권 이름, 전체 합계 보기(또는 상권 미선택)일 때만 "전체 상권 N곳 합계".
+export const metricsScope = (area: string, whole: boolean) => (area === "all" || whole ? "all" : area);
+export const metricsTitle = (scope: string, areaCount: number | undefined, days: number | undefined) => {
+  const name = scope === "all" ? (areaCount === undefined ? "전체 상권" : `전체 상권 ${areaCount}곳 합계`) : ((areaOptions as Record<string, string>)[scope] ?? scope);
+  return days === undefined ? name : `${name} · 최근 ${days}일`;
+};

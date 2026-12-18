@@ -9,7 +9,7 @@ import { AreaDuty } from "@/components/duty";
 import Share from "./share";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
 import { type S, category, keys } from "@/lib/labels";
-import { areaGroups, areaSource, areaOptions, shortZone } from "@/lib/ops-labels";
+import { areaGroups, areaSource, areaOptions, shortZone, metricsScope, metricsTitle } from "@/lib/ops-labels";
 import { MetaList } from "@/components/meta-list";
 import { interval, clock, duration, lastWeek, formatTime } from "@/lib/time";
 import { formatNumber, formatUnits } from "@/lib/number";
@@ -245,12 +245,20 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
   const demo = !me.read_only && me.role === "ops" && me.demo_mode;
   const mapEnabled = canShowMap(me);
   const q = useReports(me, { include_synthetic: synthetic }, true);
+  // 지표는 고른 상권 값이 기본. "전체 상권 합계"로 바꾼 것은 그 상권을 보는 동안만 유지한다.
+  const [wholeFor, setWholeFor] = useState<string | null>(null);
+  const mScope = metricsScope(area, wholeFor === area);
   const metrics = useQuery({
-    queryKey: ["metrics", synthetic],
+    queryKey: ["metrics", synthetic, mScope],
     queryFn: () =>
       result(
         api.GET("/api/v1/metrics/summary", {
-          params: { query: { include_synthetic: synthetic } },
+          params: {
+            query: {
+              include_synthetic: synthetic,
+              ...(mScope === "all" ? {} : { area: mScope as S["AreaId"] }),
+            },
+          },
         }),
       ),
     refetchInterval: interval(me.poll.ops_ms),
@@ -513,15 +521,23 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         <section className="panel stack metrics">
           <div className="row between">
             <h2>
-              {places.data ? `전체 상권 ${formatNumber(places.data.areas.length)}곳 합계` : "전체 상권"}
-              {metrics.data && (
-                <>
-                  {" · 최근 "}
-                  {formatNumber(Math.ceil((Date.parse(metrics.data.to) - Date.parse(metrics.data.from)) / 86400000))}
-                  {"일"}
-                </>
+              {metricsTitle(
+                mScope,
+                places.data?.areas.length,
+                metrics.data
+                  ? Math.ceil((Date.parse(metrics.data.to) - Date.parse(metrics.data.from)) / 86400000)
+                  : undefined,
               )}
             </h2>
+            {area !== "all" && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setWholeFor(wholeFor === area ? null : area)}
+              >
+                {mScope === "all" ? `${areaOptions[area]} 값 보기` : "전체 상권 합계 보기"}
+              </button>
+            )}
             <div className="row synthetic">
               <label>
                 <input

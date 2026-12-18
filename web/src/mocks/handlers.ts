@@ -412,6 +412,26 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         ])
           if (ratio) ratio.num = ratio.den = 0;
       }
+      if (id === "getMetricsSummary" && q.get("area")) {
+        // 상권별 값: 상권 id로 정해지는 고정 비율로 줄여 상권마다 다르게 보인다(목 전용).
+        const metrics = data as S["MetricsSummary"];
+        const seed = Array.from(q.get("area")!).reduce((n, c) => n + c.charCodeAt(0), 0);
+        const f = 0.06 + (seed % 7) * 0.02;
+        const cut = (n: number) => Math.round(n * f);
+        const ratio = (r: { num: number; den: number }, shift: number) => {
+          r.den = cut(r.den);
+          r.num = Math.min(r.den, Math.round(r.den * (0.4 + ((seed + shift) % 6) * 0.09)));
+        };
+        metrics.received = cut(metrics.received);
+        metrics.first_reply_min.n = cut(metrics.first_reply_min.n);
+        if (metrics.first_reply_min.p50 != null) metrics.first_reply_min.p50 = Math.round((metrics.first_reply_min.p50 * (0.5 + (seed % 5) * 0.3)) * 10) / 10;
+        for (const c of metrics.by_category) c.count = cut(c.count);
+        for (const h of metrics.by_hour) h.count = cut(h.count);
+        metrics.hotspots = metrics.hotspots.filter((_, i) => i < seed % 3);
+        ratio(metrics.processed, 1);
+        ratio(metrics.reply_within_24h, 2);
+        if (metrics.action_completion) ratio(metrics.action_completion, 3);
+      }
       if (id === "getSignalBoard" || id === "getPublicSignal") {
         const signal = data as S["PublicSignal"] | S["SignalBoard"];
         signal.pop_mode = "live";
