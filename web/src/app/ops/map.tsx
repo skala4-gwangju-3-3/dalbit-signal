@@ -136,7 +136,8 @@ function AllAreas({
             map,
             path,
             strokeColor: "#1e2a4a",
-            strokeWeight: 2,
+            strokeWeight: 1,
+            strokeOpacity: 0.55,
             fillColor: "#1e2a4a",
             fillOpacity: 0.25,
           });
@@ -292,7 +293,8 @@ function Zones({
         new k.Polygon({
           path,
           map,
-          strokeWeight: 3,
+          strokeWeight: 1,
+          strokeOpacity: 0.45,
           strokeColor: "#1e2a4a",
           fillOpacity: 0,
         });
@@ -312,6 +314,7 @@ function Zones({
             path,
             map,
             strokeWeight: 1,
+            strokeOpacity: 0.32,
             strokeColor: "#1e2a4a",
             fillColor,
             fillOpacity: 0.35,
@@ -401,8 +404,8 @@ function Zones({
         button.toggleAttribute("data-dim", dim);
         shapes.forEach((shape) =>
           shape.setOptions({
-            strokeWeight: selected ? 3 : 1,
-            strokeOpacity: dim ? 0.5 : 1,
+            strokeWeight: selected ? 2 : 1,
+            strokeOpacity: selected ? 0.85 : dim ? 0.16 : 0.32,
             fillOpacity: selected ? 0.55 : dim ? 0.18 : 0.35,
           }),
         );

@@ -44,10 +44,10 @@ for (const path of ["/", "/signal", "/about/data"]) {
   });
 }
 
-test("첫 화면 주 버튼은 3분 둘러보기(/try)", async ({ page }) => {
+test("첫 화면 주 버튼은 3분 체험 시작(/try)", async ({ page }) => {
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: /3분 둘러보기/ }),
+    page.getByRole("link", { name: "3분 체험 시작" }),
   ).toHaveAttribute("href", "/try");
 });
 

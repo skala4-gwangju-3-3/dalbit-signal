@@ -62,23 +62,28 @@ for (const [name, path, selector] of routes)
     await ready(p, path, selector);
     const brand = p.locator(name === "home" ? ".sign" : ".nav .brand");
     await expect(brand).toHaveText("달빛신호등");
-    await expect(brand.locator(".moon")).toHaveText("달빛");
-    await expect(brand.locator(".moon")).toHaveCSS("color", "rgb(241, 232, 200)");
     if (name === "home") {
       await expect(p).toHaveURL("/");
-      await expect(p.locator("h1")).toHaveText("오늘 밤 민원, 장사 전에 먼저 봅니다");
-      await expect(p.locator(".flow li .time")).toHaveText([
-        "15:00",
-        "17:00",
-        "18:00~06:00",
-        "24시간 안",
+      await expect(p.locator("h1")).toHaveText("오늘 밤 야장, 어느 골목을 살필까요?");
+      await expect(p.locator(".note")).toHaveText("회원가입·로그인 없이 바로 체험");
+      await expect(p.locator(".actions")).toContainText("가상 민원");
+      await expect(p.locator(".actions a")).toHaveCount(2);
+      await expect(p.locator(".device-steps button")).toHaveText([
+        "오늘 밤 신호", "QR 민원 접수", "처리반 회신",
       ]);
-      await expect(p.locator(".roles li")).toHaveCount(5);
-      await expect(p.locator(".shots .ops")).toHaveAttribute("loading", "eager");
-      await expect(p.locator(".shots .phone img").first()).toHaveAttribute("loading", "eager");
-      await expect(p.locator("figcaption")).toHaveText("운영 화면과 주민 민원 화면 · 둘러보기의 가상 민원 자료");
-      for (const href of ["/signal", "/try", "/guest", "/login", "/about/data", "/guest?role=ops", "/guest?role=merchant", "/guest?role=duty", "/guest?role=gu"])
+      await expect(p.locator(".data tbody tr")).toHaveCount(6);
+      await expect(p.locator(".data")).toContainText("창동 5곳");
+      await expect(p.locator("body")).not.toContainText(/공개 저장소|GitHub|주민 확인|주민 민원/i);
+      await expect(p.locator('a[href*="github.com"]')).toHaveCount(0);
+      for (const device of ["tablet", "phone"]) {
+        await expect(p.locator(`.shots .${device} img`).first()).toHaveAttribute("loading", "eager");
+      }
+      await expect(p.locator("figcaption")).toHaveText(/오후 3시 예보/);
+      for (const href of ["/signal", "/try", "/guest", "/login", "/about/data"])
         await expect(p.locator(`a[href="${href}"]:visible`).first()).toBeVisible();
+    } else {
+      await expect(brand.locator(".moon")).toHaveText("달빛");
+      await expect(brand.locator(".moon")).toHaveCSS("color", "rgb(241, 232, 200)");
     }
     if (name === "ops" || name === "gu") {
       await expect(p.getByText(/현장 확인 전 임시 경계/)).toHaveCount(1);
@@ -99,9 +104,9 @@ for (const [name, path, selector] of routes)
       });
       expect.soft(size.x, `${name} ${width}`).toBeLessThanOrEqual(0);
       if (name === "home" && width === 1440) {
-        const ops = p.locator(".shots .ops");
-        await expect(ops).toHaveJSProperty("naturalWidth", 1400);
-        await expect(ops).toBeVisible();
+        const forecast = p.locator(".shots .tablet img").first();
+        await expect(forecast).toHaveJSProperty("naturalWidth", 1400);
+        await expect(forecast).toBeVisible();
       }
       if (name === "ops") {
         const layout = await p.evaluate(() => {
