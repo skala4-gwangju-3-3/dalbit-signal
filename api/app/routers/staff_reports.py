@@ -133,12 +133,16 @@ async def load_detail(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
         {"id": int(e["id"]), "at": iso(_dt(e["created_at"])), "type": e["type"], "actor_role": e["actor_role"], "actor_name": e["actor_name"], "detail": e["detail"] or {}}
         for e in ev_rows
     ]
+    review = await appsettings.get("ai_review", {}) or {}
+    pii_min = float(review.get("flag_p_min", 0.5))
+    see_text = view.can_see_text(p, r, pii_min)
+    guest_hide = p.read_only and not see_text  # 둘러보기에는 개인정보 의심 건의 회신 초안·조치 메모도 내지 않는다(민원 글을 되풀이할 수 있다)
     draft = None
     approved: list[dict[str, Any]] = []
     for rp in r["replies_j"]:
         if rp["approved_at"] is not None:
             approved.append({"text": rp["approved_text"], "lang": rp["lang"], "text_ko": rp["approved_text_ko"], "approved_at": iso(_dt(rp["approved_at"])), "kind": rp["approved_kind"] or "final"})
-        elif p.role != "merchant" and rp["draft_text"]:
+        elif p.role != "merchant" and not guest_hide and rp["draft_text"]:
             draft = {"text": rp["draft_text"], "lang": rp["lang"], "text_ko": rp["draft_text_ko"], "source": rp["draft_source"] or "template", "created_at": iso(_dt(rp["draft_created_at"]))}
     approved.sort(key=lambda a: str(a["approved_at"]))
     undo_until = None
@@ -150,12 +154,10 @@ async def load_detail(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
                 if until > datetime.now(UTC):
                     undo_until = until
             break
-    review = await appsettings.get("ai_review", {}) or {}
-    pii_min = float(review.get("flag_p_min", 0.5))
-    text = r["text_masked"] if view.can_see_text(p, r, pii_min) else None
+    text = r["text_masked"] if see_text else None
     d = view.detail(
         r, p, pii_min=pii_min, text_masked=text, ai_row=r, stores=stores, events=events, draft=draft, approved=approved,
-        resolve_code=r["resolve_code"], resolve_memo=r["resolve_memo"], feedback_score=r["feedback_score"], undo_until=undo_until,
+        resolve_code=r["resolve_code"], resolve_memo=None if guest_hide else r["resolve_memo"], feedback_score=r["feedback_score"], undo_until=undo_until,
     )
     if p.role != "merchant" and await mail.enabled():  # 꺼져 있으면 새 표(0100)를 읽지 않는다. 주소는 내지 않고 대상 여부·통수만
         rm = await mail.detail_state(conn, rid)

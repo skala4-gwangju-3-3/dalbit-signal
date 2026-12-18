@@ -178,8 +178,10 @@ async def create_report(
                     replay = await cur.fetchone()
                     # 첫 응답을 못 받고 이메일을 적어 다시 보낸 경우: 같은 민원에 주소만 더한다(이미 있으면 그대로) → 접수증의 메일 안내가 거짓이 되지 않는다
                     if replay is not None and email and bytes(replay["idem_body_hash"] or b"") == body_hash:
-                        saved = 0
-                        if await mail_ok(conn):
+                        cur = await conn.execute("select email from app.report_contacts where report_id = %s", (replay["id"],))
+                        have = await cur.fetchone()
+                        saved = 1 if have and have["email"] == email else 0  # 같은 주소가 이미 있으면 그대로(통신 재시도로 한도를 또 쓰지 않게)
+                        if not saved and await mail_ok(conn):
                             # 지우는 날은 처음 접수한 때부터 센다(접수 30일·최종 회신 7일). 이미 지난 민원·숨긴 민원에는 주소를 다시 넣지 않는다
                             cur = await conn.execute(
                                 "insert into app.report_contacts (report_id, email, purge_at)"

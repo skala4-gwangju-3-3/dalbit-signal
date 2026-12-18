@@ -177,3 +177,42 @@ def test_guest_cookie_stops_working_when_switch_is_off(monkeypatch):
     with pytest.raises(ApiError) as e:
         asyncio.run(feats(False))
     assert e.value.status == 401
+
+
+def test_guest_detail_hides_draft_and_memo_of_pii_suspected_report(monkeypatch):
+    """개인정보 의심 건은 둘러보기 상세에서 글뿐 아니라 회신 초안·조치 메모도 내지 않는다(초안이 민원 글을 되풀이할 수 있다). 직원은 그대로."""
+    import asyncio
+
+    from app.core import appsettings
+    from app.domain.mail import service as mail
+    from app.domain.reports import view
+    from app.routers import staff_reports
+
+    row = {"store_ids": [], "stores_j": [], "events_j": [], "text_masked": "김○○ 씨가 3동 502호 앞에서 소리를 질러요", "ai_flags": {"pii": 0.9},
+           "replies_j": [{"approved_at": None, "draft_text": "3동 502호 앞 소음은 안내했어요", "lang": "ko", "draft_text_ko": None, "draft_source": "ai", "draft_created_at": None}],
+           "resolve_code": None, "resolve_memo": "502호 방문", "feedback_score": None}
+
+    class Conn:
+        async def execute(self, *a):
+            return self
+
+        async def fetchone(self):
+            return row
+
+    async def get(key, default=None):
+        return default
+
+    async def off():
+        return False
+
+    monkeypatch.setattr(appsettings, "get", get)
+    monkeypatch.setattr(mail, "enabled", off)
+    monkeypatch.setattr(view, "detail", lambda r, p, **kw: kw)
+    rid = uuid.uuid4()
+    guest = asyncio.run(staff_reports.load_detail(Conn(), rid, auth.guest_principal(str(uuid.uuid4()))))
+    staff = asyncio.run(staff_reports.load_detail(Conn(), rid, auth.Principal(user_id=uuid.uuid4(), role="ops", display_name="운영")))
+    assert guest["text_masked"] is None and guest["draft"] is None and guest["resolve_memo"] is None
+    assert staff["text_masked"] == row["text_masked"] and staff["draft"]["text"] == row["replies_j"][0]["draft_text"] and staff["resolve_memo"] == "502호 방문"
+    row["ai_flags"] = {"pii": 0.1}  # 의심 건이 아니면 둘러보기에도 그대로
+    ok = asyncio.run(staff_reports.load_detail(Conn(), rid, auth.guest_principal(str(uuid.uuid4()))))
+    assert ok["text_masked"] == row["text_masked"] and ok["draft"] is not None and ok["resolve_memo"] == "502호 방문"
