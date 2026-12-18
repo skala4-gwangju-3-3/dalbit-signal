@@ -6,7 +6,7 @@ import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
 import { useLanguage } from "@/components/language";
-import { remaining } from "@/lib/time";
+import { duration, remaining } from "@/lib/time";
 import { Public } from "@/components/public";
 import {
   Banner,
@@ -18,6 +18,8 @@ import {
   Card,
 } from "@/components/ui";
 const poll = (p: S["PublicReportStatus"]) => p.poll_after_ms;
+// 내 민원에서 나갈 길. 번역 사전(messages.ts)을 건드리지 않게 이 화면에만 둔다.
+const home = { ko: "처음 화면", en: "Home", zh: "首页", ja: "ホーム" } satisfies Record<S["Lang"], string>;
 const Push = dynamic(() => import("@/components/push"), { ssr: false });
 export default function Status({
   code,
@@ -75,12 +77,19 @@ function Receipt({
   token: string;
   enabled: boolean;
 }) {
-  const { t, selector, date } = useLanguage(enabled);
+  const { t, selector, date, language } = useLanguage(enabled);
   const params = { path: { public_code: p.public_code }, query: { t: token } };
-  const left = remaining(
+  const seconds =
     (Date.parse(p.reply_due_at) - Date.parse(p.server_time)) / 1000 -
-      (p.demo_shift_min ?? 0) * 60,
-  ).replace(/시간|분 남음|분 지남/g, t);
+    (p.demo_shift_min ?? 0) * 60;
+  // 번역 낱말에는 '일'이 없다. 다른 언어에서는 "1일 남음"이 한국어로 남지 않게 시간·분으로만 적는다.
+  const left =
+    language === "ko"
+      ? remaining(seconds)
+      : `${duration(Math.ceil(Math.abs(seconds) / 60))} ${seconds < 0 ? "지남" : "남음"}`.replace(
+          /시간|분 남음|분 지남/g,
+          t,
+        );
   const [rated, mark] = useState(false);
   const [busy, set] = useState(false);
   const [error, fail] = useState<unknown>();
@@ -175,6 +184,9 @@ function Receipt({
       </div>
       <h2>{t("처리 기록")}</h2>
       <Timeline items={p.timeline} t={t} />
+      {/* / serves a standalone HTML document, not an App Router page. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a className="foot" href="/">← {home[language]}</a>
     </>
   );
 }
