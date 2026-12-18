@@ -461,7 +461,7 @@ async def test_reply_and_escalation_mails_through_staff_endpoints(conn, sent):
     p = await _staff(conn)
     await db.open_pool()
     try:
-        res = await staff_reports.approve_reply(rid, staff_reports.ReplyRequest(text="처리반이 가게에 안내하러 가고 있어요.", kind="progress"), None, p)
+        res = await staff_reports.approve_reply(rid, staff_reports.ReplyRequest(text="상생지원단이 가게에 안내하러 가고 있어요.", kind="progress"), None, p)
         d = json.loads(res.body)
         assert d["reply_mail"] == {"sent": 1, "pending": 1, "failed": 0}  # 응답은 커밋 전에 만든다: 접수 확인 1통은 보냈고 진행 안내는 보낼 차례
         validate_response("approveReply", 200, d)
@@ -486,7 +486,7 @@ async def test_reply_and_escalation_mails_through_staff_endpoints(conn, sent):
     assert _outbox(conn, rid2) == [("received", "done"), ("escalated", "done")]
     bodies = [_parts(m)[0] for m in sent]
     assert len(sent) == 5 and all(m["To"] == ADDR for m in sent)
-    assert "처리반이 가게에 안내하러 가고 있어요." in bodies[2] and "조치 중" in bodies[2]
+    assert "상생지원단이 가게에 안내하러 가고 있어요." in bodies[2] and "조치 중" in bodies[2]
     assert "가게에 안내했고 소리를 줄였어요." in bodies[3] and "회신 완료" in bodies[3]
     assert "지자체 이관" in bodies[4] and codes[1] in bodies[4]
     keep = conn.execute("select purge_at - now() as d from app.report_contacts where report_id = %s", (rid,)).fetchone()["d"]

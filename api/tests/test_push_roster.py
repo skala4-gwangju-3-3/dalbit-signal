@@ -83,7 +83,7 @@ def test_payload_texts_and_no_private_fields():
     h = push.staff_payload(_row(kind="handover", report_id=None, count=2, starts_at=datetime(2027, 3, 10, 13, tzinfo=UTC), dedupe_key="h"), "duty")
     assert h["title"] == "넘겨받은 미처리 2건"
     g = push.staff_payload(_row(kind="duty_gap", report_id=None, starts_at=datetime(2027, 3, 10, 17, tzinfo=UTC), ends_at=datetime(2027, 3, 10, 21, tzinfo=UTC), dedupe_key="g"), "ops")
-    assert g["title"] == "처리반 빈 시간" and g["body"] == "성수카페거리 02:00~06:00" and g["url"] == "/ops"
+    assert g["title"] == "상생지원단 빈 시간" and g["body"] == "성수카페거리 02:00~06:00" and g["url"] == "/ops"
     r = push.resident_payload("SS2-7K4M", "/s/SS2-7K4M?t=" + "a" * 32, "final")
     assert r["title"] == "회신이 왔어요" and r["body"] == "민원 SS2-7K4M" and r["url"].startswith("/s/SS2-7K4M?t=")
     for kind in ("new_report", "ack_overdue", "action_overdue", "reply_due_4h", "reply_due_1h", "escalated", "review_needed", "zone_alert"):
@@ -101,10 +101,10 @@ def test_brief_text_limits():
     assert since.astimezone(KST).strftime("%m-%d %H:%M") == "12-18 18:00"
     assert ops_router.night_start(datetime(2026, 12, 18, 18, 0, tzinfo=UTC)).astimezone(KST).strftime("%m-%d %H:%M") == "12-18 18:00"  # 03시 → 전날 18시
     assert ops_router.night_start(datetime(2026, 12, 18, 6, 0, tzinfo=UTC)).astimezone(KST).strftime("%m-%d %H:%M") == "12-17 18:00"  # 15시 → 어제 18시
-    t = ops_router.brief_text(now, since, {"total": 4, "done": 3, "waiting": 1, "overdue": 0}, ["성수카페거리 김처리반(22:00~02:00)"], {"red": 0, "yellow": 2},
+    t = ops_router.brief_text(now, since, {"total": 4, "done": 3, "waiting": 1, "overdue": 0}, ["성수카페거리 김상생(22:00~02:00)"], {"red": 0, "yellow": 2},
                               "https://dalbit-signal.vercel.app/ops")
     assert t.splitlines() == [
-        "달빛신호등 운영 현황 · 12/18(금) 23:00", "18:00부터 민원 4건 · 처리 3 · 대기 1 · 기한 지남 0", "지금 처리반 · 성수카페거리 김처리반(22:00~02:00)",
+        "달빛신호등 운영 현황 · 12/18(금) 23:00", "18:00부터 민원 4건 · 처리 3 · 대기 1 · 기한 지남 0", "지금 상생지원단 · 성수카페거리 김상생(22:00~02:00)",
         "신호 · 노랑 2구역", "자세히 보기 https://dalbit-signal.vercel.app/ops",
     ]
     long = ops_router.brief_text(now, since, {"total": 1, "done": 0, "waiting": 1, "overdue": 1}, ["가" * 300, "나" * 300], None, "https://x/ops")
@@ -136,7 +136,7 @@ def _duty_ids(c: psycopg.Connection) -> tuple[str, str, str]:
     assert dd, "settings.demo_duty 없음(scripts/seed_accounts.py 를 먼저)"
     p, b = dd[0]["primary"], dd[0]["backup"]
     third = c.execute("select user_id::text from app.profiles where role = 'duty' and active and user_id::text not in (%s, %s) and 'seongsu-cafe' = any(area_ids) limit 1", (p, b)).fetchone()
-    assert third, "세 번째 처리반 계정 없음"
+    assert third, "세 번째 상생지원단 계정 없음"
     return p, b, third[0]
 
 
@@ -579,7 +579,7 @@ def test_ops_brief_has_no_report_text(client, ops, gu, merchant, duty, created_r
         assert b.status_code == 200
         validate_response("getOpsBrief", 200, b.json())
         t = b.json()["text"]
-        assert len(t) <= 600 and t.startswith("달빛신호등 운영 현황 · ") and "민원 " in t and "지금 처리반 · " in t and b.json()["url"].endswith("/ops")
+        assert len(t) <= 600 and t.startswith("달빛신호등 운영 현황 · ") and "민원 " in t and "지금 상생지원단 · " in t and b.json()["url"].endswith("/ops")
         assert marker not in t and "010" not in t and r.json()["public_code"] not in t
     one = ops.get("/api/v1/ops/brief", params={"area_id": "seongsu-cafe"})
     assert one.status_code == 200 and "성수카페거리" in one.json()["text"]
