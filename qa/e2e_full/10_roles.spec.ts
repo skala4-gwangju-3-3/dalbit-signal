@@ -314,7 +314,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   await shot(page, "flow-roles-11-QR인쇄");
   // 신호
   await page.goto("/ops/signal");
-  await expect(page.getByRole("heading", { name: "오늘 밤 신호" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "민원 위험도" })).toBeVisible();
   await expect(page.locator(".signal-info dl").filter({ hasText: /수집 \d\d:\d\d\s*서울시 자료 기준 \d\d:\d\d/ })).toBeVisible({ timeout: 20000 });
   const cellRe = /\d+시.*\d+(\.\d)?점/;
   for (const t of ["15시 예보", "지금"]) {

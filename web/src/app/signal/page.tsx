@@ -8,7 +8,7 @@ import Board from "./board";
 import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
 
-export const metadata = { title: "오늘 밤 신호 · 달빛신호등" };
+export const metadata = { title: "민원 위험도 · 달빛신호등" };
 
 export default function Signal() {
   return (

@@ -28,7 +28,7 @@ DEFAULT_CFG: dict[str, Any] = {
     "late_boost": {"from_hour": 23, "factor": 1.2},
     "noise_db": {"low": 45, "high": 65},
     "weather": {"precip": 0.3, "rain_chance_min": 60, "below5": 0.5, "below10": 0.8},
-    "hours": [18, 19, 20, 21, 22, 23, 0, 1, 2],  # 오늘 밤 신호 18~02시 9칸(밤 경계 06시는 그대로)
+    "hours": [18, 19, 20, 21, 22, 23, 0, 1, 2],  # 오늘 밤 민원 위험도 18~02시 9칸(밤 경계 06시는 그대로)
     "sensor_radius_m": 300,
 }
 

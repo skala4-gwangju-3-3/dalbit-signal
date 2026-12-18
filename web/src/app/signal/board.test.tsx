@@ -31,7 +31,7 @@ async function render(scenarios: Record<string, string> = {}) {
   return html;
 }
 
-test("오늘 밤 신호는 상권 5곳을 계약 순서로, 저녁 6시부터 새벽 2시까지 9칸씩 그린다", async () => {
+test("오늘 밤 민원 위험도는 상권 5곳을 계약 순서로, 저녁 6시부터 새벽 2시까지 9칸씩 그린다", async () => {
   const html = await render();
   expect(Array.from(html.matchAll(/data-area="([^"]+)"/g), (m) => m[1])).toEqual(ids);
   const names = ["성수카페거리", "건대입구역", "사당역", "가로수길", "창동 신경제 중심지"];
@@ -125,7 +125,7 @@ test("03~05시에는 02시 칸을 '지금'으로 강조하지 않고 새벽 2시
     const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse(`2026-12-18T${time}:00+09:00`));
     try {
       const html = await render();
-      expect(html.includes("오늘 밤 신호는 새벽 2시까지예요")).toBe(shown);
+      expect(html.includes("오늘 밤 민원 위험도는 새벽 2시까지예요")).toBe(shown);
       if (shown) expect(html).not.toContain('aria-current="time"');
     } finally {
       now.mockRestore();

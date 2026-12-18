@@ -98,7 +98,7 @@ async function demo(browser: Browser, step9: boolean) {
   await noHorizontalOverflow(me);
   await shot(me, "flow-demo-5-주민회신");
 
-  // 6. /ops/signal 오늘 밤 신호와 근거
+  // 6. /ops/signal 오늘 밤 민원 위험도와 근거
   await op.goto("/ops/signal");
   const cell = op.getByRole("button", { name: /\d+시.*\d+(\.\d)?점/ }).first();
   await expect(cell.or(op.getByText(/15시 예보는/))).toBeVisible({ timeout: 20000 });

@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: 달빛신호등 API
   version: 1.0.0
-  summary: QR 민원 접수 → 열람 → 조치 → 회신, 오늘 밤 신호, 운영 지표
+  summary: QR 민원 접수 → 열람 → 조치 → 회신, 오늘 밤 민원 위험도, 운영 지표
   description: |
     계약 기준 파일. 프론트(Next.js)와 백엔드(FastAPI)는 이 파일만 보고 따로 만든다.
     바꿀 때는 목 응답(`contracts/mock/`)과 생성 타입(`web/src/lib/api/schema.d.ts`)도 함께 맞춘다.
@@ -249,7 +249,7 @@ paths:
       tags: [public, signals]
       operationId: getPublicSignal
       x-roles: [public]
-      summary: 오늘 밤 신호 요약(로그인 없음)
+      summary: 오늘 밤 민원 위험도 요약(로그인 없음)
       security: []
       parameters:
         - $ref: '#/components/parameters/AreaQuery'

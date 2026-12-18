@@ -3,7 +3,7 @@ export const dynamic = "force-static";
 
 const previews = [
   {
-    label: "오늘 밤 신호",
+    label: "민원 위험도",
     tablet: "forecast",
     wideAlt: "성수카페거리 오후 3시 예보와 구역별 점수 계산 근거",
     phone: "signal",
@@ -81,7 +81,7 @@ export function GET() {
     <div class="inner bar">
       <div class="sign"><img src="/mark.svg" width="24" height="36" alt=""><span>달빛신호등</span></div>
       <nav aria-label="주요 링크">
-        <a href="/signal">오늘 밤 신호</a>
+        <a href="/signal">민원 위험도</a>
         <a class="quiet" href="/login" title="운영진·개발자 전용">직원용 로그인</a>
       </nav>
     </div>

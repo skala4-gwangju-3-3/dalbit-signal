@@ -174,7 +174,7 @@ export function Staff({
                 href="/ops/signal"
                 aria-current={path === "/ops/signal" ? "page" : undefined}
               >
-                오늘 밤 신호
+                민원 위험도
               </a>
               {view.role !== "merchant" && (
                 <a href="/ops/duty" aria-current={path === "/ops/duty" ? "page" : undefined}>

@@ -450,7 +450,7 @@ function Zones({
       <div className="row between">
         <h2>구역별 현황</h2>
         <div className="row area-state">
-          지금 상권 신호
+          지금 상권 민원 위험도
           {pattern ? (
             <small>평소 패턴 · 실시간 아님</small>
           ) : signal.data ? (

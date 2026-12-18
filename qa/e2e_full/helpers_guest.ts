@@ -4,7 +4,7 @@ import { join } from "node:path";
 export const roles = {
   merchant: { name: "가게 사장", home: "/m", guide: "받은 민원을 열람하고 오늘 조치를 확인해요." },
   duty: { name: "처리반", home: "/m", guide: "가게 회신을 승인하고 근무표를 봐요." },
-  ops: { name: "운영", home: "/ops", guide: "상권 신호와 모든 민원을 한눈에 봐요." },
+  ops: { name: "운영", home: "/ops", guide: "상권 민원 위험도와 모든 민원을 한눈에 봐요." },
   gu: { name: "지자체", home: "/ops", guide: "24시간 안에 회신이 없는 민원을 넘겨받아요." },
 } as const;
 export type Role = keyof typeof roles;

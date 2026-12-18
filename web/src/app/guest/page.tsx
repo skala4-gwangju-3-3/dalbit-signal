@@ -19,7 +19,7 @@ export default function Guest() {
   const [choice, select] = useState<Choice>();
   // 옛 링크(?role=gu): 지자체는 운영에 합쳐졌다. 운영 둘러보기 + 지자체 이관 탭으로 보낸다.
   const found = choice ?? (requested === "gu" ? gotoHandoff : guestRoles.find((item) => item.role === requested));
-  // 오늘 밤 신호에서 온 운영 역할은 신호 화면으로 바로 간다.
+  // 오늘 밤 민원 위험도에서 온 운영 역할은 신호 화면으로 바로 간다.
   const toSignal = useSearchParams().get("to") === "signal" && found?.role === "ops";
   const selected = found && toSignal ? { ...found, path: "/ops/signal" } : found;
   if (selected) return <Enter key={selected.path} choice={selected} />;

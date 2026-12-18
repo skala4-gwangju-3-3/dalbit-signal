@@ -2,15 +2,15 @@ import { expect, test } from "@playwright/test";
 
 const names = ["성수카페거리", "건대입구역", "사당역", "가로수길", "창동 신경제 중심지"];
 
-test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", async ({ page }) => {
+test("로그인 없이 첫 화면에서 오늘 밤 민원 위험도와 체험을 연다", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("달빛신호등 · 서울 야장 주변의 불편 예보와 민원 회신");
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.request().isNavigationRequest() && new URL(r.url()).pathname === "/signal"),
-    page.getByRole("link", { name: "오늘 밤 신호", exact: true }).first().click(),
+    page.getByRole("link", { name: "민원 위험도", exact: true }).first().click(),
   ]);
   expect(response.status()).toBe(200);
-  await expect(page).toHaveTitle("오늘 밤 신호 · 달빛신호등");
+  await expect(page).toHaveTitle("민원 위험도 · 달빛신호등");
   await expect(page.getByText("상권 안에 구역이 여럿이면 가장 높은 값을 보여 줍니다.")).toBeVisible();
   await expect(page.getByText("소음 센서가 없는 구역은 소음을 빼고 인구·주거 비중을 다시 나눕니다. 인구 예측이 없는 시각은 모아 둔 같은 요일·시각 기록을 씁니다.")).toBeVisible();
   await expect(page.getByText("오후 3시에 고정한 예보가 노랑·빨강이면 주택가와 맞닿은 가게에 장사 전 할 일(예: 야외석 22시 정리, 통행로 확보 확인)이 갑니다. 이 화면은 지금 다시 계산한 값이라 예보와 다를 수 있습니다.")).toBeVisible();

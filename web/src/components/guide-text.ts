@@ -15,7 +15,7 @@ export function staffGuide(path: string, role: string): GuideText {
   const name = roleName[role as keyof typeof roleName] ?? "직원";
   const here =
     path === "/ops/signal"
-      ? "상권별 오늘 밤 신호와 계산 근거를 봐요."
+      ? "상권별 오늘 밤 민원 위험도와 계산 근거를 봐요."
       : path === "/ops/duty"
         ? "처리반 근무표를 봐요."
         : path === "/ops/system"

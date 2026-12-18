@@ -68,7 +68,7 @@ for (const [name, path, selector] of routes)
       await expect(p.locator(".actions")).toContainText("사용법");
       await expect(p.locator(".actions a")).toHaveCount(2);
       await expect(p.locator(".device-steps button")).toHaveText([
-        "오늘 밤 신호", "QR 민원 접수", "처리반 회신",
+        "민원 위험도", "QR 민원 접수", "처리반 회신",
       ]);
       await expect(p.locator(".data tbody tr")).toHaveCount(6);
       await expect(p.locator(".data")).toContainText("창동 5곳");

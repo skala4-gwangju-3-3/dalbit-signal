@@ -21,7 +21,7 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     const phone = figure.locator(".phone img:not([aria-hidden])");
     const caption = figure.locator("figcaption span:not([aria-hidden])");
     const steps = [
-      ["1단계: 오늘 밤 신호", "forecast-small", "signal-small", "오후 3시"],
+      ["1단계: 민원 위험도", "forecast-small", "signal-small", "오후 3시"],
       ["2단계: QR 민원 접수", "ops-small", "report-med", "가상 민원"],
       ["3단계: 처리반 회신", "detail-small", "duty-med", "내 민원"],
     ];
@@ -62,7 +62,7 @@ test("홈 기기: 직접 고르면 그 단계부터 시간을 다시 센다", as
   await page.clock.fastForward(5400);
   await expect(current).toHaveText("처리반 회신");
   await page.clock.fastForward(100);
-  await expect(current).toHaveText("오늘 밤 신호");
+  await expect(current).toHaveText("민원 위험도");
 });
 
 test("홈 기기: 마우스·키보드·일시정지가 모두 풀리면 남은 시간부터 이어 간다", async ({ page }) => {
@@ -71,16 +71,16 @@ test("홈 기기: 마우스·키보드·일시정지가 모두 풀리면 남은 
   await page.clock.fastForward(3000);
   await figure.locator(".devices").hover();
   await page.clock.fastForward(6000);
-  await expect(current).toHaveText("오늘 밤 신호");
+  await expect(current).toHaveText("민원 위험도");
   await page.locator('a[href="/guest"]').focus();
   await page.keyboard.press("Tab");
   await expect(current).toBeFocused();
   await page.mouse.move(0, 0);
   await page.clock.fastForward(6000);
-  await expect(current).toHaveText("오늘 밤 신호");
+  await expect(current).toHaveText("민원 위험도");
   await figure.getByRole("button", { name: "미리보기 일시정지" }).click();
   await page.clock.fastForward(6000);
-  await expect(current).toHaveText("오늘 밤 신호");
+  await expect(current).toHaveText("민원 위험도");
   await figure.getByRole("button", { name: "미리보기 재생" }).click();
   await page.clock.fastForward(2600);
   await expect(current).toHaveText("QR 민원 접수");

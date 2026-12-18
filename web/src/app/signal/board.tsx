@@ -9,7 +9,7 @@ import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
 
 type Signal = S["PublicSignal"];
-// 오늘 밤 신호 18~02시 9칸. 서버 응답의 night_hours가 있으면 그것을 쓰고, 없을 때만 이 값을 쓴다.
+// 오늘 밤 민원 위험도 18~02시 9칸. 서버 응답의 night_hours가 있으면 그것을 쓰고, 없을 때만 이 값을 쓴다.
 const nightHours = [18, 19, 20, 21, 22, 23, 0, 1, 2];
 const seoulHour = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Seoul",
@@ -228,7 +228,7 @@ export default function Board() {
   return (
     <>
       <div className={styles.intro}>
-        <h1>오늘 밤 신호</h1>
+        <h1>민원 위험도</h1>
         <Times signals={loaded} />
         <p>저녁 6시부터 새벽 2시까지의 생활 불편 위험입니다.</p>
       </div>
@@ -237,7 +237,7 @@ export default function Board() {
           <h2>{enabled ? <>서울 달빛야장 1기 6곳 <small>2026년 9월 선정</small></> : title}</h2>
           <button type="button" aria-pressed={compare} onClick={() => setCompare(!compare)}>전체 비교</button>
         </div>
-        <nav className={styles.jump} aria-label={enabled ? "달빛야장 신호 바로가기" : "상권 신호 바로가기"}>
+        <nav className={styles.jump} aria-label={enabled ? "달빛야장 민원 위험도 바로가기" : "상권 민원 위험도 바로가기"}>
           {choices.map(({ id, query }) => {
             const data = query.isError ? undefined : query.data;
             const tone = data?.hours.length && data.pop_mode !== "pattern" ? data.level_now : undefined;
@@ -265,7 +265,7 @@ export default function Board() {
           <p>상권 안에 구역이 여럿이면 가장 높은 값을 보여 줍니다.</p>
           <p>소음은 실시간 측정값이 아닌 11월 같은 시간대 평균입니다.</p>
         </div>
-        {now < 6 && !hours.includes(now) && <p className={styles.note} role="status">오늘 밤 신호는 새벽 2시까지예요</p>}
+        {now < 6 && !hours.includes(now) && <p className={styles.note} role="status">오늘 밤 민원 위험도는 새벽 2시까지예요</p>}
         {noForecast && (
           <p className={styles.note}>
             <span className="unit">회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.</span>{" "}

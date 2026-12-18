@@ -142,7 +142,7 @@ function Signal({ me }: { me: S["Me"] }) {
   return (
     <main className="ops signal-page">
       <div className="row between toolbar">
-        <h1>오늘 밤 신호</h1>{" "}
+        <h1>민원 위험도</h1>{" "}
         <Tabs
           items={{
             live: "지금",

@@ -149,7 +149,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 오늘 밤 신호 요약(로그인 없음) */
+        /** 오늘 밤 민원 위험도 요약(로그인 없음) */
         get: operations["getPublicSignal"];
         put?: never;
         post?: never;
