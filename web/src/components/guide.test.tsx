@@ -44,7 +44,7 @@ test("직원 화면 문구는 역할과 보기 전용을 알려 준다", () => {
   expect(gu).toContain("24시간 안에 회신이 없는 민원");
   expect(gu).toContain("보기 전용");
   expect(staffGuide("/m", "duty").lines[1]).toBe(
-    "가게 회신을 승인하고 근무표를 봐요.",
+    "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요.",
   );
   expect(staffGuide("/ops/duty", "ops").lines[1]).toContain("근무표");
 });

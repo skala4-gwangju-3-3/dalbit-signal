@@ -74,7 +74,7 @@ export const systems: Record<string, string> = {
   "dalbit-signal-live": "실시간 신호 계산",
   "dalbit-deadlines": "기한 점검",
   "dalbit-push": "알림 발송",
-  "dalbit-roster": "당번 교대",
+  "dalbit-roster": "처리반 교대",
   "dalbit-collect": "자료 수집",
   "dalbit-classify": "분류",
   "dalbit-classify-pending": "미분류 처리",

@@ -126,9 +126,9 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
   await api.dispose();
 });
 
-test("[DATA-05][D-01] 당번 탭 숫자 = counts = 탭별 목록 줄 수", async ({ browser }) => {
+test("[DATA-05][D-01] 처리반 탭 숫자 = counts = 탭별 목록 줄 수", async ({ browser }) => {
   const api = await staffApi("duty");
-  const { page } = await open(browser, "duty", "당번");
+  const { page } = await open(browser, "duty", "처리반");
   await page.goto("/m");
   await expect(btn(page, /^처리할 것 \d+/)).toBeVisible({ timeout: 20000 });
   await sleep(1500);

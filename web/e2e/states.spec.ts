@@ -324,7 +324,7 @@ test("주민 언어와 요청 lang", async ({ page: p }) => {
   await expect(hint).toHaveText([
     "이름·연락처는 쓰지 않아도 됩니다.",
     "전화번호 등은 자동으로 가립니다.",
-    "당번이 이름을 발견하면 직접 가립니다.",
+    "처리반이 이름을 발견하면 직접 가립니다.",
   ]);
   for (const [code, title, ...sentences] of [
     [

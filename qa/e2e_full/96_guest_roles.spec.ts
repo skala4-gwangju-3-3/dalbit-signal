@@ -118,7 +118,7 @@ for (const role of ["resident", "gu", "ops"] as const) {
     for (const [stage, actions] of [
       ["주민 민원", ["보내기"]],
       ["가게 열람·조치", ["열람 확인", "조치 완료"]],
-      ["당번 회신 승인", ["초안 만들기", "회신 승인"]],
+      ["처리반 회신 승인", ["초안 만들기", "회신 승인"]],
       ["주민이 회신 받음", []],
     ] as const) {
       await expect(page.locator('.journey [aria-current="step"]')).toContainText(stage);

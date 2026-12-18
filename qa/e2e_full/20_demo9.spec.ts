@@ -65,7 +65,7 @@ async function demo(browser: Browser, step9: boolean) {
   await shot(shop, "flow-demo-3-가게");
 
   // 4. 당번 초안 → 한 낱말 고쳐 승인
-  const { page: duty } = await open(browser, "duty", "당번");
+  const { page: duty } = await open(browser, "duty", "처리반");
   await duty.goto("/m");
   await btn(duty, /^회신 대기 \d+/).click();
   const dr = row(duty, code);
@@ -86,7 +86,7 @@ async function demo(browser: Browser, step9: boolean) {
   await confirm.getByRole("button", { name: /^\s*회신 승인\s*$/ }).click();
   const t5 = Date.now();
   await expect(confirm).toHaveCount(0);
-  await shot(duty, "flow-demo-4-당번승인");
+  await shot(duty, "flow-demo-4-처리반승인");
 
   // 5. 주민 내 신고 회신 도착(RT-03)
   await me.getByRole("link", { name: /내 민원 보기/ }).click();
@@ -131,7 +131,7 @@ async function demo(browser: Browser, step9: boolean) {
   await expect(t.getByRole("heading", { name: /가게 역할/ })).toBeVisible({ timeout: 10000 });
   await btn(t, "열람 확인").click();
   await btn(t, "조치 완료").click();
-  await expect(t.getByRole("heading", { name: /당번 역할/ })).toBeVisible({ timeout: 10000 });
+  await expect(t.getByRole("heading", { name: /처리반 역할/ })).toBeVisible({ timeout: 10000 });
   await btn(t, "초안 만들기").click();
   await expect(btn(t, "회신 승인")).toBeVisible({ timeout: 15000 });
   const sdraft = await t.getByRole("textbox").first().inputValue();

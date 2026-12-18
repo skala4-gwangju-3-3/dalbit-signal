@@ -205,7 +205,7 @@ function Inbox({ me }: { me: S["Me"] }) {
     <main className={shop ? "wrap stack tasks merchant" : "wrap stack tasks"}>
       <div className="row between">
         <div>
-          <h1>{shop ? "가게" : "당번"} · 민원 처리</h1>
+          <h1>{shop ? "가게" : "처리반"} · 민원 처리</h1>
           {shop && me.store_name && me.store_name !== me.display_name && (
             <small>{me.store_name}</small>
           )}

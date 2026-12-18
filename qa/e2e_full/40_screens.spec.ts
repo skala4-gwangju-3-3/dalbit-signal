@@ -169,7 +169,7 @@ for (const [path, roles] of views)
       await basic(page, `${path.replace(/\//g, "_")}-${role}`);
     });
 
-test("[X-03][G-03] 권한 없는 화면: 가게→/ops·/ops/system, 지자체→/m·/ops/print/qr, 당번→/ops/system 은 권한 안내", async ({ browser }) => {
+test("[X-03][G-03] 권한 없는 화면: 가게→/ops·/ops/system, 지자체→/m·/ops/print/qr, 처리반→/ops/system 은 권한 안내", async ({ browser }) => {
   for (const [role, path] of [["merchant1", "/ops"], ["merchant1", "/ops/system"], ["gu", "/m"], ["gu", "/ops/print/qr"], ["duty", "/ops/system"]] as [Role, string][]) {
     const { page } = await open(browser, role);
     await page.goto(path);
@@ -180,7 +180,7 @@ test("[X-03][G-03] 권한 없는 화면: 가게→/ops·/ops/system, 지자체�
   }
 });
 
-test("[D-01][X-06] 당번 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그 탭으로 바뀐다", async ({ browser }) => {
+test("[D-01][X-06] 처리반 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그 탭으로 바뀐다", async ({ browser }) => {
   const { page } = await open(browser, "duty");
   await page.goto("/m");
   const tabs = page.locator(".tabs").getByRole("button");
@@ -195,7 +195,7 @@ test("[D-01][X-06] 당번 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그
     if (n >= 0 && n <= 200) await expect.poll(() => page.locator(".listing article").count(), { message: `탭 '${await t.innerText()}' 숫자와 줄 수` }).toBe(n);
   }
   await noBadText(page);
-  await shot(page, "40-당번-탭");
+  await shot(page, "40-처리반-탭");
 });
 
 test("[O-03][O-08][G-02] /ops 필터: '지자체 이관' 체크는 목록을 이관 건만으로, '가상 민원 포함'은 건수를 바꾼다", async ({ browser }) => {

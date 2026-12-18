@@ -125,7 +125,7 @@ def brief_text(now: datetime, since: datetime, counts: dict[str, int], duty_part
     lines = [
         f"달빛신호등 운영 현황 · {k.month}/{k.day}({WEEK_KO[k.weekday()]}) {k.strftime('%H:%M')}",
         f"{since_label}부터 민원 {counts['total']}건 · 처리 {counts['done']} · 대기 {counts['waiting']} · 기한 지남 {counts['overdue']}",
-        "지금 당번 · " + (" · ".join(duty_parts) if duty_parts else "근무표 없음(당번 전원에게 알림)"),
+        "지금 처리반 · " + (" · ".join(duty_parts) if duty_parts else "근무표 없음(처리반 전원에게 알림)"),
     ]
     if levels is None:
         lines.append("신호 · 자료 없음")

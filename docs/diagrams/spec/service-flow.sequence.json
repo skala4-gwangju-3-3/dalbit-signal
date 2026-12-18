@@ -24,7 +24,7 @@
   {
    "id": "duty",
    "type": "external",
-   "label": "당번"
+   "label": "처리반"
   },
   {
    "id": "push",
@@ -108,7 +108,7 @@
    "from": "api",
    "to": "push",
    "y": 252,
-   "label": "가게·당번 알림 (글 없음, 최대 4초)",
+   "label": "가게·처리반 알림 (글 없음, 최대 4초)",
    "variant": "default"
   },
   {
@@ -148,7 +148,7 @@
    "from": "api",
    "to": "db",
    "y": 454,
-   "label": "확신 낮으면 당번 확인, 같은 유형 묶기",
+   "label": "확신 낮으면 처리반 확인, 같은 유형 묶기",
    "variant": "default"
   },
   {

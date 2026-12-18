@@ -5,15 +5,15 @@ const roles = [
   { cls: "ops", href: "/guest?role=ops", name: "운영", text: "상권 신호와 모든 민원을 한눈에 봐요." },
   { cls: "res", href: "/try", name: "주민", text: "불편한 점을 써서 보내고 회신을 받아요." },
   { cls: "shop", href: "/guest?role=merchant", name: "가게 사장", text: "받은 민원을 열람하고 오늘 조치를 확인해요." },
-  { cls: "duty", href: "/guest?role=duty", name: "당번", text: "가게 회신을 승인하고 근무표를 봐요." },
+  { cls: "duty", href: "/guest?role=duty", name: "처리반", text: "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요." },
   { cls: "gu", href: "/guest?role=gu", name: "지자체", text: "24시간 안에 회신이 없는 민원을 넘겨받아요." },
 ];
 
 const flow = [
   { time: "15:00", title: "오늘 밤 신호 예보", text: "상권별 오늘 밤 불편 위험을 초록·노랑·빨강으로 정해 둡니다." },
   { time: "17:00", title: "장사 전 할 일", text: "예보가 노랑·빨강이면 가게에 장사 전 할 일이 갑니다." },
-  { time: "18:00~06:00", title: "주민 QR 민원", text: "AI가 분류하고 당번이 확인합니다." },
-  { time: "24시간 안", title: "회신 또는 지자체 이관", text: "가게와 당번이 답합니다. 회신하지 못하면 지자체 이관 목록에 올라갑니다." },
+  { time: "18:00~06:00", title: "주민 QR 민원", text: "AI가 분류하고 처리반이 확인합니다." },
+  { time: "24시간 안", title: "회신 또는 지자체 이관", text: "가게와 처리반이 회신합니다. 회신하지 못하면 지자체 이관 목록에 올라갑니다." },
 ];
 
 const areas = [
@@ -81,14 +81,14 @@ export function GET() {
             <div class="phone">
               <div class="phone-screen">
                 <img src="/device/report-small.webp" srcset="/device/report.webp 2x" width="390" height="844" loading="eager" fetchpriority="high" decoding="async" alt="주민 민원: 성수카페거리 2구역 민원 내용 입력란과 보내기 버튼">
-                <img data-src="/device/duty.webp" width="780" height="1688" aria-hidden="true" alt="당번 민원 처리: 소음 민원 내용과 회신 승인 버튼">
+                <img data-src="/device/duty.webp" width="780" height="1688" aria-hidden="true" alt="처리반 민원 처리: 소음 민원 내용과 회신 승인 버튼">
                 <img data-src="/device/reply.webp" width="780" height="1688" aria-hidden="true" alt="주민의 내 민원: 처리 단계와 음악 소리를 줄였다는 회신">
               </div>
             </div>
           </div>
           <div class="device-steps" role="group" aria-label="휴대폰 화면 선택">
             <button type="button" aria-label="1단계: 주민 민원" aria-current="step">주민 민원</button>
-            <button type="button" aria-label="2단계: 당번 회신">당번 회신</button>
+            <button type="button" aria-label="2단계: 처리반 회신">처리반 회신</button>
             <button type="button" aria-label="3단계: 주민 확인">주민 확인</button>
           </div>
           <figcaption>운영 화면과 주민 민원 화면 · 둘러보기의 가상 민원 자료</figcaption>

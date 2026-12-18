@@ -9,17 +9,17 @@ import styles from "./try.module.css";
 const stages = [
   "주민 민원",
   "가게 열람·조치",
-  "당번 회신 승인",
+  "처리반 회신 승인",
   "주민이 회신 받음",
 ];
 // 단계마다 "누가 → 누구에게" 한 줄.
 const flow = {
-  start: "주민 → 가게·당번: 불편을 민원으로 보냅니다.",
+  start: "주민 → 가게·처리반: 불편을 민원으로 보냅니다.",
   reported: "가게 → 주민: 민원을 열었다고 알립니다(열람 확인).",
   acked: "가게 → 주민: 조치를 마쳤다고 알립니다.",
-  resolved: "당번 → 주민: 가게 조치를 바탕으로 회신 초안을 만듭니다.",
-  drafted: "당번 → 주민: 회신을 읽고 승인하면 주민에게 갑니다.",
-  replied: "당번 → 주민: 승인한 회신이 도착했습니다.",
+  resolved: "처리반 → 주민: 가게 조치를 바탕으로 회신 초안을 만듭니다.",
+  drafted: "처리반 → 주민: 회신을 읽고 승인하면 주민에게 갑니다.",
+  replied: "처리반 → 주민: 승인한 회신이 도착했습니다.",
 } as const;
 const sample = "가게 앞에서 음악 소리가 크게 들려요. 소리를 줄여 주세요.";
 
@@ -47,14 +47,14 @@ export default function Sandbox() {
             "불편을 해결했다면 조치 완료를 눌러 보세요.",
           ],
           resolved: [
-            "당번",
+            "처리반",
             "초안 만들기",
             "draft",
             3,
             "주민에게 보낼 회신 초안을 만들어 보세요.",
           ],
           drafted: [
-            "당번",
+            "처리반",
             "회신 승인",
             "approve",
             3,
@@ -65,7 +65,7 @@ export default function Sandbox() {
             "다시 체험",
             null,
             4,
-            "당번이 보낸 회신을 확인하세요.",
+            "처리반이 보낸 회신을 확인하세요.",
           ],
         } as const
       )[s.step]
@@ -148,7 +148,7 @@ export default function Sandbox() {
                   <p>
                     <span>연습용 체험입니다.</span>{" "}
                     <span>여기서는 간단한 규칙으로 분류하고 기본 문안으로 답합니다.</span>{" "}
-                    <span>실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다.</span>{" "}
+                    <span>실제 서비스는 AI가 분류하고 처리반이 확인한 답이 갑니다.</span>{" "}
                     <span>보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.</span>
                   </p>
                   <p>
@@ -189,7 +189,7 @@ export default function Sandbox() {
               ) : (
                 s.step === "replied" && (
                   <p className="excerpt">
-                    <small>가게가 조치하고 당번이 승인한 회신</small>
+                    <small>가게가 조치하고 처리반이 승인한 회신</small>
                     <br />
                     {s.report.reply?.text ?? text}
                   </p>

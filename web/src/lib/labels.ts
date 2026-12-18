@@ -29,7 +29,7 @@ export const source = {
   ai: "AI 분류",
   cache: "AI 분류",
   rule: "규칙으로 분류",
-  human: "당번 수정",
+  human: "처리반 수정",
 };
 export const review = {
   low_confidence: "AI 확신 낮음",
@@ -62,7 +62,7 @@ export const tab = {
 };
 export const role = {
   merchant: "가게",
-  duty: "당번",
+  duty: "처리반",
   ops: "운영",
   gu: "지자체",
 };
@@ -82,9 +82,9 @@ export const notice = {
   escalated: "지자체 이관",
   zone_alert: "구역 경보",
   review_needed: "확인 필요",
-  shift_start: "곧 당번 시작",
+  shift_start: "곧 근무 시작",
   handover: "넘겨받은 미처리",
-  duty_gap: "당번 빈 시간",
+  duty_gap: "처리반 빈 시간",
 };
 export const reason = {
   required: "필수 항목입니다",

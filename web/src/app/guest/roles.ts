@@ -16,8 +16,8 @@ export const guestRoles = [
   },
   {
     role: "duty",
-    name: "당번",
-    description: "가게 회신을 승인하고 근무표를 봐요.",
+    name: "처리반",
+    description: "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요.",
     path: "/m",
   },
   {

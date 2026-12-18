@@ -171,7 +171,7 @@ test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
   await p.getByText("보내기", { exact: true }).click();
   await expect(p.locator(".ticket")).toBeVisible();
 });
-test("당번 목록 200건에서도 탭 높이 유지", async ({ page: p }) => {
+test("처리반 목록 200건에서도 탭 높이 유지", async ({ page: p }) => {
   await ready(p, "/m?mock=large", ".tabs button");
   await expect(p.locator("article")).toHaveCount(200);
   for (const width of [1024, 1440]) {
@@ -183,7 +183,7 @@ test("당번 목록 200건에서도 탭 높이 유지", async ({ page: p }) => {
         return r.top < box.top || r.bottom > box.bottom;
       });
     });
-    expect(clipped, `${width}px 당번 탭 잘림`).toBe(false);
+    expect(clipped, `${width}px 처리반 탭 잘림`).toBe(false);
   }
 });
 test("운영 200건 선택 응답 시간", async ({ page: p }) => {

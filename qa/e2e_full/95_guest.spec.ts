@@ -59,7 +59,7 @@ async function reports(page: Page, role: Role, inbox: boolean) {
   const label = `${role}-${inbox ? "inbox" : "ops"}`;
   const list = page.locator(inbox ? ".inbox" : ".queue");
   if (inbox) {
-    await expect(page.locator("h1")).toHaveText(role === "merchant" ? "가게 · 민원 처리" : "당번 · 민원 처리");
+    await expect(page.locator("h1")).toHaveText(role === "merchant" ? "가게 · 민원 처리" : "처리반 · 민원 처리");
   } else {
     await dashboardReady(page);
     await expect(list.locator('.tabs [aria-pressed="true"]')).toContainText(role === "gu" ? "지자체 이관" : "처리할 것");
@@ -145,7 +145,7 @@ for (const role of Object.keys(roles) as Role[]) {
         if (path === "/ops/signal") return signals(page, role, data.features.compare);
         if (path === "/ops/duty") {
           await expect(page.locator(".week-grid")).toBeVisible();
-          expect.soft(await page.getByText(/알림 켜짐|알림 꺼짐/).count(), "당번표 알림 상태").toBe(0);
+          expect.soft(await page.getByText(/알림 켜짐|알림 꺼짐/).count(), "근무표 알림 상태").toBe(0);
           await expect(page.locator(".week-grid button:enabled")).toHaveCount(0);
           if (role === "ops") await expect(page.getByRole("button", { name: /근무 추가/ }).first()).toBeDisabled();
         } else await expect(page.locator(".system-tables")).toBeVisible();

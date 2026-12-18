@@ -300,7 +300,7 @@ export function Detail({
       <div className="report-heading">
         <h2>
           {masked
-            ? "당번이 확인 중입니다"
+            ? "처리반이 확인 중입니다"
             : r.summary_ko || `${category[r.category]} 민원`}
           <ReportLocation r={r} />
         </h2>

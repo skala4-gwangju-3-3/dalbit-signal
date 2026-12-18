@@ -77,12 +77,12 @@ async def _seed_duty():  # noqa: ANN202
     import psycopg
 
     ids = {k: str(uuid4()) for k in ("duty", "duty2", "duty3")}
-    names = {"duty": "김당번", "duty2": "박당번", "duty3": "최당번"}
+    names = {"duty": "김처리반", "duty2": "박처리반", "duty3": "최처리반"}
     async with await psycopg.AsyncConnection.connect(demo_local(), autocommit=True) as c:
         await c.execute("delete from app.duty_roster")
         await c.execute("set session_replication_role = replica")
         await c.execute("delete from app.roster_changes")
-        await c.execute("delete from app.profiles where display_name like '%%당번'")
+        await c.execute("delete from app.profiles where display_name like '%%처리반'")
         await c.execute("delete from auth.users where email like 'audd-%%@test.local'")
         for k, uid in ids.items():
             await c.execute("insert into auth.users (id, email) values (%s, %s)", (uid, f"audd-{k}@test.local"))

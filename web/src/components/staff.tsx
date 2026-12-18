@@ -127,7 +127,7 @@ export function Staff({
               </a>
               {me.role !== "merchant" && (
                 <a href="/ops/duty" aria-current={path === "/ops/duty" ? "page" : undefined}>
-                  당번표
+                  근무표
                 </a>
               )}
               {me.role === "ops" && (
@@ -278,7 +278,7 @@ export function ReportCard({
       <ReportLocation r={r} />
       <strong>
         {merchant && r.is_flagged
-          ? "당번이 확인 중입니다"
+          ? "처리반이 확인 중입니다"
           : r.summary_ko?.trim().split("\n")[0] ||
             `${r.zone_name} ${category[r.category]} 민원`}
       </strong>

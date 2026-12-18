@@ -140,11 +140,11 @@ def staff_payload(n: dict[str, Any], role: str) -> dict[str, str]:
     elif kind == "zone_alert":
         title, body = f"민원 몰림 · {zone}", "짧은 시간에 민원이 많아요"
     elif kind == "shift_start":
-        title, body, url = "곧 당번 시작", f"{area} {_span(n.get('starts_at'), n.get('ends_at'))}", "/m"
+        title, body, url = "곧 근무 시작", f"{area} {_span(n.get('starts_at'), n.get('ends_at'))}", "/m"
     elif kind == "handover":
-        title, body, url = f"넘겨받은 미처리 {int(n.get('count') or 0)}건", f"{area} · {_hm(n.get('starts_at'))}부터 당번", "/m"
+        title, body, url = f"넘겨받은 미처리 {int(n.get('count') or 0)}건", f"{area} · {_hm(n.get('starts_at'))}부터 처리반", "/m"
     elif kind == "duty_gap":
-        title, body, url = "당번 빈 시간", f"{area} {_span(n.get('starts_at'), n.get('ends_at'))}", "/ops"
+        title, body, url = "처리반 빈 시간", f"{area} {_span(n.get('starts_at'), n.get('ends_at'))}", "/ops"
     else:
         title, body = "새 알림", zone or area
     return {"title": title, "body": body, "url": url, "tag": tag}

@@ -5,7 +5,7 @@ const readOnly =
   "둘러보기 중이라 보기 전용입니다. 처리·회신은 직원 로그인 뒤 할 수 있어요.";
 const roleName = {
   merchant: "가게 사장",
-  duty: "당번",
+  duty: "처리반",
   ops: "운영",
   gu: "지자체",
 } as const;
@@ -17,12 +17,12 @@ export function staffGuide(path: string, role: string): GuideText {
     path === "/ops/signal"
       ? "상권별 오늘 밤 신호와 계산 근거를 봐요."
       : path === "/ops/duty"
-        ? "당번 근무표를 봐요."
+        ? "처리반 근무표를 봐요."
         : path === "/ops/system"
           ? "시스템 상태를 봐요."
           : path === "/m"
             ? role === "duty"
-              ? "가게 회신을 승인하고 근무표를 봐요."
+              ? "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요."
               : "받은 민원을 열람하고 오늘 조치를 확인해요."
             : role === "gu"
               ? "24시간 안에 회신이 없는 민원을 넘겨받아요."

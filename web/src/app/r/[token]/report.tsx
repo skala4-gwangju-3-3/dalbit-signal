@@ -225,7 +225,7 @@ function Form({
                 {t("전화번호 등은 자동으로 가립니다.")}
               </span>
               <span className="hint-sentence">
-                {t("당번이 이름을 발견하면 직접 가립니다.")}
+                {t("처리반이 이름을 발견하면 직접 가립니다.")}
               </span>
             </>
           }

@@ -132,7 +132,7 @@ export default function Editor({
             <small aria-live="polite">다음 날 {end}에 끝나요.</small>
           )}
           <label>
-            당번
+            처리반
             <select
               value={primary}
               onChange={(e) => {
@@ -140,12 +140,12 @@ export default function Editor({
                 if (backup === e.target.value) reserve("");
               }}
             >
-              <option value="">당번 선택</option>
+              <option value="">처리반원 선택</option>
               {options()}
             </select>
           </label>
           <label>
-            예비 당번 (선택)
+            예비 처리반원 (선택)
             <select value={backup} onChange={(e) => reserve(e.target.value)}>
               <option value="">없음</option>
               {options(primary)}
@@ -153,7 +153,7 @@ export default function Editor({
           </label>
           {!people.length && (
             <p role="alert">
-              이 상권에 배정된 당번이 없어요. 담당자 등록을 확인해 주세요.
+              이 상권에 배정된 처리반이 없어요. 담당자 등록을 확인해 주세요.
             </p>
           )}
         </fieldset>

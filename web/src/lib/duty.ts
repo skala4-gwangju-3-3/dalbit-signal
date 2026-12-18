@@ -31,7 +31,7 @@ export function span(date: string, start: string, end: string) {
 }
 export function gapLabel(gap: S["DutyGap"], now: string) {
   const prefix = day(gap.starts_at) === day(now) ? "오늘" : "내일";
-  return `${prefix} ${clock(gap.starts_at)}~${clock(gap.ends_at)} 당번 없음`;
+  return `${prefix} ${clock(gap.starts_at)}~${clock(gap.ends_at)} 처리반 없음`;
 }
 export type Slot = S["DutyRosterPut"]["shifts"][number];
 export function replaceWeek(

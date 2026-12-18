@@ -41,7 +41,7 @@ test.afterEach(() => {
   expect(errors, "콘솔 오류 0").toEqual([]);
 });
 
-test("시연 흐름: 민원 → AI → 가게 → 당번 회신 → 내 민원", async ({ browser }) => {
+test("시연 흐름: 민원 → AI → 가게 → 처리반 회신 → 내 민원", async ({ browser }) => {
   const qr = readFileSync(join(STATE, "qr.txt"), "utf8").trim();
   const stamp = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 19); // KST
   const text = `[종단시험 ${stamp}] 가게 앞 골목에 쓰레기 봉투가 잔뜩 쌓여서 냄새가 나요. 치워 주세요.`;
@@ -82,7 +82,7 @@ test("시연 흐름: 민원 → AI → 가게 → 당번 회신 → 내 민원",
   await shot(shop, "04-가게-조치완료");
 
   // 3) 당번: AI 분류 확인 → 초안(3초 안) → 고쳐서 승인
-  const duty = await open(browser, "duty", "당번");
+  const duty = await open(browser, "duty", "처리반");
   await duty.goto("/m");
   await duty.getByRole("button", { name: /^회신 대기/ }).click();
   const dutyRow = duty.locator("article").filter({ hasText: code });
@@ -92,7 +92,7 @@ test("시연 흐름: 민원 → AI → 가게 → 당번 회신 → 내 민원",
   await expect(details.getByRole("heading", { level: 2 })).toContainText(code);
   // AI 판정(Jev). 실패·한도면 '규칙 분류'가 남는다 → 그 경우 시험 실패로 본다(AI 판정 확인이 목적)
   await expect(details.locator(".report-heading .classification")).toContainText("AI 분류", { timeout: 15000 });
-  await shot(duty, "05-당번-AI판정");
+  await shot(duty, "05-처리반-AI판정");
   const t1 = Date.now();
   await details.getByRole("button", { name: "초안 만들기" }).click();
   const box = details.getByLabel("회신 글");
@@ -121,7 +121,7 @@ test("시연 흐름: 민원 → AI → 가게 → 당번 회신 → 내 민원",
     expect(maxMs).toBeLessThanOrEqual(200);
   }
   await noHorizontalOverflow(duty);
-  await shot(duty, "06-당번-승인");
+  await shot(duty, "06-처리반-승인");
 
   // 4) 신고자: 5초 안 회신 도착, 평가
   await citizen.bringToFront();

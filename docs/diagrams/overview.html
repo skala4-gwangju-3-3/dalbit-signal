@@ -99,8 +99,8 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
     <div class="lname" style="grid-row:1">주민</div>
     <div class="lname" style="grid-row:2"><div>AI·서버<small>Jev · luna</small></div></div>
     <div class="lname" style="grid-row:3">가게</div>
-    <div class="lname" style="grid-row:4">당번</div>
-    <div class="lname" style="grid-row:5"><div>운영<small>상황판·당번표</small></div></div>
+    <div class="lname" style="grid-row:4">처리반</div>
+    <div class="lname" style="grid-row:5"><div>운영<small>상황판·근무표</small></div></div>
     <div class="lname" style="grid-row:6">지자체</div>
 
     <div class="step" id="s1" style="grid-row:1;grid-column:2/4"><b><em>1</em>골목 QR로 민원</b><span>설치·로그인 없음 · 4개 언어 · 접수증 발급</span></div>
@@ -110,15 +110,15 @@ header p{font-size:16px;color:var(--muted);margin-left:auto;text-align:right}
     <div class="step ai" id="s5" style="grid-row:2;grid-column:11/13"><b><em>5</em>GPT-6 luna 회신 초안</b><span>외국어 요약도 · 2.5초 · 실패하면 기본 문안</span></div>
     <div class="step human" id="s6" style="grid-row:4;grid-column:11/13"><b><em>6</em>사람이 승인해야 회신</b><span>초안에 주소·전화·금액·보상 약속이 있으면 서버가 버림</span></div>
     <div class="step" id="s7" style="grid-row:1;grid-column:11/13"><b><em>7</em>내 민원 화면에서 회신 확인</b><span>알림을 켰으면 휴대폰으로도</span></div>
-    <div class="step ops" id="o1" style="grid-row:5;grid-column:2/10"><b>접수부터 회신까지 기한과 처리 현황을 한 화면에서 봄</b><span>당번표를 짜면 알림 받을 사람이 자동으로 정해짐 · 오늘 밤 신호 확인</span></div>
+    <div class="step ops" id="o1" style="grid-row:5;grid-column:2/10"><b>접수부터 회신까지 기한과 처리 현황을 한 화면에서 봄</b><span>근무표를 짜면 알림 받을 사람이 자동으로 정해짐 · 오늘 밤 신호 확인</span></div>
     <div class="step ops" id="g1" style="grid-row:6;grid-column:11/13"><b>접수 뒤 24시간 넘기면 이관</b><span>지자체와 운영 화면에 자동 표시</span></div>
   </div>
-  <div class="legend"><span><i class="h"></i>당번이 확인·승인하는 일</span><span><i></i>화면·서버가 하는 일</span><span><i class="a"></i>AI가 하는 일</span><span><i class="d"></i>보기·관리</span><span style="margin-left:auto">민원 글은 가린 글만 저장 · AI에는 가린 글만 보냄 · 긴급도는 AI 혼자 올리지 못함</span></div>
+  <div class="legend"><span><i class="h"></i>처리반이 확인·승인하는 일</span><span><i></i>화면·서버가 하는 일</span><span><i class="a"></i>AI가 하는 일</span><span><i class="d"></i>보기·관리</span><span style="margin-left:auto">민원 글은 가린 글만 저장 · AI에는 가린 글만 보냄 · 긴급도는 AI 혼자 올리지 못함</span></div>
 
   <div class="infra">
     <div><h3>화면과 서버</h3><p>Next.js와 FastAPI를 Vercel 서울 리전에 한 주소로 올림</p></div>
     <div><h3>저장과 예약 작업</h3><p>Supabase PostgreSQL·PostGIS. pg_cron이 수집 5분, 기한 점검 1분, 알림 20초, 예보 15시를 호출</p></div>
-    <div><h3>알림</h3><p>웹 푸시(브라우저 표준). 앱 설치 없이 가게·당번 휴대폰으로</p></div>
+    <div><h3>알림</h3><p>웹 푸시(브라우저 표준). 앱 설치 없이 가게·처리반 휴대폰으로</p></div>
     <div><h3>지도</h3><p>카카오맵(운영 화면). 카카오 로컬은 수집 때 음식점 좌표 검증에만 사용</p></div>
   </div>
   <svg id="wires"></svg>
