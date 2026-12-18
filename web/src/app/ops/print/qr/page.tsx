@@ -18,15 +18,38 @@ import {
 } from "@/components/ui";
 export default function Page() {
   return (
-    <Staff allow={["ops"]}>
-      {(me) =>
-        me.read_only === true ? (
-          <main className="wrap">QR 인쇄는 직원 계정에서만 할 수 있어요.</main>
-        ) : (
-          <Print />
-        )
-      }
+    <Staff allow={["ops"]} guestPreview={<Preview />}>
+      {() => <Print />}
     </Staff>
+  );
+}
+function Preview() {
+  return (
+    <main className="wrap stack qr-preview">
+      <h1>QR 인쇄</h1>
+      <p>구역마다 붙이는 신고용 QR을 인쇄하는 화면이에요.</p>
+      <figure className="poster card">
+        <Wordmark />
+        <figcaption>신고 안내판 예시</figcaption>
+        <svg
+          role="img"
+          aria-label="신고용 QR 예시"
+          width="168"
+          height="168"
+          viewBox="0 0 25 25"
+          fill="currentColor"
+        >
+          <path
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            d="M3 3h5v5H3zM17 3h5v5h-5zM3 17h5v5H3z"
+          />
+          <path d="M5 5h1v1H5zM19 5h1v1h-1zM5 19h1v1H5zM11 2h3v3h-1v2h-2zM11 9h2v2h3v2h-5zM2 11h3v2H2zM7 11h2v3H7zM18 11h5v2h-3v2h-2zM11 15h2v4h-2zM15 15h2v3h3v2h-5zM21 16h2v3h-2zM11 21h3v2h-3zM17 21h2v2h-2zM21 21h2v2h-2z" />
+        </svg>
+        <p>위급하면 112·119로 먼저 신고하세요.</p>
+      </figure>
+    </main>
   );
 }
 type Zone = { name: string; qr_token?: string | null };

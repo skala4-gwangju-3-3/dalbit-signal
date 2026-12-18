@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { createContext, type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Toaster, toast } from "sonner";
@@ -37,9 +37,11 @@ export function FirstReport({ area }: { area?: string }) {
 export function Staff({
   allow,
   children,
+  guestPreview,
 }: {
   allow: S["Role"][];
   children: (me: S["Me"]) => ReactNode;
+  guestPreview?: ReactNode;
 }) {
   const q = useQuery({
     queryKey: ["me"],
@@ -113,17 +115,19 @@ export function Staff({
                   >
                     시스템
                   </a>
-                  <a
-                    href="/ops/print/qr"
-                    aria-current={path === "/ops/print/qr" ? "page" : undefined}
-                  >
-                    QR 인쇄
-                  </a>
+                  {!guest && (
+                    <a
+                      href="/ops/print/qr"
+                      aria-current={path === "/ops/print/qr" ? "page" : undefined}
+                    >
+                      QR 인쇄
+                    </a>
+                  )}
                 </>
               )}
             </nav>
             {guest ? (
-              <div className="push-control">
+              <div hidden>
                 <WriteButton>알림 켜기</WriteButton>
                 <WriteButton>시험 알림</WriteButton>
               </div>
@@ -150,9 +154,15 @@ export function Staff({
         <main className="wrap">
           <Wait q={q} />
         </main>
+      ) : guest && guestPreview ? (
+        guestPreview
       ) : !allow.includes(me.role) ? (
         <main className="wrap">
-          <ErrorState error={new Problem(403)} />
+          {guest && path === "/ops/system" ? (
+            <p>시스템 상태는 상인회 운영 역할로 볼 수 있어요.</p>
+          ) : (
+            <ErrorState error={new Problem(403)} />
+          )}
         </main>
       ) : (
         <PushNotice.Provider value={guest ? "" : pushNotice}>{children(me)}</PushNotice.Provider>
@@ -208,10 +218,11 @@ export function Labels({
   );
 }
 export function ReportLocation({ r }: { r: S["ReportCore"] }) {
+  const guest = useContext(GuestSession);
   return (
     <small className="report-location">
       <span title={r.zone_name}>{shortZone(r.zone_name)}</span>{" "}
-      <span className="code">{r.public_code}</span>
+      {!guest && <span className="code">{r.public_code}</span>}
     </small>
   );
 }
