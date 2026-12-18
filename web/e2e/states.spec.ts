@@ -220,8 +220,7 @@ test("오늘 예보가 비었을 때만 실시간 신호로 안내", async ({ pa
   await expect(p.getByText("신호 자료가 없습니다")).toBeVisible();
   await expect(live).toHaveCount(0);
   await p.getByRole("button", { name: "15시 예보" }).click();
-  await expect(p.getByText(/오늘 15시 예보는 15:00/)).toBeVisible();
-  await expect(p.getByText(/‘지금’ 탭/)).toBeVisible();
+  await expect(p.getByText(/오늘 15시 예보는 15:00.*‘지금’ 탭/)).toBeVisible();
   const today = await date.inputValue();
   await date.fill("2026-12-17");
   await expect(p.getByText("신호 자료가 없습니다")).toBeVisible();
