@@ -59,7 +59,7 @@ async function reports(page: Page, role: Role, inbox: boolean) {
   const label = `${role}-${inbox ? "inbox" : "ops"}`;
   const list = page.locator(inbox ? ".inbox" : ".queue");
   if (inbox) {
-    await expect(page.locator("h1")).toHaveText(role === "merchant" ? "가게 · 민원 처리" : "처리반 · 민원 처리");
+    await expect(page.locator("h1")).toHaveText("상생지원단 · 민원 처리");
   } else {
     await dashboardReady(page);
     await expect(list.locator('.tabs [aria-pressed="true"]')).toContainText(role === "gu" ? "지자체 이관" : "처리할 것");
@@ -73,9 +73,9 @@ async function reports(page: Page, role: Role, inbox: boolean) {
     await expect(list.getByText("오늘 할 일")).toBeVisible();
     const actions = list.locator(".prevention");
     if (await actions.isVisible())
-      await expect(actions.getByText(/예정된 예방 조치가 없습니다|했어요/).first()).toBeVisible();
+      await expect(actions.getByText(/예정된 예방 조치가 없습니다|확인했어요/).first()).toBeVisible();
     const enabled = list.locator(".handle button:enabled, .prevention button:enabled");
-    expect.soft(await enabled.filter({ hasText: /열람 확인|조치 완료|했어요/ }).count(), "활성 쓰기 버튼").toBe(0);
+    expect.soft(await enabled.filter({ hasText: /열람 확인|조치 완료|확인했어요/ }).count(), "활성 쓰기 버튼").toBe(0);
     await checkScreen(page, label);
     if (await list.locator(".history summary").isVisible()) {
       await list.locator(".history summary").click();

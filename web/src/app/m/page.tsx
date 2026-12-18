@@ -65,7 +65,7 @@ function Actions({ me }: { me: S["Me"] }) {
   return (
     <Card className="prevention">
       <div className="row between">
-        <h2>예방 조치</h2>
+        <h2>맡은 가게 예방 조치</h2>
         {/* 둘러보기는 목록이 비면 서버가 이미 노랑 가정 목록을 준다. 그때는 눌러도 같으니 단추를 두지 않는다. */}
         {me.demo_mode && !(q.data?.assumed && !preview) && (
           <Button aria-pressed={preview} onClick={() => show(!preview)}>
@@ -92,7 +92,7 @@ function Actions({ me }: { me: S["Me"] }) {
               busy={busy}
               onClick={() => done(a.id!)}
             >
-              했어요
+              확인했어요
             </WriteButton>
           </div>
         ))
@@ -206,7 +206,7 @@ function Inbox({ me }: { me: S["Me"] }) {
     <main className={shop ? "wrap stack tasks merchant" : "wrap stack tasks"}>
       <div className="row between">
         <div>
-          <h1>{shop ? "가게" : "처리반"} · 민원 처리</h1>
+          <h1>상생지원단 · 민원 처리</h1>
           {shop && me.store_name && me.store_name !== me.display_name && (
             <small>{me.store_name}</small>
           )}

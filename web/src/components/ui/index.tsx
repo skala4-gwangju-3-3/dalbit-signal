@@ -35,7 +35,7 @@ export function GuestBar() {
   // 세션이 오기 전에도 직전 둘러보기 띠 자리를 먼저 잡아, 헤더가 아래로 밀리지 않게 한다(표시만).
   const role = session?.data?.role ?? (pending && hint?.guest ? hint.role : undefined);
   const bar = guest || (pending && hint?.guest);
-  const choice = guestRoles.find((item) => item.role === role);
+  const choice = guestRoles.find((item) => item.role === (role === "merchant" ? "duty" : role));
   return (
     <>
       {bar && (

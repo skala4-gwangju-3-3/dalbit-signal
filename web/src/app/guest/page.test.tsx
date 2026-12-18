@@ -21,18 +21,17 @@ test.each(["", "role=resident", "role=constructor"])(
     expect(html).toContain('href="/#howto"');
     expect(html).toContain("사용법 영상 보기 — QR로 민원을 보내고");
     expect(html).not.toContain("/try");
-    expect(html.match(/<button/g)).toHaveLength(3);
-    for (const name of ["민원인", "가게 사장", "처리반", "운영"])
+    expect(html.match(/<button/g)).toHaveLength(2);
+    for (const name of ["민원인", "상생지원단", "운영"])
       expect(html).toContain(name);
     expect(html).not.toContain("지자체</strong>");
-    expect(html).toContain("상권 현황·근무표와 지자체 이관 목록까지 봐요.");
+    expect(html).toContain("상생지원단 일 전부에 근무표·시연 관리·지자체 이관 목록까지 봐요.");
   },
 );
 
 test.each([
-  ["merchant", "받은 민원을 열람하고 오늘 조치를 확인해요."],
-  ["duty", "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요."],
-  ["ops", "상권 현황·근무표와 지자체 이관 목록까지 봐요."],
+  ["duty", "맡은 가게의 민원을 확인하고 회신을 승인·지자체 이관해요."],
+  ["ops", "상생지원단 일 전부에 근무표·시연 관리·지자체 이관 목록까지 봐요."],
 ])("%s 바로 가기는 첫 HTML부터 안내를 띄우고 세션 역할을 설명한다", (role, description) => {
   const html = render(`role=${role}`);
   expect(html).toContain("열고 있어요…");

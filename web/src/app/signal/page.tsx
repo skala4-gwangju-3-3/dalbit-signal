@@ -49,7 +49,7 @@ export default function Signal() {
           <p>
             <span className="unit">오후 3시에 고정한 예보가</span>{" "}
             <span className="unit">노랑·빨강이면</span>{" "}
-            <span className="unit">주택가와 맞닿은 가게에</span>{" "}
+            <span className="unit">상생지원단에 주택가와 맞닿은 가게의</span>{" "}
             <span className="unit">장사 전 할 일(예:</span>{" "}
             <span className="unit">야외석 22시 정리,</span>{" "}
             <span className="unit">통행로 확보 확인)이 갑니다.</span>{" "}

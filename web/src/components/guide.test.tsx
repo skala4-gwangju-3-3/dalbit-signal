@@ -44,7 +44,7 @@ test("직원 화면 문구는 역할과 보기 전용을 알려 준다", () => {
   expect(ops).toContain("지자체 이관 목록");
   expect(ops).toContain("보기 전용");
   expect(staffGuide("/m", "duty").lines[1]).toBe(
-    "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요.",
+    "맡은 가게의 민원을 확인하고 회신을 승인·지자체 이관해요.",
   );
   expect(staffGuide("/ops/duty", "ops").lines[1]).toContain("근무표");
 });

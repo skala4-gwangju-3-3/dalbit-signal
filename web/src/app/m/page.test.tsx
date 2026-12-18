@@ -36,7 +36,7 @@ function renderShop(readOnly: boolean) {
 test("가게 둘러보기는 민원 열람과 미리 보기만 허용하고 처리 버튼은 막는다", () => {
   const guest = renderShop(true);
   const staff = renderShop(false);
-  for (const label of ["했어요", "열람 확인"]) {
+  for (const label of ["확인했어요", "열람 확인"]) {
     expect(guest).toMatch(
       new RegExp(`<button[^>]* disabled=""[^>]*>${label}</button>`),
     );

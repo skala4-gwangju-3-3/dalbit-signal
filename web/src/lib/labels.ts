@@ -61,8 +61,8 @@ export const tab = {
   all: "전체",
 };
 export const role = {
-  merchant: "가게",
-  duty: "처리반",
+  merchant: "상생지원단",
+  duty: "상생지원단",
   ops: "운영",
   gu: "지자체",
 };

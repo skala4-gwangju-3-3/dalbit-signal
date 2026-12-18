@@ -4,8 +4,8 @@ export type GuideText = { lines: string[]; guest?: boolean };
 const readOnly =
   "둘러보기 중이라 보기 전용입니다. 처리·회신은 직원 로그인 뒤 할 수 있어요.";
 const roleName = {
-  merchant: "가게 사장",
-  duty: "처리반",
+  merchant: "상생지원단",
+  duty: "상생지원단",
   ops: "운영",
   gu: "운영", // 옛 세션 호환: 지자체 계정도 운영 화면으로 보여 준다
 } as const;
@@ -17,14 +17,14 @@ export function staffGuide(path: string, role: string): GuideText {
     path === "/ops/signal"
       ? "상권별 오늘 밤 민원 위험도와 계산 근거를 봐요."
       : path === "/ops/duty"
-        ? "처리반 근무표를 봐요."
+        ? "상생지원단 근무표를 봐요."
         : path === "/ops/system"
           ? "시스템 상태를 봐요."
           : path === "/m"
-            ? role === "duty"
-              ? "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요."
-              : "받은 민원을 열람하고 오늘 조치를 확인해요."
-            : "상권 현황·근무표와 지자체 이관 목록까지 봐요.";
+            ? role === "duty" || role === "merchant"
+              ? "맡은 가게의 민원을 확인하고 회신을 승인·지자체 이관해요."
+              : "상생지원단 일 전부에 근무표·시연 관리·지자체 이관 목록까지 봐요."
+            : "상생지원단 일 전부에 근무표·시연 관리·지자체 이관 목록까지 봐요.";
   return { lines: [`지금은 ${name} 화면입니다.`, here, readOnly], guest: true };
 }
 
