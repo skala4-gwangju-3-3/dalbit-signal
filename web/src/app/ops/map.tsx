@@ -61,7 +61,7 @@ function pin(
     xAnchor: 0,
     yAnchor: 0,
     clickable,
-    zIndex: clickable ? 1 : 0,
+    zIndex: clickable ? 10 : 0,
   });
 }
 
@@ -292,9 +292,10 @@ function Zones({
         new k.Polygon({
           path,
           map,
-          strokeWeight: 3,
+          strokeWeight: 2,
           strokeColor: "#1e2a4a",
           fillOpacity: 0,
+          zIndex: 1,
         });
         path[0].forEach((p) => bounds.extend(p));
       }
@@ -313,8 +314,10 @@ function Zones({
             map,
             strokeWeight: 1,
             strokeColor: "#1e2a4a",
+            strokeOpacity: 0.4,
             fillColor,
             fillOpacity: 0.35,
+            zIndex: 1,
           });
           shapes.push(poly);
           k.event.addListener(poly, "click", choose);
@@ -401,8 +404,9 @@ function Zones({
         button.toggleAttribute("data-dim", dim);
         shapes.forEach((shape) =>
           shape.setOptions({
-            strokeWeight: selected ? 3 : 1,
-            strokeOpacity: dim ? 0.5 : 1,
+            strokeWeight: selected ? 2 : 1,
+            strokeOpacity: selected ? 0.9 : dim ? 0.25 : 0.4,
+            zIndex: selected ? 2 : 1,
             fillOpacity: selected ? 0.55 : dim ? 0.18 : 0.35,
           }),
         );
