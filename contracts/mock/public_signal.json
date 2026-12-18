@@ -5,8 +5,8 @@
   "run": "live",
   "level_now": "green",
   "freshness": "fresh",
-  "fetched_at": "2026-12-18T21:35:00+09:00",
-  "data_time": "2026-12-18T21:10:00+09:00",
+  "fetched_at": "2026-12-18T21:40:00+09:00",
+  "data_time": "2026-12-18T21:30:00+09:00",
   "rule_version": "v1",
   "reason": "금 21시 초록(31점) · 인구 '보통' · 주택가 한 블록 · 소음 센서 1대 평균 51dB · 흐림 3℃",
   "night_hours": [

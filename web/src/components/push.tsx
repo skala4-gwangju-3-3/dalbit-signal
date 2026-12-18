@@ -135,7 +135,7 @@ export default function Push({
         <>
           <span>
             {t(
-              "앱 안에서는 알림을 받을 수 없어요. '다른 브라우저로 열기'로 연 뒤 알림을 켜세요. 이 화면에서도 회신은 보여요.",
+              "앱 안에서는 알림을 받을 수 없어요. '다른 브라우저로 열기'로 연 뒤 알림을 켜세요.",
             )}
           </span>
           {"code" in target &&
@@ -153,9 +153,7 @@ export default function Push({
         </>
       ) : state === "install" ? (
         <span>
-          {user
-            ? "아이폰은 공유 → 홈 화면에 추가를 누른 뒤 그 아이콘으로 열고 알림을 켜세요. (iOS 16.4 이상)"
-            : "아이폰은 홈 화면에 추가하면 알림을 받을 수 있어요. 이 화면에서도 회신이 바로 보여요."}
+          아이폰은 공유 → 홈 화면에 추가를 누른 뒤 그 아이콘으로 열고 알림을 켜세요. (iOS 16.4 이상)
         </span>
       ) : state === "unsupported" ? (
         <span>이 브라우저는 알림을 지원하지 않아요.</span>
@@ -176,7 +174,7 @@ export default function Push({
         </>
       ) : state === "on" ? (
         <>
-          <strong>{user ? "알림 켜짐" : "회신이 오면 알려 드릴게요"}</strong>
+          <strong>알림 켜짐</strong>
           {user && (
             <Button disabled={disabled} onClick={() => change("test")}>
               시험 알림
@@ -196,7 +194,7 @@ export default function Push({
             disabled={disabled}
             onClick={() => change("on")}
           >
-            {user ? "알림 켜기" : "회신 오면 알림 받기"}
+            알림 켜기
           </Button>
         </>
       )}

@@ -146,9 +146,9 @@ async def test_reset_roster_repeat_switch_and_real_duty_rows_survive(monkeypatch
                 r = await c.post("/api/v1/demo/reset")
                 assert r.status_code == 200, r.text
                 assert len(r.json()["demo_case_ids"]) == 3
-                assert r.json()["synthetic_count"] == (167 if switch == "1" else 120)
+                assert r.json()["synthetic_count"] == (322 if switch == "1" else 195)
             by = await _roster_checks_human(t, human)
-            assert await _counts() == ({"base": 120, "yj": 47} if switch == "1" else {"base": 120})
+            assert await _counts() == ({"base": 195, "yj": 127} if switch == "1" else {"base": 195})
         left = await _q("select 1 from app.duty_roster where ends_at - starts_at < interval '15 minutes'")
         assert left == []  # 옛 3분 토막은 정리
         assert by  # noqa: S101
@@ -229,7 +229,7 @@ async def test_reset_demo_cases_awaiting_reply_events_and_due_times(monkeypatch)
             assert due[0]["g"] == timedelta(minutes=20) and due[1]["g"] == timedelta(minutes=90)  # 긴급 30-10, 보통 120-30
             # 가상 신고마다 처리 기록: 인계 건엔 자동 인계, 회신 건엔 열람→조치→초안→회신
             n_syn = (await _q("select count(*)::int n from app.reports where is_synthetic and archived_at is null"))[0]["n"]
-            assert n_syn == 167
+            assert n_syn == 322
             miss = await _q("select count(*)::int n from app.reports r where r.is_synthetic and r.archived_at is null and not exists (select 1 from app.report_events e where e.report_id = r.id)")
             assert miss[0]["n"] == 0
             esc = await _q("select r.id::text i from app.reports r where r.is_synthetic and r.archived_at is null and r.status = 'escalated' limit 1")

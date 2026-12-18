@@ -6,11 +6,11 @@
   "steps": [
     {
       "key": "received",
-      "done_at": "2026-12-18T20:10:00+09:00"
+      "done_at": "2026-12-17T20:10:00+09:00"
     },
     {
       "key": "acked",
-      "done_at": "2026-12-18T20:15:00+09:00"
+      "done_at": "2026-12-17T20:15:00+09:00"
     },
     {
       "key": "resolved",
@@ -23,11 +23,11 @@
   ],
   "timeline": [
     {
-      "at": "2026-12-18T20:10:00+09:00",
+      "at": "2026-12-17T20:10:00+09:00",
       "kind": "received"
     },
     {
-      "at": "2026-12-18T20:15:00+09:00",
+      "at": "2026-12-17T20:15:00+09:00",
       "kind": "acked"
     },
     {
@@ -36,7 +36,7 @@
     }
   ],
   "reply": null,
-  "reply_due_at": "2026-12-19T20:10:00+09:00",
+  "reply_due_at": "2026-12-18T20:10:00+09:00",
   "emergency_notice": false,
   "feedback_allowed": false,
   "feedback_score": null,
