@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 // 경로·비밀 읽기·psql. 값은 찍지 않는다.
 export const ROOT = join(__dirname, "..", "..");
@@ -7,7 +7,8 @@ export const ROOT = join(__dirname, "..", "..");
 export const STATE = process.env.QA_STATE ?? join(ROOT, ".qa-state", "e2e_full", "state");
 export const SHOTS = process.env.QA_SHOTS ?? join(ROOT, ".qa-state", "e2e_full", "screens");
 // 비밀 파일(.env) 경로: DALBIT_SECRETS, 없으면 저장소 루트의 .env. demo_accounts.env 등은 같은 폴더에서 읽는다.
-const SECRETS = dirname(realpathSync(process.env.DALBIT_SECRETS || join(ROOT, ".env")));
+const SECRETS_ENV = process.env.DALBIT_SECRETS || join(ROOT, ".env");
+const SECRETS = dirname(existsSync(SECRETS_ENV) ? realpathSync(SECRETS_ENV) : SECRETS_ENV);
 export const ROLES = ["merchant1", "merchant2", "duty", "ops", "gu"] as const;
 export type Role = (typeof ROLES)[number];
 export function env(file: string) {
