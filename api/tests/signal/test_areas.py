@@ -18,7 +18,7 @@ import yaml
 from _dbenv import client_in_tx, needs_db, rollback_conn
 from _schema import assert_valid
 
-from app.core.areas import ALL_AREA_IDS, AREA_IDS, AreaId, known
+from app.core.areas import ALL_AREA_IDS, AREA_IDS, AreaId, _env_switch, known
 from app.core.auth import Principal
 from app.domain.collect import service as collect_service
 from app.domain.signal import inputs
@@ -62,6 +62,9 @@ def test_public_report_code_accepts_new_prefixes():
 
 
 # ---------- DB 행 ----------
+
+
+_ON = _env_switch() is True  # 기능 스위치 켬 시험(YAJANG_AREAS=1)이면 상권 11곳
 
 
 @needs_db
@@ -139,7 +142,7 @@ async def test_areas_list_follows_profile_scope(monkeypatch):
         assert [a["id"] for a in res.json()["areas"]] == ["kondae", "garosu"]  # 순서는 AREA_IDS
     async with client_in_tx(monkeypatch, staff("gu", [])) as (c, _):
         res = await c.get("/api/v1/areas")
-        assert [a["id"] for a in res.json()["areas"]] == list(AREA_IDS)
+        assert [a["id"] for a in res.json()["areas"]] == list(ALL_AREA_IDS if _ON else AREA_IDS)  # 스위치 켬이면 11곳
 
 
 # ---------- 신호·예보 대 실제·가정 ----------
@@ -187,9 +190,10 @@ async def test_recompute_live_covers_five_areas(monkeypatch):
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "date": "2099-01-03"}, headers=h)
         assert res.status_code == 200
         assert_valid("RecomputeResult", res.json())
-        assert res.json()["cells_written"] == 5 * 4 * 12
+        assert res.json()["cells_written"] == (26 if _ON else 20) * 12  # 켬: 구역 26(상권 11곳), 끔: 구역 20(5곳)
         cur = await conn.execute("select area_id, count(*)::int as n from app.signals where target_date = '2099-01-03' and run = 'live' group by 1")
-        assert {r["area_id"]: r["n"] for r in await cur.fetchall()} == {a: 48 for a in AREA_IDS}
+        got = {r["area_id"]: r["n"] for r in await cur.fetchall()}
+        assert set(got) == set(ALL_AREA_IDS if _ON else AREA_IDS) and all(got[a] == 48 for a in AREA_IDS)
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "areas": ["changdong"], "date": "2099-01-03"}, headers=h)
         assert res.status_code == 200 and res.json()["cells_written"] == 48
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "areas": ["gangnam"]}, headers=h)

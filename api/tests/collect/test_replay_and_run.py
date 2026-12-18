@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "signal"))
 from _dbenv import needs_db, rollback_conn  # noqa: E402
 
 from app.adapters import kma, seoul  # noqa: E402
+from app.core.areas import _env_switch  # noqa: E402
 from app.domain.collect import replay, service  # noqa: E402
 
 KST = seoul.KST
@@ -166,11 +167,13 @@ async def test_kma_at_most_every_three_hours_and_failure_isolated(tx_patch, monk
         await conn.execute("delete from app.collector_state")  # 운영 중인 수집 상태와 무관하게(롤백됨)
         res = await service.run(["kma"], now=FAR, mode="live")
         # 상권 5곳 → 격자 3개: 성수·건대·가로수길 (61,126), 사당역 (60,125), 창동 (61,129). 같은 격자는 한 번
-        assert (res["ok"], res["failed"], res["skipped"]) == (3, 0, 0) and calls == [(61, 126), (60, 125), (61, 129)]
+        # (스위치 켬이면 상봉 격자 하나가 더해져 4개)
+        n = 4 if _env_switch() is True else 3
+        assert (res["ok"], res["failed"], res["skipped"]) == (n, 0, 0) and calls[:3] == [(61, 126), (60, 125), (61, 129)] and len(calls) == n
         res = await service.run(["kma"], now=FAR + timedelta(hours=2, minutes=55), mode="live")
-        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == 3
+        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == n
         res = await service.run(["kma"], now=FAR + timedelta(hours=3), mode="live")
-        assert res["ok"] == 3 and len(calls) == 6
+        assert res["ok"] == n and len(calls) == 2 * n
 
         async def boom(nx, ny, now, client=None):  # noqa: ANN001, ANN202
             raise kma.KmaError("timeout")
@@ -179,7 +182,7 @@ async def test_kma_at_most_every_three_hours_and_failure_isolated(tx_patch, monk
         res = await service.run(["kma", "ppltn"], now=FAR + timedelta(hours=6), mode="replay", replay_path=SAMPLE)  # 재생 모드는 kma 건너뜀
         assert res["failed"] == 0
         res = await service.run(["kma"], now=FAR + timedelta(hours=6), mode="live")
-        assert (res["ok"], res["failed"]) == (0, 3)  # 실패해도 예외 없이 결과로(격자 3개 모두 실패)
+        assert (res["ok"], res["failed"]) == (0, n)  # 실패해도 예외 없이 결과로(격자 모두 실패)
         st = await _state(conn, "kma", "-")
         assert st["fail_streak"] == 1 and st["last_error_code"] == "timeout"
 
@@ -201,10 +204,11 @@ async def test_kma_forecast_saved_once_per_base_time_and_visible_in_coverage(tx_
         tx_patch["conn"] = conn
         await conn.execute("delete from app.collector_state")
         res = await service.run(["kma"], now=FAR, mode="live")
-        assert (res["ok"], res["failed"]) == (3, 0)
+        n = 4 if _env_switch() is True else 3  # 켬이면 상봉 격자가 더해진다
+        assert (res["ok"], res["failed"]) == (n, 0)
         cur = await conn.execute("select * from app.weather_forecasts where fetched_at = %s order by nx, ny", (FAR,))
         saved = await cur.fetchall()
-        assert [(r["nx"], r["ny"]) for r in saved] == [(60, 125), (61, 126), (61, 129)]  # 격자마다 한 줄
+        assert len(saved) == n and [(r["nx"], r["ny"]) for r in saved][:3] == [(60, 125), (61, 126), (61, 129)]  # 격자마다 한 줄
         row = saved[1]
         assert (row["nx"], row["ny"], row["source"]) == (61, 126, "server")
         assert row["base_time"] == datetime(2031, 1, 2, 2, 0, tzinfo=KST)  # FAR 03:30 → 02시 발표분
@@ -214,11 +218,11 @@ async def test_kma_forecast_saved_once_per_base_time_and_visible_in_coverage(tx_
         ]
         # 3시간 안에는 건너뛴다(저장도 없음). force_kma면 호출하지만 같은 발표분이라 줄이 늘지 않는다.
         res = await service.run(["kma"], now=FAR + timedelta(minutes=30), mode="live")
-        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == 3
+        assert (res["ok"], res["skipped"]) == (0, 1) and len(calls) == n
         res = await service.run(["kma"], now=FAR + timedelta(minutes=30), mode="live", force_kma=True)
-        assert res["ok"] == 3 and len(calls) == 6
+        assert res["ok"] == n and len(calls) == 2 * n
         cur = await conn.execute("select count(*)::int as n from app.weather_forecasts where base_time = %s", (row["base_time"],))
-        assert (await cur.fetchone())["n"] == 3  # 격자 3개 × 발표분 1
+        assert (await cur.fetchone())["n"] == n  # 격자(끔 3·켬 4) × 발표분 1
         cur = await conn.execute("select period_to, rows from app.v_data_coverage where source_id = 'kma'")
         cov = await cur.fetchone()
         assert cov is not None and cov["period_to"] >= FAR and cov["rows"] >= 1
