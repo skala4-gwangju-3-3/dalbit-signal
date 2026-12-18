@@ -180,7 +180,7 @@ function AllAreas({
             { label: "상권", width: "31%" },
             { label: "처리할 민원", align: "end" },
             "신호",
-            { label: "주변 음식점(공공자료)", align: "end" },
+            { label: "주변 음식점\u200b(공공자료)", align: "end" },
           ]}
           rows={all.map((a, i) => {
             const count = rows?.filter(

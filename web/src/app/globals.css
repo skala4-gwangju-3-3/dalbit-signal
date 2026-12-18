@@ -949,6 +949,7 @@ body:has(dialog[open]) .report-scroll {
 .area-summary button {border:0;justify-content:start;width:100%;padding:0 4px;font-size:inherit;}
 .area-summary th:first-child {padding-left:8px;}
 .area-summary .light {padding:2px 6px;font-size:13px;gap:4px;}
+.area-summary th,.area-summary td small {white-space:normal;line-height:1.25;}
 @media (width < 640px) {
  .area-summary :is(th,td) {padding-inline:1px;font-size:13px;height:48px;}
  .area-summary th:first-child {padding-left:5px;}
