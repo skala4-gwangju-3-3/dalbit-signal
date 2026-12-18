@@ -201,6 +201,10 @@ dict.ko.push("이름·연락처는 받지 않아요. 전화번호 등을 가린 
 dict.en.push("We do not collect your name or contact details. Only the text with phone numbers etc. masked is stored, and sent to AI (OpenAI etc., possibly overseas servers) for classification and translation. A retention period for report text has not been set yet.","Details");
 dict.zh.push("不收集姓名和联系方式。仅保存已遮盖电话号码等的内容，并发送给AI（OpenAI等，可能位于境外服务器）用于分类和翻译。举报内容的保存期限尚未确定。","详情");
 dict.ja.push("氏名・連絡先は受け取りません。電話番号などを伏せた文だけを保存し、分類・翻訳のためAI（OpenAIなど、海外サーバーの可能性あり）に送ります。通報文の保存期間は未定です。","詳細");
+dict.ko.push("앱 안에서는 알림을 받을 수 없어요. '다른 브라우저로 열기'로 연 뒤 알림을 켜세요. 이 화면에서도 회신은 보여요.","다른 브라우저로 열기");
+dict.en.push("You can't get notifications inside an app. Use 'Open in another browser', then turn on notifications. Replies still show on this screen.","Open in another browser");
+dict.zh.push("在应用内无法接收通知。请用“在其他浏览器中打开”后再开启通知。回复仍会显示在此页面。","在其他浏览器中打开");
+dict.ja.push("アプリ内では通知を受け取れません。「他のブラウザで開く」で開いてから通知をオンにしてください。この画面でも返信は表示されます。","他のブラウザで開く");
 export function translate(locale: string) {
   const messages = Object.fromEntries(dict[locale].map((v, i) => ["m" + i, v]));
   const t = createTranslator({ locale, messages });

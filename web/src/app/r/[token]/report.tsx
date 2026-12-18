@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import { type S } from "@/lib/labels";
@@ -7,6 +8,7 @@ import { load, store, draft } from "@/lib/time";
 import { useLanguage } from "@/components/language";
 import { Public } from "@/components/public";
 import { Button, ErrorState, Wait, TextArea, Card } from "@/components/ui";
+const Push = dynamic(() => import("@/components/push"), { ssr: false });
 function safety(prefix = "위급하면", suffix = "에 먼저 전화하세요") {
   return (
     <p className="safety">
@@ -171,6 +173,13 @@ function Form({
             {t("주소 복사")}
           </Button>
           <span role="status">{copied}</span>
+          <Push
+            target={{
+              code: receipt.public_code,
+              token: receipt.status_token,
+            }}
+            t={t}
+          />
           <small>{t("이 화면을 캡처하거나 주소를 저장해 두세요")}</small>
         </Card>
       </>

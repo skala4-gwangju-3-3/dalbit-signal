@@ -114,7 +114,7 @@ function Receipt({
       </small>
       <StepBar report={p} t={t} />
       {p.status !== "replied" && p.status !== "hidden" && (
-        <Push target={{ code: p.public_code, token }} />
+        <Push target={{ code: p.public_code, token }} t={t} />
       )}
       {p.status === "escalated" ? (
         <Banner tone="yellow">
