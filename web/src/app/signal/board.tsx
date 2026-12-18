@@ -1,10 +1,11 @@
 "use client";
 import { Fragment } from "react";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
-import { api, result } from "../../lib/api/client";
+import { api, Problem, result } from "../../lib/api/client";
 import { fresh, keys, level, type S } from "../../lib/labels";
-import { areas } from "../../lib/ops-labels";
+import { areas, isYajang } from "../../lib/ops-labels";
 import { clock } from "../../lib/time";
+import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
 
 type Signal = S["PublicSignal"];
@@ -65,27 +66,37 @@ function Reason({ text }: { text: string }) {
   );
 }
 
-function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> }) {
+type Row = { id: S["AreaId"]; query: UseQueryResult<Signal> };
+
+function Area({ id, query }: Row) {
   const { isError, refetch } = query;
   const data = isError ? undefined : query.data;
-  const name = data?.area_name ?? (id === "changdong" ? "창동 신경제 중심지" : areas[id]);
+  const name = isYajang(id)
+    ? areas[id]
+    : data?.area_name ?? (id === "changdong" ? "창동 신경제 중심지" : areas[id]);
   const ready = data && data.hours.length > 0;
+  const pattern = data?.pop_mode === "pattern";
+  const source = pattern ? "평소 패턴 · 실시간 아님" : data?.pop_mode === "borrowed"
+    ? `실시간 · ${data.pop_source_name ?? "인근 장소"} 값` : null;
+  const showFreshness = data && data.freshness !== "fresh" &&
+    (data.freshness !== "missing" || (ready && !pattern));
   return (
-    <tbody data-area={id}>
+    <tbody data-area={id} data-mode={data?.pop_mode} id={id} tabIndex={isYajang(id) ? -1 : undefined}>
       <tr>
         <th scope="row">
           <div className={styles.name}>
             {name}
             {ready && (
               <span className={`badge ${data.level_now}`}>
-                {badgeTime(query.dataUpdatedAt)} {level[data.level_now]}
+                {pattern ? "평소" : badgeTime(query.dataUpdatedAt)} {level[data.level_now]}
               </span>
             )}
-            {data && data.freshness !== "fresh" && (ready || data.freshness !== "missing") && (
+            {showFreshness && (
               <span className="badge warning">
                 {data.freshness === "stale" ? "직전 수집분 사용" : fresh[data.freshness]}
               </span>
             )}
+            {source && <span className={`badge ${styles.source}`}>{source}</span>}
           </div>
         </th>
         {ready ? hours.map((hour) => {
@@ -112,29 +123,73 @@ function Area({ id, query }: { id: S["AreaId"]; query: UseQueryResult<Signal> })
           </td>
         )}
       </tr>
+      {source && (data?.pop_note || pattern) && (
+        <tr>
+          <td colSpan={hours.length + 1} className={styles.note}>
+            {data?.pop_note}
+            {pattern && <PatternSource />}
+          </td>
+        </tr>
+      )}
       {data?.reason && <tr><Reason text={data.reason} /></tr>}
     </tbody>
   );
 }
 
-export default function Board() {
-  const rows = useQueries({ queries });
+function SignalTable({ rows, title }: { rows: Row[]; title: string }) {
   return (
-    <div>
-      {rows.every((row) => row.isPending) ? (
-        <div aria-hidden="true" className={`${styles.times} ${styles.placeholder}`} />
-      ) : (
-        <Times signals={rows.flatMap((row) => row.isSuccess ? [row.data] : [])} />
-      )}
-      <table className={styles.board} aria-label="오늘 밤 신호">
-        <thead>
-          <tr>
-            <th scope="col">상권</th>
-            {hours.map((hour) => <th scope="col" key={hour}>{hour}시</th>)}
-          </tr>
-        </thead>
-        {rows.map((query, i) => <Area key={ids[i]} id={ids[i]} query={query} />)}
-      </table>
-    </div>
+    <table className={styles.board} aria-label={title}>
+      <thead>
+        <tr>
+          <th scope="col">상권</th>
+          {hours.map((hour) => <th scope="col" key={hour}>{hour}시</th>)}
+        </tr>
+      </thead>
+      {rows.map((row) => <Area key={row.id} {...row} />)}
+    </table>
+  );
+}
+
+export default function Board() {
+  const results = useQueries({ queries });
+  const rows = results.map((query, i) => ({ id: ids[i], query }));
+  const base = rows.filter(({ id }) => !isYajang(id));
+  // 스위치가 꺼져 있을 때는 로딩 중에도 야장 묶음을 그리지 않는다.
+  const yajang = rows.filter(({ id, query }) => isYajang(id) &&
+    !(query.error instanceof Problem && [404, 422].includes(query.error.status)));
+  const enabled = yajang.some(({ id, query }) => query.data?.area_id === id);
+  const title = "서울 달빛야장 6곳 (2026년 9월 선정)";
+  return (
+    <>
+      <div>
+        <h1>오늘 밤 신호</h1>
+        <p className="guide">
+          {enabled ? "인구와 날씨로, 상권마다" : "서울시 실시간 인구 예측과 날씨로, 상권마다"}{" "}
+          <span className="unit">저녁 6시부터 새벽 2시까지</span>{" "}
+          <span className="unit">밤 불편 위험을 미리 계산합니다.</span>
+        </p>
+        <small>
+          상권 칸은 그 시각 <span className="unit">점수가 가장 높은 구역의 값입니다.</span>
+        </small>
+      </div>
+      <div>
+        {!enabled && base.every(({ query }) => query.isPending) ? (
+          <div aria-hidden="true" className={`${styles.times} ${styles.placeholder}`} />
+        ) : (
+          <Times signals={results.flatMap((row) => row.isSuccess ? [row.data] : [])} />
+        )}
+        {enabled && (
+          <>
+            <h2 className={styles.heading}>{title}</h2>
+            <nav className={styles.jump} aria-label="달빛야장 신호 바로가기">
+              {yajang.map(({ id }) => <a key={id} href={`#${id}`}>{areas[id]}</a>)}
+            </nav>
+            <SignalTable rows={yajang} title={title} />
+            <h2 className={styles.heading}>기준 상권 5곳</h2>
+          </>
+        )}
+        <SignalTable rows={base} title={enabled ? "기준 상권 5곳" : "오늘 밤 신호"} />
+      </div>
+    </>
   );
 }

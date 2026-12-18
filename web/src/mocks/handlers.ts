@@ -1,7 +1,7 @@
 import { http, HttpResponse, delay } from "msw";
 import raw from "./fixtures.json";
 import type { S } from "../lib/labels";
-import { areas } from "../lib/ops-labels";
+import { areas, isYajang, yajangSources } from "../lib/ops-labels";
 import { load, store } from "../lib/time";
 const { routes, responses, files } = raw as unknown as {
   routes: { path: string; method: string; id: string; roles: string[] }[];
@@ -376,15 +376,34 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         ])
           if (ratio) ratio.num = ratio.den = 0;
       }
-      if (id === "getSignalBoard" && (sc === "stale" || sc === "replay"))
-        (data as S["SignalBoard"]).freshness = sc;
+      if (id === "getSignalBoard" || id === "getPublicSignal") {
+        const signal = data as S["PublicSignal"] | S["SignalBoard"];
+        signal.pop_mode = "live";
+        signal.pop_source_name = null;
+        signal.pop_note = null;
+        if (sc === "stale" || sc === "replay") signal.freshness = sc;
+      }
       if (id === "getPublicSignal") {
         const area = q.get("area") as S["AreaId"];
         if (!Object.hasOwn(areas, area)) return fail(400);
         const signal = data as S["PublicSignal"];
         signal.area_id = area;
         signal.area_name = area === "changdong" ? "창동 신경제 중심지" : areas[area];
-        if (sc === "stale" || sc === "replay") signal.freshness = sc;
+        if (isYajang(area)) {
+          if (sc !== "yajang") return fail(404);
+          const source = yajangSources[area];
+          signal.pop_mode = source ? "borrowed" : "pattern";
+          signal.pop_source_name = source;
+          signal.pop_note = source
+            ? `서울시는 골목 단위 실시간 인구를 주지 않아요. 가장 가까운 관측 장소 ${source}의 값을 써요.`
+            : "서울시 실시간 인구 121곳에 이 골목이 없고 가까운 유동인구 센서도 없어요. 그래서 11월 생활인구로 같은 요일·같은 시간의 평소 수준을 보여 드려요.";
+          const tag = source ? `${source} 값` : "평소 패턴, 실시간 아님";
+          signal.reason = signal.reason?.replace("인구 '보통'", `인구 '보통'(${tag})`);
+          if (!source) {
+            signal.freshness = "missing";
+            signal.fetched_at = signal.data_time = null;
+          }
+        }
       }
       if (id === "sandboxStep") {
         const s = fixture<"SandboxState">("sandbox_start");

@@ -1,4 +1,29 @@
-.page { text-wrap: balance; }
+.page { word-break: keep-all; text-wrap: balance; }
+.heading { margin-bottom: 10px; }
+.board + .heading { margin-top: 24px; }
+.jump { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 12px; }
+.jump a { display: grid; place-items: center; min-height: var(--tap); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); font-size: 15px; text-underline-offset: 3px; }
+.jump a:hover { border-color: var(--brand); }
+.board tbody:target { outline: 2px solid var(--brand); outline-offset: 2px; scroll-margin-top: 16px; }
+.board .source { white-space: nowrap; font-size: 13px; }
+.board [data-mode="pattern"] :is(.score, :global(.badge.green), :global(.badge.yellow), :global(.badge.red)) {
+  border: 1px dashed currentColor;
+  background: color-mix(in srgb, currentColor 5%, var(--paper));
+}
+.board tbody tr .note { padding-top: 8px; white-space: normal; text-align: left; font-size: 15px; }
+.note small, .reference small { display: block; font-size: 13px; margin-top: 4px; }
+.reference table { table-layout: fixed; overflow: hidden; }
+.reference :is(th, td) { padding: 8px 12px; font-size: 14px; white-space: normal; }
+.reference tbody th { color: var(--brand); background: transparent; }
+.reference tbody tr:last-child th { border-bottom: none; }
+.reference th:last-child { width: 40%; }
+.limit { display: inline-block; color: var(--muted); }
+@media (width < 720px) {
+  .jump { grid-template-columns: repeat(3, 1fr); }
+  .heading { font-size: 18px; }
+  .reference :is(th, td) { padding: 8px 4px; font-size: 13px; text-align: center; }
+  .limit { display: block; }
+}
 .page footer { gap: 24px; }
 .page footer a { min-height: var(--tap); }
 .rules { font-size: 15px; line-height: 1.65; }
