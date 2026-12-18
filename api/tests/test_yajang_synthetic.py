@@ -40,14 +40,31 @@ def test_base_120_rows_unchanged():
 
 def test_yajang_rows_cover_six_areas_with_6_to_10_each():
     rows = synthetic.build_yajang_rows(NOW)
-    assert len(rows) == synthetic.YJ_COUNT == 47
+    assert len(rows) == synthetic.YJ_COUNT == 127
     per = Counter(r["zone"] for r in rows)
     assert set(per) == {"KM-1", "SO-1", "SM-1", "SR-1", "CS-1", "SB-1"}
-    assert all(6 <= n <= 10 for n in per.values())
+    assert all(20 <= n <= 22 for n in per.values())
     assert len({r["code"] for r in rows}) == len(rows) and all(CODE_RE.match(r["code"]) for r in rows)
     assert all(NOW - timedelta(days=15) < r["created"] < NOW for r in rows)
-    assert {r["status"] for r in rows} <= {"replied", "escalated"}  # 진행 중 상태가 없어야 기한 알림이 생기지 않는다
+    st = Counter(r["status"] for r in rows)  # 처리할 것(assigned·acked) 몇 건, 이관 몇 건, 회신 완료 다수
+    assert st["replied"] > 0.6 * len(rows) and 12 <= st["assigned"] + st["acked"] <= 18 and 12 <= st["escalated"] <= 18
+    assert all(r["created"] > NOW - timedelta(hours=3, minutes=20) for r in rows if r["status"] in ("assigned", "acked"))
+    assert all(r["created"] < NOW - timedelta(hours=24) for r in rows if r["status"] in ("replied", "escalated"))
     assert synthetic.build_yajang_rows(NOW) == rows  # 같은 세대는 같은 결과
+
+
+def test_extra_rows_cover_three_areas_with_four_zones_each():
+    rows = synthetic.build_extra_rows(NOW)
+    assert len(rows) == synthetic.EXTRA_COUNT == 75
+    per = Counter(r["zone"][:2] for r in rows)
+    assert per == {"SD": 26, "GR": 25, "CD": 24}
+    assert {r["zone"] for r in rows} == {f"{p}-{n}" for p in ("SD", "GR", "CD") for n in range(1, 5)}
+    assert len({r["code"] for r in rows}) == 75 and all(re.match(r"^(SD|GR|CD)[1-4]-[0-9A-HJKMNP-TV-Z]{4}$", r["code"]) for r in rows)
+    assert all(NOW - timedelta(days=15) < r["created"] < NOW for r in rows)
+    assert synthetic.build_extra_rows(NOW) == rows
+    base = {r["code"] for r in synthetic.build_rows(NOW)}
+    assert not base & {r["code"] for r in rows}
+    assert not {r["code"] for r in rows} & {r["code"] for r in synthetic.build_yajang_rows(NOW)}
 
 
 def test_yajang_codes_never_collide_with_base_or_taken():
@@ -60,13 +77,13 @@ def test_yajang_codes_never_collide_with_base_or_taken():
 
 def test_yajang_zone_ids_match_area_prefix_and_total_count():
     assert tuple(a for a, _, _ in synthetic.YJ_AREAS) == YAJANG_IDS
-    assert synthetic.total_count(False) == 120 and synthetic.total_count(True) == 167
+    assert synthetic.total_count(False) == 195 and synthetic.total_count(True) == 322
 
 
 def test_banner_count_follows_constant():
-    b = "시연 중입니다. 가상 민원 120건(합성데이터)이 섞여 있습니다."
-    assert "가상 민원 120건(" in (banner_text(b, False) or "")
-    assert "가상 민원 167건(합성데이터)" in (banner_text(b, True) or "")
+    b = "시연 중입니다. 가상 민원 195건(합성데이터)이 섞여 있습니다."
+    assert "가상 민원 195건(" in (banner_text(b, False) or "")
+    assert "가상 민원 322건(합성데이터)" in (banner_text(b, True) or "")
     assert banner_text(None, True) is None
 
 
@@ -153,7 +170,7 @@ async def test_reset_switch_on_adds_47_and_is_idempotent(monkeypatch):
             assert set(per) == set(YAJANG_IDS) and all(6 <= n <= 10 for n in per.values())
             assert (await _q("select count(*)::int n from app.replies x join app.reports r on r.id = x.report_id where r.is_synthetic and r.area_id = any(%s)", list(YAJANG_IDS)))[0]["n"] > 0
             cfg = await c.get("/api/v1/public/config")
-            assert "가상 민원 167건(합성데이터)" in cfg.json()["demo_banner"]
+            assert "가상 민원 322건(합성데이터)" in cfg.json()["demo_banner"]
     finally:
         await _clean()
 
@@ -167,7 +184,7 @@ async def test_reset_switch_off_keeps_five_areas_only_and_archives_leftover(monk
             r = await c.post("/api/v1/demo/reset")
             assert r.status_code == 200 and r.json()["synthetic_count"] == 120
             assert await _counts() == {"base": 120}  # 꺼짐: 1기 가상 신고 0건
-            assert "가상 민원 120건(합성데이터)" in (await c.get("/api/v1/public/config")).json()["demo_banner"]
+            assert "가상 민원 195건(합성데이터)" in (await c.get("/api/v1/public/config")).json()["demo_banner"]
         async with _client(monkeypatch, "1") as c:
             assert (await c.post("/api/v1/demo/reset")).json()["synthetic_count"] == 167
         async with _client(monkeypatch, "0") as c:  # 켰다 끄고 초기화 → 1기 것은 보관 처리, 기존 120건은 그대로
