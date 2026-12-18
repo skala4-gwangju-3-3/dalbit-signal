@@ -38,7 +38,7 @@ test("알림은 제목과 목록을 밀지 않고 키보드와 바깥 클릭으�
 });
 test("운영 지표: 비율과 집계 건수, 유형별 막대와 숫자 열", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 720 });
-  await page.goto("/ops");
+  await page.goto("/ops?area=all");
   const processed = page.locator(".ratio").filter({ hasText: "처리율" });
   const replied = page.locator(".ratio").filter({ hasText: "24시간 안 회신" });
   await expect(processed.locator("b")).toHaveText("94%");

@@ -39,6 +39,12 @@ const button = (page: Page, name: string) =>
 
 // All requests terminate here, even on a deployed build. Never use a staff session,
 // a real push service, or a real roster. Only the third future week accepts mock PUTs.
+// 직원 머리줄 알림은 누르면 열리는 팝오버(details.push-pop)다. 안의 단추를 보기 전에 연다.
+async function openPush(page: Page) {
+  const pop = page.locator("details.push-pop");
+  await expect(pop).toBeVisible();
+  if (!(await pop.evaluate((d) => (d as HTMLDetailsElement).open))) await pop.locator("summary").click();
+}
 async function intercept(page: Page, role: S["Role"] = "ops", denied = false) {
   const context = page.context();
   await context.grantPermissions(["notifications"]);
@@ -336,6 +342,7 @@ export function p10Tests() {
   test("P10 직원 알림 등록·시험·끄기·로그아웃 순서", async ({ page }) => {
     const state = await intercept(page, "merchant");
     await page.goto("/m");
+    await openPush(page);
     const on = button(page, "알림 켜기");
     await expect(on).toBeVisible();
     expect(
@@ -348,6 +355,7 @@ export function p10Tests() {
     ).toBe("/");
     await widths(page);
     await page.reload();
+    await openPush(page);
     await button(page, "시험 알림").click();
     await expect(page.getByText(/1대에 보냈어요/)).toBeVisible();
     await button(page, "끄기").click();
@@ -413,7 +421,7 @@ export function p10Tests() {
       await page.evaluate((l) => localStorage.setItem("dalbit.language", JSON.stringify(l)), lang);
       await page.goto("/r/h3Nc8sYd1QeK6uWa?mock=mail");
       await page.getByRole("textbox").first().fill("가게 앞에 쓰레기가 쌓였어요.");
-      await page.locator('input[type="email"]').fill("abc@");
+      await page.locator('input[inputmode="email"]').fill("abc@");
       await page.locator("form button[type=submit]").click();
       await expect(page.getByText(bad)).toBeVisible();
       expect(
@@ -441,6 +449,7 @@ export function p10Tests() {
   test("P10 직원 지원 안 함·거부·아이폰·서버 끔", async ({ page }) => {
     const state = await intercept(page, "gu");
     await page.goto("/ops");
+    await openPush(page);
     await expect(button(page, "알림 켜기")).toBeVisible();
     await page.evaluate(() => {
       Object.defineProperty(Notification, "permission", { value: "denied" });
@@ -496,6 +505,7 @@ export function p10Tests() {
   test("P12 차단 안내만 기기에 숨기고 알림함에서 권한을 확인한다", async ({ page }) => {
     const state = await intercept(page, "ops", true);
     await page.goto("/ops");
+    await openPush(page);
     const close = button(page, "알림 안내 닫기");
     const panel = page.locator(".notice-panel");
     await expect(close).toBeVisible();
@@ -528,6 +538,7 @@ export function p10Tests() {
       Object.defineProperty(Notification, "permission", { value: "granted" });
       dispatchEvent(new Event("focus"));
     });
+    await openPush(page);
     await expect(button(page, "알림 켜기")).toBeVisible();
     await expect(panel).not.toContainText("알림이 꺼졌어요");
     expect(state.writes).toEqual([]);
@@ -560,6 +571,7 @@ export function p10Tests() {
   }) => {
     const state = await intercept(page);
     await page.goto("/ops");
+    await openPush(page);
     await expect(button(page, "알림 켜기")).toBeVisible();
     await expect(page.getByText("지금 처리반 김처리반")).toBeVisible();
     await expect(page.getByText("내일 02:00~06:00 처리반 없음")).toBeVisible();
@@ -662,6 +674,7 @@ export function p10Tests() {
       "알림 꺼짐",
     );
     await expect(page.locator(".gap")).toContainText("처리반 없음");
+    await openPush(page);
     await expect(button(page, "알림 켜기")).toBeVisible();
     await widths(page);
     for (let i = 0; i < 3; i++) await button(page, "다음 주").click();
