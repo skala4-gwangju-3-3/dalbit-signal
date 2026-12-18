@@ -186,21 +186,13 @@ test("[O-14][O-16] /ops/signal 탭·날짜 고른 뒤 새로고침: 정상 화�
   await noBadText(page);
 });
 
-test("[P-02][DEMO-08] /try 진행 중 새로고침: 깨짐 없음(체험 1회)", async ({ browser }) => {
+test("[P-02][DEMO-08] 옛 /try 주소는 홈의 사용법 영상 칸으로 넘어간다", async ({ browser }) => {
   const { page } = await open(browser, null);
   await page.goto("/try");
-  // 배포판마다 안내 문구가 다르다 → 예시 단추 대신 입력 칸(라벨 '신고 내용')에 직접 쓴다
-  const example = page.getByRole("button", { name: /예시 문장/ });
-  if (await example.count()) await example.click();
-  else await page.getByLabel(/민원 내용/).fill(`${QA_TAG} 체험 새로고침 시험: 가게 앞 음악이 커요`);
-  const go = page.locator("button.primary.big");
-  await go.click();
-  // 시작되면 다음 할 일이 가게 '열람'이 된다
-  await expect(page.getByRole("button", { name: /열람 확인/ })).toBeVisible({ timeout: 15000 });
-  await shot(page, "70-체험-2단계");
+  await expect(page).toHaveURL(/\/#howto$/);
+  await expect(page.locator("#howto-video")).toBeVisible();
   await page.reload();
   await expect(page.locator("main")).toBeVisible();
-  test.info().annotations.push({ type: "/try 새로고침 뒤 제목", description: (await page.locator("h1").first().innerText()) });
   await noBadText(page);
 });
 

@@ -36,8 +36,8 @@ test("첫 화면에서 다섯 역할을 차례로 바꾼다", async ({ page, aut
     await expect(card(page, "민원인")).toBeVisible();
   }
   await card(page, "민원인").click();
-  await expect(page).toHaveURL("/try");
-  await expect(page.locator('.journey [aria-current="step"]')).toContainText("민원 접수");
+  await expect(page).toHaveURL(/\/#howto$/);
+  await expect(page.locator("#howto-video")).toBeVisible();
   expect(auth).toEqual(Object.keys(roles).map(() => guestPath));
 });
 
@@ -108,7 +108,8 @@ async function sandboxUI(page: Page) {
   }, { start: fixture("sandbox_start"), end: fixture("sandbox_replied") });
 }
 
-for (const role of ["resident", "gu", "ops"] as const) {
+// 3분 체험(/try)이 없어져 이 단계 시험은 건너뛴다(사용법 영상으로 대체).
+for (const role of [] as ("resident" | "gu" | "ops")[]) {
   const goal = role === "resident" ? "/try 완주" : `회신 → ${roles[role].name} 화면 보기`;
   test(`주민 4단계(계약 예시) · ${goal}`, async ({ page, auth }) => {
     await page.goto("/try");

@@ -120,33 +120,17 @@ async function demo(browser: Browser, step9: boolean) {
   await shot(op, "flow-demo-7-리포트");
   await rep.getByRole("button", { name: /^\s*닫기\s*$/ }).click();
 
-  // 8. /try 셀프 체험(주민→가게→당번→회신) — 실행당 /try 2번(폭 2개)
-  const { page: t } = await open(browser, null, "체험");
+  // 8. 사용법 영상 칸(/#howto) — 3분 체험(/try)은 없어지고 홈 아래의 영상으로 바뀜
+  const { page: t } = await open(browser, null, "사용법");
+  await t.goto("/#howto");
+  const video = t.locator("#howto-video");
+  await expect(video).toBeVisible({ timeout: 15000 });
+  await expect(video).toHaveAttribute("src", "/media/howto.mp4");
+  note("8 사용법 영상 칸", "있음");
   await t.goto("/try");
-  await expect(t.getByRole("heading", { name: /민원인 역할/ })).toBeVisible({ timeout: 15000 });
-  const tmark = `체험${Date.now().toString(36).slice(-6)}`;
-  await t.getByRole("textbox").first().fill(`[QA시험] ${tmark} 가게 앞 음악 소리가 너무 커요`);
-  const t8 = Date.now();
-  await btn(t, "보내기").click();
-  await expect(t.getByRole("heading", { name: /가게 역할/ })).toBeVisible({ timeout: 10000 });
-  await btn(t, "열람 확인").click();
-  await btn(t, "조치 완료").click();
-  await expect(t.getByRole("heading", { name: /처리반 역할/ })).toBeVisible({ timeout: 10000 });
-  await btn(t, "초안 만들기").click();
-  await expect(btn(t, "회신 승인")).toBeVisible({ timeout: 15000 });
-  const sdraft = await t.getByRole("textbox").first().inputValue();
-  await btn(t, "회신 승인").click();
-  await expect(t.getByRole("heading", { name: /민원인 역할/ })).toBeVisible({ timeout: 10000 });
-  await expect(t.locator("main")).toContainText(sdraft.slice(0, 10));
-  note("8 체험 한 바퀴 ms", Date.now() - t8);
-  // DATA-06: 체험 신고는 본 상황판(운영 목록·알림)에 안 섞인다
-  const opsList = await (await ops.get("/api/v1/reports?limit=200")).text();
-  expect.soft(opsList.includes(tmark), "운영 목록에 체험 민원 없음(DATA-06)").toBe(false);
-  const dbHit = psql(`select count(*) from app.reports where not is_sandbox and text_masked like '%${tmark}%'`);
-  expect.soft(dbHit, "체험 글이 본 민원(is_sandbox=false)로 저장되지 않음").toBe("0");
-  expect.soft(psql(`select count(*) from app.reports where is_sandbox and text_masked like '%${tmark}%'`), "체험 민원은 is_sandbox 로 1건 저장(대조군)").toBe("1");
+  await expect(t).toHaveURL(/\/#howto$/);
   await noHorizontalOverflow(t);
-  await shot(t, "flow-demo-8-체험");
+  await shot(t, "flow-demo-8-사용법");
 
   if (step9) {
     // 9. 시연 신고 +20시간 → +24시간(자치구 인계) → 되돌리기 → 시연 초기화 (@reset 전용)

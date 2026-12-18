@@ -15,11 +15,11 @@ async function basic(p: Page, name: string) {
   await shot(p, `40-${name}`);
 }
 
-test("[P-01][X-04][X-05] 메인 / : 링크(/try·/login·/about/data) 200, 넘침·기계 값 없음", async ({ browser }) => {
+test("[P-01][X-04][X-05] 메인 / : 링크(#howto·/login·/about/data) 200, 넘침·기계 값 없음", async ({ browser }) => {
   const { page } = await open(browser, null);
   await page.goto("/");
   await expect(page.locator("h1")).toBeVisible();
-  for (const path of ["/try", "/login", "/about/data"]) await expect(page.locator(`a[href="${path}"]:visible`).first()).toBeVisible(); // 390에서는 맨 위 출처 링크가 숨고 바닥 링크가 보인다
+  for (const path of ["#howto", "/login", "/about/data"]) await expect(page.locator(`a[href="${path}"]:visible`).first()).toBeVisible(); // 390에서는 맨 위 출처 링크가 숨고 바닥 링크가 보인다
   const links = await checkLinks(page);
   test.info().annotations.push({ type: "메인 링크", description: links.join(" ") });
   await noHorizontalOverflow(page);
@@ -86,19 +86,12 @@ test("[R-10][R-11] 내 민원 /s/[code]: 4단계·처리 기록·민원 글 비�
   await checkLinks(page);
 });
 
-test("[P-02] /try 첫 화면: 4단계 안내·'예시 문장 넣기'가 입력 칸을 채운다(시작은 안 함)", async ({ browser }) => {
+test("[P-02] 옛 /try 주소는 사용법 영상 칸으로 넘어가고 영상 칸에 넘침이 없다", async ({ browser }) => {
   const { page } = await open(browser, null);
   await page.goto("/try");
-  await basic(page, "체험-첫화면");
-  const sample = page.getByRole("button", { name: /예시 문장/ });
-  if (await sample.count()) {
-    const box = page.getByRole("textbox").first();
-    await expect(box).toHaveValue("");
-    await sample.click();
-    await expect(box).not.toHaveValue("");
-    await expect(sample, "글이 있으면 예시 단추 잠김").toBeDisabled();
-  }
-  await checkLinks(page);
+  await expect(page).toHaveURL(/\/#howto$/);
+  await expect(page.locator("#howto-video")).toBeVisible();
+  await basic(page, "사용법-영상칸");
 });
 
 test("[P-03] /about/data: 출처 표·바깥 링크 https·안쪽 링크 200", async ({ browser }) => {
