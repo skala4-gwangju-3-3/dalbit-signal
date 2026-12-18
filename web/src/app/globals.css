@@ -1778,6 +1778,16 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .nav:has(.push-control span) {grid-template-columns:auto 1fr auto;}
 .nav .push-control:has(span) {grid-column:1/-1;grid-row:2;justify-content:center;}
 .nav .account button {flex:none;}
+/* 새로고침 때 알림 영역이 늦게 와도 메뉴가 밀리지 않도록, 직전 크기의 빈 자리(push-hold)를 같은 규칙으로 둔다. */
+.nav .push-control.push-hold {visibility:hidden;min-width:var(--pw,0);}
+/* 줄 전체를 쓰는 모양에서는 폭을 잡지 않는다(칸을 밀어내지 않게). */
+.nav .push-control.push-hold:has(span):not([data-denied]) {min-width:0;}
+@media (width < 1200px) { .nav .push-control.push-hold[data-denied] {min-width:0;} }
+@media (width < 640px) { .nav .push-control.push-hold {min-width:0;} }
+.nav .push-control:not(.push-hold) ~ .push-hold {display:none;}
+@media (width < 1024px) {
+  .nav nav:empty {min-height:var(--tap);}
+}
 .nav nav {flex-wrap:wrap;overflow:visible;}
 @media (min-width:1200px) {
   .nav:has(.push-control[data-denied]) {grid-template-columns:auto 1fr auto auto;}

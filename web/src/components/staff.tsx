@@ -5,11 +5,13 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import Guide from "./guide";
 import { staffGuide } from "./guide-text";
+import { useNavHint } from "./nav-hint";
+import { forgetNav, rememberNav } from "@/lib/nav-hint";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import { type S, category, status, urgency } from "@/lib/labels";
@@ -75,6 +77,50 @@ export function Staff({
   const [changing, setChanging] = useState(false);
   const [pushNotice, setPushNotice] = useState("");
   const guest = me?.read_only === true;
+  // 세션이 오기 전에는 직전 접속의 표시 힌트로 같은 메뉴 자리를 그린다. 권한 판단은 me(서버)만 쓴다.
+  const hint = useNavHint();
+  const view = me ? { role: me.role, guest } : hint;
+  const navGuest = view?.guest === true;
+  const [pushSeen, setPushSeen] = useState<boolean | null>(null);
+  const unauthorized = q.error instanceof Problem && q.error.status === 401;
+  useEffect(() => {
+    if (unauthorized) forgetNav();
+  }, [unauthorized]);
+  const role = me?.role;
+  useEffect(() => {
+    if (!role) return;
+    if (guest) {
+      rememberNav({ role, guest: true, pw: 0, ph: 0, aw: 0, pk: 0 });
+      return;
+    }
+    if (pushSeen === null) return;
+    const head = document.querySelector("header.nav");
+    const account = head?.querySelector<HTMLElement>(".account");
+    if (!head || !account) return;
+    const push = head.querySelector<HTMLElement>(".push-control");
+    const measure = () => {
+      let pw = 0;
+      let ph = 0;
+      let pk: 0 | 1 | 2 = 0;
+      if (push) {
+        const r = push.getBoundingClientRect();
+        pw = r.width;
+        ph = r.height;
+        pk = push.hasAttribute("data-denied") ? 2 : push.querySelector("span") ? 1 : 0;
+      }
+      // 계정 칸이 줄 전체로 늘어나는 폭에서도 내용 폭만 기억한다.
+      const kids = [...account.children].map((c) => c.getBoundingClientRect());
+      const aw = kids.length
+        ? Math.max(...kids.map((k) => k.right)) - Math.min(...kids.map((k) => k.left))
+        : 0;
+      rememberNav({ role, guest: false, pw, ph, aw, pk });
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(account);
+    if (push) watch.observe(push);
+    return () => watch.disconnect();
+  }, [role, guest, pushSeen]);
   async function logout(to: "/" | "/login") {
     if (!me || changing || busy) return;
     set(true);
@@ -91,6 +137,7 @@ export function Staff({
       await result(
         api.POST("/api/v1/auth/logout", { params: { header: csrf } }),
       );
+      forgetNav();
       location.replace(to);
     } catch {
       toast("로그아웃하지 못했습니다. 다시 시도해 주세요.");
@@ -107,15 +154,15 @@ export function Staff({
       />
       <GuestBar />
       <Brand>
-        {me && (
-          <>
-            <nav aria-label="직원 메뉴">
-              {["merchant", "duty"].includes(me.role) && (
+        <nav aria-label="직원 메뉴" aria-busy={me ? undefined : true}>
+          {view && (
+            <>
+              {["merchant", "duty"].includes(view.role) && (
                 <a href="/m" aria-current={path === "/m" ? "page" : undefined}>
                   민원 처리
                 </a>
               )}
-              {me.role !== "merchant" && (
+              {view.role !== "merchant" && (
                 <a
                   href="/ops"
                   aria-current={path === "/ops" ? "page" : undefined}
@@ -129,12 +176,12 @@ export function Staff({
               >
                 오늘 밤 신호
               </a>
-              {me.role !== "merchant" && (
+              {view.role !== "merchant" && (
                 <a href="/ops/duty" aria-current={path === "/ops/duty" ? "page" : undefined}>
                   근무표
                 </a>
               )}
-              {me.role === "ops" && (
+              {view.role === "ops" && (
                 <>
                   <a
                     href="/ops/system"
@@ -142,7 +189,7 @@ export function Staff({
                   >
                     시스템
                   </a>
-                  {!guest && (
+                  {!navGuest && (
                     <a
                       href="/ops/print/qr"
                       aria-current={path === "/ops/print/qr" ? "page" : undefined}
@@ -152,29 +199,46 @@ export function Staff({
                   )}
                 </>
               )}
-            </nav>
-            {guest ? (
-              <div hidden>
-                <WriteButton>알림 켜기</WriteButton>
-                <WriteButton>시험 알림</WriteButton>
-              </div>
-            ) : (
-              <Push
-                target={{ user: me.user_id }}
-                locked={busy}
-                onBusy={setChanging}
-                onNotice={setPushNotice}
-              />
+            </>
+          )}
+        </nav>
+        {me && (guest ? (
+          <div hidden>
+            <WriteButton>알림 켜기</WriteButton>
+            <WriteButton>시험 알림</WriteButton>
+          </div>
+        ) : (
+          <Push
+            target={{ user: me.user_id }}
+            locked={busy}
+            onBusy={setChanging}
+            onNotice={setPushNotice}
+            onSettle={setPushSeen}
+          />
+        ))}
+        {!navGuest && pushSeen === null && hint && hint.pw > 0 && (
+          // 알림 영역이 늦게 와도 메뉴가 밀리지 않게, 같은 규칙을 타는 빈 자리를 직전 크기로 먼저 둔다.
+          <div
+            className="push-control push-hold"
+            aria-hidden="true"
+            data-denied={hint.pk === 2 ? "" : undefined}
+            style={{ "--pw": `${hint.pw}px`, minHeight: hint.ph } as CSSProperties}
+          >
+            {hint.pk > 0 && <span />}
+          </div>
+        )}
+        {view && (
+          <div
+            className="account"
+            style={!me && !navGuest && hint?.aw ? { minWidth: hint.aw } : undefined}
+          >
+            <span className="user">{me?.display_name}</span>
+            {!navGuest && (
+              <Button onClick={() => logout("/login")} busy={busy} disabled={!me || changing}>
+                로그아웃
+              </Button>
             )}
-            <div className="account">
-              <span className="user">{me.display_name}</span>
-              {!guest && (
-                <Button onClick={() => logout("/login")} busy={busy} disabled={changing}>
-                  로그아웃
-                </Button>
-              )}
-            </div>
-          </>
+          </div>
         )}
       </Brand>
       {!me ? (

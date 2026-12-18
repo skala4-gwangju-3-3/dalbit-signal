@@ -1,1 +1,1 @@
-export { default } from "@/components/queries";
+export { default } from "@/components/staff-shell";
