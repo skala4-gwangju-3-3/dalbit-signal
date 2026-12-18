@@ -12,7 +12,8 @@ import Guide from "./guide";
 import { staffGuide } from "./guide-text";
 import { useNavHint } from "./nav-hint";
 import { forgetNav, rememberNav } from "@/lib/nav-hint";
-import { Toaster, toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { Toasts } from "./toasts";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import { type S, category, status, urgency } from "@/lib/labels";
 import { areaGroups, areas, shortZone } from "@/lib/ops-labels";
@@ -147,11 +148,7 @@ export function Staff({
   return (
     <GuestSession.Provider value={guest ? { busy, logout } : null}>
       {guest && me && <Guide text={staffGuide(path, me.role)} />}
-      <Toaster
-        position={guest ? "bottom-center" : "top-center"}
-        offset={guest ? { bottom: 76 } : undefined}
-        mobileOffset={guest ? { bottom: 76 } : undefined}
-      />
+      <Toasts />
       <GuestBar />
       <Brand>
         <nav aria-label="직원 메뉴" aria-busy={me ? undefined : true}>
@@ -202,6 +199,7 @@ export function Staff({
             </>
           )}
         </nav>
+        <div className="nav-end">
         {me && (guest ? (
           <div hidden>
             <WriteButton>알림 켜기</WriteButton>
@@ -238,6 +236,7 @@ export function Staff({
             </Button>
           </div>
         )}
+        </div>
       </Brand>
       {!me ? (
         <main className="wrap">

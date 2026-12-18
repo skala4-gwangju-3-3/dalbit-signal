@@ -1,4 +1,5 @@
 "use client";
+import { toast } from "@/lib/toast";
 import { useView, updateView } from "@/lib/view";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -48,7 +49,6 @@ function Demo() {
   const [busy, set] = useState(false);
   const [name, label] = useState("");
   const [error, fail] = useState<unknown>();
-  const [msg, say] = useState("");
   const client = useQueryClient();
   useEffect(() => {
     function dismiss(event: MouseEvent) {
@@ -70,7 +70,7 @@ function Demo() {
         const d = await result(
           api.POST("/api/v1/demo/reset", { params: { header: csrf } }),
         );
-        say(`초기화 완료 (${formatNumber(d.took_ms)}ms)`);
+        toast(`초기화 완료 (${formatNumber(d.took_ms)}ms)`);
         await client.resetQueries({ queryKey: ["reports"] });
         await client.invalidateQueries({ queryKey: ["metrics"] });
       } else {
@@ -80,7 +80,7 @@ function Demo() {
             body: { label: name },
           }),
         );
-        say("팀 기기로 등록했습니다");
+        toast("팀 기기로 등록했습니다");
       }
       if (more.current) more.current.open = false;
       open("");
@@ -92,7 +92,6 @@ function Demo() {
   }
   return (
     <div className="row">
-      {msg && <span role="status">{msg}</span>}
       <details
         ref={more}
         className="more"

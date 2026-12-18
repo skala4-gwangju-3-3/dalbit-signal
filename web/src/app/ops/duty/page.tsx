@@ -1,7 +1,7 @@
 "use client";
 import { useContext, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { AreaSelect, Staff } from "@/components/staff";
 import { DutySummary, useDuty } from "@/components/duty";
 import { Button, GuestSession, Wait, WriteButton } from "@/components/ui";

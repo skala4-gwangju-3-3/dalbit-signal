@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { api, result } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
 import { areaOptions } from "@/lib/ops-labels";

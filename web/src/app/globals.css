@@ -2025,3 +2025,49 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
   /* 이메일 칸 도움말은 화면에서만 숨기고(첫 화면 높이 확보) 읽어 주는 프로그램에는 남긴다. 누를 때 모양이 움직이지 않게 항상 같은 상태다 */
   .report-form .reply-email > small:first-of-type {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 }
+/* 직원 위 띠: 가운데 메뉴를 띠의 정확한 가운데에 둔다. 오른쪽 묶음(알림 켜기·계정)은 3열 grid의 3열에 모아, 왼쪽 로고 폭과 달라도 밀리지 않게 한다. */
+.nav-end {display:flex;align-items:center;gap:12px;min-width:0;}
+@media (width < 1024px) {
+  .nav.nav.nav:has(nav) {grid-template-columns:auto minmax(0,1fr);}
+  .nav.nav.nav:has(nav) > nav {grid-column:1/-1;grid-row:2;}
+  .nav.nav.nav:has(nav) .nav-end {grid-column:2;grid-row:1;justify-self:end;}
+  .nav-end .user {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+}
+@media (width < 480px) {.nav-end {gap:8px;}}
+@media (width >= 1024px) {
+  .nav.nav.nav:has(nav) {grid-template-columns:1fr auto 1fr;}
+  .nav.nav.nav:has(nav) > nav {grid-column:2;grid-row:1;}
+  .nav.nav.nav:has(nav) .nav-end {grid-column:3;grid-row:1;justify-self:end;}
+}
+@media (1024px <= width < 1100px) {
+  .nav.nav.nav:has(nav):has(.push-control) > nav {grid-column:1/-1;grid-row:2;}
+}
+/* 직원 화면 알림창(토스트): 오른쪽 위, 흰 바탕·네 변 1px 테두리·남보라 글자. 긴급만 빨강 점. 모바일은 위쪽 가운데·폭 가득. */
+.toasts {position:fixed;z-index:60;top:calc(64px + env(safe-area-inset-top));right:var(--edge);width:min(360px,100vw - 2 * var(--edge));display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+.toast, .toast-more {pointer-events:auto;background:white;color:#2c3f6e;border:1px solid #2c3f6e;border-radius:10px;}
+.toast {display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;min-height:48px;}
+.toast-dot {flex:none;width:8px;height:8px;border-radius:50%;background:var(--red,#c62828);}
+.toast .toast-body {flex:1;min-width:0;margin:0;padding:6px 0;border:0;background:none;color:inherit;font:inherit;font-weight:600;text-align:left;text-wrap:pretty;word-break:keep-all;min-height:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;}
+.toast button.toast-body {cursor:pointer;}
+.toast .toast-x {flex:none;width:44px;height:44px;min-height:0;padding:0;border:0;background:none;color:inherit;font-size:16px;}
+.toast-more {align-self:flex-end;min-height:32px;padding:0 12px;font:inherit;font-size:14px;font-weight:600;}
+@media (width < 640px) {
+  .toasts {top:calc(8px + env(safe-area-inset-top));left:var(--edge);right:var(--edge);width:auto;}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast {animation:toast-in 160ms ease-out;}
+  @keyframes toast-in {from {opacity:0;transform:translateY(-6px);} to {opacity:1;transform:none;}}
+}
+.toast .toast-where {display:block;font-size:13px;font-weight:400;}
+/* 직원 머리줄 알림 설정: 어떤 상태에서도 같은 크기의 단추 하나(머리줄은 한 줄 고정). 점: 켜짐=민트 채움, 꺼짐=빈 테두리. */
+.nav .push-menu {position:relative;flex:none;}
+.nav .push-pop, .nav .push-pop[open] {position:relative;padding:0;border:0;background:none;}
+.nav .push-pop[open] > summary {margin-bottom:0;}
+.nav .push-pop > summary.btn {display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--sm);min-height:var(--sm);padding:0 10px;color:white;background:transparent;border:1px solid white;white-space:nowrap;}
+.nav .push-pop > summary.btn::before {display:none;}
+.push-dot {display:inline-block;width:8px;height:8px;border-radius:50%;border:1px solid currentColor;box-sizing:border-box;}
+.push-dot[data-on] {background:#94edc3;border-color:#94edc3;}
+.push-panel {position:absolute;top:calc(100% + 6px);right:0;z-index:30;width:min(300px,100vw - 2 * var(--edge));display:flex;flex-direction:column;gap:8px;padding:12px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #162a4b20,0 1px 4px #162a4b0a;}
+.push-panel p {margin:0;font-size:14px;}
+.push-panel .push-actions {display:flex;gap:8px;flex-wrap:wrap;}
+.nav .push-panel button {color:var(--ink);background:white;}

@@ -233,6 +233,19 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         ]);
       if (id === "listNotifications") {
         const list = data as S["NotificationList"];
+        // 시험용: localStorage "dalbit.mock.extra"(JSON 배열 [{kind,count?,report?}])에 넣은 만큼 새 알림이 더 온다.
+        const extra = load<{ kind: S["Notification"]["kind"]; count?: number; report?: boolean }[]>("dalbit.mock.extra", []);
+        extra.forEach((e, i) =>
+          list.items.unshift({
+            ...structuredClone(list.items[0]),
+            id: 9000 + i,
+            kind: e.kind,
+            count: e.count ?? null,
+            report_id: e.report === false ? null : list.items[0].report_id,
+            read_at: null,
+            created_at: list.server_time,
+          }),
+        );
         const read = load<number[]>("dalbit.mock.read", []);
         list.items.forEach((n) => {
           if (read.includes(n.id)) n.read_at = list.server_time;
@@ -478,7 +491,12 @@ export const handlers = [
     store("dalbit.mock.role", "guest");
     return json(guestMe());
   }),
-  http.get("*/api/v1/public/push/config", () => json({ enabled: false, vapid_public_key: null })),
+  http.get("*/api/v1/public/push/config", () =>
+    // 시험용: localStorage "dalbit.mock.push"가 "on"이면 직원 화면에 알림 켜기 칸이 보인다.
+    typeof localStorage !== "undefined" && localStorage.getItem("dalbit.mock.push") === "on"
+      ? json({ enabled: true, vapid_public_key: "mock-key" })
+      : json({ enabled: false, vapid_public_key: null }),
+  ),
   http.get("*/api/v1/duty/now", () => {
     const me = fixture<"Me">("me_ops");
     return json({
