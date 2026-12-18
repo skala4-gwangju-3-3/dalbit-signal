@@ -3,17 +3,17 @@
 insert into app.settings (key, value, note) values
  ('sla',        '{"ack_min":30,"ack_urgent_min":10,"action_min":120,"action_urgent_min":30,"reply_min":1440}', '팀 제안값. 열람·조치·회신'),
  ('night_rule', '{"enabled":false,"start":"01:00","end":"09:00"}', '시연 설정에서는 끈다(08시 투표)'),
- ('rate_limit', '{"profile":"demo","normal":{"device_10m":3,"device_day":10,"ip_10m":60},"demo":{"device_10m":10,"device_day":50,"ip_10m":300},"login_10m":5}', '13-2'),
+ ('rate_limit', '{"profile":"demo","normal":{"device_10m":3,"device_day":10,"ip_10m":60},"demo":{"device_10m":10,"device_day":50,"ip_10m":300},"login_10m":5}', '요청 한도(프로필별)'),
  ('zone_alert', '{"window_min":10,"threshold":100}', '구역 경보(막지 않고 알림만)'),
  ('grouping',   '{"window_min":30}', '같은 구역·같은 유형 묶기'),
  ('ai',         '{"mode":"mock","jev_model":"jev-1.14.0","luna_model":"gpt-6-luna","jev_timeout_s":1.5,"luna_timeout_s":2.5,"daily_call_cap":2000,"prompt_version":"p1"}', 'mode: live|recorded|mock|fail|off'),
- ('ai_review',  '{"category_p_min":0.8,"urgency_p_min":0.7,"flag_p_min":0.5,"calibrated":false}', '0.8·0.7은 미보정 잠정값(RESULT.md 판단 4)'),
- ('ai_budget',  '{"dev_total_cap_usd":5.00,"prod_daily_cap_usd":0.50,"prod_total_cap_usd":3.00,"prod_daily_max_calls":2000}', 'dev 누적 5달러 하드 스톱(사용자 12/16 04:3x 지시, COMMON.md). prod 하루 0.50달러(COMMON.md, 환경 변수 AI_DAILY_CAP_USD 가 더 작으면 그 값), 전체 3달러(D-6 추천), 하루 2000회'),
- ('signal',     '{"rule_version":"v1","weights":{"population":0.5,"residential":0.3,"noise":0.2},"thresholds":{"yellow":40,"red":70},"congest_score":{"여유":10,"보통":40,"약간 붐빔":70,"붐빔":100},"adjacency":{"adjacent":1.0,"one_block":0.6,"apart":0.2},"late_boost":{"from_hour":23,"factor":1.2},"noise_db":{"low":45,"high":65},"weather":{"precip":0.3,"rain_chance_min":60,"below5":0.5,"below10":0.8},"hours":[18,19,20,21,22,23,0,1,2],"sensor_radius_m":300}', '계획 5-5 그대로'),
- ('sensor_exclusion', '{"std_7d_min_db":0.5,"missing_rate_max":0.3,"stale_hours":3}', '계획 5-6'),
+ ('ai_review',  '{"category_p_min":0.8,"urgency_p_min":0.7,"flag_p_min":0.5,"calibrated":false}', '0.8·0.7은 미보정 잠정값'),
+ ('ai_budget',  '{"dev_total_cap_usd":5.00,"prod_daily_cap_usd":0.50,"prod_total_cap_usd":3.00,"prod_daily_max_calls":2000}', '개발 누적 5달러 상한(하드 스톱). prod 하루 0.50달러(환경 변수 AI_DAILY_CAP_USD 가 더 작으면 그 값), 전체 3달러, 하루 2000회'),
+ ('signal',     '{"rule_version":"v1","weights":{"population":0.5,"residential":0.3,"noise":0.2},"thresholds":{"yellow":40,"red":70},"congest_score":{"여유":10,"보통":40,"약간 붐빔":70,"붐빔":100},"adjacency":{"adjacent":1.0,"one_block":0.6,"apart":0.2},"late_boost":{"from_hour":23,"factor":1.2},"noise_db":{"low":45,"high":65},"weather":{"precip":0.3,"rain_chance_min":60,"below5":0.5,"below10":0.8},"hours":[18,19,20,21,22,23,0,1,2],"sensor_radius_m":300}', '신호 규칙 v1(가중치·임계값)'),
+ ('sensor_exclusion', '{"std_7d_min_db":0.5,"missing_rate_max":0.3,"stale_hours":3}', '센서 제외 기준'),
  ('demo',       '{"enabled":true,"banner":"시연 중입니다. 가상 신고 120건(합성데이터)이 섞여 있습니다."}', '대회 뒤 false'),
- ('poll',       '{"reporter_ms":3000,"reporter_slow_ms":15000,"reporter_slow_after_s":600,"staff_ms":3000,"ops_ms":5000,"signal_ms":60000,"scale":1}', 'SPEC.md 3-4'),
- ('features',   '{"actions":true,"compare":true,"i18n":true,"sandbox":false,"photo":false,"web_push":false,"report_narrative":false,"turnstile":false,"what_if":true,"map":true}', '고도화 스위치. SPEC.md 1절')
+ ('poll',       '{"reporter_ms":3000,"reporter_slow_ms":15000,"reporter_slow_after_s":600,"staff_ms":3000,"ops_ms":5000,"signal_ms":60000,"scale":1}', '폴링 주기'),
+ ('features',   '{"actions":true,"compare":true,"i18n":true,"sandbox":false,"photo":false,"web_push":false,"report_narrative":false,"turnstile":false,"what_if":true,"map":true}', '고도화 기능 스위치')
 on conflict (key) do nothing;
 
 -- 상권 2곳. 성수카페거리 경계는 OA-21285 영역 파일(POI068, 점 17개) 그대로.

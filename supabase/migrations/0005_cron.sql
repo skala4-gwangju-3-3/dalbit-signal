@@ -36,7 +36,7 @@ begin
     perform cron.schedule('dalbit-signal-live', '2-59/10 * * * *', $c$select app.call_internal('/api/internal/signals/recompute', '{"run":"live"}'::jsonb, 30000)$c$);
     perform cron.schedule('dalbit-forecast-15', '0 6 * * *',   $c$select app.call_internal('/api/internal/signals/recompute', '{"run":"daily_15"}'::jsonb, 60000)$c$);
   else
-    raise notice 'pg_net 이 꺼져 있다: 수집·분류·신호 호출 작업을 건너뛴다(SPEC.md 6-4 대체 경로)';
+    raise notice 'pg_net 이 꺼져 있다: 수집·분류·신호 호출 작업을 건너뛴다(대체 경로를 쓴다)';
   end if;
 end $$;
 
