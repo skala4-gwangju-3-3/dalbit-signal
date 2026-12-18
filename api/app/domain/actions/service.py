@@ -70,8 +70,11 @@ async def list_for_store(conn: AsyncConnection[Any], store_id: Any, day: date) -
 
 
 async def preview_items(conn: AsyncConnection[Any], store_id: Any) -> list[dict[str, Any]]:
-    """저장 없이 가정(노랑·주택가 맞닿음) 신호로 만든 할 일. id는 null."""
-    cur = await conn.execute("select zone_id from app.stores where id = %s", (store_id,))
+    """저장 없이 가정(노랑) 신호로 만든 할 일. 주택가 거리는 구역의 실제 값을 쓴다(맞닿음이 아니면 목록이 빈다). id는 null."""
+    cur = await conn.execute(
+        "select s.zone_id, z.residential_adjacency::text as adj from app.stores s join app.zones z on z.id = s.zone_id where s.id = %s",
+        (store_id,),
+    )
     row = await cur.fetchone()
     if row is None:
         return []
@@ -86,7 +89,7 @@ async def preview_items(conn: AsyncConnection[Any], store_id: Any) -> list[dict[
             "done_at": None,
             "assumed": True,
         }
-        for sp in rules.actions_for(rules.PREVIEW_LEVEL, "adjacent")
+        for sp in rules.actions_for(rules.PREVIEW_LEVEL, row["adj"])
     ]
 
 
