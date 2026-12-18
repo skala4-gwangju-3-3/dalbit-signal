@@ -63,9 +63,11 @@
   width: 100%;
   height: auto;
   position: relative;
-  /* 두 그림의 불투명도를 더해 전환 중에도 베젤 색이 비치지 않게 한다. */
-  mix-blend-mode: plus-lighter;
 }
+/* 두 그림의 불투명도를 더해 전환 중에도 베젤 색이 비치지 않게 한다.
+   순환 준비 전에는 섞지 않고, 첫 그림이 도착하기 전까지 밝은 바탕을 보여 검은 화면이 없게 한다. */
+.shots[data-ready] .screen img { mix-blend-mode: plus-lighter; }
+.shots:not([data-ready]) .screen { background: #e9ecf2; }
 .screen img:not(:first-child) { position: absolute; inset: auto 0 0; }
 .screen img[aria-hidden], .shots figcaption [aria-hidden] { opacity: 0; pointer-events: none; }
 .device-controls {
