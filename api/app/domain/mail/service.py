@@ -61,9 +61,23 @@ def smtp_conf() -> tuple[str, int, str, str, str] | None:
     return os.environ.get("MAIL_SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com", port, user, pw, sender
 
 
+_tables_ok = False  # 0100 의 두 표가 있는 것을 한 번 확인하면 다시 묻지 않는다(인스턴스 메모리)
+
+
+async def _tables() -> bool:
+    global _tables_ok
+    if not _tables_ok:
+        async with db.tx() as conn:
+            cur = await conn.execute("select to_regclass('app.report_contacts') is not null and to_regclass('app.mail_outbox') is not null as ok")
+            r = await cur.fetchone()
+        _tables_ok = bool(r and r["ok"])
+    return _tables_ok
+
+
 async def enabled() -> bool:
+    """스위치 + 환경 변수 + 0100 의 표. 마이그레이션 전에 스위치만 켜도(실수) 예전 흐름 그대로다."""
     f = await appsettings.get("features", {}) or {}
-    return bool(f.get("reply_email") is True and smtp_conf() is not None)
+    return bool(f.get("reply_email") is True and smtp_conf() is not None and await _tables())
 
 
 def link_base() -> str:

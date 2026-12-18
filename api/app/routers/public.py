@@ -42,7 +42,7 @@ async def get_public_config(request: Request):
     poll = s.get("poll") or {}
     features = dict(s.get("features") or {})
     if features.get("reply_email"):  # 서버가 실제로 보낼 수 있을 때만 화면에 이메일 칸을 보인다
-        features["reply_email"] = mail.smtp_conf() is not None
+        features["reply_email"] = await mail.enabled()
     body = {
         "features": features,
         "poll": scale_poll(poll, float(poll.get("scale", 1))),
