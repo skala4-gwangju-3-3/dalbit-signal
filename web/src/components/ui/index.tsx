@@ -385,7 +385,6 @@ export function Dialog({
           <h2 id={id}>{title}</h2>
           <Button onClick={close}>닫기</Button>
         </div>
-        {drawer && <GuestBar />}
         {children}
       </div>
     </dialog>

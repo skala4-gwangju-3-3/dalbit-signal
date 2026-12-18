@@ -203,7 +203,7 @@ export default function Board() {
           <span className="unit">밤 불편 위험을 미리 계산합니다.</span>
         </p>
         <small>
-          상권 칸은 그 시각 <span className="unit">점수가 가장 높은 구역의 값입니다.</span>
+          칸은 그 시각 상권의 점수입니다. <span className="unit">상권 안에 구역이 여럿이면 가장 높은 값을 보여 줍니다.</span>
         </small>
       </div>
       <div>

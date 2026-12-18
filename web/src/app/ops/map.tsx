@@ -179,7 +179,7 @@ function AllAreas({
             { label: "상권", width: "31%" },
             { label: "처리할 신고", align: "end" },
             "신호",
-            { label: "음식점", align: "end" },
+            { label: "주변 음식점(공공자료)", align: "end" },
           ]}
           rows={all.map((a, i) => {
             const count = rows?.filter(
@@ -490,13 +490,13 @@ function Zones({
         <div className="zone-head" aria-hidden="true">
           <span>구역</span>
           <span>처리할 신고</span>
-          <span>음식점</span>
+          <span>주변 음식점(공공자료)</span>
         </div>
         {zones.map((z) => (
           <div className="zone-hit" key={z.id}>
             <Button
               className="record zone"
-              aria-description={`${shortZone(z.name)} ${z.color ? level[z.color] : ""} 처리할 신고 ${z.count == null ? "확인 중" : formatNumber(z.count) + "건"} 음식점 ${formatNumber(z.open_restaurants)}곳`}
+              aria-description={`${shortZone(z.name)} ${z.color ? level[z.color] : ""} 처리할 신고 ${z.count == null ? "확인 중" : formatNumber(z.count) + "건"} 주변 음식점 ${formatNumber(z.open_restaurants)}곳`}
               aria-pressed={zone === z.id}
               onClick={() => filter(zone === z.id ? "" : z.id)}
             >
