@@ -1925,17 +1925,17 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 
 /* 상권 고르기: 실시간 데이터 상권(회색) / 달빛야장 1기(남보라) 구분 */
 .select[aria-label="상권"] {width:auto;min-width:142px;max-width:min(100%,240px);}
-.select .tag, .source-badge[data-tone=yj] {background:#e3e6fa;color:#3b44a8;}
+.select .tag, .source-badge[data-tone=yj] {background:var(--moon);color:var(--moon-ink);}
 .select .tag {flex:none;margin-left:6px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:18px;}
 .options .group {line-height:1.35}
 .options .group small {display:block;margin-top:1px;font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
 .options .group[data-tone=live], .options [role=option][data-tone=live] {background:#eceef1}
-.options .group[data-tone=yj], .options [role=option][data-tone=yj] {background:#eef0fb}
-.options .group[data-tone=yj] {border-top:1px solid #d3d8f2;color:#3b44a8;font-weight:700}
+.options .group[data-tone=yj], .options [role=option][data-tone=yj] {background:var(--surface)}
+.options .group[data-tone=yj] {border-top:1px solid var(--line);color:var(--brand);font-weight:700}
 .options .group[data-tone=live] {color:#4a505c;font-weight:700}
-.options [role=option][data-tone=yj] {box-shadow:inset 3px 0 0 #5b63c9}
+.options [role=option][data-tone=yj] {box-shadow:inset 3px 0 0 var(--brand)}
 .options [role=option][data-tone=live] {box-shadow:inset 3px 0 0 #8a909b}
-.options [role=option][data-tone][data-active=true] {background:#dfe4f7}
+.options [role=option][data-tone][data-active=true] {background:var(--line)}
 .options [role=option][data-tone=live][data-active=true] {background:#e2e4e8}
 .options .opt-text {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .options .hint {font-size:12px;color:var(--muted)}
@@ -1945,15 +1945,19 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
   .options .group, .options .group small {white-space:normal}
 }
 .source-badge {display:inline-flex;align-items:center;min-height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;background:#eceef1;color:#4a505c;white-space:nowrap}
-.why-live {margin:10px 0 14px;background:#eef0fb;border:1px solid #d3d8f2;border-left:4px solid #5b63c9;border-radius:10px;font-size:14px;line-height:1.6;word-break:keep-all}
-.why-live summary {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:9px 14px;cursor:pointer;font-weight:700;color:#3b44a8;min-height:var(--tap)}
-.why-live summary small {font-weight:400;color:var(--muted);font-size:13px}
-.why-live .why-i {font-size:16px}
-.why-live .why-body {padding:0 14px 12px}
-.why-live p + p {margin-top:6px}
-.why-live table {margin-top:10px;width:100%;max-width:460px;border-collapse:collapse;background:white;border-radius:8px;overflow:hidden}
-.why-live :is(th,td) {padding:6px 10px;text-align:left;font-size:13px;border-bottom:1px solid #e3e6f5}
-.why-live thead th {background:#e3e6fa;color:#3b44a8}
+.why-live {margin:10px 0 14px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.6;word-break:keep-all}
+.why-live h2 {margin:0 0 6px;font-size:15px;color:var(--brand)}
+.why-live p + p, .why-body p + p {margin-top:6px}
+.why-live table, .why-body table {margin-top:10px;width:100%;max-width:460px;border-collapse:collapse;background:white;border-radius:8px;overflow:hidden}
+.why-live :is(th,td), .why-body :is(th,td) {padding:6px 10px;text-align:left;font-size:13px;border-bottom:1px solid var(--line)}
+.why-live thead th, .why-body thead th {background:var(--surface);color:var(--brand)}
+.help .why-body p {position:static;width:auto;padding:0;border:0;box-shadow:none;font-size:inherit}
+.signal-title {display:flex;align-items:center;gap:4px}
+.help .why-body {position:absolute;top:calc(100% + 6px);left:0;z-index:10;width:min(340px,calc(100vw - 32px));padding:12px;font-size:14px;line-height:1.6;word-break:keep-all;background:white;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px #162a4b20,0 1px 4px #162a4b0a}
+.help .why-body {max-height:calc(100vh - 140px);overflow:auto}
+@media (max-width:640px) {
+  .help .why-body {position:fixed;top:auto;left:16px;right:16px;width:auto;margin-top:6px}
+}
 .yajang-empty {gap:10px}
 .yajang-empty small {max-width:34em;line-height:1.6;word-break:keep-all}
 

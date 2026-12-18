@@ -87,7 +87,7 @@
 }
 
 .groupNote { margin: -6px 0 10px; font-size: 14px; color: var(--muted); }
-.board[data-tone="yj"] { background: #eef0fb; border-left: 4px solid #5b63c9; }
+.board[data-tone="yj"] { background: var(--surface); border-left: 4px solid var(--brand); }
 .board[data-tone="live"] { background: #f1f2f4; border-left: 4px solid #8a909b; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }

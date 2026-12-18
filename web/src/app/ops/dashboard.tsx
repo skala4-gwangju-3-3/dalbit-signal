@@ -361,6 +361,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
               {areaSource(area)}
             </span>
           )}
+          {areaSource(area) && <WhyLive />}
         </div>
         <div className="row tools">
           {me.features.report_narrative && (
@@ -380,7 +381,6 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           <Alerts me={me} select={inspect} />
         </div>
       </div>
-      {me.area_ids.some((a) => a.startsWith("yj-")) && <WhyLive />}
       {area !== "all" && <AreaDuty me={me} area={area} />}
       {outage && (
         <ErrorState

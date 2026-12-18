@@ -196,7 +196,7 @@ export default function Board() {
   return (
     <>
       <div>
-        <h1>오늘 밤 신호</h1>
+        <div className="signal-title"><h1>오늘 밤 신호</h1>{enabled && <WhyLive />}</div>
         <p className="guide">
           {enabled ? "인구와 날씨로, 상권마다" : "서울시 실시간 인구 예측과 날씨로, 상권마다"}{" "}
           <span className="unit">저녁 6시부터 새벽 6시까지</span>{" "}
@@ -212,7 +212,6 @@ export default function Board() {
         ) : (
           <Times signals={loaded} />
         )}
-        {enabled && <WhyLive />}
         <Legend />
         {allGreen && (
           <p className={styles.allGreen} role="status">
