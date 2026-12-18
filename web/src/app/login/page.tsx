@@ -70,6 +70,7 @@ export default function Login() {
             로그인
           </Button>
         </form>
+        <a className="btn big" href="/guest">로그인 없이 둘러보기 →</a>
         {/* / serves a standalone HTML document, not an App Router page. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a className="foot" href="/">← 처음 화면</a>

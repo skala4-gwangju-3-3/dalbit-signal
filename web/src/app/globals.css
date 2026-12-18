@@ -1096,6 +1096,7 @@ tfoot td {background:var(--surface);font-weight:700;border-top:1px solid var(--l
 .system .table-scroll :is(td,th) {line-height:1.35;}
 @media (width >= 1200px) {
  .system :is(th,td) {height:clamp(28px,7.6vh - 25px,48px);padding-block:2px;}
+ .guest-bar ~ .system :is(th,td) {height:clamp(28px,7.6vh - 28px,48px);}
  .system .file-date button {min-height:22px;}
 }
 @container (width < 236px) {
@@ -1692,6 +1693,43 @@ body [data-sonner-toaster][data-x-position="center"] {
  .sheet-group > header.row {row-gap:2px;}
  .sheet-group > header small {font-size:13px;}
  .proof:has(.desk) {grid-column:1/-1;}
+}
+.guest-bar {
+  position:sticky;top:0;z-index:20;flex:none;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:calc(6px + env(safe-area-inset-top)) 10px 6px;
+  background:var(--y-bg);color:var(--brand);font-size:14px;
+}
+html:has(.guest-bar),.drawer:has(.guest-bar) {scroll-padding-top:calc(60px + env(safe-area-inset-top));}
+.guest-bar p {text-wrap:balance;}
+.guest-bar button {flex:none;}
+.guest-bar + .nav {padding-top:8px;}
+.guest-bar + .nav .push-control button:disabled {color:#adb9cf;background:transparent;border-color:#53617b;}
+/* The backdrop makes the page header inert; keep the same exits in the drawer. */
+.drawer:has(.guest-bar) {padding:0 0 calc(24px + env(safe-area-inset-bottom));}
+.drawer .guest-bar {order:-1;}
+.drawer .guest-bar strong {display:block;}
+.drawer:has(.guest-bar) > .stack > :not(.guest-bar) {margin-inline:var(--edge);}
+body:has(.drawer[open] .guest-bar) > .guest-bar {visibility:hidden;}
+.guest-notice {
+  position:fixed;z-index:30;bottom:24px;inset-inline:12px;margin:auto;
+  max-width:360px;background:var(--night);color:white;border-radius:var(--radius);
+  padding:12px;font-size:14px;text-align:center;text-wrap:balance;
+}
+.notice-panel button[aria-disabled=true] {display:flex;min-height:32px;}
+@media (min-width:1200px) and (720px <= height <= 830px) {
+  .guest-bar ~ .overview {padding-block:8px;gap:8px;}
+  .guest-bar ~ .overview .metrics {gap:4px;}
+  .guest-bar ~ .overview .bars.categories {grid-auto-rows:19px;margin-top:0;}
+}
+@media (max-width:639px) {
+  .guest-bar {gap:5px;font-size:clamp(12px,3.4vw,14px);}
+  .guest-bar button {font-size:inherit;padding-inline:6px;min-width:44px;}
+  .guest-bar strong {display:block;}
+}
+@media (max-width:359px) {
+  .guest-bar {padding-inline:4px;gap:4px;letter-spacing:-.025em;}
+  .guest-bar button {padding-inline:4px;}
 }
 /* Push settings share the account row when there is room. */
 .push-control {display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;}

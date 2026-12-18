@@ -170,7 +170,10 @@ export default function Sandbox() {
               {label}
             </Button>
             {s?.step === "replied" && (
-              <a className="foot" href="/signal">오늘 밤 신호 보기 →</a>
+              <div className="row between">
+                <a className="foot" href="/signal">오늘 밤 신호 보기 →</a>
+                <a className="foot" href="/guest">운영 상황판 둘러보기 →</a>
+              </div>
             )}
           </>
         ) : (

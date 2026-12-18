@@ -197,6 +197,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 심사용 둘러보기(비밀번호 없이 보기 전용 운영 화면)
+         * @description 대회 규칙 '시연 URL은 로그인 없이 바로 사용'을 위해 비밀번호 없이 보기 전용 쿠키를 심는다.
+         *     역할은 ops, `read_only: true`. GET 말고 바꾸는 요청은 로그아웃 빼고 모두 403 FORBIDDEN.
+         *     QR 토큰은 주지 않는다. 같은 IP 120회/10분 넘으면 429. features.guest_view=false 면 404.
+         */
+        post: operations["guestLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -1206,6 +1228,8 @@ export interface components {
             /** @description 가상 상호(예 시연 가게 4) */
             store_name: string | null;
             area_ids: components["schemas"]["AreaId"][];
+            /** @description P20 심사용 둘러보기면 true. 바꾸는 버튼을 숨기거나 막는다 */
+            read_only?: boolean;
             demo_mode: boolean;
             /** @description 01~09시 확인·조치 기한을 09시부터 세는 규칙 */
             night_rule_on?: boolean;
@@ -2260,6 +2284,29 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    guestLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 둘러보기 쿠키를 심음 */
+            200: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
         };
     };

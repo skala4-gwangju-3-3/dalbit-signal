@@ -41,6 +41,7 @@ export function GET() {
             <nav>
               <a class="start" href="/signal">오늘 밤 신호 보기 <span aria-hidden="true">→</span></a>
               <a class="try" href="/try">신고부터 회신까지 체험 <span aria-hidden="true">→</span></a>
+              <a class="try guest" href="/guest"><span>운영 상황판 둘러보기 <span aria-hidden="true">→</span></span> <small>로그인 없이 · 보기 전용</small></a>
               <a href="/about/data">데이터 출처</a>
             </nav>
           </div>

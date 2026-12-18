@@ -24,6 +24,11 @@ const fail = (n: number) =>
     n === 429 ? { "Retry-After": "120" } : undefined,
   );
 const stateKey = "dalbit.mock.reports";
+const guestMe = () => ({
+  ...fixture<"Me">("me_ops"),
+  display_name: "둘러보기(보기 전용)",
+  read_only: true,
+});
 function initial() {
   return fixture<"ReportList">("reports_list").items.map((row) => ({
     ...fixture<"ReportDetail">("report_detail"),
@@ -109,6 +114,16 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
       )
         return fail(403);
       if (q.has("wi_congest")) sc = "what_if";
+      if (load<string>("dalbit.mock.role", "") === "guest") {
+        if (id === "getMe") return json(guestMe());
+        if (staff && post && id !== "logout" && id !== "login") return fail(403);
+        if (id === "listAreas") {
+          const list = fixture<"AreaList">("areas");
+          for (const area of list.areas)
+            for (const zone of area.zones) zone.qr_token = null;
+          return json(list);
+        }
+      }
       if (q.get("preview") === "true") sc = "preview";
       const reportEnabled = [
         "enabled",
@@ -399,6 +414,10 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
 
 // The development worker owns the root scope; never replace it with a real push registration.
 export const handlers = [
+  http.post("*/api/v1/auth/guest", () => {
+    store("dalbit.mock.role", "guest");
+    return json(guestMe());
+  }),
   http.get("*/api/v1/public/push/config", () => json({ enabled: false, vapid_public_key: null })),
   http.get("*/api/v1/duty/now", () => {
     const me = fixture<"Me">("me_ops");

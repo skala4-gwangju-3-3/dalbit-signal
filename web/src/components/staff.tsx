@@ -14,9 +14,13 @@ import { type S, category, status, urgency } from "@/lib/labels";
 import { areas, shortZone } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { loadReports, nextStep, type ReportFilter } from "@/lib/reports";
-import { Badge, Brand, Button, Countdown, Wait, EmptyState, ErrorState } from "./ui";
+import {
+  Badge, Brand, Button, Countdown, Wait, EmptyState, ErrorState,
+  GuestBar, GuestSession, WriteButton,
+} from "./ui";
 const Push = dynamic(() => import("./push"), { ssr: false });
 export const PushNotice = createContext("");
+
 export function FirstReport({ area }: { area?: string }) {
   return (
     <div className="queue-empty first-report">
@@ -46,29 +50,33 @@ export function Staff({
   const [busy, set] = useState(false);
   const [changing, setChanging] = useState(false);
   const [pushNotice, setPushNotice] = useState("");
-  async function logout() {
-    if (!me || changing) return;
+  const guest = me?.read_only === true;
+  async function logout(to: "/" | "/login") {
+    if (!me || changing || busy) return;
     set(true);
-    try {
-      const { disable } = await import("@/lib/push");
-      await disable({ user: me.user_id }, true);
-    } catch {
-      // A failed device cleanup must never prevent sign-out.
-      toast("알림 해제를 확인하지 못했어요. 기기 설정에서 알림을 확인해 주세요.");
+    if (!guest) {
+      try {
+        const { disable } = await import("@/lib/push");
+        await disable({ user: me.user_id }, true);
+      } catch {
+        // A failed device cleanup must never prevent sign-out.
+        toast("알림 해제를 확인하지 못했어요. 기기 설정에서 알림을 확인해 주세요.");
+      }
     }
     try {
       await result(
         api.POST("/api/v1/auth/logout", { params: { header: csrf } }),
       );
-      location.replace("/login");
+      location.replace(to);
     } catch {
       toast("로그아웃하지 못했습니다. 다시 시도해 주세요.");
       set(false);
     }
   }
   return (
-    <>
-      <Toaster position="top-center" />
+    <GuestSession.Provider value={guest ? { busy, logout } : null}>
+      <Toaster position={guest ? "bottom-center" : "top-center"} />
+      <GuestBar />
       <Brand>
         {me && (
           <>
@@ -114,17 +122,26 @@ export function Staff({
                 </>
               )}
             </nav>
-            <Push
-              target={{ user: me.user_id }}
-              locked={busy}
-              onBusy={setChanging}
-              onNotice={setPushNotice}
-            />
+            {guest ? (
+              <div className="push-control">
+                <WriteButton>알림 켜기</WriteButton>
+                <WriteButton>시험 알림</WriteButton>
+              </div>
+            ) : (
+              <Push
+                target={{ user: me.user_id }}
+                locked={busy}
+                onBusy={setChanging}
+                onNotice={setPushNotice}
+              />
+            )}
             <div className="account">
               <span className="user">{me.display_name}</span>
-              <Button onClick={logout} busy={busy} disabled={changing}>
-                로그아웃
-              </Button>
+              {!guest && (
+                <Button onClick={() => logout("/login")} busy={busy} disabled={changing}>
+                  로그아웃
+                </Button>
+              )}
             </div>
           </>
         )}
@@ -138,9 +155,9 @@ export function Staff({
           <ErrorState error={new Problem(403)} />
         </main>
       ) : (
-        <PushNotice.Provider value={pushNotice}>{children(me)}</PushNotice.Provider>
+        <PushNotice.Provider value={guest ? "" : pushNotice}>{children(me)}</PushNotice.Provider>
       )}
-    </>
+    </GuestSession.Provider>
   );
 }
 export function AreaSelect({

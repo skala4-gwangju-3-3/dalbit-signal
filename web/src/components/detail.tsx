@@ -1,6 +1,6 @@
 "use client";
 import { Select } from "./ui/select";
-import { useState, useRef, useEffect, type FormEvent } from "react";
+import { useContext, useState, useRef, useEffect, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, result, csrf, Problem, getAreas } from "@/lib/api/client";
@@ -17,7 +17,9 @@ import {
 import { receivedAt, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import {
-  Button,
+  GuestMessage,
+  GuestSession,
+  WriteButton as Button,
   Badge,
   Card,
   Dialog,
@@ -31,13 +33,14 @@ import {
 import { Labels, ReportLocation } from "./staff";
 import { updateView } from "@/lib/view";
 export function useAction(id: string) {
+  const guest = useContext(GuestSession);
   const client = useQueryClient();
   const [busy, set] = useState(false);
   const [error, fail] = useState<unknown>();
   const lock = useRef(false);
   const params = { path: { id }, header: csrf };
   async function act(job: () => Promise<S["ReportDetail"]>, done?: () => void) {
-    if (lock.current) return;
+    if (guest || lock.current) return;
     lock.current = true;
     set(true);
     fail(null);
@@ -256,11 +259,14 @@ export function Detail({
   const merchant = me.role === "merchant";
   const masked = merchant && r?.is_flagged;
   const missing = q.error instanceof Problem && q.error.status === 404;
+  const denied = me.read_only && q.error instanceof Problem && q.error.status === 403;
   useEffect(() => {
-    if (missing && new URLSearchParams(location.search).get("report") === id)
+    // A forbidden detail must not leave an empty drawer polling the same 403.
+    if (denied) toast(<GuestMessage />, { id: "guest-denied" });
+    if ((missing || denied) && new URLSearchParams(location.search).get("report") === id)
       updateView({ report: undefined });
-  }, [id, missing]);
-  if (missing) return null;
+  }, [id, missing, denied]);
+  if (missing || denied) return null;
   if (!r || (q.error instanceof Problem && q.error.status === 403))
     return <Wait q={q} />;
   return (
@@ -368,6 +374,7 @@ const reviewLabels = {
   "자치구로 넘기기": "자치구로 넘기기",
 };
 function Review({ r }: { r: S["ReportDetail"] }) {
+  const guest = !!useContext(GuestSession);
   const { act, params, busy, error } = useAction(r.id);
   const [mode, set] = useState<keyof typeof reviewLabels | "">("");
   const [message, write] = useState<string>();
@@ -381,13 +388,15 @@ function Review({ r }: { r: S["ReportDetail"] }) {
   const text = message ?? r.replies.draft?.text ?? "";
   const text_ko = ko ?? r.replies.draft?.text_ko ?? "";
   const closed = ["replied", "hidden"].includes(r.status);
-  const approvalHint = !["resolved", "escalated"].includes(r.status)
-    ? "조치가 끝나면 승인할 수 있습니다"
-    : drafting
-      ? "초안 작성이 끝나면 승인할 수 있습니다"
-      : text.trim().length < 5
-        ? "회신 글을 5자 이상 써 주세요"
-        : "";
+  const approvalHint = guest
+    ? "보기 전용"
+    : !["resolved", "escalated"].includes(r.status)
+      ? "조치가 끝나면 승인할 수 있습니다"
+      : drafting
+        ? "초안 작성이 끝나면 승인할 수 있습니다"
+        : text.trim().length < 5
+          ? "회신 글을 5자 이상 써 주세요"
+          : "";
   const areas = useQuery({
     queryKey: ["areas"],
     queryFn: getAreas,
@@ -395,6 +404,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
   });
   const stores = areas.data?.areas.flatMap((a) => a.stores) ?? [];
   async function draft() {
+    if (guest) return;
     lock(true);
     fail(null);
     try {
@@ -622,7 +632,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
               rows={5}
               value={text}
               maxLength={600}
-              readOnly={drafting}
+              readOnly={guest || drafting}
               onChange={(e) => write(e.target.value)}
               issue={
                 !mode && error != null ? (
@@ -633,6 +643,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             {r.lang !== "ko" && (
               <TextArea
                 label="한국어 회신"
+                readOnly={guest}
                 value={text_ko}
                 maxLength={600}
                 onChange={(e) => translate(e.target.value)}

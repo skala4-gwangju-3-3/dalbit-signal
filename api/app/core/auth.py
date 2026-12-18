@@ -41,6 +41,7 @@ class Principal:
     store_id: UUID | None = None
     area_ids: list[str] = field(default_factory=list)
     via: str = "bearer"  # bearer | cookie
+    read_only: bool = False  # P20 심사용 둘러보기: 보기만, 바꾸는 요청은 모두 403
 
 
 # ---- 쿠키 암호화 -------------------------------------------------------------
@@ -54,6 +55,24 @@ def _fernet() -> Fernet:
 def seal_session(access_token: str, refresh_token: str | None) -> str:
     payload = json.dumps({"at": access_token, "rt": refresh_token}).encode()
     return _fernet().encrypt(payload).decode()
+
+
+def seal_guest(guest_id: str) -> str:
+    """P20 심사용 둘러보기 쿠키. 비밀번호·Supabase 토큰 없이 서버 키로만 봉인한다(위조 불가)."""
+    return _fernet().encrypt(json.dumps({"guest": guest_id}).encode()).decode()
+
+
+GUEST_NAME = "둘러보기(보기 전용)"
+READ_ONLY_MSG = "둘러보기는 보기만 할 수 있어요. 처리·회신 버튼은 직원 로그인 뒤 쓸 수 있어요."
+
+
+def guest_principal(guest_id: str) -> Principal:
+    from app.core.areas import AREA_ORDER
+
+    return Principal(
+        user_id=UUID(guest_id), role="ops", display_name=GUEST_NAME, store_id=None,
+        area_ids=list(AREA_ORDER), via="cookie", read_only=True,
+    )
 
 
 def unseal_session(value: str) -> dict[str, Any] | None:
@@ -151,6 +170,8 @@ async def authenticate(request: Request) -> Principal:
         raw = request.cookies.get(COOKIE_NAME)
         if raw:
             sess = unseal_session(raw)
+            if sess and sess.get("guest"):
+                return _guest_auth(request, str(sess["guest"]))
             if sess:
                 token, refresh, via = sess.get("at"), sess.get("rt"), "cookie"
     if not token:
@@ -178,6 +199,23 @@ async def authenticate(request: Request) -> Principal:
         area_ids=list(prof["area_ids"] or []),
         via=via,
     )
+    request.state.principal = p
+    return p
+
+
+GUEST_WRITE_ALLOWED = ("/api/v1/auth/logout", "/api/v1/auth/guest")
+
+
+def _guest_auth(request: Request, guest_id: str) -> Principal:
+    try:
+        p = guest_principal(guest_id)
+    except ValueError:
+        raise ApiError(401, "UNAUTHENTICATED") from None
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        if not hmac.compare_digest(request.headers.get("x-requested-with", ""), CSRF_VALUE):
+            raise ApiError(403, "FORBIDDEN", "요청 출처를 확인할 수 없어요.")
+        if request.url.path not in GUEST_WRITE_ALLOWED:
+            raise ApiError(403, "FORBIDDEN", READ_ONLY_MSG)
     request.state.principal = p
     return p
 

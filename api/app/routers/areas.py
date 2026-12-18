@@ -42,6 +42,6 @@ select a.id, a.name, a.poi_code, a.geom_source,
 async def list_areas(p: Principal = STAFF) -> JSONResponse:
     ids = known(p.area_ids)
     async with db.tx() as conn:
-        cur = await conn.execute(_SQL, {"ops": p.role == "ops", "ids": ids, "order": AREA_ORDER})
+        cur = await conn.execute(_SQL, {"ops": p.role == "ops" and not p.read_only, "ids": ids, "order": AREA_ORDER})
         rows = await cur.fetchall()
     return JSONResponse({"areas": rows}, headers={"Cache-Control": PRIVATE_SHORT})

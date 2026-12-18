@@ -270,6 +270,13 @@ test("체험 흐름", async ({ page: p }) => {
   await expect(p.locator('[aria-current="step"]')).toContainText(
     "주민이 회신 받음",
   );
+  await expect(p.getByRole("link", { name: /오늘 밤 신호 보기/ })).toHaveAttribute("href", "/signal");
+  await p.getByRole("link", { name: /운영 상황판 둘러보기/ }).click();
+  await expect(p).toHaveURL(/\/ops$/);
+  await expect(p.getByRole("button", { name: "시험 알림" })).toBeDisabled();
+  await p.getByRole("button", { name: "직원 로그인" }).click();
+  await expect(p).toHaveURL(/\/login$/);
+  await expect(p.getByRole("link", { name: /로그인 없이 둘러보기/ })).toHaveAttribute("href", "/guest");
 });
 test("화면 아래쪽 선택칸은 위로 열고, 글자 검색·창 크기 변경을 지원한다", async ({
   page: p,

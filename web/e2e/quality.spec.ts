@@ -76,7 +76,7 @@ for (const [name, path, selector] of routes)
         "alt", "5개 상권의 저녁 6시부터 새벽 2시까지 시간별 신호, 12월 17일 밤 실제 계산값",
       );
       await expect(p.locator("figcaption")).toHaveText("화면 예시 · 주민 신고와 12월 17일 밤 실제 신호");
-      for (const href of ["/signal", "/try", "/login", "/about/data"])
+      for (const href of ["/signal", "/try", "/guest", "/login", "/about/data"])
         await expect(p.locator(`a[href="${href}"]`)).toBeVisible();
     }
     if (name === "ops" || name === "gu") {

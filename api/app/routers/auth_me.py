@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Request, Response
@@ -13,7 +14,7 @@ from app.core import appsettings, auth, db
 from app.core.auth import STAFF, Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import client_ip, iso, json_response, key_hash, no_content
-from app.core.ratelimit import rl_headers
+from app.core.ratelimit import mem_hit, rl_headers
 from app.routers.public import scale_poll
 
 router = APIRouter()
@@ -45,6 +46,7 @@ async def build_me(p: Principal) -> dict[str, Any]:
         "store_id": str(p.store_id) if p.store_id else None,
         "store_name": store_name,
         "area_ids": p.area_ids,
+        "read_only": p.read_only,
         "demo_mode": bool((s.get("demo") or {}).get("enabled")),
         "night_rule_on": bool((s.get("night_rule") or {}).get("enabled")),
         "features": s.get("features") or {},
@@ -99,6 +101,31 @@ async def login(body: LoginRequest, request: Request):
     secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
     resp_out.set_cookie(
         auth.COOKIE_NAME, auth.seal_session(tok["access_token"], tok.get("refresh_token")),
+        max_age=auth.COOKIE_MAX_AGE, httponly=True, secure=secure, samesite="lax", path="/",
+    )
+    return resp_out
+
+
+GUEST_IP_LIMIT = 120  # 같은 IP 10분(행사장 한 와이파이 = 한 IP라 넉넉히)
+
+
+@router.post("/api/v1/auth/guest")
+async def guest_login(request: Request):
+    """P20 심사용 둘러보기. 대회 규칙 '시연 URL은 로그인 없이 바로 사용'에 맞춰 비밀번호 없이
+    운영 상황판을 보기 전용으로 연다. 쿠키마다 다른 손님 id(속도 제한이 서로 안 섞이게),
+    바꾸는 요청은 auth._guest_auth 가 전부 403. 끄려면 app.settings features.guest_view=false."""
+    s = await appsettings.load_all()
+    if (s.get("features") or {}).get("guest_view", True) is False:
+        raise ApiError(404, "NOT_FOUND")
+    ok, retry = mem_hit(f"guest:ip:{key_hash(client_ip(request))}", GUEST_IP_LIMIT, LOGIN_WINDOW_S)
+    if not ok:
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry, headers=rl_headers(GUEST_IP_LIMIT))
+    gid = str(uuid4())
+    principal = auth.guest_principal(gid)
+    resp_out = json_response(await build_me(principal), cache="no-store")
+    secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+    resp_out.set_cookie(
+        auth.COOKIE_NAME, auth.seal_guest(gid),
         max_age=auth.COOKIE_MAX_AGE, httponly=True, secure=secure, samesite="lax", path="/",
     )
     return resp_out

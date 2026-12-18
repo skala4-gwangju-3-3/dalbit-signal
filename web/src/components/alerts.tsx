@@ -1,5 +1,5 @@
 "use client";
-import { useContext, useState, useRef, useEffect } from "react";
+import { Fragment, useContext, useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api, csrf, result } from "@/lib/api/client";
@@ -7,8 +7,17 @@ import { type S, notice } from "@/lib/labels";
 import { areas } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
-import { Button, ErrorState } from "./ui";
+import { Button, ErrorState, WriteButton } from "./ui";
 import { PushNotice } from "./staff";
+
+export async function markRead(me: Pick<S["Me"], "read_only">, nid: number) {
+  if (me.read_only === true) return;
+  await result(
+    api.POST("/api/v1/notifications/{nid}/read", {
+      params: { path: { nid }, header: csrf },
+    }),
+  );
+}
 
 export function Alerts({
   me,
@@ -126,53 +135,51 @@ export function Alerts({
         {pushNotice && <small>{pushNotice}</small>}
         {!q.data.items.length && <small>새 알림이 없습니다</small>}
         {q.data.items.map((n) => (
-          <Button
-            className="record"
-            key={n.id}
-            data-read={!!n.read_at}
-            aria-description={n.read_at ? "읽음" : "안 읽음"}
-            onClick={async () => {
-              if (panel.current) {
-                panel.current.open = false;
-                panel.current.querySelector("summary")?.focus();
-              }
-              fail(null);
-              if (n.report_id) select(n.report_id);
-              try {
-                await result(
-                  api.POST("/api/v1/notifications/{nid}/read", {
-                    params: { path: { nid: n.id }, header: csrf },
-                  }),
-                );
-                if (!n.report_id && me.role !== "merchant") {
-                  router.push(
-                    "/ops/duty" + (n.area_id ? `?area=${n.area_id}` : ""),
-                  );
-                  return;
+          <Fragment key={n.id}>
+            <Button
+              className="record"
+              data-read={!!n.read_at}
+              aria-description={n.read_at ? "읽음" : "안 읽음"}
+              onClick={async () => {
+                if (panel.current) {
+                  panel.current.open = false;
+                  panel.current.querySelector("summary")?.focus();
                 }
-                await q.refetch();
-              } catch (e) {
-                fail(e);
-                if (panel.current) panel.current.open = true;
-              }
-            }}
-          >
-            <span className="meta-parts">
-              <span>
-                {notice[n.kind]}
-                {n.count != null && ` ${formatNumber(n.count)}건`}
+                fail(null);
+                if (n.report_id) select(n.report_id);
+                try {
+                  await markRead(me, n.id);
+                  if (!n.report_id && me.role !== "merchant") {
+                    router.push(
+                      "/ops/duty" + (n.area_id ? `?area=${n.area_id}` : ""),
+                    );
+                    return;
+                  }
+                  if (!me.read_only) await q.refetch();
+                } catch (e) {
+                  fail(e);
+                  if (panel.current) panel.current.open = true;
+                }
+              }}
+            >
+              <span className="meta-parts">
+                <span>
+                  {notice[n.kind]}
+                  {n.count != null && ` ${formatNumber(n.count)}건`}
+                </span>
+                {n.starts_at && <span>{receivedAt(n.starts_at, q.data!.server_time)}</span>}
               </span>
-              {n.starts_at && <span>{receivedAt(n.starts_at, q.data!.server_time)}</span>}
-            </span>
-            <time dateTime={n.created_at}>
-              {receivedAt(n.created_at, q.data!.server_time)}
-            </time>
-            <small className="meta-parts">
-              {[n.zone_name || (n.area_id && areas[n.area_id]), n.public_code]
-                .filter(Boolean)
-                .map((part) => <span key={part}>{part}</span>)}
-            </small>
-          </Button>
+              <time dateTime={n.created_at}>
+                {receivedAt(n.created_at, q.data!.server_time)}
+              </time>
+              <small className="meta-parts">
+                {[n.zone_name || (n.area_id && areas[n.area_id]), n.public_code]
+                  .filter(Boolean)
+                  .map((part) => <span key={part}>{part}</span>)}
+              </small>
+            </Button>
+            {me.read_only && !n.read_at && <WriteButton>읽음 처리</WriteButton>}
+          </Fragment>
         ))}
         {error != null && <ErrorState error={error} />}
       </div>

@@ -20,6 +20,7 @@ import { List } from "@/components/list";
 import { Detail } from "@/components/detail";
 import {
   Button,
+  WriteButton,
   Banner,
   Badge,
   Field,
@@ -112,7 +113,7 @@ function Demo() {
         <summary className="btn">더 보기</summary>
         <div className="menu">
           {["이 기기를 팀 기기로", "시험 자료 초기화"].map((v) => (
-            <Button
+            <WriteButton
               key={v}
               onClick={() => {
                 fail(null);
@@ -120,7 +121,7 @@ function Demo() {
               }}
             >
               {v}
-            </Button>
+            </WriteButton>
           ))}
         </div>
       </details>
@@ -137,14 +138,14 @@ function Demo() {
             />
           )}
           {error != null && <ErrorState error={error} />}
-          <Button
+          <WriteButton
             className="primary"
             busy={busy}
             disabled={modal !== "시험 자료 초기화" && !name.trim()}
             onClick={apply}
           >
             확인
-          </Button>
+          </WriteButton>
         </Dialog>
       )}
     </div>

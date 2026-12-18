@@ -39,6 +39,12 @@ figcaption { grid-column: 1 / -1; font-size:14px; text-align:center; color:#ceda
 .start, .try { padding: 12px 16px; font-size: 16px; border: 1px solid #ffffff80; border-radius: var(--radius); text-decoration: none; }
 .start { color: var(--brand); background: var(--y-bg); border-color: transparent; }
 .start:focus-visible { outline-color: white; }
+.guest { gap: 8px; }
+.guest small { margin: 0; font-size: 13px; font-weight: 500; }
+@media (max-width: 359px) {
+  .guest { padding-inline: 10px; gap: 4px; }
+  .guest small { font-size: 12px; }
+}
 @media (hover:hover) and (pointer:fine) {
   .start:hover { background: white; }
   .try:hover { border-color: white; }

@@ -17,7 +17,17 @@ import {
   Dialog,
 } from "@/components/ui";
 export default function Page() {
-  return <Staff allow={["ops"]}>{() => <Print />}</Staff>;
+  return (
+    <Staff allow={["ops"]}>
+      {(me) =>
+        me.read_only === true ? (
+          <main className="wrap">QR 인쇄는 직원 계정에서만 할 수 있어요.</main>
+        ) : (
+          <Print />
+        )
+      }
+    </Staff>
+  );
 }
 type Zone = { name: string; qr_token?: string | null };
 type Verify = { verified?: (url: string) => void };

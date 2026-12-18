@@ -1,5 +1,7 @@
 "use client";
 import {
+  createContext,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -11,6 +13,34 @@ import { type S, level, events, step, reason } from "@/lib/labels";
 import { clock, receivedAt, duration, remaining } from "@/lib/time";
 import { Problem } from "@/lib/api/client";
 type Child = { children: ReactNode };
+export const GuestSession = createContext<{
+  busy: boolean;
+  logout: (to: "/" | "/login") => void;
+} | null>(null);
+
+export function GuestBar() {
+  const guest = useContext(GuestSession);
+  if (!guest) return null;
+  return (
+    <aside className="guest-bar noPrint" aria-label="둘러보기">
+      <p>
+        <strong>둘러보기 중 · 보기 전용입니다.</strong>{" "}
+        <span>처리·회신은 직원 로그인 뒤 할 수 있어요.</span>
+      </p>
+      <Button disabled={guest.busy} onClick={() => guest.logout("/login")}>직원 로그인</Button>
+      <Button disabled={guest.busy} onClick={() => guest.logout("/")}>나가기</Button>
+    </aside>
+  );
+}
+
+export function WriteButton(props: ComponentProps<typeof Button>) {
+  return useContext(GuestSession) ? (
+    <Button {...props} disabled aria-disabled="true" title="보기 전용" onClick={undefined} />
+  ) : (
+    <Button {...props} />
+  );
+}
+
 export function Button({
   busy,
   children,
@@ -91,6 +121,27 @@ export function Skeleton() {
     </div>
   ) : null;
 }
+export function GuestMessage() {
+  return (
+    <>
+      둘러보기는 보기만 할 수 있어요.{" "}
+      <span className="unit">처리·회신</span> 버튼은 직원 로그인 뒤 쓸 수 있어요.
+    </>
+  );
+}
+// Keep the notice inside the current modal's top layer, if one is open.
+function GuestNotice() {
+  const [visible, show] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => show(false), 4500);
+    return () => clearTimeout(timer);
+  }, []);
+  return visible ? (
+    <div role="status" className="guest-notice">
+      <GuestMessage />
+    </div>
+  ) : null;
+}
 export function ErrorState({
   error,
   retry,
@@ -103,6 +154,7 @@ export function ErrorState({
   id?: string;
 }) {
   const e = error instanceof Problem ? error : null;
+  if (useContext(GuestSession) && e?.status === 403) return <GuestNotice />;
   const info = e?.info;
   const msg =
     e?.status === 403
@@ -301,6 +353,7 @@ export function Dialog({
           <h2 id={id}>{title}</h2>
           <Button onClick={close}>닫기</Button>
         </div>
+        {drawer && <GuestBar />}
         {children}
       </div>
     </dialog>

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AreaSelect, Staff } from "@/components/staff";
 import { DutySummary, useDuty } from "@/components/duty";
-import { Button, Wait } from "@/components/ui";
+import { Button, Wait, WriteButton } from "@/components/ui";
 import { api, csrf, Problem, result } from "@/lib/api/client";
 import { replaceWeek, week, type Slot } from "@/lib/duty";
 import type { S } from "@/lib/labels";
@@ -143,14 +143,14 @@ function Board({
       <div className="row between">
         <small>서울 시각 · 자정을 넘는 근무는 시작한 날에 표시해요.</small>
         {editable && (
-          <Button
+          <WriteButton
             className="primary"
             onClick={() =>
               edit({ date: dates.includes(today) ? today : dates[0] })
             }
           >
             근무 추가
-          </Button>
+          </WriteButton>
         )}
       </div>
       <div className="week-grid">
@@ -188,12 +188,12 @@ function Board({
                     >
                       {active && <strong>근무 중</strong>}
                       {editable && !carry ? (
-                        <Button
+                        <WriteButton
                           aria-label={`${title} ${time} ${shift.user_name} 근무 수정`}
                           onClick={() => edit({ date, shift })}
                         >
                           {time}
-                        </Button>
+                        </WriteButton>
                       ) : (
                         <b>{time}</b>
                       )}
@@ -223,13 +223,13 @@ function Board({
                   </div>
                 ))}
                 {editable ? (
-                  <Button
+                  <WriteButton
                     className="add-slot"
                     aria-label={`${title} 근무 추가`}
                     onClick={() => edit({ date })}
                   >
                     + 추가
-                  </Button>
+                  </WriteButton>
                 ) : (
                   !slots.length &&
                   !empty.length && <small>등록된 근무 없음</small>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Dialog, ErrorState } from "@/components/ui";
+import { WriteButton as Button, Dialog, ErrorState } from "@/components/ui";
 import { at, span, type Slot } from "@/lib/duty";
 import { clock, formatTime } from "@/lib/time";
 import type { S } from "@/lib/labels";
