@@ -6,12 +6,12 @@ import { MetaList } from "@/components/meta-list";
 import { formatTime, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import { type S } from "@/lib/labels";
-import { systems, areas } from "@/lib/ops-labels";
+import { systems, areas, yajangSources, isYajang } from "@/lib/ops-labels";
 import { Staff } from "@/components/staff";
 import { Badge, Button, Card, Dialog, Table, Wait } from "@/components/ui";
 export default function Page() {
   return (
-    <Staff allow={["ops"]}>{(me) => <System ms={me.poll.signal_ms} />}</Staff>
+    <Staff allow={["ops"]}>{(me) => <System ms={me.poll.signal_ms} areaIds={me.area_ids} />}</Staff>
   );
 }
 type Collection = S["OpsStatus"]["collector"][number];
@@ -49,7 +49,8 @@ function FileDate({ iso }: { iso: string | null }) {
     </div>
   );
 }
-function System({ ms }: { ms: number }) {
+function System({ ms, areaIds }: { ms: number; areaIds: readonly S["AreaId"][] }) {
+  const borrowed = areaIds.filter(isYajang);
   const refresh = interval(ms);
   const q = useQuery({
     queryKey: ["system"],
@@ -103,10 +104,11 @@ function System({ ms }: { ms: number }) {
               <p>{formatNumber(d.ai.today_calls)}회</p>
               <MetaList
                 items={[
-                  ["다시 쓴 답", `${formatNumber(d.ai.cache_hits_today)}회`],
-                  ["규칙으로 처리", `${formatNumber(d.ai.fallback_today)}회`],
+                  ["저장해 둔 답 다시 씀", `${formatNumber(d.ai.cache_hits_today)}회`],
+                  ["AI 없이 규칙으로 처리", `${formatNumber(d.ai.fallback_today)}회`],
                 ]}
               />
+              <small>위 두 줄은 호출과 따로 센 값이라 더해도 호출 횟수와 같지 않아요.</small>
             </Card>
             <Card>
               <h2>AI 비용(오늘)</h2>
@@ -123,6 +125,7 @@ function System({ ms }: { ms: number }) {
             <Card>
               <h2>요청 차단(최근 10분)</h2>
               <p>{formatNumber(d.rate_limit.blocked_10m)}건</p>
+              <small>짧은 시간에 요청이 너무 몰려 서버가 잠시 막은 횟수예요.</small>
             </Card>
           </div>
           <div className="system-tables">
@@ -134,9 +137,9 @@ function System({ ms }: { ms: number }) {
                   "마지막 수집",
                   "자료 시각",
                   "상태",
-                  { label: "연속 실패", align: "end" },
+                  { label: "실패 기록", align: "end" },
                 ]}
-                rows={d.collector.map((x) => [
+                rows={[...d.collector.map((x) => [
                   x.area_id ? (
                     <span key="source" className="collector-name">
                       {areas[x.area_id]} <span>{systems[x.source]}</span>
@@ -151,8 +154,21 @@ function System({ ms }: { ms: number }) {
                     time(x.last_data_time)
                   ),
                   collectionStatus(x),
-                  `${formatNumber(x.fail_streak)}회`,
-                ])}
+                  x.fail_streak ? `${formatNumber(x.fail_streak)}번 연속` : "없음",
+                ]),
+                ...borrowed.map((id) => [
+                  <span key={id} className="collector-name">
+                    {areas[id]} <span>1기 · 직접 수집 안 함</span>
+                  </span>,
+                  "—",
+                  "—",
+                  <span key="s" className="health weekly">
+                    {yajangSources[id]
+                      ? `${yajangSources[id]} 자료 빌려 씀`
+                      : "평소 패턴"}
+                  </span>,
+                  "해당 없음",
+                ])]}
               />
             </Card>
             <Card>

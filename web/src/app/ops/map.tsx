@@ -4,7 +4,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import type { MapProps, MapState } from "./map-loader";
 import { api, result } from "@/lib/api/client";
 import { type S, level } from "@/lib/labels";
-import { areas } from "@/lib/ops-labels";
+import { areas, shortZone, zoneNo } from "@/lib/ops-labels";
 import { interval, clock } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import {
@@ -390,7 +390,7 @@ function Zones({
       }
       const light = color ? level[color] : "";
       const count = z.count == null ? "확인 중" : `${formatNumber(z.count)}건`;
-      const label = `${z.name} ${light} 처리할 신고 ${count}`;
+      const label = `${shortZone(z.name)} ${light} 처리할 신고 ${count}`;
       const selected = zone === z.id;
       const dim = !!zone && !selected;
       if (
@@ -496,7 +496,7 @@ function Zones({
           <div className="zone-hit" key={z.id}>
             <Button
               className="record zone"
-              aria-description={`${z.name} ${z.color ? level[z.color] : ""} 처리할 신고 ${z.count == null ? "확인 중" : formatNumber(z.count) + "건"} 음식점 ${formatNumber(z.open_restaurants)}곳`}
+              aria-description={`${shortZone(z.name)} ${z.color ? level[z.color] : ""} 처리할 신고 ${z.count == null ? "확인 중" : formatNumber(z.count) + "건"} 음식점 ${formatNumber(z.open_restaurants)}곳`}
               aria-pressed={zone === z.id}
               onClick={() => filter(zone === z.id ? "" : z.id)}
             >
@@ -507,7 +507,7 @@ function Zones({
                     aria-hidden="true"
                   />
                 )}
-                {z.name.match(/\d+구역$/)?.[0] ?? z.name}
+                {zoneNo(z.name)}
               </strong>
               <span>{z.count == null ? "—" : `${formatNumber(z.count)}건`}</span>
               <span>{formatNumber(z.open_restaurants)}곳</span>
@@ -533,7 +533,7 @@ function Zones({
                 a.stores
                   .filter((s) => s.zone_id === z.id)
                   .map((s) => [
-                    z.name.match(/\d+구역$/)?.[0] ?? z.name,
+                    zoneNo(z.name),
                     s.display_name,
                     s.category,
                   ]),
