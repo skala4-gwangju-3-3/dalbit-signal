@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { api, result } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
 import { Public } from "@/components/public";
@@ -11,6 +12,15 @@ const stages = [
   "당번 회신 승인",
   "주민이 회신 받음",
 ];
+// 단계마다 "누가 → 누구에게" 한 줄.
+const flow = {
+  start: "주민 → 가게·당번: 불편을 신고로 보냅니다.",
+  reported: "가게 → 주민: 신고를 열었다고 알립니다(열람 확인).",
+  acked: "가게 → 주민: 조치를 마쳤다고 알립니다.",
+  resolved: "당번 → 주민: 가게 조치를 바탕으로 회신 초안을 만듭니다.",
+  drafted: "당번 → 주민: 회신을 읽고 승인하면 주민에게 갑니다.",
+  replied: "당번 → 주민: 승인한 회신이 도착했습니다.",
+} as const;
 const sample = "가게 앞에서 음악 소리가 크게 들려요. 소리를 줄여 주세요.";
 
 export default function Sandbox() {
@@ -18,6 +28,7 @@ export default function Sandbox() {
   const [text, write] = useState("");
   const [error, fail] = useState<unknown>();
   const [busy, lock] = useState(false);
+  const [asked, ask] = useState("");
   const [role, label, action, stage, guide] = s
     ? (
         {
@@ -74,6 +85,7 @@ export default function Sandbox() {
         write("");
         return;
       }
+      if (!s) ask(text.trim());
       const data =
         s && action
           ? await result(
@@ -106,11 +118,16 @@ export default function Sandbox() {
         <>
           {cfg.features.sandbox ? (
             <>
+              <nav className={styles.top} aria-label="돌아가기">
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                <a className="foot" href="/">← 처음 화면</a>
+                <Link className="foot" href="/guest">← 역할 다시 고르기</Link>
+              </nav>
               <div className="row between">
                 <strong>셀프 체험</strong>
                 <small aria-live="polite">전체 4단계 중 {stage}단계</small>
               </div>
-              <ol className="journey" aria-label="체험 순서">
+              <ol className={`journey ${styles.chips}`} aria-label="체험 순서">
                 {stages.map((name, i) => (
                   <li
                     key={name}
@@ -124,12 +141,13 @@ export default function Sandbox() {
               <div aria-live="polite">
                 <h1>지금은 {role} 역할입니다</h1>
                 <p className="guide">{guide}</p>
+                <p className={styles.flow}>{flow[s?.step ?? "start"]}</p>
               </div>
               {!s && (
                 <div className={styles.notice}>
                   <p>
                     <span>연습용 체험입니다.</span>{" "}
-                    <span>여기서는 낱말 규칙으로 분류하고 기본 문안으로 답합니다.</span>{" "}
+                    <span>여기서는 간단한 규칙으로 분류하고 기본 문안으로 답합니다.</span>{" "}
                     <span>실제 서비스는 AI가 분류하고 당번이 확인한 답이 갑니다.</span>{" "}
                     <span>보낸 글은 연습 기록으로 저장되고 실제 가게로 가지 않습니다.</span>
                   </p>
@@ -150,6 +168,16 @@ export default function Sandbox() {
                   </Button>
                 </div>
               )}
+              {s && (
+                <p className="excerpt">
+                  <small>주민이 쓴 글</small>
+                  <br />
+                  {asked}
+                </p>
+              )}
+              {s && (s.step === "resolved" || s.step === "drafted") && (
+                <small>가게가 이미 조치를 마쳤어요. 회신은 그 결과를 주민에게 알리는 글입니다.</small>
+              )}
               {!s || action === "approve" ? (
                 <TextArea
                   rows={3}
@@ -159,7 +187,13 @@ export default function Sandbox() {
                   onChange={(e) => write(e.target.value)}
                 />
               ) : (
-                <p className="excerpt">{s.report.reply?.text ?? text}</p>
+                s.step === "replied" && (
+                  <p className="excerpt">
+                    <small>가게가 조치하고 당번이 승인한 회신</small>
+                    <br />
+                    {s.report.reply?.text ?? text}
+                  </p>
+                )
               )}
               {error != null && <ErrorState error={error} />}
               <Button
@@ -174,11 +208,11 @@ export default function Sandbox() {
                 <div className={styles.next}>
                   <div>
                     <p>상인회 기준 24시간 안에 회신이 없으면 자치구 담당자에게 처리 기록이 전달돼요.</p>
-                    <a href="/guest?role=gu">자치구 화면 보기</a>
+                    <a href="/guest?role=gu">자치구 역할로 둘러보기</a>
                   </div>
                   <div>
                     <p>상권 전체 신호는 운영 화면에서 봐요.</p>
-                    <a href="/guest?role=ops">상인회 운영 화면 보기</a>
+                    <a href="/guest?role=ops">상인회 운영 역할로 둘러보기</a>
                   </div>
                   <a className="foot" href="/signal">오늘 밤 신호 보기 →</a>
                 </div>

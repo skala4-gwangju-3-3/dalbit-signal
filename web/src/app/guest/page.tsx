@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { api, csrf, Problem, result } from "@/lib/api/client";
 import { Brand, Button } from "@/components/ui";
 import Loading from "./loading";
-import { guestRoles } from "./roles";
+import { guestRoles, residentRole } from "./roles";
 import styles from "./guest.module.css";
 
 type Choice = (typeof guestRoles)[number];
@@ -23,9 +23,9 @@ export default function Guest() {
       <main className="phone stack">
         <h1>어떤 역할로 둘러볼까요?</h1>
         <div className={styles.choices}>
-          <a href="/try">
-            <strong>주민</strong>
-            <small>신고하고 처리 과정을 확인해요.</small>
+          <a href={residentRole.path}>
+            <strong>{residentRole.name}</strong>
+            <small>{residentRole.description}</small>
           </a>
           {guestRoles.map((item) => (
             <Button key={item.role} disabled={!hydrated} onClick={() => select(item)}>
