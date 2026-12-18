@@ -26,6 +26,11 @@ export default function Signal() {
         <Queries>
           <Board />
         </Queries>
+        <small className="guide">
+          <span className="unit">소음: 11월 같은 시간대 평균 · 실시간 아님.</span>{" "}
+          <span className="unit">실시간 소음 API 연결 전이라</span>{" "}
+          <span className="unit">지난달 평균을 씁니다.</span>
+        </small>
         <div className={`card ${styles.rules}`}>
           <p>
             <strong>

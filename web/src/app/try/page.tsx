@@ -172,7 +172,7 @@ export default function Sandbox() {
             {s?.step === "replied" && (
               <div className={styles.next}>
                 <div>
-                  <p>24시간 안에 회신이 없으면 자치구로 넘어가요.</p>
+                  <p>상인회 기준 24시간 안에 회신이 없으면 자치구 담당자에게 처리 기록이 전달돼요.</p>
                   <a href="/guest?role=gu">자치구 화면 보기</a>
                 </div>
                 <div>
