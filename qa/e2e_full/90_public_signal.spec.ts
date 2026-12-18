@@ -27,7 +27,10 @@ test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", 
     for (const row of await rows.all()) {
       const cells = row.locator("tr:first-child td");
       const rects = await cells.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()));
-      expect(rects.every((r) => r.width > 0 && r.top === rects[0].top && r.left >= 0 && r.right <= width)).toBe(true);
+      // 720px 미만은 6칸씩 두 줄(18~23시, 0~5시), 넓은 화면은 한 줄
+      const lines = new Set(rects.map((r) => r.top)).size;
+      expect(lines).toBeLessThanOrEqual(width < 720 ? 2 : 1);
+      expect(rects.every((r) => r.width > 0 && r.left >= 0 && r.right <= width)).toBe(true);
     }
   }
   await page.getByRole("link", { name: "처음 화면" }).click();
