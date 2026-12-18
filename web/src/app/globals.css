@@ -483,7 +483,7 @@ body:has(.phone) > .banner {
   letter-spacing: 0.04em;
 }
 .ticket {
-  border-top: 5px solid var(--brand);
+  border: 1px solid var(--brand);
   text-align: center;
 }
 .reply {
