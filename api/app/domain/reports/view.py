@@ -40,7 +40,7 @@ def deadline(created_at: datetime, due_at: datetime, done_at: datetime | None, r
 
 def core(r: dict[str, Any], p: Principal) -> dict[str, Any]:
     demo_path = None
-    if r["is_demo_case"] and p.role == "ops":
+    if r["is_demo_case"] and p.role == "ops" and not p.read_only:  # 둘러보기에는 신고자 상태 링크(쓰기 가능한 토큰)를 주지 않는다
         demo_path = f"/s/{r['public_code']}?t={status_token(r['public_code'])}"
     return {
         "id": str(r["id"]),

@@ -40,7 +40,7 @@ def _enc_key(monkeypatch):
 def test_guest_cookie_round_trip():
     gid = str(uuid.uuid4())
     sess = auth.unseal_session(auth.seal_guest(gid))
-    assert sess == {"guest": gid}
+    assert sess == {"guest": gid, "role": "ops"}
     p = auth.guest_principal(gid)
     assert p.read_only and p.role == "ops" and p.store_id is None and p.area_ids
 

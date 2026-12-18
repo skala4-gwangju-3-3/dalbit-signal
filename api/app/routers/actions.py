@@ -33,7 +33,11 @@ async def list_actions(date: Date | None = None, preview: bool = False, p: Princ
         return JSONResponse({"date": day.isoformat(), "items": [], "assumed": False}, headers=NO_STORE)
     async with db.tx() as conn:
         items = await service.list_for_store(conn, p.store_id, day)
-        if not items:
+        if not items and p.read_only:  # 둘러보기는 오늘 할 일을 새로 만들지 않는다(GET 이 쓰지 않게)
+            if await service.demo_enabled():
+                items = await service.preview_items(conn, p.store_id)
+                return JSONResponse({"date": day.isoformat(), "items": items, "assumed": True}, headers=NO_STORE)
+        elif not items:
             cur = await conn.execute("select zone_id from app.stores where id = %s", (p.store_id,))
             row = await cur.fetchone()
             if row is not None and await service.create_for_date(conn, day, row["zone_id"]):
