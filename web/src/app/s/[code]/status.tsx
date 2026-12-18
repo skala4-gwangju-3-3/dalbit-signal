@@ -1,4 +1,5 @@
 "use client";
+import { DeadEnd } from "@/app/s/dead-end";
 import { useCallback, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useResource } from "@/lib/resource";
@@ -52,7 +53,7 @@ export default function Status({
     <Public initial={initial}>
       {(cfg) =>
         q.error instanceof Problem && q.error.status === 404 ? (
-          <ErrorState error={q.error}>신고를 찾을 수 없습니다</ErrorState>
+          <DeadEnd error={q.error}>신고를 찾을 수 없습니다</DeadEnd>
         ) : !q.data ? (
           <Wait q={q} />
         ) : (

@@ -20,3 +20,8 @@
 }
 
 .next a { display: inline-flex; align-items: center; min-height: var(--tap); }
+
+.top { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.top a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.flow { margin-top: 4px; font-size: 15px; color: var(--brand); font-weight: 600; word-break: keep-all; text-wrap: balance; }
+.chips li { cursor: default; }

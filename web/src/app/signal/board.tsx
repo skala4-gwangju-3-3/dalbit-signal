@@ -24,6 +24,8 @@ function badgeTime(updatedAt: number, hours: number[]) {
   return hours.includes(hour) ? "지금" : "저녁 6시";
 }
 
+const hourNow = () => Number(seoulHour.format(Date.now()));
+
 const ids = keys(areas);
 const queries = ids.map((area) => ({
   queryKey: ["publicSignal", area],
@@ -69,7 +71,7 @@ function Reason({ text, span }: { text: string; span: number }) {
 
 type Row = { id: S["AreaId"]; query: UseQueryResult<Signal> };
 
-function Area({ id, query, hours }: Row & { hours: number[] }) {
+function Area({ id, query, hours, now }: Row & { hours: number[]; now: number }) {
   const { isError, refetch } = query;
   const data = isError ? undefined : query.data;
   const name = isYajang(id)
@@ -78,7 +80,7 @@ function Area({ id, query, hours }: Row & { hours: number[] }) {
   const ready = data && data.hours.length > 0;
   const pattern = data?.pop_mode === "pattern";
   const source = pattern ? "평소 패턴 · 실시간 아님" : data?.pop_mode === "borrowed"
-    ? `실시간 · ${data.pop_source_name ?? "인근 장소"} 값` : null;
+    ? `실시간 · ${data.pop_source_name ?? "인근 장소"} 자료` : null;
   const showFreshness = data && data.freshness !== "fresh" &&
     (data.freshness !== "missing" || (ready && !pattern));
   return (
@@ -103,9 +105,13 @@ function Area({ id, query, hours }: Row & { hours: number[] }) {
         {ready ? hours.map((hour) => {
           const cell = data.hours.find((entry) => entry.hour === hour);
           const score = cell?.score.toFixed(1);
+          const current = !pattern && hour === now;
           return (
-            <td key={hour} aria-label={`${hour}시 ${cell ? `${level[cell.level]} ${score}` : "예측 없음"}`}>
+            <td key={hour} aria-label={`${hour}시 ${cell ? `${level[cell.level]} ${score}` : "예측 없음"}`}
+              aria-current={current ? "time" : undefined}>
+              <div className={current ? styles.now : undefined}>
               <span className={styles.hour} aria-hidden="true">{hour}시</span>
+              {current && <span className={styles.nowTag} aria-hidden="true">지금</span>}
               {cell ? (
                 <span className={`${styles.score} ${cell.level}`}>
                   <span>{level[cell.level]}</span>
@@ -117,11 +123,14 @@ function Area({ id, query, hours }: Row & { hours: number[] }) {
                   <b>없음</b>
                 </span>
               )}
+              </div>
             </td>
           );
         }) : (
           <td colSpan={hours.length} className={styles.state}>
-            {data ? "자료 없음" : isError ? (
+            {data ? (pattern ? (
+              <span className={styles.patternOnly}>실시간 신호를 내지 않습니다 · 아래 글이 지금 시간대의 평소 패턴입니다</span>
+            ) : "자료 없음") : isError ? (
               <span role="alert">
                 불러오지 못했어요 · <button type="button" aria-label={`${name} 다시 시도`} onClick={() => refetch()}>다시 시도</button>
               </span>
@@ -142,17 +151,30 @@ function Area({ id, query, hours }: Row & { hours: number[] }) {
   );
 }
 
-function SignalTable({ rows, title, hours, tone }: { rows: Row[]; title: string; hours: number[]; tone?: "yj" | "live" }) {
+function SignalTable({ rows, title, hours, tone, now }: { rows: Row[]; title: string; hours: number[]; tone?: "yj" | "live"; now: number }) {
   return (
     <table className={styles.board} aria-label={title} data-tone={tone}>
       <thead>
         <tr>
           <th scope="col">상권</th>
-          {hours.map((hour) => <th scope="col" key={hour}>{hour}시</th>)}
+          {hours.map((hour) => (
+            <th scope="col" key={hour} className={hour === now ? styles.nowHead : undefined}>{hour}시</th>
+          ))}
         </tr>
       </thead>
-      {rows.map((row) => <Area key={row.id} {...row} hours={hours} />)}
+      {rows.map((row) => <Area key={row.id} {...row} hours={hours} now={now} />)}
     </table>
+  );
+}
+
+function Legend() {
+  return (
+    <ul className={styles.legend} aria-label="색 범례">
+      <li><i className={`${styles.dot} ${styles.green}`} aria-hidden="true" />초록 40 미만</li>
+      <li><i className={`${styles.dot} ${styles.yellow}`} aria-hidden="true" />노랑 40 이상</li>
+      <li><i className={`${styles.dot} ${styles.red}`} aria-hidden="true" />빨강 70 이상</li>
+      <li><span className={styles.grey}>회색</span> 자료 없음 · 평소 패턴</li>
+    </ul>
   );
 }
 
@@ -168,6 +190,9 @@ export default function Board() {
     !(query.error instanceof Problem && [404, 422].includes(query.error.status)));
   const enabled = yajang.some(({ id, query }) => query.data?.area_id === id);
   const title = "서울 달빛야장 1기 6곳 (2026년 9월 선정)";
+  const now = hourNow();
+  const live = loaded.filter((signal) => signal.pop_mode !== "pattern" && signal.hours.length > 0);
+  const allGreen = live.length > 0 && live.every((signal) => signal.hours.every((cell) => cell.level === "green"));
   return (
     <>
       <div>
@@ -188,6 +213,12 @@ export default function Board() {
           <Times signals={loaded} />
         )}
         {enabled && <WhyLive />}
+        <Legend />
+        {allGreen && (
+          <p className={styles.allGreen} role="status">
+            오늘 밤은 모두 초록 — 노랑·빨강이면 가게에 할 일이 갑니다
+          </p>
+        )}
         {enabled && (
           <>
             <h2 className={styles.heading}>{title}</h2>
@@ -195,12 +226,20 @@ export default function Board() {
             <nav className={styles.jump} aria-label="달빛야장 신호 바로가기">
               {yajang.map(({ id }) => <a key={id} href={`#${id}`}>{areas[id]}</a>)}
             </nav>
-            <SignalTable rows={yajang} title={title} hours={hours} tone="yj" />
-            <h2 className={styles.heading}>실시간 데이터 상권 5곳</h2>
-            <p className={styles.groupNote}>서울시 실시간 인구 자료가 있는 곳</p>
+            <SignalTable rows={yajang} title={title} hours={hours} tone="yj" now={now} />
           </>
         )}
-        <SignalTable rows={base} title={enabled ? "실시간 데이터 상권 5곳" : "오늘 밤 신호"} hours={hours} tone={enabled ? "live" : undefined} />
+        {enabled ? (
+          <details className={styles.raw}>
+            <summary>
+              <strong>실시간 데이터 상권 5곳</strong>
+              <span>1기 상권이 빌려 쓰는 원자료</span>
+            </summary>
+            <SignalTable rows={base} title="실시간 데이터 상권 5곳" hours={hours} tone="live" now={now} />
+          </details>
+        ) : (
+          <SignalTable rows={base} title="오늘 밤 신호" hours={hours} now={now} />
+        )}
         {noForecast && (
           <p className={styles.note}>
             <span className="unit">회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.</span>{" "}

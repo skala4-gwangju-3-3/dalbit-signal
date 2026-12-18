@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import { GuestBar, GuestSession } from "@/components/ui";
 import Guest from "./page";
 
-vi.mock("next/navigation", () => ({ useSearchParams: vi.fn() }));
+vi.mock("next/navigation", () => ({ useSearchParams: vi.fn(), usePathname: () => "/guest" }));
 
 function render(search: string) {
   vi.mocked(useSearchParams).mockReturnValue(
@@ -19,7 +19,7 @@ test.each(["", "role=resident", "role=constructor"])(
   (search) => {
     const html = render(search);
     expect(html).toContain('href="/try"');
-    expect(html).toContain("신고하고 처리 과정을 확인해요.");
+    expect(html).toContain("연습 체험 — 실제 가게로 가지 않아요.");
     expect(html.match(/<button/g)).toHaveLength(4);
     for (const name of ["주민", "가게 사장", "당번", "상인회 운영", "자치구"])
       expect(html).toContain(name);

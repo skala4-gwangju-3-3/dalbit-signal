@@ -1,4 +1,5 @@
 "use client";
+import { DeadEnd } from "@/app/s/dead-end";
 import { useCallback, useRef, useState } from "react";
 import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
@@ -42,9 +43,9 @@ export default function Report({
         <>
           {!q.data?.accepting && safety()}
           {q.error instanceof Problem && q.error.status === 404 ? (
-            <ErrorState error={q.error} retry={() => q.refetch()}>
+            <DeadEnd error={q.error} retry={() => q.refetch()}>
               QR을 다시 찍어 주세요
-            </ErrorState>
+            </DeadEnd>
           ) : !q.data ? (
             <Wait q={q} />
           ) : !q.data.accepting ? (
