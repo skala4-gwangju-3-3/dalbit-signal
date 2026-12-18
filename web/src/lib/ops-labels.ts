@@ -133,5 +133,13 @@ export const areaGroups = (options: readonly string[]) =>
 export const metricsScope = (area: string, whole: boolean) => (area === "all" || whole ? "all" : area);
 export const metricsTitle = (scope: string, areaCount: number | undefined, days: number | undefined) => {
   const name = scope === "all" ? (areaCount === undefined ? "전체 상권" : `전체 상권 ${areaCount}곳 합계`) : ((areaOptions as Record<string, string>)[scope] ?? scope);
-  return days === undefined ? name : `${name} · 최근 ${days}일`;
+  return days === undefined ? `지표 · ${name}` : `지표 · ${name} · 최근 ${days}일`;
+};
+
+/** 밤 칸(18~02시 순서) 중 지금보다 앞선 칸인지. 밤이 끝난 새벽(02시 이후~06시 전)이면 전부 지난 칸. */
+export const isPastHour = (hours: number[], now: number | undefined, hour: number) => {
+  if (now == null) return false;
+  const at = hours.indexOf(now);
+  if (at >= 0) return hours.indexOf(hour) < at;
+  return now < 6 && hours.includes(hour);
 };

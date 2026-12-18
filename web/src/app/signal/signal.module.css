@@ -83,6 +83,7 @@
 .source { margin-left: auto; }
 .schedule td:not(.state) { text-align: center; }
 .hour { display: block; font-size: 14px; line-height: 28px; font-weight: 600; color: var(--muted); }
+.past { display: block; font-size: 11px; line-height: 14px; color: var(--muted); }
 .score { display: grid; place-content: center; min-height: 72px; border-radius: 6px; font-size: 14px; font-weight: 550; }
 .score b { font-size: 20px; }
 .score.none, .board [data-mode="pattern"] .score { background: var(--surface); color: var(--muted); }

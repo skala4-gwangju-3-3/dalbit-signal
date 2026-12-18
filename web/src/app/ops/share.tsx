@@ -13,7 +13,7 @@ export type ShareCounts = {
   replied: number;
   synthetic: boolean;
 };
-// 서버 요약의 "18:00부터 신고 N건…" 줄(진짜 신고만 센다)을 화면 목록과 같은 집계로 바꾼다.
+// 서버 요약의 "18:00부터 민원 N건…" 줄을 화면 목록과 같은 집계로 바꾼다.
 export function withScreenCounts(text: string, c?: ShareCounts) {
   if (!c) return text;
   const line =
@@ -23,7 +23,7 @@ export function withScreenCounts(text: string, c?: ShareCounts) {
   const i = lines.findIndex((l) => /부터 (?:신고|민원) \d+건/.test(l));
   if (i < 0) lines.splice(1, 0, line);
   else lines[i] = line;
-  // 신호는 점수 기준이라 신고 수와 별개다. 한 줄로 밝힌다.
+  // 신호는 점수 기준이라 민원 수와 별개다. 한 줄로 밝힌다.
   const j = lines.findIndex((l) => l.startsWith("신호 ·"));
   if (j >= 0) lines[j] += " (점수 기준, 민원과 별개)";
   return lines.join("\n");
