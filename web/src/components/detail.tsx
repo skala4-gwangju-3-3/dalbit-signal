@@ -1,6 +1,8 @@
 "use client";
 import { Select } from "./ui/select";
-import { useContext, useState, useRef, useEffect, type FormEvent } from "react";
+import {
+  useContext, useState, useRef, useEffect, type ComponentProps, type FormEvent,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, result, csrf, Problem, getAreas } from "@/lib/api/client";
@@ -19,7 +21,7 @@ import { formatNumber } from "@/lib/number";
 import {
   GuestMessage,
   GuestSession,
-  WriteButton as Button,
+  WriteButton,
   Badge,
   Card,
   Dialog,
@@ -32,6 +34,14 @@ import {
 } from "./ui";
 import { Labels, ReportLocation } from "./staff";
 import { updateView } from "@/lib/view";
+function Button(props: ComponentProps<typeof WriteButton>) {
+  const guest = useContext(GuestSession);
+  const label =
+    guest && typeof props.children === "string"
+      ? `${props.children} · 보기 전용`
+      : undefined;
+  return <WriteButton aria-label={label} {...props} />;
+}
 export function useAction(id: string) {
   const guest = useContext(GuestSession);
   const client = useQueryClient();
@@ -269,6 +279,9 @@ export function Detail({
   if (missing || denied) return null;
   if (!r || (q.error instanceof Problem && q.error.status === 403))
     return <Wait q={q} />;
+  const events = me.read_only
+    ? r.events.filter((e) => e.type !== "demo_aged" && e.type !== "demo_reverted")
+    : r.events;
   return (
     <div className="stack">
       {q.error && <Wait q={q} />}
@@ -284,7 +297,8 @@ export function Detail({
             {(r.is_synthetic || r.is_demo_case) && (
               <Badge tone="shift">
                 가상 신고
-                {r.is_demo_case &&
+                {!me.read_only &&
+                  r.is_demo_case &&
                   r.demo_shift_min > 0 &&
                   ` · 시간 이동 +${formatNumber(Math.floor(r.demo_shift_min / 60))}시간`}
               </Badge>
@@ -360,8 +374,12 @@ export function Detail({
         </p>
       ))}
       <h3>처리 기록</h3>
-      <Timeline now={me.server_time} items={r.events} />
-      {me.role === "ops" && me.demo_mode && r.is_demo_case && (
+      {me.read_only && !events.length ? (
+        <small>표시할 처리 기록이 없어요.</small>
+      ) : (
+        <Timeline now={me.server_time} items={events} />
+      )}
+      {!me.read_only && me.role === "ops" && me.demo_mode && r.is_demo_case && (
         <Age r={{ ...r, demo_status_path: r.demo_status_path ?? statusPath }} />
       )}
     </div>
@@ -502,7 +520,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
               </Button>
             ))}
           </div>
-          {mode && (
+          {!guest && mode && (
             <Dialog title={reviewLabels[mode]} close={() => set("")}>
               <form className="stack" onSubmit={submit}>
                 {mode === "고치기" && (
@@ -627,27 +645,38 @@ function Review({ r }: { r: S["ReportDetail"] }) {
               <Badge>기본 문안</Badge>
             )}
             {draftErr != null && <ErrorState error={draftErr} retry={draft} />}
-            <TextArea
-              label="회신 글"
-              rows={5}
-              value={text}
-              maxLength={600}
-              readOnly={guest || drafting}
-              onChange={(e) => write(e.target.value)}
-              issue={
-                !mode && error != null ? (
-                  <ErrorState error={error} />
-                ) : undefined
-              }
-            />
-            {r.lang !== "ko" && (
-              <TextArea
-                label="한국어 회신"
-                readOnly={guest}
-                value={text_ko}
-                maxLength={600}
-                onChange={(e) => translate(e.target.value)}
-              />
+            {guest ? (
+              <>
+                <p>직원 로그인 후 회신을 작성할 수 있어요.</p>
+                {text && <p className="reply">초안: {text}</p>}
+                {r.lang !== "ko" && text_ko && (
+                  <p className="reply">한국어 회신: {text_ko}</p>
+                )}
+              </>
+            ) : (
+              <>
+                <TextArea
+                  label="회신 글"
+                  rows={5}
+                  value={text}
+                  maxLength={600}
+                  readOnly={drafting}
+                  onChange={(e) => write(e.target.value)}
+                  issue={
+                    !mode && error != null ? (
+                      <ErrorState error={error} />
+                    ) : undefined
+                  }
+                />
+                {r.lang !== "ko" && (
+                  <TextArea
+                    label="한국어 회신"
+                    value={text_ko}
+                    maxLength={600}
+                    onChange={(e) => translate(e.target.value)}
+                  />
+                )}
+              </>
             )}
             <div className="row">
               <Button
