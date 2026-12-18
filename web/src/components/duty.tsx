@@ -96,16 +96,21 @@ export function DutySummary({
 
 export function MyDuty({ me }: { me: S["Me"] }) {
   const { data } = useDuty(me);
-  return data?.items
-    .filter((a) => a.roster_used)
-    .map((info) => (
-      <Assignment
-        key={info.area_id}
-        info={info}
-        me={me}
-        now={data.server_time}
-      />
-    ));
+  const items = data?.items.filter((a) => a.roster_used) ?? [];
+  if (!data || !items.length) return null;
+  // 구역이 둘 이상이어도 띠는 한 줄(좁은 화면에서만 줄바꿈).
+  return (
+    <div className="duty-strips">
+      {items.map((info) => (
+        <Assignment
+          key={info.area_id}
+          info={info}
+          me={me}
+          now={data.server_time}
+        />
+      ))}
+    </div>
+  );
 }
 
 function Assignment({
@@ -154,7 +159,10 @@ function Assignment({
       ) : (
         <>
           <strong>{area_name}</strong>
-          <span>지금 근무 아님</span>
+          <span>
+            내 근무 아님
+            {current ? ` · 지금 당번 ${current.user_name}` : ""}
+          </span>
           {upcoming && <span>다음 근무 {nextLabel(upcoming.starts_at)}</span>}
         </>
       )}

@@ -1961,3 +1961,28 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .why-live thead th {background:#e3e6fa;color:#3b44a8}
 .yajang-empty {gap:10px}
 .yajang-empty small {max-width:34em;line-height:1.6;word-break:keep-all}
+
+/* 운영: 구역이 1개뿐인 상권(1기)은 칸을 늘리지 않고 한 줄로 */
+.matrix.one-row table {height:auto;}
+.matrix.one-row td {height:auto;padding-block:6px;}
+.matrix.one-row .cell {height:auto;min-height:64px;}
+.matrix.one-row .table-scroll {flex:none;}
+.tab-note {margin:-4px 0 8px;font-size:14px;color:var(--muted);}
+
+/* 운영 서랍: 둘러보기 띠는 맨 위에서 스크롤로 사라지고, 제목+닫기는 계속 붙어 있다 */
+.drawer .guest-bar {position:static;}
+.drawer > .stack > .row.between:first-child {
+  position:sticky;top:0;z-index:25;background:var(--bg,#fff);
+  padding-block:10px;border-bottom:1px solid var(--line);
+}
+.drawer:has(.guest-bar) > .stack > .row.between:first-child {margin-inline:0;padding-inline:var(--edge);}
+.duty-strips {display:flex;flex-wrap:wrap;gap:6px;}
+.duty-strips > .duty-strip {flex:1 1 280px;}
+
+/* 현황 공유: 단추는 그대로 두고 문구는 아래 떠 있는 창으로(화면이 밀리지 않게) */
+.share-wrap {position:relative;}
+.share-wrap .share-fallback {position:absolute;right:0;top:calc(100% + 6px);z-index:40;width:min(440px,calc(100vw - 24px));box-shadow:0 8px 24px rgb(20 30 60 / .18);}
+@media (width < 768px) {
+  .share-wrap {position:static;}
+  .share-wrap .share-fallback {position:fixed;left:12px;right:12px;top:auto;bottom:16px;width:auto;}
+}

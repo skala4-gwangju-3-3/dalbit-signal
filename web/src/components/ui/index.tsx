@@ -103,7 +103,7 @@ export function Hatch({ children, active }: Child & { active: boolean }) {
     <div className={active ? "hatch stack" : "stack"}>
       {active && (
         <div>
-          <Badge tone="yellow">가정값</Badge>
+          <Badge>가정값</Badge>
         </div>
       )}
       {children}

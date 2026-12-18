@@ -9,7 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
 import { type S, level, keys, fresh } from "@/lib/labels";
-import { axes, forecast, noise } from "@/lib/ops-labels";
+import { axes, forecast, noise, shortZone, zoneNo } from "@/lib/ops-labels";
 import { MetaList } from "@/components/meta-list";
 import {
   clock,
@@ -115,14 +115,12 @@ function Signal({ me }: { me: S["Me"] }) {
         ),
       refetchInterval: interval(me.poll.signal_ms),
     }) as const;
+  // The first tab is the current signal; the 15:00 forecast is opt-in.
+  const run = choice ?? "live";
   const daily = useQuery({
     ...board("daily_15"),
-    enabled: !!area && !compare && choice !== "live",
+    enabled: !!area && run === "daily_15",
   });
-  // An empty forecast can change the default, never an explicit tab selection.
-  const run =
-    choice ??
-    (today && !wi && daily.data?.cells.length === 0 ? "live" : "daily_15");
   const live = useQuery({
     ...board("live"),
     enabled: !!area && run === "live",
@@ -146,8 +144,8 @@ function Signal({ me }: { me: S["Me"] }) {
         <h1>오늘 밤 신호</h1>{" "}
         <Tabs
           items={{
-            daily_15: "15시 예보",
             live: "지금",
+            daily_15: "15시 예보",
             ...(me.features.compare ? { compare: "예보 대 실제" } : {}),
           }}
           value={run}
@@ -200,6 +198,7 @@ function Signal({ me }: { me: S["Me"] }) {
           <Comparison
             data={d}
             yesterday={date === dates.yesterday}
+            live={today}
             retry={() => {
               updateView({ date: dates.yesterday, cell: undefined });
               if (date === dates.yesterday) void c.refetch();
@@ -213,7 +212,7 @@ function Signal({ me }: { me: S["Me"] }) {
           <div className="row between signal-info">
             {q.data && (
               <div className="row">
-                {q.data.assumed && <Badge tone="yellow">가정값</Badge>}
+                {q.data.assumed && <Badge>가정값</Badge>}
                 <MetaList
                   items={[
                     ["수집", clock(q.data.fetched_at)],
@@ -283,9 +282,19 @@ function Signal({ me }: { me: S["Me"] }) {
               )}
             </Dialog>
           )}
+          {run === "daily_15" && (
+            <p className="tab-note">
+              오후 3시에 고정한 예보입니다. 그 뒤 바뀐 값은 ‘지금’ 탭에서 봅니다.
+            </p>
+          )}
           {q.error && <Wait q={q} />}
           {q.data ? (
-            <Board board={q.data} selected={query.get("cell")} run={run}>
+            <Board
+              board={q.data}
+              selected={query.get("cell")}
+              run={run}
+              hour={today ? Number(clock(me.server_time).slice(0, 2)) : undefined}
+            >
               <div className="row basis-tools">
                 {me.features.what_if && (
                   <Button onClick={() => show("가정 바꿔 보기")}>
@@ -327,11 +336,13 @@ function Board({
   board: b,
   selected,
   run,
+  hour: now,
   children,
 }: {
   board: S["SignalBoard"];
   selected: string | null;
   run: S["SignalRun"];
+  hour?: number;
   children: ReactNode;
 }) {
   const vertical = useSyncExternalStore(
@@ -339,7 +350,7 @@ function Board({
     () => compact().matches,
     () => false,
   );
-  const zones = b.zones.map((z) => z.name.match(/\d+구역$/)?.[0] ?? z.name);
+  const zones = b.zones.map((z) => zoneNo(z.name));
   const hours = b.hours.map((h) => `${h}시`);
   const columns = vertical ? zones : hours;
   const rows = vertical ? hours : zones;
@@ -348,8 +359,11 @@ function Board({
   }
   const cell =
     b.cells.find((c) => c.zone_id + ":" + c.hour === selected) ??
+    // Default to the current hour (18~05); outside the night window, the first hour.
     b.cells.find(
-      (c) => c.zone_id === b.zones[0]?.id && c.hour === b.hours[0],
+      (c) =>
+        c.zone_id === b.zones[0]?.id &&
+        c.hour === (now != null && b.hours.includes(now) ? now : b.hours[0]),
     ) ??
     b.cells[0];
   if (!cell)
@@ -369,11 +383,14 @@ function Board({
   const redCount = scored.filter((x) => x.level === "red").length;
   const zoneIndex = b.zones.findIndex((z) => z.id === cell.zone_id);
   const zone = zones[zoneIndex];
-  const areaPrefix = b.zones[zoneIndex]?.name.slice(0, -zone.length);
+  const zoneFull = b.zones[zoneIndex]?.name ?? "";
+  const areaPrefix = zoneFull.endsWith(zone)
+    ? zoneFull.slice(0, -zone.length)
+    : shortZone(zoneFull) + " ";
   const yellowCount = scored.filter((x) => x.level === "yellow").length;
   return (
     <div className={b.assumed ? "signals hatch" : "signals"}>
-      <Card className="matrix">
+      <Card className={zones.length === 1 && !vertical ? "matrix one-row" : "matrix"}>
         <div className="row between matrix-heading">
           <div>
             <h2>구역별 신호</h2>
@@ -413,8 +430,8 @@ function Board({
                             className={"cell " + (x.forecast_basis === "none" ? "none" : x.level)}
                             aria-label={
                               x.forecast_basis === "none"
-                                ? `${z.name} ${h}시 예측 없음`
-                                : `${z.name} ${h}시 ${level[x.level]} ${x.score.toFixed(1)}점`
+                                ? `${shortZone(z.name)} ${h}시 예측 없음`
+                                : `${shortZone(z.name)} ${h}시 ${level[x.level]} ${x.score.toFixed(1)}점`
                             }
                             aria-pressed={cell === x}
                             onClick={() => pick(z.id + ":" + h)}
@@ -659,12 +676,24 @@ function Stage({
 function Comparison({
   data: d,
   yesterday,
+  live,
   retry,
 }: {
   data: ReturnType<typeof comparison>;
   yesterday: boolean;
+  live: boolean;
   retry: () => void;
 }) {
+  // 오늘 밤은 아직 안 지난 시각(실제 값 없음) 줄을 한 줄로 접는다.
+  const upcoming = live ? d.details.filter((x) => x.actual_congest == null) : [];
+  const firstUpcoming = upcoming.length
+    ? d.details.findIndex((x) => x.actual_congest == null)
+    : -1;
+  const trailing =
+    firstUpcoming >= 0 &&
+    d.details.slice(firstUpcoming).every((x) => x.actual_congest == null);
+  const past = trailing ? d.details.slice(0, firstUpcoming) : d.details;
+  const folded = trailing ? upcoming : [];
   function bands(sign: number) {
     return [1, 2, 3]
       .flatMap((n) => {
@@ -682,26 +711,40 @@ function Comparison({
               head={["시각", "인구 예측", "실제 혼잡", "결과", "차이"].map(
                 (label) => ({ label, align: "center" as const }),
               )}
-              rows={d.details.map((x) => [
-                x.hour + "시",
-                <Stage key="f" value={x.forecast_congest} empty="예측 없음" />,
-                <Stage key="a" value={x.actual_congest} empty="실제 없음" />,
-                x.delta == null ? (
-                  "—"
-                ) : (
-                  <Badge key="result" tone={x.delta === 0 ? "green" : "red"}>
-                    {x.delta === 0 ? "맞음" : "틀림"}
-                  </Badge>
-                ),
-                x.delta ? (
-                  <span key="difference" className="delta">
-                    <span aria-hidden="true">{x.delta > 0 ? "▲" : "▼"} </span>
-                    {x.difference.replace("예측이 ", "")}
-                  </span>
-                ) : (
-                  x.difference
-                ),
-              ])}
+              rows={[
+                ...past.map((x) => [
+                  x.hour + "시",
+                  <Stage key="f" value={x.forecast_congest} empty="예측 없음" />,
+                  <Stage key="a" value={x.actual_congest} empty="실제 없음" />,
+                  x.delta == null ? (
+                    "—"
+                  ) : (
+                    <Badge key="result" tone={x.delta === 0 ? "navy" : ""}>
+                      {x.delta === 0 ? "맞음" : "틀림"}
+                    </Badge>
+                  ),
+                  x.delta ? (
+                    <span key="difference" className="delta">
+                      {Math.abs(x.delta)}단계 {x.delta > 0 ? "높게" : "낮게"} 봄
+                    </span>
+                  ) : (
+                    x.difference
+                  ),
+                ]),
+                ...(folded.length
+                  ? [
+                      [
+                        `${folded[0].hour}~${folded[folded.length - 1].hour}시`,
+                        <span key="wait" className="tab-note">
+                          아직 안 지남 ({folded.length}칸) — 시각이 지나면 채워집니다
+                        </span>,
+                        "",
+                        "",
+                        "",
+                      ],
+                    ]
+                  : []),
+              ]}
             />
           </Card>
           <Card>

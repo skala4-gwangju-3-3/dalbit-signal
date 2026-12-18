@@ -27,8 +27,21 @@ export const yajangSources = {
   "yj-sangbong": null,
 } satisfies Record<YajangId, string | null>;
 export const areaOptions = { ...areas, all: "전체 상권" };
+// 1기 상권은 구역이 상권 하나뿐이라 DB 구역 이름이 상권 DB 이름과 같다. 화면에서는 상권 표시 이름으로 통일한다.
+const yajangDbNames: Record<string, string> = {
+  "건대 맛의거리": areas["yj-kondae-mat"],
+  "사당오락 달빛야장": areas["yj-sadang-orak"],
+  "사당1동 먹자골목": areas["yj-sadang1"],
+  세로수길: areas["yj-serosu"],
+  "창동역 상점가": areas["yj-changdong-st"],
+  "상봉 먹자골목": areas["yj-sangbong"],
+};
 export const shortZone = (name: string) =>
+  yajangDbNames[name] ??
   name.replace(/^창동 신경제 중심지 /, `${areas.changdong} `);
+// 지도·신호표 칸 머리: "N구역"이 있으면 그것, 1기처럼 구역이 하나뿐이면 "1구역".
+export const zoneNo = (name: string) =>
+  name.match(/\d+구역$/)?.[0] ?? (name in yajangDbNames ? "1구역" : shortZone(name));
 export const axes = { population: "인구", residential: "주거", noise: "소음" };
 // The public API and the contract fixture use different provider prefixes.
 export function aiServiceName(name: string) {
@@ -51,7 +64,7 @@ export const systems: Record<string, string> = {
   demo: "시험",
   normal: "일반",
   "dalbit-forecast-15": "15시 예보",
-  "dalbit-purge": "임시 자료 정리",
+  "dalbit-purge": "지난 시험 자료 정리",
   "dalbit-signal-live": "실시간 신호 계산",
   "dalbit-deadlines": "기한 점검",
   "dalbit-push": "알림 발송",

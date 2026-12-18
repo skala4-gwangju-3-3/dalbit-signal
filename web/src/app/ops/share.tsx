@@ -5,7 +5,36 @@ import type { S } from "@/lib/labels";
 import { areaOptions } from "@/lib/ops-labels";
 import { Button, GuestSession } from "@/components/ui";
 
-export default function Share({ area }: { area: S["AreaId"] | "all" }) {
+export type ShareCounts = {
+  all: number;
+  pending: number;
+  urgent: number;
+  escalated: number;
+  replied: number;
+  synthetic: boolean;
+};
+// 서버 요약의 "18:00부터 신고 N건…" 줄(진짜 신고만 센다)을 화면 목록과 같은 집계로 바꾼다.
+export function withScreenCounts(text: string, c?: ShareCounts) {
+  if (!c) return text;
+  const line =
+    `신고 전체 ${c.all}건 · 처리할 것 ${c.pending}(긴급 ${c.urgent}) · 자치구 인계 ${c.escalated} · 회신 완료 ${c.replied}` +
+    (c.synthetic ? " · 가상 신고 포함" : "");
+  const lines = text.split("\n");
+  const i = lines.findIndex((l) => /부터 신고 \d+건/.test(l));
+  if (i < 0) lines.splice(1, 0, line);
+  else lines[i] = line;
+  // 신호는 점수 기준이라 신고 수와 별개다. 한 줄로 밝힌다.
+  const j = lines.findIndex((l) => l.startsWith("신호 ·"));
+  if (j >= 0) lines[j] += " (점수 기준, 신고와 별개)";
+  return lines.join("\n");
+}
+export default function Share({
+  area,
+  counts,
+}: {
+  area: S["AreaId"] | "all";
+  counts?: ShareCounts;
+}) {
   const guest = useContext(GuestSession);
   const [busy, setBusy] = useState(false);
   const [fallback, setFallback] = useState("");
@@ -30,7 +59,7 @@ export default function Share({ area }: { area: S["AreaId"] | "all" }) {
           params: { query: { area_id: area } },
         }),
       );
-      text = brief.text;
+      text = withScreenCounts(brief.text, counts);
       if (navigator.share) await navigator.share({ text });
       else {
         await navigator.clipboard.writeText(text);
@@ -41,7 +70,10 @@ export default function Share({ area }: { area: S["AreaId"] | "all" }) {
       if (guest) {
         setFallback(
           text ||
-            `${areaOptions[area]}${area.startsWith("yj-") ? "(달빛야장 1기)" : ""} 운영 현황\n${location.origin}/ops?area=${area}`,
+            withScreenCounts(
+              `${areaOptions[area]}${area.startsWith("yj-") ? "(달빛야장 1기)" : ""} 운영 현황\n${location.origin}/ops?area=${area}`,
+              counts,
+            ),
         );
         setHint(
           text
@@ -57,12 +89,15 @@ export default function Share({ area }: { area: S["AreaId"] | "all" }) {
   }
   if (fallback)
     return (
-      <div className="card share-fallback">
+      <div className="share-wrap">
+        <Button onClick={() => setFallback("")}>현황 공유</Button>
+        <div className="card share-fallback">
         <p ref={content}>{fallback}</p>
         <div className="row">
           <small role="status">{hint}</small>
           <Button onClick={copy}>복사</Button>
           <Button onClick={() => setFallback("")}>닫기</Button>
+        </div>
         </div>
       </div>
     );

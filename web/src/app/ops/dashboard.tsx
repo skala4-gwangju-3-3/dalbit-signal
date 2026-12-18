@@ -274,6 +274,18 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
     q.data?.items.filter((x) => area === "all" || x.area_id === area) ?? [];
   const lists = queues(rows, zone?.id ?? "", kind);
   const visible = lists[queue];
+  // 현황 공유 문구도 화면 목록과 같은 집계(구역·유형 필터 없이 상권 전체)를 쓴다.
+  const whole = queues(rows, "", "all");
+  const shareCounts = q.data
+    ? {
+        all: whole.all.length,
+        pending: whole.pending.length,
+        urgent: whole.pending.filter((r) => r.urgency === "urgent").length,
+        escalated: whole.escalated.length,
+        replied: whole.replied.length,
+        synthetic,
+      }
+    : undefined;
   // Check the full queue only when excluding synthetic reports left this area empty.
   const unfiltered = useReports(
     me,
@@ -356,7 +368,11 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           )}
           {demo && <Demo />}
           {me.role !== "duty" && (
-            <Share key={me.read_only ? area : undefined} area={area} />
+            <Share
+              key={me.read_only ? area : undefined}
+              area={area}
+              counts={shareCounts}
+            />
           )}
           <Alerts me={me} select={inspect} />
         </div>

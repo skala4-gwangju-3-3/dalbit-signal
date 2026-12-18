@@ -29,6 +29,12 @@ export default function Page() {
   );
 }
 
+// "22:00 야외석 22시 정리"처럼 같은 시각이 두 번 나오지 않게: 글 속 "22시"는 빼고 "(22:00)"만 남긴다.
+function actionLabel(text: string, due: string) {
+  const h = Number(due.slice(0, 2));
+  const plain = text.replace(new RegExp(`\\s*${h}시\\s*`), " ").trim();
+  return `${plain} (${due})`;
+}
 function Actions({ me }: { me: S["Me"] }) {
   const [preview, show] = useState(false);
   const [error, fail] = useState<unknown>();
@@ -59,12 +65,18 @@ function Actions({ me }: { me: S["Me"] }) {
     <Card className="prevention">
       <div className="row between">
         <h2>예방 조치</h2>
-        {me.demo_mode && (
+        {/* 둘러보기는 목록이 비면 서버가 이미 노랑 가정 목록을 준다. 그때는 눌러도 같으니 단추를 두지 않는다. */}
+        {me.demo_mode && !(q.data?.assumed && !preview) && (
           <Button aria-pressed={preview} onClick={() => show(!preview)}>
             {preview ? "미리 보기 끄기" : "노랑 신호일 때 미리 보기"}
           </Button>
         )}
       </div>
+      {q.data?.assumed && (
+        <small className="tab-note">
+          노랑 신호가 뜬다고 가정했을 때의 예시예요. 오늘 실제 조치가 아닙니다.
+        </small>
+      )}
       {!q.data ? (
         <Wait q={q} />
       ) : !q.data.items.length ? (
@@ -72,8 +84,8 @@ function Actions({ me }: { me: S["Me"] }) {
       ) : (
         q.data.items.map((a, i) => (
           <div className="row" key={i}>
-            {a.assumed && <Badge tone="yellow">가정값</Badge>}
-            {a.due_time} {a.text}
+            {a.assumed && <Badge>가정값</Badge>}
+            {actionLabel(a.text, a.due_time)}
             <WriteButton
               disabled={!a.id || a.assumed || !!a.done_at}
               busy={busy}
