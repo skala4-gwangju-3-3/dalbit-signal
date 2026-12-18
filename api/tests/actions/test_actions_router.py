@@ -97,7 +97,7 @@ async def test_preview_is_assumed_and_stores_nothing(monkeypatch):
         body = res.json()
         assert res.status_code == 200
         assert_valid("ActionList", body)
-        assert body["assumed"] is True and [i["text"] for i in body["items"]] == ["야외석 22시 정리"]
+        assert body["assumed"] is True and body["items"] == []  # 0102b: SS-2 한 블록 → 빈 목록
         assert all(i["id"] is None and i["assumed"] is True and i["level"] == "yellow" and i["zone_id"] == "SS-2" for i in body["items"])
         after = (await (await conn.execute("select count(*)::int as n from app.actions")).fetchone())["n"]
         assert before == after  # 저장 0

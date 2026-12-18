@@ -1,6 +1,7 @@
 "use client";
 import { DeadEnd } from "@/app/s/dead-end";
-import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useCallback, useRef, useState } from "react";
 import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import { type S } from "@/lib/labels";
@@ -69,9 +70,9 @@ function Closed({ cfg }: { cfg: S["PublicConfig"] }) {
         <h1>{t("지금은 이 구역에서 민원을 받지 않습니다")}</h1>
         {selector}
       </div>
-      <a className="btn primary" href="/">
+      <Link className="btn primary" href="/">
         {t("처음 화면으로")}
-      </a>
+      </Link>
     </div>
   );
 }

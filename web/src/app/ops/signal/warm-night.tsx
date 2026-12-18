@@ -1,7 +1,7 @@
 "use client";
 import { Button } from "@/components/ui";
 
-// 겨울에는 5℃ 미만 ×0.5라 신호가 모두 초록이다. 계수는 그대로 두고, 누르면 가정값으로만 다시 계산한다(저장 없음).
+// 겨울에는 10℃ 미만 ×0.8이라 신호가 모두 초록이다. 계수는 그대로 두고, 누르면 가정값으로만 다시 계산한다(저장 없음).
 export const warmNight = {
   wi_congest: "붐빔",
   wi_temp_c: 20,

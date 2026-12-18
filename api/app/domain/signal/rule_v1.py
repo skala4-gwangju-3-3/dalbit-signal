@@ -27,7 +27,7 @@ DEFAULT_CFG: dict[str, Any] = {
     "adjacency": {"adjacent": 1.0, "one_block": 0.6, "apart": 0.2},
     "late_boost": {"from_hour": 23, "factor": 1.2},
     "noise_db": {"low": 45, "high": 65},
-    "weather": {"precip": 0.3, "rain_chance_min": 60, "below5": 0.5, "below10": 0.8},
+    "weather": {"precip": 0.3, "rain_chance_min": 60, "below10": 0.8},
     "hours": [18, 19, 20, 21, 22, 23, 0, 1, 2],  # 오늘 밤 민원 위험도 18~02시 9칸(밤 경계 06시는 그대로)
     "sensor_radius_m": 300,
 }
@@ -111,7 +111,7 @@ def has_precip(precpt_type: str | None) -> bool:
 def weather_multiplier(
     temp: float | None, precpt_type: str | None, rain_chance: float | None, cfg: dict[str, Any]
 ) -> tuple[float, str]:
-    """(곱, 사람이 읽는 설명). 비·눈 또는 강수확률 ≥60% → 0.3, 5℃ 미만 0.5, 5~10℃ 미만 0.8, 그 밖 1.0."""
+    """(곱, 사람이 읽는 설명). 비·눈 또는 강수확률 ≥60% → 0.3, 10℃ 미만 0.8, 그 밖 1.0."""
     w = cfg["weather"]
     if has_precip(precpt_type):
         return float(w["precip"]), "강수"
@@ -119,10 +119,8 @@ def weather_multiplier(
         return float(w["precip"]), f"강수확률 {rain_chance:g}%"
     if temp is None:
         return 1.0, "날씨 자료 없음"
-    if temp < 5:
-        return float(w["below5"]), "5℃ 미만"
     if temp < 10:
-        return float(w["below10"]), "5~10℃"
+        return float(w["below10"]), "10℃ 미만"
     return 1.0, "10℃ 이상"
 
 

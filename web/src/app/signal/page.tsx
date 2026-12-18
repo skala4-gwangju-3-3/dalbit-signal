@@ -37,8 +37,7 @@ export default function Signal() {
           </p>
           <p>
             날씨 계수: 비·눈이 오거나 강수확률 60% 이상이면 0.3,{" "}
-            <span className="unit">5℃ 미만 0.5,</span>{" "}
-            <span className="unit">5~10℃ 0.8,</span>{" "}
+            <span className="unit">10℃ 미만 0.8,</span>{" "}
             <span className="unit">그 밖 1.0.</span> 추운 밤에는 점수가 낮게 나옵니다.
           </p>
           <p>
