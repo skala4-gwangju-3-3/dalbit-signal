@@ -20,7 +20,7 @@ flowchart TB
   DB[("Supabase<br/>PostgreSQL + PostGIS")]:::proc
   subgraph CALC["계산식 v1 (AI 없음)"]
     P["인구 × 0.5"]:::rule
-    H["주거 × 0.3<br/>(23~06시 ×1.2)"]:::rule
+    H["주거 × 0.3<br/>(23시 이후 ×1.2)"]:::rule
     N["소음 × 0.2"]:::rule
     W["× 날씨 보정"]:::rule
   end

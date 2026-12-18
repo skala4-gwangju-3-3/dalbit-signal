@@ -33,7 +33,7 @@ async def test_inputs_load_from_real_tables():
     async with rollback_conn() as conn:
         inp, cells = await _cells(conn)
     assert len(inp.zones) == 8 and set(inp.areas) == set(ALL)
-    assert len(cells) == 8 * 12  # 구역 8개 × 12시간(18~05시)
+    assert len(cells) == 8 * 9  # 구역 8개 × 9시간(18~02시)
     z = {z.zone_id: z for z in inp.zones}
     assert z["SS-1"].sensor_id == "V02Q1940744" and z["KD-2"].sensor_id == "OC3CL200012"
     assert all(0 <= c["score"] <= 100 and c["level"] in ("green", "yellow", "red") and len(c["reason"]) <= 160 for c in cells)
@@ -45,17 +45,17 @@ async def test_daily_15_freeze_is_once_second_call_already_frozen_and_rolled_bac
     async with rollback_conn() as conn:
         _, cells = await _cells(conn)
         written, frozen = await store.freeze_daily15(conn, cells, DAY, ALL)
-        assert (written, frozen) == (96, False)
-        assert await _count(conn, "daily_15") == 96
+        assert (written, frozen) == (72, False)
+        assert await _count(conn, "daily_15") == 72
         written2, frozen2 = await store.freeze_daily15(conn, cells, DAY, ALL)
         assert (written2, frozen2) == (0, True)  # 두 번째는 쓰지 않고 already_frozen
-        assert await _count(conn, "daily_15") == 96
+        assert await _count(conn, "daily_15") == 72
         # 한 상권만 고정돼 있으면 나머지 상권만 쓴다
         other = date(2099, 1, 3)
         part = [c for c in cells if c["area_id"] == "kondae"]
-        assert (await store.freeze_daily15(conn, part, other, ["kondae"])) == (48, False)
+        assert (await store.freeze_daily15(conn, part, other, ["kondae"])) == (36, False)
         w3, f3 = await store.freeze_daily15(conn, cells, other, ALL)
-        assert (w3, f3) == (48, False) and await _count(conn, "daily_15", other) == 96
+        assert (w3, f3) == (36, False) and await _count(conn, "daily_15", other) == 72
         # 트리거: 고정된 행은 UPDATE·DELETE 불가(저장점 안에서 시험해 트랜잭션을 살린다)
         for sql in ("update app.signals set score = 1 where run = 'daily_15' and target_date = %s", "delete from app.signals where run = 'daily_15' and target_date = %s"):
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
@@ -63,7 +63,7 @@ async def test_daily_15_freeze_is_once_second_call_already_frozen_and_rolled_bac
                     await conn.execute(sql, (DAY,))
         # 읽기: 고정한 그대로
         got = await store.read_cells(conn, "seongsu-cafe", DAY, "daily_15")
-        assert len(got) == 48 and got[0]["zone_id"] == "SS-1" and got[0]["hour"] in (0, 1, 2, 3, 4, 5, 18)
+        assert len(got) == 36 and got[0]["zone_id"] == "SS-1" and got[0]["hour"] in (0, 1, 2, 18)
         assert got[0]["weather_multiplier"]["value"] in (0.3, 0.5, 0.8, 1.0)
     async with rollback_conn() as conn2:  # 롤백 확인: 실제 DB에는 남지 않았다
         assert await _count(conn2, "daily_15") == 0 and await _count(conn2, "daily_15", date(2099, 1, 3)) == 0
@@ -74,11 +74,11 @@ async def test_daily_15_freeze_is_once_second_call_already_frozen_and_rolled_bac
 async def test_live_upsert_overwrites_not_duplicates_and_roundtrips_to_api_shape():
     async with rollback_conn() as conn:
         _, cells = await _cells(conn)
-        assert await store.write_live(conn, cells, DAY) == 96
+        assert await store.write_live(conn, cells, DAY) == 72
         first = await store.read_cells(conn, "seongsu-cafe", DAY, "live")
         _, cells2 = await _cells(conn, r.WhatIf(congest="붐빔"))
-        assert await store.write_live(conn, cells2, DAY) == 96
-        assert await _count(conn, "live") == 96  # 덮어쓰기(행이 늘지 않음)
+        assert await store.write_live(conn, cells2, DAY) == 72
+        assert await _count(conn, "live") == 72  # 덮어쓰기(행이 늘지 않음)
         again = await store.read_cells(conn, "seongsu-cafe", DAY, "live")
         assert [c["score"] for c in again] != [c["score"] for c in first] or all(c["components"]["population"]["score"] == 100 for c in again)
         c0 = again[0]
@@ -155,4 +155,4 @@ async def test_signals_trigger_allows_live_update():
         await store.write_live(conn, cells, DAY)
         await conn.execute("update app.signals set score = 1 where run = 'live' and target_date = %s", (DAY,))  # live는 허용
         cur = await conn.execute("select count(*)::int as n from app.signals where run = 'live' and target_date = %s and score = 1", (DAY,))
-        assert (await cur.fetchone())["n"] == 96
+        assert (await cur.fetchone())["n"] == 72

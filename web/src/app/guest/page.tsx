@@ -8,7 +8,7 @@ import Loading from "./loading";
 import { guestRoles, residentRole } from "./roles";
 import styles from "./guest.module.css";
 
-type Choice = (typeof guestRoles)[number];
+type Choice = Omit<(typeof guestRoles)[number], "path"> & { path: string };
 
 const never = () => () => {};
 export default function Guest() {
@@ -16,7 +16,10 @@ export default function Guest() {
   const hydrated = useSyncExternalStore(never, () => true, () => false);
   const requested = useSearchParams().get("role");
   const [choice, select] = useState<Choice>();
-  const selected = choice ?? guestRoles.find((item) => item.role === requested);
+  const found = choice ?? guestRoles.find((item) => item.role === requested);
+  // 오늘 밤 신호에서 온 운영 역할은 신호 화면으로 바로 간다.
+  const toSignal = useSearchParams().get("to") === "signal" && found?.role === "ops";
+  const selected = found && toSignal ? { ...found, path: "/ops/signal" } : found;
   if (selected) return <Enter key={selected.role} choice={selected} />;
   return (
     <>

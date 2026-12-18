@@ -22,6 +22,7 @@ import {
 import { nightDates, comparison, subtotal } from "@/lib/signal";
 import { formatNumber, formatUnits } from "@/lib/number";
 import { Select } from "@/components/ui/select";
+import { WarmNight, warmNight } from "./warm-night";
 import { Staff, AreaSelect } from "@/components/staff";
 import {
   Button,
@@ -302,6 +303,7 @@ function Signal({ me }: { me: S["Me"] }) {
                   </Button>
                 )}
                 <Button onClick={() => show("계산식 보기")}>계산식 보기</Button>
+                {me.features.what_if && <WarmNight on={wi?.wi_congest === "붐빔" && wi.wi_temp_c === 20 && !wi.wi_precip} apply={() => { change(run); assume({ ...warmNight }); }} />}
               </div>
             </Board>
           ) : (
@@ -323,7 +325,7 @@ function Signal({ me }: { me: S["Me"] }) {
     </main>
   );
 }
-// On a phone four zone columns fit without truncating any of the twelve hours.
+// On a phone four zone columns fit without truncating any of the nine hours.
 const compact = () =>
   matchMedia("(max-width: 719px), (1024px <= width < 1200px)");
 function watchWidth(notify: () => void) {
@@ -359,7 +361,7 @@ function Board({
   }
   const cell =
     b.cells.find((c) => c.zone_id + ":" + c.hour === selected) ??
-    // Default to the current hour (18~05); outside the night window, the first hour.
+    // Default to the current hour (18~02); outside the night window, the first hour.
     b.cells.find(
       (c) =>
         c.zone_id === b.zones[0]?.id &&

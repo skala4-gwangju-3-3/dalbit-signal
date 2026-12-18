@@ -190,12 +190,12 @@ async def test_recompute_live_covers_five_areas(monkeypatch):
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "date": "2099-01-03"}, headers=h)
         assert res.status_code == 200
         assert_valid("RecomputeResult", res.json())
-        assert res.json()["cells_written"] == (26 if _ON else 20) * 12  # 켬: 구역 26(상권 11곳), 끔: 구역 20(5곳)
+        assert res.json()["cells_written"] == (26 if _ON else 20) * 9  # 켬: 구역 26(상권 11곳), 끔: 구역 20(5곳)
         cur = await conn.execute("select area_id, count(*)::int as n from app.signals where target_date = '2099-01-03' and run = 'live' group by 1")
         got = {r["area_id"]: r["n"] for r in await cur.fetchall()}
-        assert set(got) == set(ALL_AREA_IDS if _ON else AREA_IDS) and all(got[a] == 48 for a in AREA_IDS)
+        assert set(got) == set(ALL_AREA_IDS if _ON else AREA_IDS) and all(got[a] == 36 for a in AREA_IDS)
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "areas": ["changdong"], "date": "2099-01-03"}, headers=h)
-        assert res.status_code == 200 and res.json()["cells_written"] == 48
+        assert res.status_code == 200 and res.json()["cells_written"] == 36
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "areas": ["gangnam"]}, headers=h)
         assert res.status_code == 422
 

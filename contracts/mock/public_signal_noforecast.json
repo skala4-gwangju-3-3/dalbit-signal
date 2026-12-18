@@ -44,16 +44,6 @@
       "hour": 0,
       "level": "green",
       "score": 21
-    },
-    {
-      "hour": 1,
-      "level": "green",
-      "score": 14
-    },
-    {
-      "hour": 2,
-      "level": "green",
-      "score": 9
     }
   ],
   "night_hours": [
@@ -65,9 +55,6 @@
     23,
     0,
     1,
-    2,
-    3,
-    4,
-    5
+    2
   ]
 }
