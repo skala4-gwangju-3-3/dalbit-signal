@@ -48,6 +48,6 @@ test("기간 리포트: 운영 화면 버튼 → 표 + 숫자 대조 통과 문�
   ]);
   expect(sw, "가로 넘침").toBeLessThanOrEqual(cw);
   if (test.info().project.name === "d1440") expect(sh, "세로 넘침(1440×789)").toBeLessThanOrEqual(ch);
-  await p.screenshot({ path: join(__dirname, "..", "..", "docs", "통합_스크린샷", `${test.info().project.name}-C1-리포트.png`) });
+  await p.screenshot({ path: join(__dirname, "..", "..", ".qa-state", "e2e_prod", "screens", `${test.info().project.name}-C1-리포트.png`) });
   await ctx.close();
 });

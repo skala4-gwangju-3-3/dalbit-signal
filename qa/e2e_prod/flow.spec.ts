@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { STATE } from "./global-setup";
 // 운영 주소 종단 시험: 시민 신고 → AI 판정 → 가게 열람·조치 → 당번 초안·승인 → 신고자 회신,
 // 운영 화면(신호등 지도), 신호·예보, 자료 출처. 모든 화면 콘솔 오류 0.
-const SHOTS = join(__dirname, "..", "..", "docs", "통합_스크린샷");
+const SHOTS = join(__dirname, "..", "..", ".qa-state", "e2e_prod", "screens");
 mkdirSync(SHOTS, { recursive: true });
 const errors: string[] = [];
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });

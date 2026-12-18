@@ -4,7 +4,7 @@ import { join } from "node:path";
 // 운영에는 1초 1건 수준만 보낸다: workers 1, 순서대로.
 // 로그인 상태·QR 토큰은 git이 무시하는 .qa-state/(DALBIT_E2E_STATE 로 바꿀 수 있다)에 둔다.
 const base = process.env.BASE_URL ?? "https://dalbit-signal.vercel.app";
-const shots = process.env.SHOTS_DIR ?? "../../docs/통합_스크린샷";
+const shots = process.env.SHOTS_DIR ?? "../../.qa-state/e2e_prod/screens";
 export default defineConfig({
   testDir: ".",
   testMatch: /.*\.spec\.ts/,

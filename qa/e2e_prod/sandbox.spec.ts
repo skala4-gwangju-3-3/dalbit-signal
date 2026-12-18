@@ -43,7 +43,7 @@ test("셀프 체험: 한 화면에서 신고→열람→조치→초안→승인
   test.info().annotations.push({ type: "체험 한 바퀴(보내기→회신 표시)", description: `${totalMs} ms` });
   const [sw, cw] = await p.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
   expect(sw, "가로 넘침").toBeLessThanOrEqual(cw);
-  await p.screenshot({ path: join(__dirname, "..", "..", "docs", "통합_스크린샷", `${test.info().project.name}-S5-체험.png`), fullPage: true });
+  await p.screenshot({ path: join(__dirname, "..", "..", ".qa-state", "e2e_prod", "screens", `${test.info().project.name}-S5-체험.png`), fullPage: true });
 
   // 본 상황판에 안 섞임: 운영 계정으로 목록·지표·알림에 표식 글이 없다
   const ops = await browser.newContext({ storageState: join(STATE, "ops.json") });
