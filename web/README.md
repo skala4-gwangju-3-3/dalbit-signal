@@ -7,7 +7,7 @@ Node 22, npm, Next.js 16.5.2 App Router, React 19, TypeScript 5.9.3. 명령은 `
 1. `npm ci` — 로컬 Pretendard 가변 글꼴과 타입 검사에 필요한 목 자료를 준비합니다.
 2. `npm run dev` — 브라우저 MSW를 켜고 `http://localhost:3000`에서 개발합니다. 화면 위에 ‘목 자료’가 표시됩니다. 실제 계정 정보나 실제 민원을 입력하지 마세요.
 3. `http://localhost:3000/r/h3Nc8sYd1QeK6uWa`에서 민원 → 접수증 → 내 민원을 엽니다. 같은 브라우저의 다른 탭에서 `/m` → 첫 민원 → 열람 → 조치 완료 → 정리함 → 초안 만들기 → 수정 → 승인 → 확인합니다. 내 민원 탭으로 돌아가 회신을 봅니다. 목의 변경 상태는 같은 출처 브라우저 저장소에서만 공유됩니다. 새 브라우저 컨텍스트에서 초기 상태로 시작합니다.
-4. 가게 `/m?mock=merchant`, 운영(지자체 이관 포함) `/ops`, 지자체 이관 목록 `/ops?status=escalated`, 신호 `/ops/signal`, 시스템 `/ops/system`, QR `/ops/print/qr`, 출처 `/about/data`, 사용법 영상 `/#howto`, 개발용 부품 `/_dev/components`.
+4. 상생지원단 `/m?mock=duty`, 운영(지자체 이관 포함) `/ops`, 지자체 이관 목록 `/ops?status=escalated`, 신호 `/ops/signal`, 시스템 `/ops/system`, QR `/ops/print/qr`, 출처 `/about/data`, 사용법 영상 `/#howto`, 개발용 부품 `/_dev/components`.
 
 ## 실제 API와 빌드
 
