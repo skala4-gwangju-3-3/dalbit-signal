@@ -14,7 +14,7 @@ HTML은 브라우저에서 열면 확대하고 글자를 검색할 수 있습니
 ## 고치고 다시 만들기
 
 spec의 글이나 노드 위치를 고친 뒤 `build.sh`를 실행합니다. 도구 폴더 경로를 `DIAGRAM_KIT`에 줍니다.
-macOS, zsh, Node 20 이상, Python 3가 필요합니다. 처음 실행하면 Playwright와 Chromium을 내려받습니다.
+구성도 도구는 이 저장소에 없어 팀 밖에서는 spec과 결과만 볼 수 있습니다. 도구가 있으면 macOS, zsh, Node 20 이상, Python 3로 다시 만들 수 있습니다. 처음 실행하면 Playwright와 Chromium을 내려받습니다.
 
 ```bash
 DIAGRAM_KIT=/path/to/diagram docs/diagrams/build.sh

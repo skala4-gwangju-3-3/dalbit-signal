@@ -117,7 +117,7 @@
    "id": "seoul",
    "type": "external",
    "label": "서울 열린데이터",
-   "sublabel": "실시간 인구 · 도시데이터",
+   "sublabel": "실시간 API · 파일",
    "pos": [
     1460,
     210

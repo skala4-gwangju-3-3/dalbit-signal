@@ -228,7 +228,7 @@
    "from": "res",
    "to": "api",
    "y": 682,
-   "label": "내 신고 조회 (3~5초마다)",
+   "label": "내 신고 조회 (3초마다)",
    "variant": "default"
   },
   {

@@ -11,7 +11,7 @@ flowchart TB
     A2["실시간 도시데이터<br/>(날씨) OA-21285 · 30분"]:::src
     A3["기상청 단기예보<br/>3시간"]:::src
     F1["S-DoT 소음<br/>생활인구 (파일)"]:::src
-    F2["인허가 음식점<br/>121장소 경계 (파일)"]:::src
+    F2["121장소 경계 (파일)"]:::src
   end
   subgraph COL["수집"]
     CR["pg_cron이 5분마다<br/>FastAPI 수집 호출"]:::proc
