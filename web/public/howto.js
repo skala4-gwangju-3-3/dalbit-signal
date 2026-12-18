@@ -17,3 +17,24 @@
     });
   }, { threshold: 0.5 }).observe(v);
 })();
+
+// 민원인용·관리자용 영상 고르기
+(function () {
+  var v = document.getElementById("howto-video");
+  var tabs = document.querySelectorAll(".howto-tabs button");
+  if (!v || !tabs.length) return;
+  tabs.forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (b.classList.contains("on")) return;
+      tabs.forEach(function (o) { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      var t = v.querySelector("track");
+      v.pause();
+      v.poster = b.dataset.poster;
+      v.src = b.dataset.src;
+      if (t) t.src = b.dataset.vtt;
+      v.load();
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+    });
+  });
+})();

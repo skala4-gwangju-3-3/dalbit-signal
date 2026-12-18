@@ -70,7 +70,7 @@ export function GET() {
   <link rel="preload" as="image" href="/device/forecast-small.webp" type="image/webp" fetchpriority="high">
   <link rel="stylesheet" href="/tokens.css?v=0619">
   <link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
-  <link rel="stylesheet" href="/home.css?v=0619">
+  <link rel="stylesheet" href="/home.css?v=0620">
   <link rel="stylesheet" href="/guide.css?v=0619">
   <link rel="stylesheet" href="/home-device.css?v=0619">
   <script defer src="/home-device.js?v=0619"></script>
@@ -142,8 +142,12 @@ export function GET() {
     <section id="howto" class="howto" aria-labelledby="howto-h">
       <div class="inner">
         <h2 id="howto-h">사용법 영상</h2>
-        <p><span>민원인·상생지원단·지자체가</span> <span>쓰는 모습을 짧게 보여 드려요.</span></p>
-        <video id="howto-video" src="/media/howto.mp4" poster="/media/howto-poster.jpg" muted playsinline loop controls preload="metadata" width="1280" height="720"><track kind="captions" src="/media/howto.vtt" srclang="ko" label="한국어"></video>
+        <p><span>민원인과 관리자(상생지원단·운영)가</span> <span>쓰는 방법을 나눠 보여 드려요.</span></p>
+        <div class="howto-tabs" role="group" aria-label="영상 고르기">
+          <button type="button" class="on" aria-pressed="true" data-src="/media/howto-resident.mp4" data-poster="/media/howto-resident-poster.jpg" data-vtt="/media/howto-resident.vtt">민원인용</button>
+          <button type="button" aria-pressed="false" data-src="/media/howto-staff.mp4" data-poster="/media/howto-staff-poster.jpg" data-vtt="/media/howto-staff.vtt">관리자용 <span class="sub">상생지원단·운영</span></button>
+        </div>
+        <video id="howto-video" src="/media/howto-resident.mp4" poster="/media/howto-resident-poster.jpg" muted playsinline controls preload="metadata" width="1920" height="1080"><track kind="captions" src="/media/howto-resident.vtt" srclang="ko" label="한국어"></video>
       </div>
     </section>
   </main>
@@ -151,7 +155,7 @@ export function GET() {
     <p>2026 서울 야간경제 활성화 해커톤 · 불좀켜줄래 팀</p>
     <p>시연용 가상 민원은 실제 가게로 전송되지 않아요.</p>
   </footer>
-  <script src="/howto.js?v=0619" defer></script>
+  <script src="/howto.js?v=0620" defer></script>
   <script src="/guide.js?v=0619" defer></script>
 </body>
 </html>`,
