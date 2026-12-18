@@ -1,10 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AreaSelect, Staff } from "@/components/staff";
 import { DutySummary, useDuty } from "@/components/duty";
-import { Button, Wait, WriteButton } from "@/components/ui";
+import { Button, GuestSession, Wait, WriteButton } from "@/components/ui";
 import { api, csrf, Problem, result } from "@/lib/api/client";
 import { replaceWeek, week, type Slot } from "@/lib/duty";
 import type { S } from "@/lib/labels";
@@ -86,6 +86,7 @@ function Board({
   editable: boolean;
 }) {
   const client = useQueryClient();
+  const guest = useContext(GuestSession);
   const [selection, edit] = useState<Selection>();
   const queryKey = ["roster", query];
   const load = (to: string) =>
@@ -129,14 +130,17 @@ function Board({
     edit(undefined);
     toast(change ? "근무를 저장했어요" : "근무를 삭제했어요");
   }
+  const devices = new Map(
+    guest ? [] : roster.people.map((p) => [p.user_id, p.push_devices]),
+  );
+  const hasAlertsOff = roster.items.some(
+    (s) =>
+      devices.get(s.user_id) === 0 ||
+      (s.backup_user_id && devices.get(s.backup_user_id) === 0),
+  );
   const device = (id: string | null) => {
-    const person = roster.people.find((p) => p.user_id === id);
-    if (person)
-      return (
-        <small data-off={!person.push_devices}>
-          {person.push_devices ? "알림 켜짐" : "알림 꺼짐"}
-        </small>
-      );
+    if (!id || !devices.has(id)) return null;
+    return <small>{devices.get(id) ? "알림 켜짐" : "알림 꺼짐"}</small>;
   };
   return (
     <>
@@ -153,6 +157,9 @@ function Board({
           </WriteButton>
         )}
       </div>
+      {hasAlertsOff && (
+        <small>알림이 꺼진 당번은 근무 전에 알림을 켜 주세요.</small>
+      )}
       <div className="week-grid">
         {dates.map((date) => {
           const slots = roster.items.filter(
@@ -239,7 +246,7 @@ function Board({
           );
         })}
       </div>
-      {selection && (
+      {!guest && selection && (
         <Editor
           selection={selection}
           dates={dates}

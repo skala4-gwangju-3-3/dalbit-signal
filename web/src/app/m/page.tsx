@@ -6,7 +6,7 @@ import { MyDuty } from "@/components/duty";
 import { useQuery } from "@tanstack/react-query";
 import { api, csrf, result } from "@/lib/api/client";
 import { type S, tab } from "@/lib/labels";
-import { interval } from "@/lib/time";
+import { interval, receivedAt } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import { Staff, ReportCard, FirstReport, useReports } from "@/components/staff";
 import { List } from "@/components/list";
@@ -15,6 +15,7 @@ import {
   Badge,
   Card,
   Button,
+  WriteButton,
   Wait,
   Tabs,
   ErrorState,
@@ -39,6 +40,7 @@ function Actions({ me }: { me: S["Me"] }) {
     refetchInterval: interval(me.poll.signal_ms),
   });
   async function done(aid: string) {
+    if (me.read_only) return;
     set(true);
     try {
       await result(
@@ -72,13 +74,13 @@ function Actions({ me }: { me: S["Me"] }) {
           <div className="row" key={i}>
             {a.assumed && <Badge tone="yellow">가정값</Badge>}
             {a.due_time} {a.text}
-            <Button
+            <WriteButton
               disabled={!a.id || a.assumed || !!a.done_at}
               busy={busy}
               onClick={() => done(a.id!)}
             >
               했어요
-            </Button>
+            </WriteButton>
           </div>
         ))
       )}
@@ -177,6 +179,7 @@ function Inbox({ me }: { me: S["Me"] }) {
   const filter = choice ?? initial ?? "awaiting_reply";
   const q = useReports(me, { tab: shop ? "all" : filter });
   const counts = q.data?.counts;
+  const latest = q.data?.items[0];
   // Choose once. Never move the operator away from a tab as its count changes.
   if (!shop && !initial && !choice && counts)
     choose(counts.awaiting_reply ? "awaiting_reply" : "open");
@@ -200,7 +203,10 @@ function Inbox({ me }: { me: S["Me"] }) {
       {!shop && <MyDuty me={me} />}
       <small>화면을 켜 두면 새 신고 알림을 받을 수 있습니다.</small>
       <span className="sr-only" aria-live="polite">
-        {q.data?.items.length ? `최근 신고 ${q.data.items[0].public_code}` : ""}
+        {latest &&
+          (me.read_only
+            ? `최근 신고 ${receivedAt(latest.created_at, me.server_time)} 접수`
+            : `최근 신고 ${latest.public_code}`)}
       </span>
       <div className={"inbox " + (id ? "selected" : "")}>
         <div className="stack" aria-busy={q.isPlaceholderData}>
