@@ -24,7 +24,7 @@ export default function Signal() {
           <Board />
         </Queries>
         <details className={styles.rules}>
-          <summary>신호 계산 방법과 출처</summary>
+          <summary>위험도 계산 방법과 출처</summary>
           <p>
             <strong>
               점수 = (인구 0.5 + <span className="unit">주거 근접 0.3</span>{" "}
@@ -76,7 +76,7 @@ export default function Signal() {
                     <th scope="row">{areas[id]}</th>
                     <td>{source ?? "11월 생활인구"}</td>
                     <td>{source ? (
-                      <><span className="unit">실시간 ·</span> <span className="unit">인근 장소 자료</span></>
+                      <span className="unit">인근 장소 자료 사용</span>
                     ) : (
                       <>평소 패턴<span className={styles.limit}>(실시간 인구 장소 없음)</span></>
                     )}</td>

@@ -50,12 +50,12 @@ test("달빛야장 여섯 곳으로 바로 가고 그 뒤에 기존 상권 다�
       expect(row).toContain("2026년 11월분, 12/06 수집");
       expect(row).not.toMatch(/지금/);
     } else {
-      expect(row).toContain(`실시간 · ${yajangSources[id]} 자료`);
+      expect(row).toContain(`${yajangSources[id]} 자료 사용`);
       expect(row).toContain("서울시는 골목 단위 실시간 인구를 주지 않아요.");
     }
   }
-  expect(html.match(/실시간 · 사당역 자료/g)).toHaveLength(2);
-  expect(html.split("실시간 데이터 상권 5곳").at(-1)).not.toMatch(/실시간 ·|평소 패턴/);
+  expect(html.match(/사당역 자료 사용/g)).toHaveLength(2);
+  expect(html.split("실시간 데이터 상권 5곳").at(-1)).not.toMatch(/자료 사용|평소 패턴/);
 });
 
 test("꺼진 야장은 제목과 오류 없이 숨기고 정적 대응표는 항상 남긴다", async () => {

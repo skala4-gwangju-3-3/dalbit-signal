@@ -3,7 +3,7 @@ import { Fragment, useState, useSyncExternalStore, type MouseEvent } from "react
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { api, Problem, result } from "../../lib/api/client";
 import { fresh, keys, level, type S } from "../../lib/labels";
-import { areas, isYajang } from "../../lib/ops-labels";
+import { areas, isPastHour, isYajang } from "../../lib/ops-labels";
 import { clock } from "../../lib/time";
 import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
@@ -86,7 +86,7 @@ function Area({ id, query, hours, now, hidden }: Row & Schedule & { hidden: bool
   const ready = data && data.hours.length > 0;
   const pattern = data?.pop_mode === "pattern";
   const source = pattern ? "평소 패턴 · 실시간 아님" : data?.pop_mode === "borrowed"
-    ? `실시간 · ${data.pop_source_name ?? "인근 장소"} 자료` : null;
+    ? `${data.pop_source_name ?? "인근 장소"} 자료 사용` : null;
   const showFreshness = data && data.freshness !== "fresh" &&
     (data.freshness !== "missing" || (ready && !pattern));
   return (
@@ -116,6 +116,7 @@ function Area({ id, query, hours, now, hidden }: Row & Schedule & { hidden: bool
             <td key={hour} aria-label={`${hour}시 ${cell ? `${level[cell.level]} ${score}` : "예측 없음"}`}
               aria-current={current ? "time" : undefined}>
               <span className={styles.hour} aria-hidden="true">{hour}시{current && " 지금"}</span>
+              {!pattern && isPastHour(hours, now, hour) && <span className={styles.past} aria-hidden="true">지난 시각(참고)</span>}
               {cell ? (
                 <span className={`${styles.score} ${cell.level}`}>
                   <span>{level[cell.level]}</span>
@@ -143,7 +144,7 @@ function Area({ id, query, hours, now, hidden }: Row & Schedule & { hidden: bool
       </tr>
       {data?.reason && (
         <>
-          <tr className={styles.basis}><th colSpan={hours.length + 1}>신호 근거</th></tr>
+          <tr className={styles.basis}><th colSpan={hours.length + 1}>위험도 근거</th></tr>
           <tr className={styles.evidence}><Reason text={data.reason} span={hours.length} /></tr>
         </>
       )}
@@ -263,7 +264,7 @@ export default function Board() {
         <SignalTable rows={choices} title={title} hours={hours} selected={compare ? undefined : selected.id} now={now} />
         <div className={styles.notes}>
           <p>상권 안에 구역이 여럿이면 가장 높은 값을 보여 줍니다.</p>
-          <p>소음은 실시간 측정값이 아닌 11월 같은 시간대 평균입니다.</p>
+          <p>소음은 실시간 측정값이 아닌 11~12월 초 같은 시간대 평균입니다.</p>
         </div>
         {now < 6 && !hours.includes(now) && <p className={styles.note} role="status">오늘 밤 민원 위험도는 새벽 2시까지예요</p>}
         {noForecast && (

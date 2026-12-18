@@ -23,7 +23,7 @@ const fail = (n: number) =>
     n,
     n === 429 ? { "Retry-After": "120" } : undefined,
   );
-// ?mock=yajang: 운영 계정에 달빛야장 1기 6곳을 더해 상권 목록·빈 화면을 눈으로 확인한다(신고 0건).
+// ?mock=yajang: 운영 계정에 달빛야장 1기 6곳을 더해 상권 목록·빈 화면을 눈으로 확인한다(민원 0건).
 const yjIds = Object.keys(yajangSources) as (keyof typeof yajangSources)[];
 const withYajang = <T extends { area_ids: S["AreaId"][] }>(me: T, sc: string) => {
   if (sc === "yajang")

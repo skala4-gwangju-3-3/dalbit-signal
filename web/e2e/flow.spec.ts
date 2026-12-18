@@ -167,7 +167,7 @@ test("E07 신호 근거 일치", async ({ page: p }) => {
   await cell.click();
   const score = await cell.locator("strong").innerText();
   await expect(p.locator(".basis p").first()).toContainText(score);
-  await expect(p.locator(".basis")).toContainText("대 제외");
+  await expect(p.locator(".basis")).toContainText("멈춘 센서");
 });
 test("E08 가정값 새로 고침", async ({ page: p }) => {
   await p.goto("/ops/signal");

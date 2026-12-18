@@ -9,7 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { api, result } from "@/lib/api/client";
 import { type S, level, keys, fresh } from "@/lib/labels";
-import { axes, forecast, noise, shortZone, zoneNo } from "@/lib/ops-labels";
+import { axes, forecast, isPastHour, noise, shortZone, zoneNo } from "@/lib/ops-labels";
 import { MetaList } from "@/components/meta-list";
 import {
   clock,
@@ -470,6 +470,7 @@ function Board({
           <h2 title={signalHour(b.date, cell.hour)}>
             <span className="basis-area">{areaPrefix}</span>
             {zone} · {cell.hour}시
+            {isPastHour(b.hours, now, cell.hour) && <small className="unit"> · 지난 시각(참고)</small>}
           </h2>
           {children}
         </div>
@@ -573,7 +574,7 @@ function Invoice({ cell }: { cell: S["SignalCell"] }) {
     noise:
       noise[cell.noise_basis] +
       (cell.sensors_excluded
-        ? `, ${formatNumber(cell.sensors_excluded)}대 제외`
+        ? `, 멈춘 센서 ${formatNumber(cell.sensors_excluded)}대 제외`
         : ""),
   };
   const sum = subtotal(cell);

@@ -154,7 +154,7 @@ function System({ ms, areaIds }: { ms: number; areaIds: readonly S["AreaId"][] }
                     time(x.last_data_time)
                   ),
                   collectionStatus(x),
-                  x.fail_streak ? `${formatNumber(x.fail_streak)}번 연속` : "없음",
+                  x.fail_streak ? `${formatNumber(x.fail_streak)}번 연속` : "실패 기록 없음",
                 ]),
                 ...borrowed.map((id) => [
                   <span key={id} className="collector-name">
@@ -167,7 +167,7 @@ function System({ ms, areaIds }: { ms: number; areaIds: readonly S["AreaId"][] }
                       ? `${yajangSources[id]} 자료 빌려 씀`
                       : "평소 패턴"}
                   </span>,
-                  "해당 없음",
+                  "실패 기록 해당 없음",
                 ])]}
               />
             </Card>
