@@ -31,8 +31,8 @@ Node 22, npm, Next.js 16.5.2 App Router, React 19, TypeScript 5.9.3. 명령은 `
 
 - `npm run gen:api` — `src/lib/api/schema.d.ts` 갱신. postgen은 브라우저 타입과 무관한 내부 서명 설명 주석만 제거합니다.
 - `npm run lint && npm run typecheck && npm run test && npm run build && npm run analyze` — Vitest와 실제 번들 검사. Next의 route-bundle-stats에 나오는 첫 로드 청크를 개별 gzip(레벨 9)하여 합산합니다.
-- `npx playwright install chromium` 후 3000번을 비우고 `npm run e2e` — E01~E20, 화면 상태, axe, 느린 4G, 긴 글 등. `test-results/screens/`에 390·1440 캡처를 남깁니다. 키 없이 시험합니다.
+- `npx playwright install chromium` 후 3000번을 비우고 `npm run e2e` — E01\~E20, 화면 상태, axe, 느린 4G, 긴 글 등. `test-results/screens/`에 390·1440 캡처를 남깁니다. 키 없이 시험합니다.
 - `npm run check:dev` — 개발용 부품 및 브라우저 컨텍스트에서 SDK 요청을 가로채는 오류·시간 초과 시험입니다. 실제 지도 성공 시험은 아닙니다.
 - `npm run perf` — 3123번에서 목 코드 없는 웹 + Playwright가 로컬 API만 Node MSW로 연결한 시험입니다. 외부 API 또는 운영 측정이 아닙니다. 느린 4G(지연 150ms, 수신 1.6Mbps, 송신 0.75Mbps), 캐시 끔, 너비 390·1440, Layout Instability / LCP 관찰값을 출력합니다.
 - 세 브라우저 명령은 빌드 폴더를 공유하므로 한 번에 하나씩 실행합니다.
-- `BASE_URL=<통합 시험 주소> npm run e2e:deployed`는 로컬 서버를 띄우지 않는 E01~E12 진입점입니다. 현재 시나리오는 목의 고정 번호·날짜·역할·상태에 의존합니다. 실서버에서는 테스트 계정 세션, 격리된 시연 데이터, 실제 응답에서 번호를 얻는 단언과 오류 유도 절차가 필요합니다. 운영 주소를 대상으로 그대로 실행하지 마세요. 배포·실기기·Lighthouse 검증은 별도로 진행합니다.
+- `BASE_URL=<통합 시험 주소> npm run e2e:deployed`는 로컬 서버를 띄우지 않는 E01\~E12 진입점입니다. 현재 시나리오는 목의 고정 번호·날짜·역할·상태에 의존합니다. 실서버에서는 테스트 계정 세션, 격리된 시연 데이터, 실제 응답에서 번호를 얻는 단언과 오류 유도 절차가 필요합니다. 운영 주소를 대상으로 그대로 실행하지 마세요. 배포·실기기·Lighthouse 검증은 별도로 진행합니다.

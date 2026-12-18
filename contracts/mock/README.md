@@ -19,7 +19,7 @@
 4. 메모리 상태: 변경 API(`ackReport`, `resolveReport`, `undoReportAction`, `reassignReport`, `maskReportText`, `approveReply`, `escalateReport`, `hideReport`, `demoAgeReport`)는 메모리의 신고를 바꾸고 `report_detail.json` 모양으로 돌려준다. 이어지는 `listReports`·`getReport`·`getPublicReport`가 바뀐 상태를 보여 준다. 그래서 목만으로 접수 → 열람 → 조치 → 회신 → 내 신고 화면 회신 도착까지 한 번에 돈다.
    - `createReport` 뒤 `getPublicReport`는 `public_report_received.json`, `approveReply` 뒤에는 `public_report_replied.json` 모양.
    - `demoAgeReport`: minutes=1441이면 그 건만 `status=escalated`, 0이면 처음 상태로.
-5. 지연: 기본 응답에 80~200ms 무작위 지연(실제 배포 p95 목표 300ms 안쪽을 흉내).
+5. 지연: 기본 응답에 80\~200ms 무작위 지연(실제 배포 p95 목표 300ms 안쪽을 흉내).
 6. 쿠키·헤더: 목은 `X-Requested-With: dalbit-web`이 없는 직원 POST에 403을 돌려준다(실서버와 같은 규칙을 목에서 먼저 지킨다). `Idempotency-Key`가 같으면 같은 접수번호를 돌려준다.
 7. 목이 켜져 있으면 화면 위에 작은 띠 "목 자료"를 보인다(운영 빌드에서는 목 코드가 번들에 들어가지 않게 동적 import).
 
@@ -33,8 +33,8 @@
 | error_422_text.json / error_429.json | Error | 입력 오류, 속도 제한 |
 | public_report_received.json / _replied.json / _escalated.json | PublicReportStatus | `/s/[code]` |
 | error_404.json | Error | 없는 신고·틀린 토큰 |
-| public_signal.json | PublicSignal | 공개 신호(18~05시 12칸) |
-| public_signal_noforecast.json | PublicSignal | 공개 신호, 03~05시 인구 예측 없음(`?mock=noforecast`) |
+| public_signal.json | PublicSignal | 공개 신호(18\~05시 12칸) |
+| public_signal_noforecast.json | PublicSignal | 공개 신호, 03\~05시 인구 예측 없음(`?mock=noforecast`) |
 | data_sources.json | DataSourceList | `/about/data` |
 | me_merchant.json / me_duty.json / me_ops.json | Me | 역할별 화면 |
 | error_401.json / error_403.json / error_409.json / error_500.json | Error | 공통 오류 |
