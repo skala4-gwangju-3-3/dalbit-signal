@@ -202,7 +202,7 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
   const sa = await (await pub.get(a.statusPath)).text();
   const { page: ra } = await open(browser, null, "주민");
   await ra.goto(a.statusPath);
-  await expect(ra.getByText(/자치구 담당에게 넘겼습니다/)).toBeVisible({ timeout: 10000 });
+  await expect(ra.getByText(/자치구 담당자에게 처리 기록을 전달했어요/)).toBeVisible({ timeout: 10000 });
   await ra.goto(b.statusPath);
   await expect(ra.getByText(/처리하지 않기로 했습니다/)).toBeVisible({ timeout: 10000 });
   await shot(ra, "flow-roles-08-주민-숨김안내");

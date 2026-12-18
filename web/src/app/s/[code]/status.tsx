@@ -118,7 +118,7 @@ function Receipt({
       )}
       {p.status === "escalated" ? (
         <Banner tone="yellow">
-          {t("24시간 안에 답을 드리지 못해 자치구 담당에게 넘겼습니다.")}
+          {t("24시간 안에 답을 드리지 못해 자치구 담당자에게 처리 기록을 전달했어요.")}
         </Banner>
       ) : p.status === "hidden" ? (
         <Banner>

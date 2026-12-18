@@ -227,6 +227,10 @@ textarea[aria-invalid="true"] {
 .hint-sentence {
   display: block;
 }
+.privacy-note {
+  display: block;
+  line-height: 1.5;
+}
 .field small:empty {
   display: none;
 }
