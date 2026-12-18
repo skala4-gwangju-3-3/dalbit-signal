@@ -28,7 +28,7 @@ export default function Guest() {
         <h1>화면별로 둘러보기</h1>
         <p>
           보고 싶은 사람의 화면을 고르세요. 로그인 없이 보기 전용으로 열려요.
-          위쪽 띠의 ‘역할 바꾸기’로 언제든 다른 화면으로 옮길 수 있어요.
+          위쪽 띠에서 지금 화면 이름(예: 가게 사장 화면 ▾)을 누르면 다른 역할로 바꿀 수 있어요.
         </p>
         <div className={styles.choices}>
           <a href={residentRole.path}>
