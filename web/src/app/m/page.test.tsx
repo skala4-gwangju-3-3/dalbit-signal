@@ -12,7 +12,7 @@ vi.mock("next/dynamic", () => ({ default: () => () => null }));
 
 function renderShop(readOnly: boolean) {
   const client = new QueryClient();
-  const files = fixtures.files;
+  const files = fixtures.files as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const me = files["me_merchant.json"];
   client.setQueryData(["me"], { ...me, read_only: readOnly });
   client.setQueryData(
