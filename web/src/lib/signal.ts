@@ -47,8 +47,9 @@ export function subtotal(cell: S["SignalCell"]) {
     (n, c) => n + (c.score ?? 0) * c.weight,
     0,
   );
+  // 점수는 소수 첫째 자리 반올림이라 계수로 나누면 오차가 0.05/계수까지 벌어진다(구성요소 쪽 반올림 0.05 포함).
   return Math.abs(sum - cell.score / cell.weather_multiplier.value) <=
-    0.15 + 1e-9
+    0.05 / cell.weather_multiplier.value + 0.05 + 1e-9
     ? sum.toFixed(1)
     : null;
 }

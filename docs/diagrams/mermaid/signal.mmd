@@ -22,7 +22,7 @@ flowchart TB
     P["인구 × 0.5"]:::rule
     H["주거 × 0.3<br/>(23시 이후 ×1.2)"]:::rule
     N["소음 × 0.2"]:::rule
-    W["× 날씨 보정"]:::rule
+    W["× 날씨 계수<br/>(비·눈 0.9, 그 밖 1.0)"]:::rule
   end
   SCORE["점수"]:::proc
   subgraph OUT[" "]

@@ -376,7 +376,7 @@ create table app.signals (
   level              app.signal_level not null,
   score              numeric(5,1) not null check (score between 0 and 100),
   components         jsonb not null,               -- 축별 score·weight·input
-  weather_multiplier numeric(2,1) not null check (weather_multiplier in (0.3, 0.5, 0.8, 1.0)),
+  weather_multiplier numeric(2,1) not null check (weather_multiplier in (0.3, 0.5, 0.8, 0.9, 1.0)),
   reason             text not null check (char_length(reason) <= 160),
   rule_version       text not null,
   forecast_basis     text not null check (forecast_basis in ('forecast','typical_weekday','typical_all','none')),
@@ -791,7 +791,7 @@ insert into app.settings (key, value, note) values
  ('ai',         '{"mode":"mock","jev_model":"jev-1.14.0","luna_model":"gpt-6-luna","jev_timeout_s":1.5,"luna_timeout_s":2.5,"daily_call_cap":2000,"prompt_version":"p1"}', 'mode: live|recorded|mock|fail|off'),
  ('ai_review',  '{"category_p_min":0.8,"urgency_p_min":0.7,"flag_p_min":0.5,"calibrated":false}', '0.8·0.7은 미보정 잠정값'),
  ('ai_budget',  '{"dev_total_cap_usd":5.00,"prod_daily_cap_usd":0.50,"prod_total_cap_usd":3.00,"prod_daily_max_calls":2000}', '개발 누적 5달러 상한(하드 스톱). prod 하루 0.50달러(환경 변수 AI_DAILY_CAP_USD 가 더 작으면 그 값), 전체 3달러, 하루 2000회'),
- ('signal',     '{"rule_version":"v1","weights":{"population":0.5,"residential":0.3,"noise":0.2},"thresholds":{"yellow":40,"red":70},"congest_score":{"여유":10,"보통":40,"약간 붐빔":70,"붐빔":100},"adjacency":{"adjacent":1.0,"one_block":0.6,"apart":0.2},"late_boost":{"from_hour":23,"factor":1.2},"noise_db":{"low":45,"high":65},"weather":{"precip":0.3,"rain_chance_min":60,"below5":0.5,"below10":0.8},"hours":[18,19,20,21,22,23,0,1,2],"sensor_radius_m":300}', '신호 규칙 v1(가중치·임계값)'),
+ ('signal',     '{"rule_version":"v1","weights":{"population":0.5,"residential":0.3,"noise":0.2},"thresholds":{"yellow":40,"red":70},"congest_score":{"여유":10,"보통":40,"약간 붐빔":70,"붐빔":100},"adjacency":{"adjacent":1.0,"one_block":0.6,"apart":0.2},"late_boost":{"from_hour":23,"factor":1.2},"noise_db":{"low":45,"high":65},"weather":{"precip":0.9,"rain_chance_min":60},"hours":[18,19,20,21,22,23,0,1,2],"sensor_radius_m":300}', '신호 규칙 v1(가중치·임계값)'),
  ('sensor_exclusion', '{"std_7d_min_db":0.5,"missing_rate_max":0.3,"stale_hours":3}', '센서 제외 기준'),
  ('demo',       '{"enabled":true,"banner":"시연 중입니다. 가상 신고 120건(합성데이터)이 섞여 있습니다."}', '대회 뒤 false'),
  ('poll',       '{"reporter_ms":3000,"reporter_slow_ms":15000,"reporter_slow_after_s":600,"staff_ms":3000,"ops_ms":5000,"signal_ms":60000,"scale":1}', '폴링 주기'),

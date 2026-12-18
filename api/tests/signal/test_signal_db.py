@@ -64,7 +64,7 @@ async def test_daily_15_freeze_is_once_second_call_already_frozen_and_rolled_bac
         # 읽기: 고정한 그대로
         got = await store.read_cells(conn, "seongsu-cafe", DAY, "daily_15")
         assert len(got) == 36 and got[0]["zone_id"] == "SS-1" and got[0]["hour"] in (0, 1, 2, 18)
-        assert got[0]["weather_multiplier"]["value"] in (0.3, 0.5, 0.8, 1.0)
+        assert got[0]["weather_multiplier"]["value"] in (0.3, 0.5, 0.8, 0.9, 1.0)
     async with rollback_conn() as conn2:  # 롤백 확인: 실제 DB에는 남지 않았다
         assert await _count(conn2, "daily_15") == 0 and await _count(conn2, "daily_15", date(2099, 1, 3)) == 0
 

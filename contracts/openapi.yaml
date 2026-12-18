@@ -1010,6 +1010,7 @@ paths:
         - in: query
           name: wi_temp_c
           schema: { type: number, minimum: -30, maximum: 45 }
+          description: 받기만 하고 점수에는 반영하지 않는다(기온은 날씨 계수에 쓰지 않음). 가정값 표시용
         - in: query
           name: wi_precip
           schema: { type: boolean }
@@ -2502,7 +2503,7 @@ components:
           additionalProperties: false
           required: [value, input]
           properties:
-            value: { type: number, enum: [0.3, 0.5, 0.8, 1.0] }
+            value: { type: number, enum: [0.3, 0.5, 0.8, 0.9, 1.0], description: 현재 규칙은 비·눈(강수확률 60% 이상 포함) 0.9, 그 밖 1.0. 0.3·0.5·0.8은 예전 규칙으로 저장된 기록 값 }
             input: { type: string }
         reason:
           type: string

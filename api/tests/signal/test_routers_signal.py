@@ -87,7 +87,7 @@ async def test_what_if_marks_assumed_and_stores_nothing(monkeypatch):
         # 일부 값만 줘도 assumed
         res2 = await c.get("/api/v1/signals", params={"area": "kondae", "wi_precip": "true"})
         assert res2.json()["assumed"] is True and res2.json()["what_if"] == {"congest": None, "temp_c": None, "precip": True}
-        assert all(c_["weather_multiplier"]["value"] == 0.3 for c_ in res2.json()["cells"])
+        assert all(c_["weather_multiplier"]["value"] == 0.9 for c_ in res2.json()["cells"])
         after = (await (await conn.execute("select count(*)::int as n from app.signals")).fetchone())["n"]
         assert before == after  # 저장 0
 
