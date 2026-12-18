@@ -100,7 +100,11 @@ export function Staff({
   return (
     <GuestSession.Provider value={guest ? { busy, logout } : null}>
       {guest && me && <Guide text={staffGuide(path, me.role)} />}
-      <Toaster position={guest ? "bottom-center" : "top-center"} />
+      <Toaster
+        position={guest ? "bottom-center" : "top-center"}
+        offset={guest ? { bottom: 76 } : undefined}
+        mobileOffset={guest ? { bottom: 76 } : undefined}
+      />
       <GuestBar />
       <Brand>
         {me && (
