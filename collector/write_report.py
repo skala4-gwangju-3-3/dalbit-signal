@@ -7,10 +7,9 @@ load_places/load_sdot/compute_residential 이 쓴 절(1·3·4)은 그대로 두�
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 import re
 import sys
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
