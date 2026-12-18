@@ -1425,7 +1425,7 @@ body [data-sonner-toaster][data-x-position="center"] {
   .nav nav,.tabs {padding-block:6px;margin-block:-6px;}
   .nav:has(nav) {row-gap:12px;}
   .signal-page .tabs {overflow:visible;padding-block:6px;margin-block:-6px;border-block:0;background-clip:content-box;}
-  .toolbar .more summary::after,.panel .help summary::after {left:auto;right:0;transform:none;}
+  .toolbar .more summary::after,.panel .help summary::after,.help.why-pop summary::after {left:auto;right:0;transform:none;}
   .zones {column-gap:8px;}
   .record.zone {height:44px;}
   /* Reserve the hit area in the collision box, not in the visible label. */
