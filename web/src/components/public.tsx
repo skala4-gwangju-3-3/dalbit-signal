@@ -23,6 +23,11 @@ export function Public({
       <main className={wide ? "wrap stack" : "phone stack"}>
         {!cfg && pending}
         {cfg ? children(cfg) : <Wait q={q} />}
+        {!cfg && q.error != null && (
+          // 서버가 잠깐 안 될 때도 막다른 길이 되지 않게 처음 화면 링크를 둔다.
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
+          <a className="foot" href="/">← 처음 화면</a>
+        )}
       </main>
     </>
   );
