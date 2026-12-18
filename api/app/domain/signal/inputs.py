@@ -1,7 +1,7 @@
 """신호 계산에 필요한 자료를 DB에서 읽는다(읽기 전용). 문장 수가 곧 지연이라 필요한 만큼만 묶어 읽는다."""
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from psycopg import AsyncConnection
@@ -9,7 +9,7 @@ from psycopg import AsyncConnection
 from app.adapters.kma import latlon_to_grid
 from app.domain.collect.freshness import CITYDATA_WEATHER_STALE_AFTER
 from app.domain.signal import pop
-from app.domain.signal.engine import AreaInputs, SignalInputs, ZoneInfo
+from app.domain.signal.engine import AreaInputs, SignalInputs, ZoneInfo, _parse_t
 
 _ZONES_SQL = """
 select z.id as zone_id, z.area_id, z.name, a.name as area_name, z.residential_adjacency::text as adjacency,
@@ -59,6 +59,20 @@ def pick_forecast(rows: list[dict[str, Any]], grid: tuple[int, int] | None) -> d
     own = next((r for r in rows if grid is not None and (r["nx"], r["ny"]) == grid), None)
     return own if own is not None and own["base_time"] >= newest["base_time"] else newest
 
+
+# 지난 시각 칸용: 최근 36시간 서울시 실시간 날씨 기록(기온·강수 형태만)과 지난 기상청 발표분 전부
+_WX_PAST_SQL = """
+select area_id, data_time, (weather->>'temp')::float as temp, weather->>'precpt_type' as precpt_type
+  from app.city_snapshots
+ where area_id = any(%(areas)s) and kind = 'citydata' and weather is not null
+   and data_time >= %(since)s
+"""
+
+_KMA_PAST_SQL = """
+select nx, ny, base_time, rows from app.weather_forecasts
+ where base_time >= %(since)s - interval '1 day'
+ order by base_time asc, fetched_at asc
+"""
 
 _STATE_SQL = "select area_id, last_fetched_at, fail_streak from app.collector_state where source = 'ppltn' and area_id = any(%(areas)s)"
 
@@ -127,6 +141,24 @@ async def load_inputs(
         a.kma_forecast = {"fetched_at": f["fetched_at"], "base_time": f["base_time"], "rows": f["rows"] or []} if f else None
         snap = a.weather_snap
         a.weather_stale = snap is None or not snap["weather"] or now - snap["fetched_at"] > CITYDATA_WEATHER_STALE_AFTER
+    since = now - timedelta(hours=36)
+    cur = await conn.execute(_WX_PAST_SQL, {"areas": p["areas"], "since": since})
+    for w in await cur.fetchall():
+        for a in users.get(w["area_id"], []):
+            a.wx_past.append({"data_time": w["data_time"], "temp": w["temp"], "precpt_type": w["precpt_type"]})
+    cur = await conn.execute(_KMA_PAST_SQL, {"since": since})
+    past_rows = list(await cur.fetchall())
+    have = {(q["nx"], q["ny"], q["base_time"]) for q in past_rows}
+    for a in areas.values():
+        a.now = now
+        grid = grids.get(a.area_id)
+        for pr in past_rows:  # 오래된 발표분부터 덮어써 최신 발표분이 남는다. 상권 격자 우선, 없으면 다른 격자
+            if grid is not None and (pr["nx"], pr["ny"]) != grid and (*grid, pr["base_time"]) in have:
+                continue
+            for f in pr["rows"] or []:
+                t = _parse_t(f.get("dt"))
+                if t is not None and t < now:
+                    a.kma_past[t] = f
     cur = await conn.execute(_HISTORY_SQL, p)
     for h in await cur.fetchall():
         for a in users.get(h["area_id"], []):

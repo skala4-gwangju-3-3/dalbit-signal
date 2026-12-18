@@ -36,6 +36,9 @@ class AreaInputs:
     fail_streak: int = 0
     pop_mode: str = "live"  # live | borrowed | pattern (app.areas.pop_mode)
     pop_source_name: str | None = None  # borrowed: 값을 빌려 온 관측 장소 이름
+    now: datetime | None = None  # 계산 시각. 이보다 앞선 칸(이미 지난 시각)은 그 시각 자료를 찾아 쓴다
+    wx_past: list[dict[str, Any]] = field(default_factory=list)  # 최근 citydata 날씨 기록: [{data_time, temp, precpt_type}] (지난 칸용)
+    kma_past: dict[datetime, dict[str, Any]] = field(default_factory=dict)  # 지난 기상청 발표분들의 시각별 값(최신 발표 우선)
 
 
 @dataclass
@@ -143,6 +146,10 @@ def _live_axis(
 # ---- 날씨 -------------------------------------------------------------------------
 SRC_CITYDATA = "서울시 실시간"
 SRC_KMA = "기상청 단기예보"
+SRC_CITYDATA_PAST = "서울시 실시간(그 시각 기록)"
+SRC_KMA_PAST = "기상청 단기예보(그 시각 발표분)"
+SRC_NOW_INSTEAD = "지금 기온으로 대신"
+PAST_SNAP_MAX_GAP = timedelta(minutes=45)
 _KMA_PTY = {0: "없음", 1: "비", 2: "비/눈", 3: "눈", 4: "소나기"}
 _KMA_SKY = {1: "맑음", 3: "구름많음", 4: "흐림"}
 
@@ -159,6 +166,30 @@ def _kma_hit(area: AreaInputs, tdt: datetime) -> dict[str, Any] | None:
                 "rain_chance": f.get("pop"),
                 "sky": _KMA_SKY.get(int(sky)) if sky is not None else None,
             }
+    return None
+
+
+def _past_hit(area: AreaInputs, tdt: datetime) -> tuple[dict[str, Any], str] | None:
+    """이미 지난 시각 칸: 그 시각 가까이(45분 이내) 저장해 둔 서울시 실시간 → 지난 기상청 발표분의 그 시각 값."""
+    best: tuple[timedelta, dict[str, Any]] | None = None
+    for s in area.wx_past:
+        t = s.get("data_time")
+        if t is None or s.get("temp") is None:
+            continue
+        gap = abs(t - tdt)
+        if gap <= PAST_SNAP_MAX_GAP and (best is None or gap < best[0]):
+            best = (gap, s)
+    if best is not None:
+        return {"temp": best[1]["temp"], "precpt_type": best[1].get("precpt_type"), "rain_chance": None, "sky": None}, SRC_CITYDATA_PAST
+    f = area.kma_past.get(tdt)
+    if f is not None and f.get("temp") is not None:
+        pty, sky = f.get("pty"), f.get("sky")
+        return {
+            "temp": f.get("temp"),
+            "precpt_type": _KMA_PTY.get(int(pty)) if pty is not None else None,
+            "rain_chance": f.get("pop"),
+            "sky": _KMA_SKY.get(int(sky)) if sky is not None else None,
+        }, SRC_KMA_PAST
     return None
 
 
@@ -181,7 +212,12 @@ def weather_axis(area: AreaInputs, target_date: date, hour: int, cfg: dict[str, 
             break
     kma_hit = _kma_hit(area, tdt)
     source: str | None = None
-    if cd_hit is not None and not area.weather_stale:
+    past = area.now is not None and tdt < area.now
+    past_hit = _past_hit(area, tdt) if past and cd_hit is None and kma_hit is None else None
+    now_instead = False
+    if past_hit is not None:
+        hit, source = past_hit
+    elif cd_hit is not None and not area.weather_stale:
         hit, source = cd_hit, SRC_CITYDATA
     elif kma_hit is not None:
         hit, source = kma_hit, SRC_KMA
@@ -190,7 +226,8 @@ def weather_axis(area: AreaInputs, target_date: date, hour: int, cfg: dict[str, 
     else:
         hit = None
         if w:
-            source = SRC_CITYDATA
+            source = SRC_NOW_INSTEAD if past else SRC_CITYDATA
+            now_instead = past
     if hit is not None:
         temp, ptype, chance, sky = hit.get("temp"), hit.get("precpt_type"), hit.get("rain_chance"), hit.get("sky")
     elif w:
@@ -208,8 +245,8 @@ def weather_axis(area: AreaInputs, target_date: date, hour: int, cfg: dict[str, 
     lead = " ".join(x for x in (ptype if r.has_precip(ptype) else sky, tmp_txt) if x) or "날씨 자료 없음"
     inp = f"{lead}({why}){'(가정값)' if assumed else ''}" if (temp is not None or r.has_precip(ptype)) else why
     if source is not None and not (what_if.temp_c is not None and what_if.precip is not None):
-        inp += f" · {source}"  # 둘 다 가정값이면 자료 출처는 의미가 없다
-    return {"value": val, "input": inp, "text": text, "source": source}
+        inp += f" · {source}"  # 지난 칸에 그 시각 자료가 없으면 '지금 기온으로 대신'. 둘 다 가정값이면 자료 출처는 의미가 없다
+    return {"value": val, "input": inp, "text": text, "source": SRC_CITYDATA if now_instead else source}
 
 
 # ---- 셀 ---------------------------------------------------------------------------
