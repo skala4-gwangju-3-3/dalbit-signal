@@ -1972,7 +1972,10 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 .help .why-body {max-height:calc(100vh - 140px);overflow:auto}
 @media (max-width:640px) {
   .help .why-body {position:fixed;top:auto;left:16px;right:16px;width:auto;margin-top:6px}
+  .help:has(>p) {position:static}
+  .help>p {top:auto;left:16px;right:16px;width:auto;margin-top:6px}
 }
+@media (min-width:641px) and (max-width:960px) {.help .why-body {left:auto;right:0}}
 .yajang-empty {gap:10px}
 .yajang-empty small {max-width:34em;line-height:1.6;word-break:keep-all}
 
