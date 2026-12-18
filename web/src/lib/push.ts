@@ -19,7 +19,16 @@ async function subscription() {
   return registration?.pushManager?.getSubscription();
 }
 
+// 카카오톡·네이버 등 앱 안 브라우저(WebView)는 웹 푸시를 못 쓴다.
+export const inApp = (ua: string) =>
+  /KAKAOTALK|NAVER\(inapp|DaumApps|\bLine\/|Instagram|FBAN|FBAV/i.test(ua);
+export const kakaoOpenExternal = (ua: string, url: string) =>
+  /KAKAOTALK/i.test(ua)
+    ? "kakaotalk://web/openExternal?url=" + encodeURIComponent(url)
+    : "";
+
 export async function pushState(id: string) {
+  if (id.startsWith("report:") && inApp(navigator.userAgent)) return "inapp";
   const ios =
     /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

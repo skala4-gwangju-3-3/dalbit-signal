@@ -151,6 +151,17 @@ def test_public_status_progress_note_is_not_final_reply():
     assert f["step"] == "replied" and f["steps"][3]["done_at"] == http.iso(t2) and f["feedback_allowed"] is True
 
 
+def test_public_status_poll_interval_by_status():
+    """replied·hidden은 멈추고, escalated는 인계 뒤 최종 회신을 위해 느린 주기로 계속 묻는다."""
+    from app.routers.public_reports import build_public_status
+
+    t = datetime(2026, 12, 16, 12, 1, tzinfo=UTC)  # 접수 1분 뒤: 느린 주기 전환 전
+    poll = {"reporter_ms": 3000, "reporter_slow_ms": 15000}
+    got = {s: build_public_status(_status_row(status=s, eff_status=s), poll, t)["poll_after_ms"] for s in ("received", "escalated", "replied", "hidden")}
+    assert got == {"received": 3000, "escalated": 15000, "replied": 0, "hidden": 0}
+    assert build_public_status(_status_row(status="escalated", eff_status="escalated"), {**poll, "scale": 2}, t)["poll_after_ms"] == 30000
+
+
 def test_rate_limit_headers_on_429():
     assert ratelimit.rl_headers(10) == {"RateLimit-Limit": "10", "RateLimit-Remaining": "0"}
 

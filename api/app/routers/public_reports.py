@@ -258,9 +258,10 @@ def build_public_status(r: dict[str, Any], poll: dict[str, Any], now: datetime) 
         reply = {"text": rp["text"], "lang": rp["lang"], "text_ko": rp.get("text_ko"), "approved_at": _t(rp["approved_at"]), "kind": rp.get("kind") or "final"}
     status = r["eff_status"]
     scale = max(float(poll.get("scale", 1)), 1.0)
-    if status in ("replied", "escalated", "hidden"):
+    if status in ("replied", "hidden"):
         poll_after = 0
-    elif (now - r["created_at"]).total_seconds() > float(poll.get("reporter_slow_after_s", 600)):
+    # 인계(escalated) 뒤에도 최종 회신이 올 수 있어 멈추지 않고 느린 주기로 계속 묻는다.
+    elif status == "escalated" or (now - r["created_at"]).total_seconds() > float(poll.get("reporter_slow_after_s", 600)):
         poll_after = int(poll.get("reporter_slow_ms", 15000) * scale)
     else:
         poll_after = int(poll.get("reporter_ms", 3000) * scale)

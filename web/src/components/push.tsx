@@ -1,7 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api, csrf, result } from "@/lib/api/client";
-import { enable, disable, pushState, owner, type Target } from "@/lib/push";
+import {
+  enable,
+  disable,
+  pushState,
+  owner,
+  kakaoOpenExternal,
+  type Target,
+} from "@/lib/push";
 import { useResource } from "@/lib/resource";
 import { formatNumber } from "@/lib/number";
 import { load, store } from "@/lib/time";
@@ -15,8 +22,15 @@ type PushProps = {
   onBusy?: (busy: boolean) => void;
   onNotice?: (message: string) => void;
   locked?: boolean;
+  t?: (s: string) => string;
 };
-export default function Push({ target, onBusy, onNotice, locked }: PushProps) {
+export default function Push({
+  target,
+  onBusy,
+  onNotice,
+  locked,
+  t = (s) => s,
+}: PushProps) {
   const user = "user" in target;
   const id = owner(target);
   const { data } = useResource(config);
@@ -91,7 +105,27 @@ export default function Push({ target, onBusy, onNotice, locked }: PushProps) {
       aria-live="polite"
       aria-busy={busy}
     >
-      {state === "install" ? (
+      {state === "inapp" ? (
+        <>
+          <span>
+            {t(
+              "앱 안에서는 알림을 받을 수 없어요. '다른 브라우저로 열기'로 연 뒤 알림을 켜세요. 이 화면에서도 회신은 보여요.",
+            )}
+          </span>
+          {"code" in target &&
+            (() => {
+              const href = kakaoOpenExternal(
+                navigator.userAgent,
+                `${location.origin}/s/${target.code}?t=${target.token}`,
+              );
+              return href ? (
+                <a className="btn" href={href}>
+                  {t("다른 브라우저로 열기")}
+                </a>
+              ) : null;
+            })()}
+        </>
+      ) : state === "install" ? (
         <span>
           {user
             ? "아이폰은 공유 → 홈 화면에 추가를 누른 뒤 그 아이콘으로 열고 알림을 켜세요. (iOS 16.4 이상)"
