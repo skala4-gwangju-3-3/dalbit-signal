@@ -95,3 +95,26 @@ test("03~05시 예측이 없으면 거짓 초록 대신 회색 '예측 없음' �
   expect(html).toContain("회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.");
   expect((await render())).not.toContain("회색 칸은");
 });
+
+test("표 위에 색 범례를 두고 지금 시각 칸만 표시하며 전부 초록이면 한 줄로 알린다", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-18T21:30:00+09:00"));
+  try {
+    const html = await render();
+    expect(html.indexOf("색 범례")).toBeLessThan(html.indexOf("<table"));
+    for (const text of ["40 미만", "40 이상", "70 이상", "자료 없음 · 평소 패턴"]) expect(html).toContain(text);
+    expect(html.match(/aria-current="time"/g)).toHaveLength(5);
+    expect(html.match(/aria-label="21시 초록[^>]*aria-current="time"/g)).toHaveLength(5);
+    expect(html).toContain("오늘 밤은 모두 초록 — 노랑·빨강이면 가게에 할 일이 갑니다");
+  } finally {
+    now.mockRestore();
+  }
+});
+
+test("낮 시각에는 지금 칸을 표시하지 않는다", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-18T14:00:00+09:00"));
+  try {
+    expect(await render()).not.toContain('aria-current="time"');
+  } finally {
+    now.mockRestore();
+  }
+});

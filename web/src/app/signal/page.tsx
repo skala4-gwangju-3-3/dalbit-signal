@@ -58,8 +58,8 @@ export default function Signal() {
           </p>
           <a className="foot" href="/about/data">쓰는 데이터와 출처 보기 →</a>
         </div>
-        <section className={styles.reference}>
-          <h2 className={styles.heading}>달빛야장별 인구 기준</h2>
+        <details className={styles.reference}>
+          <summary><h2 className={styles.heading}>달빛야장별 인구 기준</h2></summary>
           <table aria-label="달빛야장별 인구 기준">
             <thead>
               <tr>
@@ -76,7 +76,7 @@ export default function Signal() {
                     <th scope="row">{areas[id]}</th>
                     <td>{source ?? "11월 생활인구"}</td>
                     <td>{source ? (
-                      <><span className="unit">실시간 ·</span> <span className="unit">인근 장소 값</span></>
+                      <><span className="unit">실시간 ·</span> <span className="unit">인근 장소 자료</span></>
                     ) : (
                       <>평소 패턴<span className={styles.limit}>(실시간 인구 장소 없음)</span></>
                     )}</td>
@@ -86,7 +86,7 @@ export default function Signal() {
             </tbody>
           </table>
           <PatternSource />
-        </section>
+        </details>
         <footer className="row">
           <a className="btn primary" href="/try">신고부터 회신까지 체험하기 →</a>
           {/* / serves a standalone HTML document, not an App Router page. */}
