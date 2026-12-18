@@ -44,7 +44,7 @@ def test_ledger_only_when_env_set(tmp_path, monkeypatch):
     monkeypatch.setenv("AI_COST_LEDGER", str(f))
     monkeypatch.setenv("AI_STAGE", "unit")
     assert ledger.append("jev-1.14.0", 1670, 0, 0.00007) is True
-    line = json.loads(f.read_text().strip())
+    line = json.loads(f.read_text(encoding="utf-8").strip())
     assert set(line) == {"ts", "stage", "model", "tokens_in", "tokens_out", "cost_usd"} and line["stage"] == "unit"
     ledger.append("gpt-6-luna", 10, 5, 0.25)
     assert abs(ledger.total(f) - 0.25007) < 1e-9

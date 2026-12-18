@@ -19,6 +19,7 @@ H = {"X-Internal-Secret": "test-secret-xyz"}
 @pytest.fixture
 def client(monkeypatch):  # noqa: ANN001, ANN201
     monkeypatch.setenv("INTERNAL_CRON_SECRET", "test-secret-xyz")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:x@127.0.0.1:1/postgres")  # 풀은 첫 사용 때 연결하므로 DB 없이도 뜬다
     seen: list = []
 
     async def fake_run(sources=None, **kw):  # noqa: ANN001, ANN003, ANN202

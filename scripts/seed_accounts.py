@@ -62,7 +62,7 @@ def main() -> int:
     out_file = SECRETS / "demo_accounts.env"
     saved: dict[str, str] = {}
     if out_file.exists():
-        for line in out_file.read_text().splitlines():
+        for line in out_file.read_text(encoding="utf-8").splitlines():
             if "=" in line:
                 k, _, v = line.partition("=")
                 saved[k] = v
@@ -112,7 +112,7 @@ def main() -> int:
         n = seed_roster(conn, uids)
         print(f"근무 칸 {n}개 넣음(겹치는 칸이 이미 있으면 건너뜀)")
         conn.commit()
-    out_file.write_text("\n".join(f"{k}={v}" for k, v in saved.items()) + "\n")
+    out_file.write_text("\n".join(f"{k}={v}" for k, v in saved.items()) + "\n", encoding="utf-8")
     os.chmod(out_file, stat.S_IRUSR | stat.S_IWUSR)
     print("비밀번호는 demo_accounts.env(권한 600)에만 있다.")
     return 0

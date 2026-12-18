@@ -17,6 +17,7 @@ import csv
 import json
 import math
 import os
+import tempfile
 import random
 import re
 import statistics
@@ -269,8 +270,8 @@ def verdict(summary: dict) -> bool:
 
 def verify(conn, target: int = 20, max_calls: int = 32, areas: list[str] | None = None, per_gu: int = 0) -> dict:
     """구역 안 영업 중 음식점 무작위(시드 고정)에서 카카오로 좌표화되는 target 곳을 모아 두 변환식을 비교한다."""
-    cache_path = Path(os.environ.get("TMPDIR", "/tmp")) / "dalbit_kakao_verify_cache.json"
-    cache: dict[str, list[float] | None] = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    cache_path = Path(tempfile.gettempdir()) / "dalbit_kakao_verify_cache.json"
+    cache: dict[str, list[float] | None] = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
 
     inside_rows = conn.execute(
         """select p.mgtno, p.gu from app.permit_restaurants p join app.zones z on extensions.st_contains(z.geom, p.geom)
@@ -312,7 +313,7 @@ def verify(conn, target: int = 20, max_calls: int = 32, areas: list[str] | None 
             hit = kakao_geocode(q)
             calls += 1
             cache[q] = list(hit) if hit else None
-            cache_path.write_text(json.dumps(cache, ensure_ascii=False))
+            cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         if hit:
             results.append((m, q, hit))
     gu_of = dict(conn.execute("select mgtno, gu from app.permit_restaurants where mgtno = any(%s)", ([m for m, _q, _h in results],)).fetchall())
@@ -348,7 +349,7 @@ def main() -> int:
         print(json.dumps({k: v for k, v in res.items() if k != "variants"}, ensure_ascii=False))
         for v, s in res["variants"].items():
             print(v, {k: s[k] for k in ("n", "median", "max", "mean", "pass")}, "구별:", s["by_gu"])
-        (Path(os.environ.get("TMPDIR", "/tmp")) / "dalbit_permit_verify.json").write_text(json.dumps(res, ensure_ascii=False))
+        (Path(tempfile.gettempdir()) / "dalbit_permit_verify.json").write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
         return 0
 
     if args.stores:

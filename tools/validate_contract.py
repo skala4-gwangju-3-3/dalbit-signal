@@ -10,10 +10,10 @@ CONTRACT_DIR = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(
 spec = yaml.safe_load((CONTRACT_DIR / "openapi.yaml").read_text(encoding="utf-8"))
 
 # 1) 공식 스키마
-base = json.loads((SCR / "oas31base.json").read_text())
-plain = json.loads((SCR / "oas31.json").read_text())
+base = json.loads((SCR / "oas31base.json").read_text(encoding="utf-8"))
+plain = json.loads((SCR / "oas31.json").read_text(encoding="utf-8"))
 from jsonschema_specifications import REGISTRY as BASE_REGISTRY
-extra = [json.loads((SCR / f).read_text()) for f in ("oas31dialect.json", "oas31meta.json")]
+extra = [json.loads((SCR / f).read_text(encoding="utf-8")) for f in ("oas31dialect.json", "oas31meta.json")]
 reg = Registry().with_resources([
     (plain["$id"], Resource.from_contents(plain, default_specification=DRAFT202012)),
     (base["$id"], Resource.from_contents(base, default_specification=DRAFT202012)),
