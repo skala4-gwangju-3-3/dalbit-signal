@@ -275,7 +275,10 @@
           "excluded_reason": null
         }
       ],
-      "open_restaurants": 159
+      "open_restaurants": 159,
+      "pop_mode": "live",
+      "pop_source_name": null,
+      "pop_note": null
     }
   ]
 }

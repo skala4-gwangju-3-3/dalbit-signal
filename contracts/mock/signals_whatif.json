@@ -1349,5 +1349,8 @@
       "sensors_used": [],
       "sensors_excluded": 0
     }
-  ]
+  ],
+  "pop_mode": "live",
+  "pop_source_name": null,
+  "pop_note": null
 }
