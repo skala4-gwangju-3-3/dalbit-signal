@@ -25,13 +25,13 @@ test.each(["", "role=resident", "role=constructor"])(
     for (const name of ["민원인", "상생지원단", "운영"])
       expect(html).toContain(name);
     expect(html).not.toContain("지자체</strong>");
-    expect(html).toContain("상생지원단이 하는 일과 근무표·시연 관리·지자체 이관 목록을 함께 봐요.");
+    expect(html).toContain("상생지원단이 하는 일과 함께 근무표, 시연\u00a0관리, 지자체\u00a0이관\u00a0목록을 봐요.");
   },
 );
 
 test.each([
   ["duty", "맡은 가게의 민원을 확인하고 회신을 승인·지자체 이관해요."],
-  ["ops", "상생지원단이 하는 일과 근무표·시연 관리·지자체 이관 목록을 함께 봐요."],
+  ["ops", "상생지원단이 하는 일과 함께 근무표, 시연\u00a0관리, 지자체\u00a0이관\u00a0목록을 봐요."],
 ])("%s 바로 가기는 첫 HTML부터 안내를 띄우고 세션 역할을 설명한다", (role, description) => {
   const html = render(`role=${role}`);
   expect(html).toContain("열고 있어요…");

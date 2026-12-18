@@ -35,3 +35,7 @@
   background: var(--surface);
   border-color: var(--brand);
 }
+
+.intro { text-wrap: balance; word-break: keep-all; }
+.intro span { display: inline-block; }
+.choices small { text-wrap: balance; word-break: keep-all; }
