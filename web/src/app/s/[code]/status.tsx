@@ -132,7 +132,7 @@ function Receipt({
         </>
       )}
       {p.status === "escalated" ? (
-        <Banner tone="yellow">
+        <Banner>
           {t("24시간 안에 회신하지 못해 지자체 이관 목록에 올렸어요.")}
         </Banner>
       ) : p.status === "hidden" ? (
