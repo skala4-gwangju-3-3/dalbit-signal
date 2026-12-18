@@ -1,0 +1,15 @@
+.notice {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid #bbc4d4;
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.notice strong { font-size: 17px; }
+.notice p { margin: 0; text-wrap: balance; }
+.actions { display: grid; gap: 8px; }

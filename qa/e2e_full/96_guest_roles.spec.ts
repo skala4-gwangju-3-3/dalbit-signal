@@ -21,7 +21,7 @@ async function chooser(page: Page) {
 test("첫 화면에서 다섯 역할을 차례로 바꾼다", async ({ page, auth }) => {
   await page.goto("/");
   await checkScreen(page, "home");
-  await page.getByRole("link", { name: /역할 골라 둘러보기/ }).click();
+  await page.getByRole("link", { name: /화면별로 둘러보기/ }).click();
   await expect(page).toHaveURL("/guest");
   await chooser(page);
   expect(auth).toEqual([]);
@@ -70,7 +70,7 @@ for (const role of Object.keys(roles) as Role[]) {
     await page.reload();
     // 직원 화면의 기존 흐름: 세션이 없으면 로그인으로 가고, 거기서 역할 고르기로 다시 들어간다.
     await expect(page).toHaveURL(/\/login\?next=/);
-    await expect(page.getByRole("link", { name: /역할 골라 둘러보기/ })).toHaveAttribute("href", "/guest");
+    await expect(page.getByRole("link", { name: /화면별로 둘러보기/ })).toHaveAttribute("href", "/guest");
     expect(auth).toEqual([guestPath]);
   });
 }

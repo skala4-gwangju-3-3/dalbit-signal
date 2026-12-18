@@ -285,7 +285,7 @@ test("체험 흐름", async ({ page: p }) => {
   await p.getByRole("button", { name: "직원 로그인" }).click();
   await expect(p).toHaveURL(/\/login$/);
   await expect(
-    p.getByRole("link", { name: /역할 골라 둘러보기/ }),
+    p.getByRole("link", { name: /화면별로 둘러보기/ }),
   ).toHaveAttribute("href", "/guest");
 });
 test("화면 아래쪽 선택칸은 위로 열고, 글자 검색·창 크기 변경을 지원한다", async ({
