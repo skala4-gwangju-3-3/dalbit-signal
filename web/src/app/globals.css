@@ -1980,3 +1980,6 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
   .share-wrap {position:static;}
   .share-wrap .share-fallback {position:fixed;left:12px;right:12px;top:auto;bottom:16px;width:auto;}
 }
+
+/* 따뜻한 금요일 밤 가정 안내 (ops/signal/warm-night.tsx) */
+.warm-note {flex-basis:100%; text-align:right;}

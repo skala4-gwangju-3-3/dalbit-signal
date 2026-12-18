@@ -21,6 +21,10 @@ export default function Signal() {
         <Queries>
           <Board />
         </Queries>
+        <p className="guide">
+          <a href="/guest?role=ops&to=signal">겨울엔 모두 초록이에요. 운영 화면에서 따뜻한 금요일 밤(붐빔·20℃) 가정으로 보기 →</a>{" "}
+          <span className="unit">가정값 · 실제 예보 아님</span>
+        </p>
         <small className="guide">
           <span className="unit">소음: 11월 같은 시간대 평균 · 실시간 아님.</span>{" "}
           <span className="unit">실시간 소음 API 연결 전이라</span>{" "}
