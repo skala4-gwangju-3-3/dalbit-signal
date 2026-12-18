@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "@/lib/toast";
 import { api, csrf, result } from "@/lib/api/client";
 import {
   enable,
@@ -81,12 +82,14 @@ export default function Push({
     set(true);
     onBusy?.(true);
     say("");
+    // 직원 화면은 머리줄 높이가 변하지 않게, 결과 문구를 오른쪽 위 알림창으로 보낸다.
+    const tell = (text: string) => (user ? void toast(text) : say(text));
     try {
       if (action === "test") {
         const { sent, devices } = await result(
           api.POST("/api/v1/push/test", { params: { header: csrf } }),
         );
-        say(
+        tell(
           sent
             ? `기기 ${formatNumber(devices)}대 중 ${formatNumber(sent)}대에 보냈어요`
             : "보내지 못했어요. 알림을 껐다가 다시 켜 주세요.",
@@ -96,9 +99,9 @@ export default function Push({
         !(await enable(target, publicKey)) &&
         Notification.permission === "default"
       )
-        say("알림을 받으려면 권한을 허용해 주세요.");
+        tell("알림을 받으려면 권한을 허용해 주세요.");
     } catch {
-      say(
+      tell(
         "알림을 설정하지 못했어요. 연결과 권한을 확인한 뒤 다시 시도해 주세요.",
       );
     } finally {
@@ -108,6 +111,19 @@ export default function Push({
     }
   }
   const disabled = busy || locked;
+  if (user)
+    return (
+      <StaffPush
+        state={state}
+        busy={busy}
+        disabled={!!disabled}
+        change={change}
+        dismissNotice={() => {
+          store(dismissedKey, true);
+          dismiss(true);
+        }}
+      />
+    );
   return (
     <div
       className="push-control"
@@ -185,6 +201,99 @@ export default function Push({
         </>
       )}
       {!denied && message && <span>{message}</span>}
+    </div>
+  );
+}
+
+// 직원 머리줄의 알림 설정: 항상 같은 크기의 단추 하나. 상태와 조작은 눌러서 여는 작은 메뉴에 넣는다.
+function StaffPush({
+  state,
+  busy,
+  disabled,
+  change,
+  dismissNotice,
+}: {
+  state: string;
+  busy: boolean;
+  disabled: boolean;
+  change: (action: "test" | "off" | "on") => void;
+  dismissNotice: () => void;
+}) {
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function away(event: Event) {
+      const el = panel.current;
+      if (el?.open && event.target instanceof Node && !el.contains(event.target))
+        el.open = false;
+    }
+    document.addEventListener("click", away);
+    document.addEventListener("focusin", away);
+    return () => {
+      document.removeEventListener("click", away);
+      document.removeEventListener("focusin", away);
+    };
+  }, []);
+  const on = state === "on";
+  return (
+    <div className="push-control push-menu" aria-busy={busy}>
+      <details
+        ref={panel}
+        className="push-pop"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && e.currentTarget.open) {
+            e.currentTarget.open = false;
+            e.currentTarget.querySelector("summary")?.focus();
+          }
+        }}
+      >
+        <summary className="btn" aria-label={on ? "알림 설정, 켜짐" : "알림 설정, 꺼짐"}>
+          <i className="push-dot" data-on={on || undefined} aria-hidden="true" />
+          알림 설정
+        </summary>
+        <div className="push-panel">
+          {on ? (
+            <>
+              <strong>알림 켜짐</strong>
+              <div className="push-actions">
+                <Button disabled={disabled} onClick={() => change("test")}>
+                  시험 알림
+                </Button>
+                <Button disabled={disabled} onClick={() => change("off")}>
+                  끄기
+                </Button>
+              </div>
+            </>
+          ) : state === "denied" ? (
+            <>
+              <p>{deniedNotice}</p>
+              <div className="push-actions">
+                <Button aria-label="알림 안내 닫기" onClick={dismissNotice}>
+                  닫기
+                </Button>
+              </div>
+            </>
+          ) : state === "install" ? (
+            <p>아이폰은 공유 → 홈 화면에 추가를 누른 뒤 그 아이콘으로 열고 알림을 켜세요. (iOS 16.4 이상)</p>
+          ) : state === "unsupported" ? (
+            <p>이 브라우저는 알림을 지원하지 않아요.</p>
+          ) : state === "inapp" ? (
+            <p>앱 안에서는 알림을 받을 수 없어요. 다른 브라우저로 연 뒤 알림을 켜세요.</p>
+          ) : (
+            <>
+              <p>
+                {state === "switch"
+                  ? "이 기기의 직원 알림을 지금 계정으로 바꿔요."
+                  : "이 기기는 알림이 꺼져 있어요."}
+              </p>
+              <div className="push-actions">
+                <Button disabled={disabled} onClick={() => change("on")}>
+                  알림 켜기
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </details>
     </div>
   );
 }

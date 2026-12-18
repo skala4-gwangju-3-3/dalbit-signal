@@ -9,6 +9,15 @@ import { interval, receivedAt } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import { Button, ErrorState, WriteButton } from "./ui";
 import { PushNotice } from "./staff";
+import { toast } from "@/lib/toast";
+
+const urgentKinds = new Set<S["Notification"]["kind"]>([
+  "escalated",
+  "ack_overdue",
+  "action_overdue",
+  "reply_due_1h",
+  "zone_alert",
+]);
 
 export async function markRead(me: Pick<S["Me"], "read_only">, nid: number) {
   if (me.read_only === true) return;
@@ -92,6 +101,62 @@ export function Alerts({
     }
     last.current = newest;
   }, [q.data]);
+  async function open(n: S["Notification"]) {
+    if (panel.current) {
+      panel.current.open = false;
+      panel.current.querySelector("summary")?.focus();
+    }
+    fail(null);
+    if (n.report_id) select(n.report_id);
+    try {
+      await markRead(me, n.id);
+      if (!n.report_id && me.role !== "merchant") {
+        router.push("/ops/duty" + (n.area_id ? `?area=${n.area_id}` : ""));
+        return;
+      }
+      if (!me.read_only) await q.refetch();
+    } catch (e) {
+      fail(e);
+      if (panel.current) panel.current.open = true;
+    }
+  }
+  // 새 알림이 오면 오른쪽 위에 알림창을 띄운다. 처음 불러온 목록은 이미 있던 것이라 띄우지 않는다.
+  const seen = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (!q.data) return;
+    if (seen.current === null) {
+      seen.current = new Set(q.data.items.map((n) => n.id));
+      return;
+    }
+    const fresh = q.data.items
+      .filter((n) => !seen.current!.has(n.id))
+      .sort((a, b) => a.id - b.id);
+    for (const n of fresh) {
+      seen.current.add(n.id);
+      if (n.read_at) continue;
+      const where = n.zone_name || (n.area_id && areas[n.area_id]) || "";
+      toast(
+        <>
+          {notice[n.kind]}
+          {n.count != null && ` ${formatNumber(n.count)}건`}
+          {where && <small className="toast-where">{where}</small>}
+        </>,
+        {
+          id: `alert-${n.id}`,
+          urgent: urgentKinds.has(n.kind),
+          onOpen: () => void open(n),
+        },
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.data]);
+  useEffect(() => {
+    const show = () => {
+      if (panel.current) panel.current.open = true;
+    };
+    window.addEventListener("dalbit:open-alerts", show);
+    return () => window.removeEventListener("dalbit:open-alerts", show);
+  }, []);
   if (!q.data)
     return q.error ? (
       <Button className="alert-retry" onClick={() => q.refetch()}>
@@ -113,7 +178,6 @@ export function Alerts({
     >
       <summary
         className="btn"
-        aria-live="polite"
         aria-label={`안 읽은 알림 ${formatNumber(q.data.unread)}건`}
       >
         <svg
@@ -140,27 +204,7 @@ export function Alerts({
               className="record"
               data-read={!!n.read_at}
               aria-description={n.read_at ? "읽음" : "안 읽음"}
-              onClick={async () => {
-                if (panel.current) {
-                  panel.current.open = false;
-                  panel.current.querySelector("summary")?.focus();
-                }
-                fail(null);
-                if (n.report_id) select(n.report_id);
-                try {
-                  await markRead(me, n.id);
-                  if (!n.report_id && me.role !== "merchant") {
-                    router.push(
-                      "/ops/duty" + (n.area_id ? `?area=${n.area_id}` : ""),
-                    );
-                    return;
-                  }
-                  if (!me.read_only) await q.refetch();
-                } catch (e) {
-                  fail(e);
-                  if (panel.current) panel.current.open = true;
-                }
-              }}
+              onClick={() => open(n)}
             >
               <span className="meta-parts">
                 <span>
