@@ -23,6 +23,30 @@ const fail = (n: number) =>
     n,
     n === 429 ? { "Retry-After": "120" } : undefined,
   );
+// ?mock=yajang: 운영 계정에 달빛야장 1기 6곳을 더해 상권 목록·빈 화면을 눈으로 확인한다(신고 0건).
+const yjIds = Object.keys(yajangSources) as (keyof typeof yajangSources)[];
+const withYajang = <T extends { area_ids: S["AreaId"][] }>(me: T, sc: string) => {
+  if (sc === "yajang")
+    for (const id of yjIds) if (!me.area_ids.includes(id)) me.area_ids.push(id);
+  return me;
+};
+const yajangAreas = (list: S["AreaList"]) => {
+  const base = list.areas[0];
+  for (const id of yjIds)
+    list.areas.push({
+      ...structuredClone(base),
+      id,
+      name: areas[id],
+      poi_code: null,
+      zones: base.zones.map((z, i) => ({
+        ...structuredClone(z),
+        id: `${id}-${i + 1}`,
+        name: `${areas[id]} ${i + 1}구역`,
+        qr_token: null,
+      })),
+    } as S["AreaList"]["areas"][number]);
+  return list;
+};
 const stateKey = "dalbit.mock.reports";
 const guestMe = () => ({
   ...fixture<"Me">("me_ops"),
@@ -115,13 +139,13 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         return fail(403);
       if (q.has("wi_congest")) sc = "what_if";
       if (load<string>("dalbit.mock.role", "") === "guest") {
-        if (id === "getMe") return json(guestMe());
+        if (id === "getMe") return json(withYajang(guestMe(), sc));
         if (staff && post && id !== "logout" && id !== "login") return fail(403);
         if (id === "listAreas") {
           const list = fixture<"AreaList">("areas");
           for (const area of list.areas)
             for (const zone of area.zones) zone.qr_token = null;
-          return json(list);
+          return json(sc === "yajang" ? yajangAreas(list) : list);
         }
       }
       if (q.get("preview") === "true") sc = "preview";
@@ -187,8 +211,12 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         if (sc === "disabled")
           for (const k of Object.keys(me.features))
             Object.assign(me.features, { [k]: false });
-        return json(me);
+        return json(withYajang(me, sc));
       }
+      if (id === "listAreas" && sc === "yajang")
+        return json(yajangAreas(data as S["AreaList"]));
+      if (id === "getPublicConfig" && sc === "yajang")
+        (data as S["PublicConfig"]).features.yajang = true;
       if (id === "readNotification")
         store("dalbit.mock.read", [
           ...load<number[]>("dalbit.mock.read", []),

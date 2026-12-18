@@ -4,6 +4,7 @@ import { api, result } from "@/lib/api/client";
 import { formatNumber } from "@/lib/number";
 import { aiServiceName } from "@/lib/ops-labels";
 import { formatTime, periodEnd } from "@/lib/time";
+import { WhyLive } from "@/components/why-live";
 import { Public } from "@/components/public";
 import { Card, Wait, Table } from "@/components/ui";
 
@@ -58,6 +59,7 @@ export default function About() {
             <Wait q={q} />
           ) : (
             <>
+              {cfg.features.yajang && <WhyLive question open />}
               <ul className="source-summary">
                 <li>
                   운영 상권: 성수카페거리, 건대입구역, 사당역, 가로수길,{" "}

@@ -193,7 +193,7 @@ function Print() {
             label="상권"
             options={["all", ...available.map((a) => a.id)]}
             labels={areaOptions}
-            groups={areaGroups(available.map((a) => a.id))}
+            {...areaGroups(available.map((a) => a.id))}
             value={area}
             onChange={setArea}
           />

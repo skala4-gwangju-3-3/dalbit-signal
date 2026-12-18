@@ -78,8 +78,34 @@ export const noise = {
   none: "소음 센서 없음(축 제외)",
 };
 
-// 상권 고르기 묶음 제목. 달빛야장 1기 6곳을 서울시 실시간 장소 5곳과 섞지 않는다(스위치 꺼짐이면 6곳이 없어 묶음을 안 그린다).
+// 상권 고르기 묶음. 달빛야장 1기 6곳을 서울시 실시간 장소 5곳과 섞지 않는다(스위치 꺼짐이면 6곳이 없어 묶음을 안 그린다).
 export const areaGroup = (v: string) =>
   v === "all" ? "" : v.startsWith("yj-") ? "달빛야장 1기" : "실시간 데이터 상권";
+export const groupNotes: Record<string, string> = {
+  "실시간 데이터 상권": "서울시 실시간 인구 자료가 있는 곳",
+  "달빛야장 1기": "서울시 선정 6곳 · 옆 실시간 상권 자료로 계산",
+};
+const tone = (v: string) =>
+  v === "all" ? undefined : v.startsWith("yj-") ? "yj" : "live";
+// 1기 항목 옆에 작게 보이는 자료 출처.
+export const areaHint = (v: string) =>
+  v in yajangSources
+    ? (yajangSources[v as YajangId]
+        ? `${yajangSources[v as YajangId]} 자료`
+        : "평소 패턴 · 실시간 아님")
+    : undefined;
+export const areaTag = (v: string) => (v.startsWith("yj-") ? "1기" : undefined);
+// 자료 정상 배지 옆에 붙는 자료 종류.
+export const areaSource = (v: string) =>
+  v in yajangSources
+    ? (yajangSources[v as YajangId]
+        ? `옆 상권 자료(${yajangSources[v as YajangId]})`
+        : "평소 패턴 · 실시간 아님")
+    : v === "all"
+      ? undefined
+      : "서울시 실시간 자료";
+// Select에 펼쳐 넣는 묶음 속성. 1기가 없으면(스위치 꺼짐) 묶음을 그리지 않는다.
 export const areaGroups = (options: readonly string[]) =>
-  options.some((v) => v.startsWith("yj-")) ? areaGroup : undefined;
+  options.some((v) => v.startsWith("yj-"))
+    ? { groups: areaGroup, groupNotes, tones: tone, hints: areaHint, tags: areaTag }
+    : undefined;
