@@ -417,7 +417,7 @@ def test_demo_reset_repeated_codes_unique(ops):
         r = ops.post("/api/v1/demo/reset")
         assert r.status_code == 200, r.text
         ids = r.json()["demo_case_ids"]
-        assert len(ids) == 2
+        assert len(ids) == 3
         for i in ids:
             code = ops.get(f"/api/v1/reports/{i}").json()["public_code"]
             assert code.startswith("SS2-D") and code not in codes
@@ -426,13 +426,13 @@ def test_demo_reset_repeated_codes_unique(ops):
 
 @prod_reset
 def test_demo_reset_age_and_isolation(client, ops, created_reports):
-    """시연 초기화(30초 안) → 시연 신고 2건 → 한 건만 +1441분 → 그 건만 자치구 인계 → 되돌리기."""
+    """시연 초기화(30초 안) → 시연 신고 3건 → 한 건만 +1441분 → 그 건만 자치구 인계 → 되돌리기."""
     r = ops.post("/api/v1/demo/reset")
     assert r.status_code == 200, r.text
     validate_response("demoReset", 200, r.json())
     body = r.json()
-    assert body["took_ms"] < 30000 and len(body["demo_case_ids"]) == 2 and body["synthetic_count"] in (synthetic.total_count(False), synthetic.total_count(True))
-    a, b = body["demo_case_ids"]
+    assert body["took_ms"] < 30000 and len(body["demo_case_ids"]) == 3 and body["synthetic_count"] in (synthetic.total_count(False), synthetic.total_count(True))
+    a, b, _awaiting = body["demo_case_ids"]
     # 시연 신고가 아닌 신고는 age 불가(409)
     plain = post_report(client, "SS-2", "시험 신고: 소음")
     created_reports.append(plain.json()["public_code"])

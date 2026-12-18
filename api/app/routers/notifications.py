@@ -27,7 +27,7 @@ async def list_notifications(request: Request, since: datetime | None = None, p:
     base = (
         " from app.notifications n left join app.reports r on r.id = n.report_id left join app.zones z on z.id = r.zone_id"
         f" where n.voided_at is null and {tsql} and n.created_at > now() - interval '3 days'"
-        " and (r.id is null or (r.archived_at is null and not r.is_sandbox and r.status <> 'hidden'))"
+        " and (r.id is null or (r.archived_at is null and not r.is_sandbox and not r.is_test and r.status <> 'hidden'))"
     )
     async with db.tx() as conn:
         sql = (

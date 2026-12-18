@@ -48,6 +48,9 @@ export function periodEnd(
   const end = formatTime(to, "relative", now);
   return day(from) !== day(to) && day(to) === day(now) ? `오늘 ${end}` : end;
 }
+// "12월 12일 20:09" — 요일 없이 날짜와 시각(연도가 같은 해 기록용)
+export const dateClock = (iso: string) =>
+  `${md.format(new Date(iso))} ${hm.format(new Date(iso))}`;
 export const clock = (iso?: string | null) => formatTime(iso, "clock");
 export const dateTime = (iso?: string | null) => formatTime(iso, "full");
 export const receivedAt = (iso: string, now: string) =>
@@ -67,8 +70,16 @@ export function duration(minutes: number) {
   const min = Math.round(minutes);
   return `${min >= 60 ? formatNumber(Math.floor(min / 60)) + "시간 " : ""}${min % 60}분`;
 }
+// 24시간이 넘으면 일 단위로: "5일 2시간 지남"(122시간 21분 지남처럼 읽기 어려운 표기를 피한다)
+export function longSpan(minutes: number) {
+  const min = Math.round(minutes);
+  if (min < 1440) return duration(min);
+  const days = Math.floor(min / 1440);
+  const hours = Math.floor((min % 1440) / 60);
+  return `${formatNumber(days)}일${hours ? ` ${hours}시간` : ""}`;
+}
 export function remaining(seconds: number) {
-  return `${duration(Math.ceil(Math.abs(seconds) / 60))} ${seconds < 0 ? "지남" : "남음"}`;
+  return `${longSpan(Math.ceil(Math.abs(seconds) / 60))} ${seconds < 0 ? "지남" : "남음"}`;
 }
 export function interval(ms?: number, fallback = 3000) {
   return (ms ?? fallback) || false;

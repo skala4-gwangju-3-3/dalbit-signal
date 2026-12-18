@@ -5,7 +5,7 @@ import hashlib
 import hmac
 import secrets
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -66,12 +66,72 @@ def _ops(): # noqa: ANN202
 
 
 DEMO_ROSTER_AREAS = ["seongsu-cafe", "kondae"]
-DEMO_ROSTER_HOURS = 8
+KST = timezone(timedelta(hours=9))
+SHIFT_H = 4  # 근무 칸 길이: 02·06·10·14·18·22시에 시작하는 4시간 칸(seed_accounts.py 의 18·22·02 칸과 같은 눈금)
+MIN_PIECE = timedelta(minutes=15)
+
+
+def roster_window(now: datetime) -> tuple[datetime, datetime, int]:
+    """초기화가 만드는 구간 [w0, w1)과 '지금'이 든 칸의 번호. 모두 정시(02·06·10·14·18·22시) 눈금 위.
+    오늘 밤 18:00부터 시작해 다음 날 06:00까지(자정~06시에는 어제 18:00부터), 낮에는 지금 칸부터 이어서 빈틈이 없고 지금보다 8시간 이상 앞까지 덮는다."""
+    k = now.astimezone(KST)
+    night = k.replace(hour=18, minute=0, second=0, microsecond=0)
+    if k.hour < 6:
+        night -= timedelta(days=1)
+    anchor = k.replace(hour=2, minute=0, second=0, microsecond=0)
+    if k < anchor:
+        anchor -= timedelta(days=1)
+    cur = anchor + timedelta(hours=SHIFT_H * int((k - anchor) // timedelta(hours=SHIFT_H)))
+    w0 = min(night, cur)
+    w1 = max(night, cur) + timedelta(hours=12)
+    return w0.astimezone(UTC), w1.astimezone(UTC), int((cur - w0) // timedelta(hours=SHIFT_H))
+
+
+def roster_plan(now: datetime, pools: dict[str, list[str]]) -> dict[str, list[tuple[datetime, datetime, str, str | None]]]:
+    """상권별 근무 칸. 지금 칸은 성수=주 당번(pool[0]), 건대=그다음 사람이고, 칸마다 한 사람씩 돌려 두 상권이 같은 시각에 같은 사람이 되지 않게 한다.
+    예비는 다음 칸 사람. 사람이 한 명뿐이면 어쩔 수 없이 같은 사람."""
+    w0, w1, c = roster_window(now)
+    n_slots = int((w1 - w0) // timedelta(hours=SHIFT_H))
+    out: dict[str, list[tuple[datetime, datetime, str, str | None]]] = {}
+    for ai, area in enumerate(DEMO_ROSTER_AREAS):
+        pool = pools.get(area) or []
+        if not pool:
+            continue
+        n = len(pool)
+        rows = []
+        for i in range(n_slots):
+            who = pool[(i - c + ai) % n]
+            bk = pool[(i + 1 - c + ai) % n] if n > 1 else None
+            rows.append((w0 + timedelta(hours=SHIFT_H * i), w0 + timedelta(hours=SHIFT_H * (i + 1)), who, bk))
+        out[area] = rows
+    return out
+
+
+def _free_pieces(a: datetime, b: datetime, busy: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
+    """[a,b) 에서 busy(사람이 직접 쓴 칸)와 겹치는 부분을 뺀 조각. 15분 미만 조각은 버린다."""
+    pieces = [(a, b)]
+    for bs, be in sorted(busy):
+        nxt = []
+        for x, y in pieces:
+            if be <= x or bs >= y:
+                nxt.append((x, y))
+                continue
+            if bs > x:
+                nxt.append((x, bs))
+            if be < y:
+                nxt.append((be, y))
+        pieces = nxt
+    return [(x, y) for x, y in pieces if y - x >= MIN_PIECE]
+
+
+# 사람이 쓴 칸 = 같은 상권·같은 created_at 의 roster_changes 'put' 이 있는 칸. 초기화·seed·옛 칸은 지워도 된다.
+HUMAN_ROW = "exists (select 1 from app.roster_changes rc where rc.reason = 'put' and rc.area_id = d.area_id and rc.created_at = d.created_at)"
 
 
 async def rebuild_demo_roster(conn: Any, actor: UUID | None, now: datetime | None = None) -> int:
-    """성수·건대의 '지금부터 8시간' 근무 칸을 무대 휴대폰 당번(settings.demo_duty.primary)=주, backup=예비로 다시 만든다.
-    겹치는 칸은 잘라 낸다(앞 칸은 지금에서 끝, 뒤 칸은 8시간 뒤부터). 계정이 없으면 건드리지 않는다."""
+    """성수·건대의 당번표를 정시(4시간) 칸으로 다시 만든다. 오늘 밤 18:00부터 빈틈·겹침 없이, 상권마다 다른 사람.
+    무대 휴대폰 당번(settings.demo_duty.primary)이 지금 성수 당번, backup 이 지금 건대 당번이다. 계정이 없으면 건드리지 않는다.
+    지우는 것은 초기화·seed·옛 칸뿐이다: 당번이 직접 쓴 칸(roster_changes 'put')은 그대로 두고 그 시간은 비워 둔다."""
     dd = await appsettings.get("demo_duty", {}) or {}
     primary, backup = dd.get("primary"), dd.get("backup")
     if not primary:
@@ -81,37 +141,120 @@ async def rebuild_demo_roster(conn: Any, actor: UUID | None, now: datetime | Non
     if primary not in ok:
         return 0
     backup = backup if backup in ok and backup != primary else None
-    t0 = (now or datetime.now(UTC)).replace(second=0, microsecond=0)
-    t1 = t0 + timedelta(hours=DEMO_ROSTER_HOURS)
     a = DEMO_ROSTER_AREAS
-    cur = await conn.execute("select count(*)::int as n from app.duty_roster where area_id = any(%s) and starts_at < %s and ends_at > %s", (a, t1, t0))
+    now = (now or datetime.now(UTC)).replace(second=0, microsecond=0)
+    pools: dict[str, list[str]] = {}
+    for area in a:
+        cur = await conn.execute(
+            "select user_id from app.profiles where role = 'duty' and active and %s = any(area_ids) order by display_name, user_id", (area,)
+        )
+        others = [str(r["user_id"]) for r in await cur.fetchall() if str(r["user_id"]) not in (primary, backup)]
+        pools[area] = [primary, *([backup] if backup else []), *others]
+    plan = roster_plan(now, pools)
+    w0, w1, _ = roster_window(now)
+    cur = await conn.execute(
+        f"select d.area_id, d.starts_at, d.ends_at from app.duty_roster d where d.area_id = any(%s) and d.starts_at < %s and d.ends_at > %s and {HUMAN_ROW}", (a, w1, w0)
+    )
+    human: dict[str, list[tuple[datetime, datetime]]] = {x: [] for x in a}
+    for r in await cur.fetchall():
+        human[r["area_id"]].append((r["starts_at"], r["ends_at"]))
+    cur = await conn.execute("select count(*)::int as n from app.duty_roster where area_id = any(%s) and starts_at < %s and ends_at > %s", (a, w1, w0))
     before = (await cur.fetchone() or {"n": 0})["n"]
-    # 앞서 초기화가 만든 칸(roster_changes 'demo_reset' 과 created_at 이 같은 칸)이 지금을 지나고 있으면 자르지 않고 지운다.
-    # 자르면 초기화할 때마다 1~3분짜리 칸이 하나씩 남는다(운영 QA 12/18 02:41~02:48 에 8줄). 원래 근무표 칸은 건드리지 않는다.
-    await conn.execute(
-        "delete from app.duty_roster d where d.area_id = any(%s) and d.ends_at > %s and exists (select 1 from app.roster_changes rc "
-        "where rc.reason = 'demo_reset' and rc.area_id = d.area_id and rc.created_at = d.created_at)",
-        (a, t0),
+    # 구간 안의 초기화·seed·옛 칸을 지운다(구간 밖으로 삐져나온 꼬리는 15분 이상이면 되살린다). 사람이 쓴 칸은 지우지 않는다.
+    cur = await conn.execute(
+        f"select d.area_id, d.starts_at, d.ends_at, d.user_id, d.backup_user_id, d.created_at from app.duty_roster d where d.area_id = any(%s) and d.starts_at < %s and d.ends_at > %s and not {HUMAN_ROW}",
+        (a, w1, w0),
     )
+    stale = await cur.fetchall()
     await conn.execute(
-        "insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id, created_at) "
-        "select area_id, %s, ends_at, user_id, backup_user_id, created_at from app.duty_roster where area_id = any(%s) and starts_at < %s and ends_at > %s",
-        (t1, a, t0, t1),
+        f"delete from app.duty_roster d where d.area_id = any(%s) and d.starts_at < %s and d.ends_at > %s and not {HUMAN_ROW}", (a, w1, w0)
     )
-    await conn.execute("update app.duty_roster set ends_at = %s where area_id = any(%s) and starts_at < %s and ends_at > %s", (t0, a, t0, t0))
-    await conn.execute("update app.duty_roster set starts_at = %s where area_id = any(%s) and starts_at >= %s and starts_at < %s and ends_at > %s", (t1, a, t0, t1, t1))
-    await conn.execute("delete from app.duty_roster where area_id = any(%s) and starts_at >= %s and ends_at <= %s", (a, t0, t1))
-    await conn.execute("delete from app.duty_roster where area_id = any(%s) and ends_at - starts_at < interval '15 minutes'", (a,))
+    # 예전 초기화가 남긴 15분 미만 토막(구간 밖)도 정리한다. 사람이 쓴 칸은 길이와 상관없이 둔다.
+    await conn.execute(f"delete from app.duty_roster d where d.area_id = any(%s) and d.ends_at - d.starts_at < interval '15 minutes' and not {HUMAN_ROW}", (a,))
     async with conn.cursor() as c2:
+        tails = []
+        for r in stale:
+            for x, y in ((r["starts_at"], min(r["ends_at"], w0)), (max(r["starts_at"], w1), r["ends_at"])):
+                if y - x >= MIN_PIECE:
+                    tails.append((r["area_id"], x, y, r["user_id"], r["backup_user_id"], r["created_at"]))
+        if tails:
+            await c2.executemany("insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id, created_at) values (%s, %s, %s, %s, %s, %s)", tails)
+        ins = [(area, x, y, who, bk) for area, rows in plan.items() for s, e, who, bk in rows for x, y in _free_pieces(s, e, human[area])]
+        await c2.executemany("insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id) values (%s, %s, %s, %s, %s)", ins)
         await c2.executemany(
-            "insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id) values (%s, %s, %s, %s, %s)",
-            [(x, t0, t1, primary, backup) for x in a],
+            "insert into app.roster_changes (area_id, from_at, to_at, actor_id, reason, before_n, after_n) values (%s, %s, %s, %s, 'demo_reset', %s, %s)",
+            [(x, w0, w1, actor, before if i == 0 else 0, sum(1 for t in ins if t[0] == x)) for i, x in enumerate(plan)],
         )
-        await c2.executemany(
-            "insert into app.roster_changes (area_id, from_at, to_at, actor_id, reason, before_n, after_n) values (%s, %s, %s, %s, 'demo_reset', %s, 1)",
-            [(x, t0, t1, actor, before) for x in a],
-        )
-    return len(a)
+    return len(plan)
+
+# 시연 신고(처리 중)의 기한 기준 시각을 접수 시각보다 뒤로 미루는 분. 긴급(소음) 1건은 약 1시간, 보통(쓰레기) 건은 4시간 뒤가 열람 기한.
+DEMO_DUE_SHIFT_MIN = (50, 240)
+AWAITING_REPLY_CASE = ("passage", "normal", "가게 앞 입간판이 보행로를 막고 있다는 신고", "가게 앞 입간판이 보행로를 막고 있어요", "warned")
+
+
+async def _new_demo_code(conn: Any) -> str:
+    """시연 신고 번호: 'SS2-D' + 무작위 3자. 보관된 예전 시연 건과 겹치면 다시 뽑는다(예전 방식은 시각 기반 704가지라
+    초기화를 여러 번 하면 reports_public_code_key 충돌로 500이 났다. 운영 종단 시험에서 재현)."""
+    for _ in range(20):
+        code = "SS2-D" + "".join(secrets.choice(CROCKFORD) for _ in range(3))
+        cur = await conn.execute("select 1 from app.reports where public_code = %s", (code,))
+        if await cur.fetchone() is None:
+            return code
+    raise ApiError(500, "INTERNAL", "시연 신고 번호를 만들지 못했어요. 다시 눌러 주세요.")
+
+
+async def _insert_awaiting_reply_case(conn: Any) -> str:
+    """성수카페거리 2구역의 '회신 대기' 시연 신고 1건: 조치까지 끝났고 AI 초안이 채워져 있으며 아직 회신 전.
+    둘러보기(당번)에서 초안을 읽기 전용으로 볼 수 있다. 접수는 초기화 50분 전이라 회신 기한(24시간)은 한참 남는다."""
+    cat, urg, summary, text, action = AWAITING_REPLY_CASE
+    code = await _new_demo_code(conn)
+    draft, _ = default_reply(cat, "final", "ko", action)
+    cur = await conn.execute(
+        "with z as (select id, area_id from app.zones where id = 'SS-2'), "
+        "st as (select coalesce(array_agg(id), '{}'::uuid[]) as ids from app.stores where zone_id = 'SS-2' and active), "
+        "c as (select now() - interval '50 minutes' as t), "
+        "dt as (select d.* from c, app.due_times(c.t, %(urg)s::app.urgency) d), "
+        "ins as (insert into app.reports (public_code, zone_id, area_id, lang, text_masked, summary_ko, category, urgency, rule_category, rule_urgency, ai_source, ai_attempted_at, "
+        " status, store_ids, created_at, ack_due_at, action_due_at, reply_due_at, acked_at, resolved_at, resolve_code, is_demo_case) "
+        " select %(code)s, z.id, z.area_id, 'ko', %(text)s, %(summary)s, %(cat)s::app.category, %(urg)s::app.urgency, %(cat)s::app.category, %(urg)s::app.urgency, 'rule', c.t, "
+        " 'resolved', st.ids, c.t, dt.ack_due, dt.action_due, dt.reply_due, c.t + interval '6 minutes', c.t + interval '27 minutes', %(action)s::app.resolve_code, true "
+        " from z, st, c, dt returning id, store_ids, created_at, resolve_code), "
+        "rp as (insert into app.replies (report_id, lang, draft_text, draft_source, draft_created_at) select id, 'ko', %(draft)s, 'template', created_at + interval '30 minutes' from ins returning 1), "
+        "ev as (insert into app.report_events (report_id, type, actor_role, detail, created_at) "
+        " select id, 'received', 'system', '{}'::jsonb, created_at from ins "
+        " union all select id, 'assigned', 'system', jsonb_build_object('stores', cardinality(store_ids)), created_at + interval '1 second' from ins "
+        " union all select id, 'acked', 'merchant', '{}'::jsonb, created_at + interval '6 minutes' from ins "
+        " union all select id, 'resolved', 'merchant', jsonb_build_object('code', resolve_code::text), created_at + interval '27 minutes' from ins "
+        " union all select id, 'draft_created', 'duty', '{}'::jsonb, created_at + interval '30 minutes' from ins returning 1) "
+        "select id from ins",
+        {"urg": urg, "code": code, "text": text, "summary": summary, "cat": cat, "action": action, "draft": draft},
+    )
+    return str((await cur.fetchone())["id"])  # type: ignore[index]
+
+
+# 가상 신고마다 처리 기록(접수→배정→열람→조치→초안→회신 또는 자동 인계)을 만든다. 기록이 없는 가상 신고에만(여러 번 눌러도 그대로).
+SYNTH_EVENTS_SQL = """
+insert into app.report_events (report_id, type, actor_role, detail, created_at)
+select r.id, x.type, x.role, x.detail, x.at
+  from app.reports r
+  cross join lateral (values
+    (1, 'received',      'system',   '{}'::jsonb, r.created_at),
+    (2, 'assigned',      'system',   jsonb_build_object('stores', cardinality(r.store_ids)), r.created_at + interval '1 second'),
+    (3, 'acked',         'merchant', '{}'::jsonb, r.acked_at),
+    (4, 'resolved',      'merchant', jsonb_build_object('code', r.resolve_code::text), r.resolved_at),
+    (5, 'draft_created', 'duty',     '{}'::jsonb, r.replied_at - interval '2 minutes'),
+    (6, 'replied',       'duty',     jsonb_build_object('kind', 'final'), r.replied_at),
+    (7, 'auto_escalated', 'system',  jsonb_build_object('demo_shift_min', 0), r.escalated_at)
+  ) as x(ord, type, role, detail, at)
+ where r.is_synthetic and r.archived_at is null and x.at is not null
+   and not exists (select 1 from app.report_events e where e.report_id = r.id)
+ order by r.created_at, r.id, x.ord
+"""
+
+
+async def _seed_synthetic_events(conn: Any) -> int:
+    cur = await conn.execute(SYNTH_EVENTS_SQL)
+    return int(cur.rowcount)
 
 
 @router.post("/api/v1/demo/reset")
@@ -157,20 +300,14 @@ async def demo_reset(request: Request, p: Principal = _ops()):
         cur = await conn.execute("select count(*)::int as n from app.reports where is_synthetic and archived_at is null")
         syn = (await cur.fetchone() or {"n": 0})["n"]
         ids: list[str] = []
-        for cat, urg, summary, text in DEMO_CASES:
-            # 시연 신고 번호: 'SS2-D' + 무작위 3자. 보관된 예전 시연 건과 겹치면 다시 뽑는다(예전 방식은 시각 기반 704가지라
-            # 초기화를 여러 번 하면 reports_public_code_key 충돌로 500이 났다. 운영 종단 시험에서 재현).
-            for _ in range(20):
-                code = "SS2-D" + "".join(secrets.choice(CROCKFORD) for _ in range(3))
-                cur = await conn.execute("select 1 from app.reports where public_code = %s", (code,))
-                if await cur.fetchone() is None:
-                    break
-            else:
-                raise ApiError(500, "INTERNAL", "시연 신고 번호를 만들지 못했어요. 다시 눌러 주세요.")
+        for (cat, urg, summary, text), shift in zip(DEMO_CASES, DEMO_DUE_SHIFT_MIN, strict=True):
+            code = await _new_demo_code(conn)
+            # 열람·조치 기한은 규칙(30분·120분, 긴급 10분·30분)을 그대로 쓰되 기준 시각만 뒤로 밀어 초기화 직후 몇 분 만에 줄줄이
+            # '기한 지남'이 되지 않게 한다(시연 자료의 시각만). 회신 기한은 접수 24시간 뒤 그대로라 +20시간·+24시간 시간 이동이 맞는다.
             cur = await conn.execute(
                 "with z as (select id, area_id from app.zones where id = 'SS-2'), "
                 "st as (select coalesce(array_agg(id), '{}'::uuid[]) as ids from app.stores where zone_id = 'SS-2' and active), "
-                "dt as (select * from app.due_times(now(), %s::app.urgency)), "
+                "dt as (select s.ack_due, s.action_due, r.reply_due from app.due_times(now() + make_interval(mins => %s), %s::app.urgency) s, app.due_times(now(), %s::app.urgency) r), "
                 "ins as (insert into app.reports (public_code, zone_id, area_id, lang, text_masked, summary_ko, category, urgency, rule_category, rule_urgency, ai_source, "
                 " ai_attempted_at, status, store_ids, ack_due_at, action_due_at, reply_due_at, is_demo_case) "
                 " select %s, z.id, z.area_id, 'ko', %s, %s, %s::app.category, %s::app.urgency, %s::app.category, %s::app.urgency, 'rule', now(), 'assigned', st.ids, "
@@ -180,9 +317,11 @@ async def demo_reset(request: Request, p: Principal = _ops()):
                 "nt as (insert into app.notifications (report_id, kind, target_role, target_store_id) select ins.id, 'new_report', null, sid from ins, unnest(ins.store_ids) sid "
                 " union all select ins.id, 'new_report', 'duty', null from ins union all select ins.id, 'new_report', 'ops', null from ins on conflict do nothing returning 1) "
                 "select id from ins",
-                (urg, code, text, summary, cat, urg, cat, urg),
+                (shift, urg, urg, code, text, summary, cat, urg, cat, urg),
             )
             ids.append(str((await cur.fetchone())["id"]))  # type: ignore[index]
+        ids.append(await _insert_awaiting_reply_case(conn))
+        await _seed_synthetic_events(conn)
         await rebuild_demo_roster(conn, p.user_id)
     body = {"archived": archived, "demo_case_ids": ids, "synthetic_count": syn, "rate_limits_cleared": cleared, "took_ms": int((time.perf_counter() - t0) * 1000)}
     return json_response(body, cache=PRIVATE_NO_STORE)

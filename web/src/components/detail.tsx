@@ -1,7 +1,12 @@
 "use client";
 import { Select } from "./ui/select";
 import {
-  useContext, useState, useRef, useEffect, type ComponentProps, type FormEvent,
+  useContext,
+  useState,
+  useRef,
+  useEffect,
+  type ComponentProps,
+  type FormEvent,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -17,7 +22,7 @@ import {
   type S,
 } from "@/lib/labels";
 import { recommendedOwner } from "@/lib/handoff";
-import { receivedAt, interval } from "@/lib/time";
+import { dateClock, receivedAt, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import {
   GuestMessage,
@@ -270,18 +275,24 @@ export function Detail({
   const merchant = me.role === "merchant";
   const masked = merchant && r?.is_flagged;
   const missing = q.error instanceof Problem && q.error.status === 404;
-  const denied = me.read_only && q.error instanceof Problem && q.error.status === 403;
+  const denied =
+    me.read_only && q.error instanceof Problem && q.error.status === 403;
   useEffect(() => {
     // A forbidden detail must not leave an empty drawer polling the same 403.
     if (denied) toast(<GuestMessage />, { id: "guest-denied" });
-    if ((missing || denied) && new URLSearchParams(location.search).get("report") === id)
+    if (
+      (missing || denied) &&
+      new URLSearchParams(location.search).get("report") === id
+    )
       updateView({ report: undefined });
   }, [id, missing, denied]);
   if (missing || denied) return null;
   if (!r || (q.error instanceof Problem && q.error.status === 403))
     return <Wait q={q} />;
   const events = me.read_only
-    ? r.events.filter((e) => e.type !== "demo_aged" && e.type !== "demo_reverted")
+    ? r.events.filter(
+        (e) => e.type !== "demo_aged" && e.type !== "demo_reverted",
+      )
     : r.events;
   return (
     <div className="stack">
@@ -351,7 +362,10 @@ export function Detail({
                     <span>
                       {label} 완료
                       {d.done_at && (
-                        <time dateTime={d.done_at}> {receivedAt(d.done_at, me.server_time)}</time>
+                        <time dateTime={d.done_at}>
+                          {" "}
+                          {receivedAt(d.done_at, me.server_time)}
+                        </time>
                       )}
                     </span>
                   ) : (
@@ -412,6 +426,9 @@ function Review({ r }: { r: S["ReportDetail"] }) {
   const text = message ?? r.replies.draft?.text ?? "";
   const text_ko = ko ?? r.replies.draft?.text_ko ?? "";
   const closed = ["replied", "hidden"].includes(r.status);
+  const handedAt = r.events.findLast(
+    (x) => x.type === "escalated" || x.type === "auto_escalated",
+  )?.at;
   const approvalHint = guest
     ? "보기 전용"
     : !["resolved", "escalated"].includes(r.status)
@@ -514,17 +531,23 @@ function Review({ r }: { r: S["ReportDetail"] }) {
       {!closed && (
         <>
           <div className="row review-actions">
-            {keys(reviewLabels).map((m) => (
-              <Button
-                key={m}
-                onClick={() => {
-                  set(m);
-                  warn("");
-                }}
-              >
-                {reviewLabels[m]}
-              </Button>
-            ))}
+            {keys(reviewLabels).map((m) =>
+              m === "자치구로 넘기기" && r.status === "escalated" ? (
+                <Badge key={m} tone="shift">
+                  자치구에 넘김{handedAt ? ` · ${dateClock(handedAt)}` : ""}
+                </Badge>
+              ) : (
+                <Button
+                  key={m}
+                  onClick={() => {
+                    set(m);
+                    warn("");
+                  }}
+                >
+                  {reviewLabels[m]}
+                </Button>
+              ),
+            )}
           </div>
           {!guest && mode && (
             <Dialog title={reviewLabels[mode]} close={() => set("")}>
@@ -657,11 +680,24 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             {draftErr != null && <ErrorState error={draftErr} retry={draft} />}
             {guest ? (
               <>
+                {text ? (
+                  <>
+                    <TextArea
+                      label="회신 초안 (읽기 전용)"
+                      rows={5}
+                      value={text}
+                      readOnly
+                    />
+                    {r.lang !== "ko" && text_ko && (
+                      <TextArea
+                        label="한국어 회신 (읽기 전용)"
+                        value={text_ko}
+                        readOnly
+                      />
+                    )}
+                  </>
+                ) : null}
                 <p>직원 로그인 후 회신을 작성할 수 있어요.</p>
-                {text && <p className="reply">초안: {text}</p>}
-                {r.lang !== "ko" && text_ko && (
-                  <p className="reply">한국어 회신: {text_ko}</p>
-                )}
               </>
             ) : (
               <>
