@@ -1,6 +1,7 @@
 """신호 규칙 v1(순수 함수). 같은 입력이면 같은 출력이다(DB·시계·네트워크를 읽지 않는다).
 
 점수 = (0.5·P + 0.3·R + 0.2·N) × W   (가중치는 settings 'signal')
+- W(날씨 계수)는 비·눈이거나 강수확률 60% 이상이면 0.9, 아니면 1.0이다. 기온은 점수에 반영하지 않는다.
 - 자료 없는 축은 빼고 남은 가중치를 합 1로 다시 나눈다(소음 센서 0대면 소음 축이 빠진다).
 - 등급: 40 미만 green, 40 이상 70 미만 yellow, 70 이상 red(반올림한 점수 기준, 화면에 보이는 값과 같다).
 """
@@ -27,7 +28,7 @@ DEFAULT_CFG: dict[str, Any] = {
     "adjacency": {"adjacent": 1.0, "one_block": 0.6, "apart": 0.2},
     "late_boost": {"from_hour": 23, "factor": 1.2},
     "noise_db": {"low": 45, "high": 65},
-    "weather": {"precip": 0.3, "rain_chance_min": 60, "below10": 0.8},
+    "weather": {"precip": 0.9, "rain_chance_min": 60},
     "hours": [18, 19, 20, 21, 22, 23, 0, 1, 2],  # 오늘 밤 민원 위험도 18~02시 9칸(밤 경계 06시는 그대로)
     "sensor_radius_m": 300,
 }
@@ -111,17 +112,18 @@ def has_precip(precpt_type: str | None) -> bool:
 def weather_multiplier(
     temp: float | None, precpt_type: str | None, rain_chance: float | None, cfg: dict[str, Any]
 ) -> tuple[float, str]:
-    """(곱, 사람이 읽는 설명). 비·눈 또는 강수확률 ≥60% → 0.3, 10℃ 미만 0.8, 그 밖 1.0."""
+    """(곱, 사람이 읽는 설명). 비·눈 또는 강수확률 ≥60% → 0.9, 그 밖 1.0. 기온은 점수에 반영하지 않는다(temp는 받기만 한다).
+
+    운영 설정에 남은 below10·below5 키는 읽지 않는다(무시).
+    """
     w = cfg["weather"]
     if has_precip(precpt_type):
         return float(w["precip"]), "강수"
     if rain_chance is not None and rain_chance >= float(w["rain_chance_min"]):
         return float(w["precip"]), f"강수확률 {rain_chance:g}%"
-    if temp is None:
+    if temp is None and precpt_type is None and rain_chance is None:
         return 1.0, "날씨 자료 없음"
-    if temp < 10:
-        return float(w["below10"]), "10℃ 미만"
-    return 1.0, "10℃ 이상"
+    return 1.0, "비·눈 없음"
 
 
 def level_of(score: float, cfg: dict[str, Any]) -> str:

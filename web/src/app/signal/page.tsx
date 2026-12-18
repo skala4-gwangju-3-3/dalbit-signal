@@ -36,9 +36,9 @@ export default function Signal() {
             주거 근접에 1.2를 곱합니다.
           </p>
           <p>
-            날씨 계수: 비·눈이 오거나 강수확률 60% 이상이면 0.3,{" "}
-            <span className="unit">10℃ 미만 0.8,</span>{" "}
-            <span className="unit">그 밖 1.0.</span> 추운 밤에는 점수가 낮게 나옵니다.
+            날씨 계수: 비·눈이 오거나 강수확률 60% 이상이면 0.9,{" "}
+            <span className="unit">그 밖 1.0.</span>{" "}
+            <span className="unit">기온은 점수에 반영하지 않습니다.</span>
           </p>
           <p>
             소음 센서가 없는 구역은 소음을 빼고{" "}
@@ -88,7 +88,7 @@ export default function Signal() {
           <PatternSource />
         </details>
         <p className={styles.warm}>
-          <a href="/guest?role=ops&to=signal">따뜻한 금요일 밤(붐빔·20℃) 가정으로 보기</a>{" "}
+          <a href="/guest?role=ops&to=signal">비 오는 밤(붐빔·비 ×0.9) 가정으로 보기</a>{" "}
           <span className="unit">가정값 · 실제 예보 아님</span>
         </p>
         <footer className="row">

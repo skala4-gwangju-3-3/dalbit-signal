@@ -20,8 +20,8 @@
   "assumed": true,
   "what_if": {
     "congest": "붐빔",
-    "temp_c": 18.0,
-    "precip": false
+    "temp_c": null,
+    "precip": true
   },
   "zones": [
     {
@@ -56,8 +56,8 @@
     {
       "zone_id": "SS-1",
       "hour": 18,
-      "level": "red",
-      "score": 74.6,
+      "level": "yellow",
+      "score": 67.1,
       "components": {
         "population": {
           "score": 100,
@@ -76,10 +76,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 18시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 18시 노랑(67.1점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -95,8 +95,8 @@
     {
       "zone_id": "SS-1",
       "hour": 19,
-      "level": "red",
-      "score": 74.6,
+      "level": "yellow",
+      "score": 67.1,
       "components": {
         "population": {
           "score": 100,
@@ -115,10 +115,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 19시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 19시 노랑(67.1점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -134,8 +134,8 @@
     {
       "zone_id": "SS-1",
       "hour": 20,
-      "level": "red",
-      "score": 74.6,
+      "level": "yellow",
+      "score": 67.1,
       "components": {
         "population": {
           "score": 100,
@@ -154,10 +154,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 20시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 20시 노랑(67.1점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -173,8 +173,8 @@
     {
       "zone_id": "SS-1",
       "hour": 21,
-      "level": "red",
-      "score": 74.6,
+      "level": "yellow",
+      "score": 67.1,
       "components": {
         "population": {
           "score": 100,
@@ -193,10 +193,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 21시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 21시 노랑(67.1점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -212,8 +212,8 @@
     {
       "zone_id": "SS-1",
       "hour": 22,
-      "level": "red",
-      "score": 74.6,
+      "level": "yellow",
+      "score": 67.1,
       "components": {
         "population": {
           "score": 100,
@@ -232,10 +232,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 22시 빨강(74.6점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 22시 노랑(67.1점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -252,7 +252,7 @@
       "zone_id": "SS-1",
       "hour": 23,
       "level": "red",
-      "score": 78.3,
+      "score": 70.5,
       "components": {
         "population": {
           "score": 100,
@@ -271,10 +271,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 23시 빨강(78.3점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 23시 빨강(70.5점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -291,7 +291,7 @@
       "zone_id": "SS-1",
       "hour": 0,
       "level": "red",
-      "score": 78.3,
+      "score": 70.5,
       "components": {
         "population": {
           "score": 100,
@@ -310,10 +310,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 0시 빨강(78.3점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 0시 빨강(70.5점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -330,7 +330,7 @@
       "zone_id": "SS-1",
       "hour": 1,
       "level": "red",
-      "score": 78.3,
+      "score": 70.5,
       "components": {
         "population": {
           "score": 100,
@@ -349,10 +349,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 1시 빨강(78.3점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 1시 빨강(70.5점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "typical_all",
       "typical_days": 3,
       "noise_basis": "weekly_file",
@@ -369,7 +369,7 @@
       "zone_id": "SS-1",
       "hour": 2,
       "level": "red",
-      "score": 78.3,
+      "score": 70.5,
       "components": {
         "population": {
           "score": 100,
@@ -388,10 +388,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 2시 빨강(78.3점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 2시 빨강(70.5점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "typical_all",
       "typical_days": 3,
       "noise_basis": "weekly_file",
@@ -408,7 +408,7 @@
       "zone_id": "SS-2",
       "hour": 18,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -427,10 +427,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 18시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 18시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -447,7 +447,7 @@
       "zone_id": "SS-2",
       "hour": 19,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -466,10 +466,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 19시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 19시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -486,7 +486,7 @@
       "zone_id": "SS-2",
       "hour": 20,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -505,10 +505,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 20시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 20시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -525,7 +525,7 @@
       "zone_id": "SS-2",
       "hour": 21,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -544,10 +544,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 21시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 21시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -564,7 +564,7 @@
       "zone_id": "SS-2",
       "hour": 22,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -583,10 +583,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 22시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 22시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -603,7 +603,7 @@
       "zone_id": "SS-2",
       "hour": 23,
       "level": "yellow",
-      "score": 69.4,
+      "score": 62.4,
       "components": {
         "population": {
           "score": 100,
@@ -622,10 +622,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 23시 노랑(69.4점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 23시 노랑(62.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -642,7 +642,7 @@
       "zone_id": "SS-2",
       "hour": 0,
       "level": "yellow",
-      "score": 69.4,
+      "score": 62.4,
       "components": {
         "population": {
           "score": 100,
@@ -661,10 +661,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 0시 노랑(69.4점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 0시 노랑(62.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "weekly_file",
@@ -681,7 +681,7 @@
       "zone_id": "SS-2",
       "hour": 1,
       "level": "yellow",
-      "score": 69.4,
+      "score": 62.4,
       "components": {
         "population": {
           "score": 100,
@@ -700,10 +700,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 1시 노랑(69.4점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 1시 노랑(62.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "typical_all",
       "typical_days": 3,
       "noise_basis": "weekly_file",
@@ -720,7 +720,7 @@
       "zone_id": "SS-2",
       "hour": 2,
       "level": "yellow",
-      "score": 69.4,
+      "score": 62.4,
       "components": {
         "population": {
           "score": 100,
@@ -739,10 +739,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 2시 노랑(69.4점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 2시 노랑(62.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "typical_all",
       "typical_days": 3,
       "noise_basis": "weekly_file",
@@ -759,7 +759,7 @@
       "zone_id": "SS-3",
       "hour": 18,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -778,10 +778,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 18시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 18시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -792,7 +792,7 @@
       "zone_id": "SS-3",
       "hour": 19,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -811,10 +811,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 19시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 19시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -825,7 +825,7 @@
       "zone_id": "SS-3",
       "hour": 20,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -844,10 +844,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 20시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 20시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -858,7 +858,7 @@
       "zone_id": "SS-3",
       "hour": 21,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -877,10 +877,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 21시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 21시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -891,7 +891,7 @@
       "zone_id": "SS-3",
       "hour": 22,
       "level": "yellow",
-      "score": 67.2,
+      "score": 60.4,
       "components": {
         "population": {
           "score": 100,
@@ -910,10 +910,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 22시 노랑(67.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 22시 노랑(60.4점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -924,7 +924,7 @@
       "zone_id": "SS-3",
       "hour": 23,
       "level": "yellow",
-      "score": 68.1,
+      "score": 61.3,
       "components": {
         "population": {
           "score": 100,
@@ -943,10 +943,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 23시 노랑(68.1점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 23시 노랑(61.3점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -957,7 +957,7 @@
       "zone_id": "SS-3",
       "hour": 0,
       "level": "yellow",
-      "score": 68.1,
+      "score": 61.3,
       "components": {
         "population": {
           "score": 100,
@@ -976,10 +976,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 0시 노랑(68.1점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 0시 노랑(61.3점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -990,7 +990,7 @@
       "zone_id": "SS-3",
       "hour": 1,
       "level": "yellow",
-      "score": 68.1,
+      "score": 61.3,
       "components": {
         "population": {
           "score": 100,
@@ -1009,10 +1009,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 1시 노랑(68.1점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 1시 노랑(61.3점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "typical_all",
       "typical_days": 3,
       "noise_basis": "none",
@@ -1023,7 +1023,7 @@
       "zone_id": "SS-3",
       "hour": 2,
       "level": "yellow",
-      "score": 68.1,
+      "score": 61.3,
       "components": {
         "population": {
           "score": 100,
@@ -1042,10 +1042,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 2시 노랑(68.1점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 2시 노랑(61.3점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "typical_all",
       "typical_days": 3,
       "noise_basis": "none",
@@ -1055,8 +1055,8 @@
     {
       "zone_id": "SS-4",
       "hour": 18,
-      "level": "red",
-      "score": 76.5,
+      "level": "yellow",
+      "score": 68.8,
       "components": {
         "population": {
           "score": 100,
@@ -1075,10 +1075,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 18시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 18시 노랑(68.8점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -1088,8 +1088,8 @@
     {
       "zone_id": "SS-4",
       "hour": 19,
-      "level": "red",
-      "score": 76.5,
+      "level": "yellow",
+      "score": 68.8,
       "components": {
         "population": {
           "score": 100,
@@ -1108,10 +1108,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 19시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 19시 노랑(68.8점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -1121,8 +1121,8 @@
     {
       "zone_id": "SS-4",
       "hour": 20,
-      "level": "red",
-      "score": 76.5,
+      "level": "yellow",
+      "score": 68.8,
       "components": {
         "population": {
           "score": 100,
@@ -1141,10 +1141,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 20시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 20시 노랑(68.8점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -1154,8 +1154,8 @@
     {
       "zone_id": "SS-4",
       "hour": 21,
-      "level": "red",
-      "score": 76.5,
+      "level": "yellow",
+      "score": 68.8,
       "components": {
         "population": {
           "score": 100,
@@ -1174,10 +1174,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 21시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 21시 노랑(68.8점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -1187,8 +1187,8 @@
     {
       "zone_id": "SS-4",
       "hour": 22,
-      "level": "red",
-      "score": 76.5,
+      "level": "yellow",
+      "score": 68.8,
       "components": {
         "population": {
           "score": 100,
@@ -1207,10 +1207,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 22시 빨강(76.5점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 22시 노랑(68.8점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -1221,7 +1221,7 @@
       "zone_id": "SS-4",
       "hour": 23,
       "level": "red",
-      "score": 79.2,
+      "score": 71.3,
       "components": {
         "population": {
           "score": 100,
@@ -1240,10 +1240,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 23시 빨강(79.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 23시 빨강(71.3점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -1254,7 +1254,7 @@
       "zone_id": "SS-4",
       "hour": 0,
       "level": "red",
-      "score": 79.2,
+      "score": 71.3,
       "components": {
         "population": {
           "score": 100,
@@ -1273,10 +1273,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 0시 빨강(79.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 0시 빨강(71.3점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "forecast",
       "typical_days": null,
       "noise_basis": "none",
@@ -1287,7 +1287,7 @@
       "zone_id": "SS-4",
       "hour": 1,
       "level": "red",
-      "score": 79.2,
+      "score": 71.3,
       "components": {
         "population": {
           "score": 100,
@@ -1306,10 +1306,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 1시 빨강(79.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 1시 빨강(71.3점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "typical_all",
       "typical_days": 3,
       "noise_basis": "none",
@@ -1320,7 +1320,7 @@
       "zone_id": "SS-4",
       "hour": 2,
       "level": "red",
-      "score": 79.2,
+      "score": 71.3,
       "components": {
         "population": {
           "score": 100,
@@ -1339,10 +1339,10 @@
         }
       },
       "weather_multiplier": {
-        "value": 1.0,
-        "input": "맑음 18℃(가정값)"
+        "value": 0.9,
+        "input": "비 3℃(강수)(가정값)"
       },
-      "reason": "가정값 · 2시 빨강(79.2점) · 인구 붐빔 · 18℃",
+      "reason": "가정값 · 2시 빨강(71.3점) · 인구 붐빔 · 비 3℃",
       "forecast_basis": "typical_all",
       "typical_days": 3,
       "noise_basis": "none",

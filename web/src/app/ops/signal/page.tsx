@@ -31,7 +31,6 @@ import {
   Tabs,
   Card,
   SignalLight,
-  Field,
   Wait,
   Table,
   EmptyState,
@@ -45,7 +44,6 @@ export default function Page() {
 }
 type Assumptions = {
   wi_congest: S["CongestLevel"];
-  wi_temp_c: number;
   wi_precip: boolean;
 };
 function Signal({ me }: { me: S["Me"] }) {
@@ -135,7 +133,6 @@ function Signal({ me }: { me: S["Me"] }) {
     change(run);
     assume({
       wi_congest: f.get("congest") as S["CongestLevel"],
-      wi_temp_c: Number(f.get("temp")),
       wi_precip: f.has("rain"),
     });
   }
@@ -245,16 +242,6 @@ function Signal({ me }: { me: S["Me"] }) {
                       options={["여유", "보통", "약간 붐빔", "붐빔"]}
                     />
                   </div>
-                  <Field
-                    label="기온(℃)"
-                    name="temp"
-                    type="number"
-                    required
-                    min={-30}
-                    max={45}
-                    step="0.1"
-                    defaultValue={wi?.wi_temp_c ?? 20}
-                  />
                   <label>
                     <input
                       type="checkbox"
@@ -303,7 +290,7 @@ function Signal({ me }: { me: S["Me"] }) {
                   </Button>
                 )}
                 <Button onClick={() => show("계산식 보기")}>계산식 보기</Button>
-                {me.features.what_if && <WarmNight on={wi?.wi_congest === "붐빔" && wi.wi_temp_c === 20 && !wi.wi_precip} apply={() => { change(run); assume({ ...warmNight }); }} />}
+                {me.features.what_if && <WarmNight on={wi?.wi_congest === "붐빔" && wi.wi_precip} apply={() => { change(run); assume({ ...warmNight }); }} />}
               </div>
             </Board>
           ) : (

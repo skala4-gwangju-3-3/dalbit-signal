@@ -36,22 +36,22 @@ ZONE = ZoneInfo("SS-2", "seongsu-cafe", "성수카페거리 2구역", "adjacent"
 NOISE = {("V02Q1940744", FRI.isoweekday(), 21): (52.0, 6)}
 
 
-def test_plan_example_reproduces_52_6():
-    """계획의 계산 예: 인구 70, 주거 79, 소음 52dB→35, 날씨 0.8 → 52.6점(노랑)."""
+def test_plan_example_reproduces_65_7():
+    """계획의 계산 예: 인구 70, 주거 79, 소음 52dB→35, 날씨 1.0(비·눈 없음, 기온은 반영 안 함) → 65.7점(노랑)."""
     assert r.congest_to_score("약간 붐빔", CFG) == 70
     assert r.residential_score(0.79, "adjacent", 21, CFG) == pytest.approx(79.0)
     assert r.noise_score(52, CFG) == pytest.approx(35.0)
-    assert r.weather_multiplier(8, "없음", 10, CFG)[0] == 0.8
-    score, w = r.combine({"population": 70, "residential": 79.0, "noise": 35.0}, 0.8, CFG)
-    assert score == 52.6
+    assert r.weather_multiplier(8, "없음", 10, CFG)[0] == 1.0
+    score, w = r.combine({"population": 70, "residential": 79.0, "noise": 35.0}, 1.0, CFG)
+    assert score == 65.7
     assert w == {"population": 0.5, "residential": 0.3, "noise": 0.2}
     assert r.level_of(score, CFG) == "yellow"
 
 
 def test_plan_example_through_engine_cell():
     cell = engine.compute_cell(ZONE, _area(), FRI, 21, CFG, NOISE)
-    assert cell["score"] == 52.6 and cell["level"] == "yellow"
-    assert cell["weather_multiplier"]["value"] == 0.8
+    assert cell["score"] == 65.7 and cell["level"] == "yellow"
+    assert cell["weather_multiplier"]["value"] == 1.0
     assert cell["forecast_basis"] == "forecast" and cell["noise_basis"] == "weekly_file"
     assert cell["components"]["population"]["score"] == 70
     assert cell["components"]["residential"]["score"] == 79.0
@@ -59,7 +59,7 @@ def test_plan_example_through_engine_cell():
     assert cell["sensors_used"] == [{"id": "V02Q1940744", "distance_m": 120, "avg_db": 52.0}]
     assert cell["sensors_excluded"] == 1
     reason = cell["reason"]
-    assert reason.startswith("금 21시 노랑(52.6점)") and "인구 '약간 붐빔' 예측" in reason
+    assert reason.startswith("금 21시 노랑(65.7점)") and "인구 '약간 붐빔' 예측" in reason
     assert "주택가 맞닿음" in reason and "소음 센서 1대 평균 52dB" in reason and "맑음 8℃" in reason
     assert len(reason) <= 160
 
@@ -79,7 +79,7 @@ def test_no_sensor_drops_noise_axis_and_reweights():
     assert c["noise"]["score"] is None and c["noise"]["weight"] == 0 and cell["noise_basis"] == "none" and cell["sensors_used"] == []
     assert c["population"]["weight"] == pytest.approx(0.625) and c["residential"]["weight"] == pytest.approx(0.375)
     assert sum(x["weight"] for x in c.values()) == pytest.approx(1.0)
-    assert cell["score"] == r.round1((0.625 * 70 + 0.375 * 79.0) * 0.8)  # 58.7
+    assert cell["score"] == r.round1((0.625 * 70 + 0.375 * 79.0) * 1.0)  # 73.4 (기온 반영 없음)
     assert "소음 센서 없음" in cell["reason"]
 
 
@@ -99,15 +99,16 @@ def test_deterministic_same_input_same_output():
 @pytest.mark.parametrize(
     "temp,ptype,rain,expect",
     [
-        (4.9, "없음", 0, 0.8),
-        (5.0, "없음", 0, 0.8),
-        (9.9, "없음", 0, 0.8),
+        (4.9, "없음", 0, 1.0),  # 기온은 점수에 반영하지 않는다
+        (5.0, "없음", 0, 1.0),
+        (9.9, "없음", 0, 1.0),
         (10.0, "없음", 0, 1.0),
+        (-15, "없음", 0, 1.0),
         (20, "없음", 59, 1.0),
-        (20, "없음", 60, 0.3),
-        (20, "비", 0, 0.3),
-        (-3, "눈", 0, 0.3),
-        (3, "없음", 60, 0.3),  # 강수가 기온보다 먼저
+        (20, "없음", 60, 0.9),
+        (20, "비", 0, 0.9),
+        (-3, "눈", 0, 0.9),
+        (3, "없음", 60, 0.9),
         (None, "없음", None, 1.0),
     ],
 )
@@ -183,17 +184,26 @@ def test_night_hours_after_midnight_belong_to_previous_night():
     assert engine.population_axis(a, FRI, 1, CFG, r.WhatIf())["score"] == 100
 
 
+def test_legacy_temp_keys_in_settings_are_ignored():
+    # 운영 설정에 below10·below5가 남아 있어도 기온은 계수에 쓰지 않는다
+    cfg = r.merged_cfg({"weather": {"precip": 0.9, "below10": 0.8, "below5": 0.5, "rain_chance_min": 60}})
+    assert r.weather_multiplier(-10.0, "없음", 0, cfg) == (1.0, "비·눈 없음")
+    assert r.weather_multiplier(3.0, "비", 0, cfg)[0] == 0.9
+    assert "10℃ 미만" not in r.weather_multiplier(3.0, "없음", None, cfg)[1]
+    assert r.DEFAULT_CFG["weather"] == {"precip": 0.9, "rain_chance_min": 60}
+
+
 def test_what_if_overrides_inputs_only():
     base = engine.compute_cell(ZONE, _area("보통"), FRI, 21, CFG, NOISE)
     wi = engine.compute_cell(ZONE, _area("보통"), FRI, 21, CFG, NOISE, r.WhatIf(congest="붐빔", temp_c=18.0, precip=False))
     assert wi["components"]["population"]["score"] == 100 and wi["weather_multiplier"]["value"] == 1.0
     assert wi["score"] > base["score"] and wi["reason"].startswith("가정값 · ")
     rain = engine.compute_cell(ZONE, _area("보통"), FRI, 21, CFG, NOISE, r.WhatIf(precip=True))
-    assert rain["weather_multiplier"]["value"] == 0.3
+    assert rain["weather_multiplier"]["value"] == 0.9
     # 비가 온다는 실제 예보도 '비 없음' 가정으로 덮을 수 있다
     wet = _area("보통", ptype="비", rain=90)
     dry = engine.compute_cell(ZONE, wet, FRI, 21, CFG, NOISE, r.WhatIf(precip=False))
-    assert dry["weather_multiplier"]["value"] == 0.8  # 기온 8℃ 구간만 남는다
+    assert dry["weather_multiplier"]["value"] == 1.0  # 비 없음 가정이면 기온과 상관없이 1.0
     assert not r.WhatIf().active and r.WhatIf(temp_c=3).active
 
 

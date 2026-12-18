@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-// 겨울에도 노랑·빨강 화면에 닿는 길: 오늘 밤 민원 위험도 → 운영 둘러보기 → 따뜻한 금요일 밤 가정. 누를 때만 바뀌고 저장하지 않는다.
-test("따뜻한 금요일 밤 가정으로 보기: /signal에서 눌러 가면 노랑·빨강과 가정값 표시가 보인다", async ({
+// 노랑·빨강 화면에 닿는 길: 오늘 밤 민원 위험도 → 운영 둘러보기 → 비 오는 밤 가정. 누를 때만 바뀌고 저장하지 않는다.
+test("비 오는 밤 가정으로 보기: /signal에서 눌러 가면 노랑·빨강과 가정값 표시가 보인다", async ({
   page: p,
 }) => {
   const writes: string[] = [];
@@ -10,9 +10,9 @@ test("따뜻한 금요일 밤 가정으로 보기: /signal에서 눌러 가면 �
       writes.push(r.method() + " " + r.url());
   });
   await p.goto("/signal");
-  await p.getByRole("link", { name: /따뜻한 금요일 밤\(붐빔·20℃\) 가정으로 보기/ }).click();
+  await p.getByRole("link", { name: /비 오는 밤\(붐빔·비 ×0\.9\) 가정으로 보기/ }).click();
   await expect(p).toHaveURL(/\/ops\/signal/);
-  const warm = p.getByRole("button", { name: "따뜻한 금요일 밤(붐빔·20℃)으로 보기" });
+  const warm = p.getByRole("button", { name: "비 오는 밤(붐빔·비 ×0.9)으로 보기" });
   await expect(warm).toBeVisible();
   // 저절로 켜지지 않는다.
   await expect(p.locator(".signal-info")).not.toContainText("가정값");

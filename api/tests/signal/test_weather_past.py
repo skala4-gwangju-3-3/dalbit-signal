@@ -33,7 +33,7 @@ def test_past_hour_uses_stored_snapshot_not_current_temp():
     t18 = engine.target_datetime(NIGHT, 18)
     a = _area(wx_past=[{"data_time": t18 - timedelta(minutes=10), "temp": 7.0, "precpt_type": "없음"}])
     wx = _wx(a, 18)
-    assert "7℃" in wx["input"] and "-1.3" not in wx["input"] and wx["value"] == 0.8  # 5~10℃
+    assert "7℃" in wx["input"] and "-1.3" not in wx["input"] and wx["value"] == 1.0  # 기온은 점수에 영향 없음
     assert wx["source"] == engine.SRC_CITYDATA_PAST and wx["input"].endswith(engine.SRC_CITYDATA_PAST)
 
 
@@ -46,7 +46,7 @@ def test_past_hour_falls_back_to_older_kma_issue():
 
 def test_past_hour_without_record_says_current_temp_instead():
     wx = _wx(_area(), 20)
-    assert "-1.3℃" in wx["input"] and wx["input"].endswith("지금 기온으로 대신") and wx["value"] == 0.8
+    assert "-1.3℃" in wx["input"] and wx["input"].endswith("지금 기온으로 대신") and wx["value"] == 1.0
 
 
 def test_far_snapshot_is_not_used():

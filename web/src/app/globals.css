@@ -2011,7 +2011,7 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
   h1 + a[href="/#howto"], .sources td a {display:inline-flex;align-items:center;min-height:44px;}
 }
 
-/* 따뜻한 금요일 밤 가정 안내 (ops/signal/warm-night.tsx) */
+/* 비 오는 밤 가정 안내 (ops/signal/warm-night.tsx) */
 .warm-note {flex-basis:100%; text-align:right;}
 .reply-steps {list-style:decimal;padding-left:1.4em;margin:4px 0 12px;display:grid;gap:6px;text-align:left;font-size:15px;line-height:1.5;}
 .reply-line {font-size:20px;font-weight:700;line-height:1.5;margin:8px 0 12px;}
