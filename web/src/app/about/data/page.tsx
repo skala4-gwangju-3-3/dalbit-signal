@@ -22,7 +22,12 @@ function privacyText(text: string) {
     case "민원 원문":
       return "전화번호 등을 가리기 전 민원 글의 별도 사본";
     case "민원인 이름·연락처·IP 원본(IP는 해시로만 24시간)":
-      return "민원인 이름과 연락처는 별도로 받지 않습니다. 민원 횟수 제한에는 IP 원본 대신 해시값을 씁니다.";
+      return "민원인 이름과 연락처는 별도로 받지 않습니다. 민원 횟수 제한에는 접속 주소(IP)를 그대로 저장하지 않고 변환한 값만 씁니다.";
+    case "민원인 이름과 연락처는 별도로 받지 않습니다. 민원 횟수 제한에는 IP 원본 대신 해시값을 씁니다.":
+    case "민원인 이름과 전화번호는 받지 않습니다. 민원 횟수 제한에는 IP 원본 대신 해시값을 씁니다.":
+      return text.includes("전화번호")
+        ? "민원인 이름과 전화번호는 받지 않습니다. 민원 횟수 제한에는 접속 주소(IP)를 그대로 저장하지 않고 변환한 값만 씁니다."
+        : "민원인 이름과 연락처는 별도로 받지 않습니다. 민원 횟수 제한에는 접속 주소(IP)를 그대로 저장하지 않고 변환한 값만 씁니다.";
     case "이름·연락처":
       return "민원인 이름과 연락처는 별도로 받지 않습니다.";
     case "개인정보를 가린 민원 글과 민원 유형":
@@ -40,6 +45,25 @@ function Provider({ name, id }: { name: string; id: string | null }) {
     <span className="provider">
       {text.match(/[^\s,]+,?|\s+|,/g)?.map((part, i) =>
         part.trim() ? <span className="unit" key={i}>{part}</span> : part,
+      )}
+    </span>
+  );
+}
+
+// 자료 번호가 둘 이상이면(OA-18655, OA-18656) 번호마다 자기 페이지로 연결한다.
+function Provider2({ name, id, url }: { name: string; id: string | null; url: string }) {
+  const m = url.match(/^(https:\/\/data\.seoul\.go\.kr\/dataList\/)OA-\d+(\/.*)$/);
+  const codes = id?.match(/OA-\d+/g) ?? [];
+  if (!m || !id || codes.length < 2) return null;
+  return (
+    <span className="provider">
+      <span className="unit">{name}</span>{" "}
+      {id.split(/(OA-\d+)/).map((part, i) =>
+        /^OA-\d+$/.test(part) ? (
+          <a key={i} className="unit" href={`${m[1]}${part}${m[2]}`} target="_blank" rel="noreferrer">{part}</a>
+        ) : (
+          part.trim() && <span className="unit" key={i}>{part}</span>
+        ),
       )}
     </span>
   );
@@ -100,7 +124,9 @@ export default function About() {
                       </small>
                     )}
                   </div>,
-                  x.url?.startsWith("https://") ? (
+                  x.url?.startsWith("https://") && Provider2({ name: x.provider, id: x.dataset_id, url: x.url }) ? (
+                    <div key={x.id}>{Provider2({ name: x.provider, id: x.dataset_id, url: x.url })}</div>
+                  ) : x.url?.startsWith("https://") ? (
                     <a key={x.id} href={x.url} target="_blank" rel="noreferrer">
                       <Provider name={x.provider} id={x.dataset_id} />
                     </a>
