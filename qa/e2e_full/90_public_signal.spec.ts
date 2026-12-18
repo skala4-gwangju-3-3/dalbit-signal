@@ -11,7 +11,7 @@ test("로그인 없이 첫 화면에서 오늘 밤 신호와 체험을 연다", 
   ]);
   expect(response.status()).toBe(200);
   await expect(page).toHaveTitle("오늘 밤 신호 · 달빛신호등");
-  await expect(page.getByText("상권 칸은 그 시각 점수가 가장 높은 구역의 값입니다.")).toBeVisible();
+  await expect(page.getByText("상권 안에 구역이 여럿이면 가장 높은 값을 보여 줍니다.")).toBeVisible();
   await expect(page.getByText("소음 센서가 없는 구역은 소음을 빼고 인구·주거 비중을 다시 나눕니다. 인구 예측이 없는 시각은 모아 둔 같은 요일·시각 기록을 씁니다.")).toBeVisible();
   await expect(page.getByText("오후 3시에 고정한 예보가 노랑·빨강이면 주택가와 맞닿은 가게에 장사 전 할 일(예: 야외석 22시 정리, 통행로 확보 확인)이 갑니다. 이 화면은 지금 다시 계산한 값이라 예보와 다를 수 있습니다.")).toBeVisible();
   // 상권 칸 표만 센다(달빛야장 인구 기준 표는 칸이 12개가 아니다). 스위치 켬이면 1기 6곳 표가 앞에 더해진다.

@@ -202,7 +202,7 @@ test("[D-09][D-12][D-11] 처리반: 자기 QA 민원을 고치기(재분류)·�
   const sa = await (await pub.get(a.statusPath)).text();
   const { page: ra } = await open(browser, null, "주민");
   await ra.goto(a.statusPath);
-  await expect(ra.getByText(/지자체 담당자에게 처리 기록을 전달했어요/)).toBeVisible({ timeout: 10000 });
+  await expect(ra.getByText(/지자체 이관 목록에 올렸어요/)).toBeVisible({ timeout: 10000 });
   await ra.goto(b.statusPath);
   await expect(ra.getByText(/처리하지 않기로 했습니다/)).toBeVisible({ timeout: 10000 });
   await shot(ra, "flow-roles-08-주민-숨김안내");
@@ -371,7 +371,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
   const dlg = page.getByRole("dialog", { name: "최근 7일 리포트" });
   await expect(dlg.getByRole("table")).toBeVisible();
   await fitsViewport(page, dlg, "7일 리포트 대화상자");
-  await expect(dlg).toContainText(/\d{1,2}월 \d{1,2}일\([일월화수목금토]\) ~ \d{1,2}월 \d{1,2}일\([일월화수목금토]\)[\s\S]*기간 7일\s*범위 전체 상권/);
+  await expect(dlg).toContainText(/\d{1,2}월 \d{1,2}일\([일월화수목금토]\) ~ \d{1,2}월 \d{1,2}일\([일월화수목금토]\)[\s\S]*기간 7일\s*범위 (?:전체 상권|상권 \d+곳 합계)/);
   await noHorizontalOverflow(page);
   await shot(page, "flow-roles-15-7일리포트");
   await dlg.getByRole("button", { name: /^\s*닫기\s*$/ }).click();

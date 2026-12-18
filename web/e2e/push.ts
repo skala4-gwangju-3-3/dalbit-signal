@@ -545,7 +545,7 @@ export function p10Tests() {
     await button(page, "현황 공유").click();
     await expect
       .poll(() => page.evaluate(() => sessionStorage.getItem("share")))
-      .toBe("all 민원 2건");
+      .toMatch(/^all 민원 2건\n민원 전체 \d+건/);
     await expect(button(page, "현황 공유")).toBeEnabled();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     expect(
@@ -566,8 +566,8 @@ export function p10Tests() {
     await expect(
       page.getByText("복사했어요. 단톡방에 붙여 넣으세요"),
     ).toBeVisible();
-    expect(await page.evaluate(() => sessionStorage.getItem("copy"))).toBe(
-      `${area_id} 민원 2건`,
+    expect(await page.evaluate(() => sessionStorage.getItem("copy"))).toMatch(
+      new RegExp(`^${area_id} 민원 2건\\n민원 전체 \\d+건`),
     );
     const bell = page.locator(".notifications summary");
     await expect(bell).toContainText("알림 4건");
