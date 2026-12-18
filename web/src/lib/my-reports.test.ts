@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const data = new Map<string, string>();
+const storage = {
+  getItem: (k: string) => data.get(k) ?? null,
+  setItem: (k: string, v: string) => void data.set(k, v),
+  removeItem: (k: string) => void data.delete(k),
+  clear: () => data.clear(),
+};
+vi.stubGlobal("localStorage", storage);
+import {
+  MY_REPORTS_KEY,
+  MY_REPORTS_TTL_MS,
+  readMyReports,
+  saveMyReport,
+  statusHref,
+} from "./my-reports";
+
+const DAY = 24 * 60 * 60 * 1000;
+const item = (n: number) => ({ code: `D-${n}`, token: `tok${n}`, zone: "골목" });
+
+describe("my-reports", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("저장하면 최근 순으로 읽는다", () => {
+    saveMyReport(item(1), 1000);
+    saveMyReport(item(2), 2000);
+    expect(readMyReports(3000).map((r) => r.code)).toEqual(["D-2", "D-1"]);
+    expect(readMyReports(3000)[0]).toMatchObject({ token: "tok2", zone: "골목", at: 2000 });
+  });
+  it("같은 접수번호는 하나만 남긴다", () => {
+    saveMyReport(item(1), 1000);
+    saveMyReport(item(1), 2000);
+    expect(readMyReports(3000)).toHaveLength(1);
+  });
+  it("30일이 지나면 버린다", () => {
+    const t = 10 * DAY;
+    saveMyReport(item(1), t);
+    saveMyReport(item(2), t + 20 * DAY);
+    const now = t + MY_REPORTS_TTL_MS + 1;
+    expect(readMyReports(now).map((r) => r.code)).toEqual(["D-2"]);
+  });
+  it("최근 10건만 둔다", () => {
+    for (let i = 1; i <= 12; i++) saveMyReport(item(i), i * 1000);
+    const list = readMyReports(13000);
+    expect(list).toHaveLength(10);
+    expect(list[0].code).toBe("D-12");
+    expect(list.at(-1)?.code).toBe("D-3");
+  });
+  it("깨진 값은 빈 목록", () => {
+    localStorage.setItem(MY_REPORTS_KEY, "{oops");
+    expect(readMyReports()).toEqual([]);
+    localStorage.setItem(MY_REPORTS_KEY, JSON.stringify([{ code: 1 }, null]));
+    expect(readMyReports()).toEqual([]);
+  });
+  it("저장소가 막혀도 예외 없이 무시한다", () => {
+    const spy = vi.spyOn(storage, "setItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    expect(() => saveMyReport(item(1))).not.toThrow();
+    spy.mockRestore();
+  });
+  it("상태 주소를 만든다", () => {
+    expect(statusHref({ code: "D-1", token: "a/b" })).toBe("/s/D-1?t=a%2Fb");
+  });
+});

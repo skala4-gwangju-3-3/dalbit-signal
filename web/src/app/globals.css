@@ -2007,3 +2007,4 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 
 /* 따뜻한 금요일 밤 가정 안내 (ops/signal/warm-night.tsx) */
 .warm-note {flex-basis:100%; text-align:right;}
+.reply-steps {list-style:decimal;padding-left:1.4em;margin:4px 0 12px;display:grid;gap:6px;text-align:left;font-size:15px;line-height:1.5;}

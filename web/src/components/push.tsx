@@ -24,6 +24,8 @@ type PushProps = {
   /** 알림 영역을 그릴지 정해졌을 때 한 번 알린다(상단 자리 확보용). */
   onSettle?: (shown: boolean) => void;
   locked?: boolean;
+  /** 알림 켜기를 주 버튼으로 보인다. */
+  primary?: boolean;
   t?: (s: string) => string;
 };
 export default function Push({
@@ -32,6 +34,7 @@ export default function Push({
   onNotice,
   onSettle,
   locked,
+  primary,
   t = (s) => s,
 }: PushProps) {
   const user = "user" in target;
@@ -171,7 +174,11 @@ export default function Push({
           {state === "switch" && (
             <span>이 기기의 직원 알림을 지금 계정으로 바꿔요.</span>
           )}
-          <Button disabled={disabled} onClick={() => change("on")}>
+          <Button
+            className={primary ? "primary big" : undefined}
+            disabled={disabled}
+            onClick={() => change("on")}
+          >
             {user ? "알림 켜기" : "회신 오면 알림 받기"}
           </Button>
         </>
