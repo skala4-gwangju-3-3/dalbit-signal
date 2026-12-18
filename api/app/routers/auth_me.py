@@ -60,30 +60,43 @@ async def get_me(request: Request, p: Principal = require_roles(*STAFF)):
     return json_response(await build_me(p), cache="private, no-store")
 
 
+async def _refund_login(keys: list[str]) -> None:
+    """성공·상위 서비스 오류로 끝난 시도는 미리 센 1회를 돌려준다(현재 창만, 0 아래로 안 내려간다)."""
+    async with db.tx() as conn:
+        await conn.execute(
+            "update app.rate_limits set count = greatest(count - 1, 0) where key = any(%s) and window_s = %s "
+            "and window_start = to_timestamp(floor(extract(epoch from now()) / %s) * %s)",
+            (keys, LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S),
+        )
+
+
+
 @router.post("/api/v1/auth/login")
 async def login(body: LoginRequest, request: Request):
     k_ip, k_em = f"login:ip:{key_hash(client_ip(request))}", f"login:em:{key_hash(body.email.lower())}"
     keys = [k_ip, k_em]
+    # 시도마다 먼저 DB에서 원자적으로 센다(app.rl_hit = insert … on conflict do update). 확인 뒤 증가하면
+    # 동시 요청이 모두 한도 아래로 읽고 통과한다. 성공·상위 오류는 아래에서 되돌린다.
+    blocked: tuple[int, int] | None = None
     async with db.tx() as conn:
-        cur = await conn.execute(
-            "select coalesce(max(count) filter (where key = %s), 0)::int as c_ip, coalesce(max(count) filter (where key = %s), 0)::int as c_em, "
-            " greatest(1, ceil(extract(epoch from (to_timestamp(floor(extract(epoch from now()) / %s) * %s) + make_interval(secs => %s) - now()))))::int as retry "
-            "from app.rate_limits where key = any(%s) and window_s = %s "
-            " and window_start = to_timestamp(floor(extract(epoch from now()) / %s) * %s)",
-            (k_ip, k_em, LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S, keys, LOGIN_WINDOW_S, LOGIN_WINDOW_S, LOGIN_WINDOW_S),
-        )
-        r = await cur.fetchone()
-    if r and (r["c_em"] >= LOGIN_LIMIT or r["c_ip"] >= LOGIN_IP_LIMIT):
-        lim = LOGIN_LIMIT if r["c_em"] >= LOGIN_LIMIT else LOGIN_IP_LIMIT
-        raise ApiError(429, "RATE_LIMITED", retry_after_s=int(r["retry"]), headers=rl_headers(lim))
+        for k, lim in ((k_em, LOGIN_LIMIT), (k_ip, LOGIN_IP_LIMIT)):
+            cur = await conn.execute("select allowed, retry_after_s from app.rl_hit(%s, %s, %s)", (k, LOGIN_WINDOW_S, lim))
+            row = await cur.fetchone()
+            if row is not None and not row["allowed"]:
+                blocked = (lim, max(1, int(row["retry_after_s"])))
+                break
+    if blocked is not None:
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=blocked[1], headers=rl_headers(blocked[0]))
     base = os.environ.get("SUPABASE_URL", "").rstrip("/")
     apikey = os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_ANON_KEY", "")
     if not base or not apikey:
+        await _refund_login(keys)
         raise ApiError(503, "UPSTREAM_UNAVAILABLE")
     try:
         async with httpx.AsyncClient(timeout=8) as c:
             resp = await c.post(f"{base}/auth/v1/token?grant_type=password", json={"email": body.email, "password": body.password}, headers={"apikey": apikey})
     except httpx.HTTPError:
+        await _refund_login(keys)
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from None
     tok = resp.json() if resp.status_code == 200 else None
     principal: Principal | None = None
@@ -93,10 +106,8 @@ async def login(body: LoginRequest, request: Request):
         if prof:
             principal = Principal(prof["user_id"], prof["role"], prof["display_name"], prof["store_id"], list(prof["area_ids"] or []), "cookie")
     if principal is None or tok is None:
-        async with db.tx() as conn:
-            for k, lim in ((k_ip, LOGIN_IP_LIMIT), (k_em, LOGIN_LIMIT)):
-                await conn.execute("select app.rl_hit(%s, %s, %s)", (k, LOGIN_WINDOW_S, lim))
-        raise ApiError(401, "UNAUTHENTICATED", "이메일 또는 비밀번호가 올바르지 않아요.")
+        raise ApiError(401, "UNAUTHENTICATED", "이메일 또는 비밀번호가 올바르지 않아요.")  # 이미 센 시도가 실패로 남는다
+    await _refund_login(keys)  # 성공은 실패 한도에 넣지 않는다
     resp_out = json_response(await build_me(principal), cache="no-store")
     secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
     resp_out.set_cookie(
