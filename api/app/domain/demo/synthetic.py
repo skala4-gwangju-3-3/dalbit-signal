@@ -1,4 +1,5 @@
-"""합성 과거 신고 120건(최근 14일, 고정 씨앗). 실제 통계처럼 꾸미지 않는다: 화면에는 '가상 신고 120건(합성데이터)'로 표시된다."""
+"""합성 과거 신고(최근 14일, 고정 씨앗). 기존 5곳 120건 + 달빛야장 1기 6곳 47건(스위치 켜짐일 때만).
+실제 통계처럼 꾸미지 않는다: 화면에는 '가상 신고 N건(합성데이터)'로 표시된다(N은 total_count())."""
 from __future__ import annotations
 
 import random
@@ -8,7 +9,21 @@ from typing import Any
 from app.core.http import CROCKFORD
 
 SEED = 20261216
-COUNT = 120
+COUNT = 120  # 기존 5곳(성수·건대). 이 값과 build_rows()는 바꾸지 않는다(시험이 해시로 고정).
+# 달빛야장 1기 6곳: (상권 id, 구역·번호 접두어, 건수). 구역 id는 '{접두어}-1'(0094b: 상권마다 구역 1개). 접수번호는 '{접두어}1-XXXX'.
+YJ_AREAS: tuple[tuple[str, str, int], ...] = (
+    ("yj-kondae-mat", "KM", 9), ("yj-sadang-orak", "SO", 8), ("yj-sadang1", "SM", 7),
+    ("yj-serosu", "SR", 8), ("yj-changdong-st", "CS", 8), ("yj-sangbong", "SB", 7),
+)  # fmt: skip
+YJ_COUNT = sum(n for _, _, n in YJ_AREAS)
+YJ_CODE_PREFIXES = tuple(f"{p}1-" for _, p, _ in YJ_AREAS)
+
+
+def total_count(yajang_on: bool) -> int:
+    """화면 문구용 가상 신고 총수. 1기 스위치가 꺼져 있으면 기존 120건만."""
+    return COUNT + (YJ_COUNT if yajang_on else 0)
+
+
 ZONES = [("SS", i) for i in range(1, 5)] + [("KD", i) for i in range(1, 5)]
 CATS = [("noise", 30), ("trash", 25), ("passage", 15), ("smoking", 10), ("outdoor_area", 8), ("safety", 5), ("other", 7)]
 TEXTS = {
@@ -23,39 +38,57 @@ TEXTS = {
 HOUR_W = {18: 6, 19: 9, 20: 12, 21: 14, 22: 16, 23: 14, 0: 10, 1: 8, 2: 5, 12: 2, 15: 2, 16: 2}
 
 
+def _row(rng: random.Random, now: datetime, prefix: str, no: int, i: int, used: set[str]) -> dict[str, Any]:
+    """구역이 정해진 뒤의 난수 소비 순서가 곧 규칙이다(기존 120건이 그대로 나오도록 순서를 바꾸지 않는다)."""
+    cats, wts = zip(*CATS, strict=True)
+    hours, hw = zip(*HOUR_W.items(), strict=True)
+    kst = timedelta(hours=9)
+    day = rng.randint(1, 14)
+    h = rng.choices(hours, weights=hw)[0]
+    base_kst = (now + kst).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=day)
+    created = base_kst + timedelta(hours=h, minutes=rng.randint(0, 59)) - kst
+    if created > now - timedelta(hours=1):
+        created -= timedelta(days=1)
+    cat = rng.choices(cats, weights=wts)[0]
+    urg = ("urgent" if rng.random() < 0.6 else "normal") if cat == "safety" else ("low" if rng.random() < 0.12 else "normal")
+    while True:
+        code = f"{prefix}{no}-" + "".join(rng.choice(CROCKFORD) for _ in range(4))
+        if code not in used:
+            used.add(code)
+            break
+    r = rng.random()
+    ack_min = rng.randint(3, 40)
+    act_min = ack_min + rng.randint(10, 120)
+    status = "replied" if r < 0.82 else "escalated"
+    reply_min = None if status == "escalated" else act_min + rng.randint(5, 700 if rng.random() > 0.08 else 1500)
+    return {
+        "code": code, "zone": f"{prefix}-{no}", "created": created, "cat": cat, "urg": urg, "txt": rng.choice(TEXTS[cat]),
+        "conf": round(rng.uniform(0.78, 0.99), 3), "status": status, "ack_min": ack_min, "act_min": act_min, "reply_min": reply_min,
+        "resolve_code": rng.choice(["warned", "cleaned", "cleaned", "not_applicable"]), "idx": i,
+    }
+
+
 def build_rows(now: datetime | None = None) -> list[dict[str, Any]]:
     now = now or datetime.now(UTC)
     rng = random.Random(SEED)
-    cats, wts = zip(*CATS, strict=True)
-    hours, hw = zip(*HOUR_W.items(), strict=True)
     used: set[str] = set()
     rows: list[dict[str, Any]] = []
-    kst = timedelta(hours=9)
     for i in range(COUNT):
         prefix, no = ZONES[rng.choices(range(8), weights=[14, 14, 10, 9, 14, 12, 9, 8])[0]]
-        day = rng.randint(1, 14)
-        h = rng.choices(hours, weights=hw)[0]
-        base_kst = (now + kst).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=day)
-        created = base_kst + timedelta(hours=h, minutes=rng.randint(0, 59)) - kst
-        if created > now - timedelta(hours=1):
-            created -= timedelta(days=1)
-        cat = rng.choices(cats, weights=wts)[0]
-        urg = ("urgent" if rng.random() < 0.6 else "normal") if cat == "safety" else ("low" if rng.random() < 0.12 else "normal")
-        while True:
-            code = f"{prefix}{no}-" + "".join(rng.choice(CROCKFORD) for _ in range(4))
-            if code not in used:
-                used.add(code)
-                break
-        r = rng.random()
-        ack_min = rng.randint(3, 40)
-        act_min = ack_min + rng.randint(10, 120)
-        status = "replied" if r < 0.82 else "escalated"
-        reply_min = None if status == "escalated" else act_min + rng.randint(5, 700 if rng.random() > 0.08 else 1500)
-        rows.append({
-            "code": code, "zone": f"{prefix}-{no}", "created": created, "cat": cat, "urg": urg, "txt": rng.choice(TEXTS[cat]),
-            "conf": round(rng.uniform(0.78, 0.99), 3), "status": status, "ack_min": ack_min, "act_min": act_min, "reply_min": reply_min,
-            "resolve_code": rng.choice(["warned", "cleaned", "cleaned", "not_applicable"]), "idx": i,
-        })
+        rows.append(_row(rng, now, prefix, no, i, used))
+    return rows
+
+
+def build_yajang_rows(now: datetime | None = None, generation: int = 0, taken: set[str] | frozenset[str] = frozenset()) -> list[dict[str, Any]]:
+    """달빛야장 1기 6곳 가상 신고. 기존 120건과 따로 만든 난수(씨앗 'yj-{generation}')를 쓴다.
+    generation: 이미 보관 처리된 1기 가상 신고 세대 수(다시 넣을 때마다 올라가 접수번호가 겹치지 않게). taken: DB에 이미 있는 접수번호."""
+    now = now or datetime.now(UTC)
+    rng = random.Random(f"yj-{generation}")
+    used: set[str] = set(taken)
+    rows: list[dict[str, Any]] = []
+    for _area, prefix, n in YJ_AREAS:
+        for _ in range(n):
+            rows.append(_row(rng, now, prefix, 1, COUNT + len(rows), used))
     return rows
 
 
