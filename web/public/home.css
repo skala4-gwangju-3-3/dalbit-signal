@@ -99,7 +99,15 @@ td { color: var(--muted); font-weight: 400; }
 }
 
 /* 사용법 영상: 홈 내용 폭에 맞춰 16:9로 둔다. */
-.howto { padding-block: 48px 64px; scroll-margin-top: 8px; }
+.howto { padding-block: 48px 64px; scroll-margin-top: 8px; text-align: center; }
 .howto p { margin-top: 12px; color: var(--muted); }
-.howto video { display: block; width: min(100%, 960px, calc((100svh - 220px) * 16 / 9)); max-width: 100%; aspect-ratio: 16 / 9; height: auto; margin-top: 20px; background: var(--night); border: 1px solid var(--line); border-radius: var(--radius); object-fit: contain; }
+.howto video { display: block; width: min(100%, 960px, calc((100svh - 220px) * 16 / 9)); max-width: 100%; aspect-ratio: 16 / 9; height: auto; margin: 20px auto 0; background: var(--night); border: 1px solid var(--line); border-radius: var(--radius); object-fit: contain; }
 @media (width < 960px) { .howto { padding-block: 40px 56px; } .howto h2 { font-size: 26px; } }
+
+/* 머리줄 둘러보기: 넓으면 긴 이름, 좁으면 짧은 이름 */
+.bar .demo .short { display: none; }
+.note-sub { margin-top: 4px; font-size: 14px; color: var(--muted); }
+.lead span { display: inline-block; }
+@media (width < 720px) { .bar .demo .long { display: none; } .bar .demo .short { display: inline; } .bar nav { gap: 16px; } }
+@media (width < 380px) { .lead br { display: none; } .lead span { display: inline; } }
+.howto p span { display: inline-block; }

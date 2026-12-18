@@ -82,6 +82,7 @@ export function GET() {
       <div class="sign"><img src="/mark.svg" width="24" height="36" alt=""><span>달빛신호등</span></div>
       <nav aria-label="주요 링크">
         <a href="/signal">민원 위험도</a>
+        <a class="demo" href="/guest"><span class="long">화면별로 둘러보기(데모 체험)</span><span class="short">데모 체험</span></a>
         <a class="quiet" href="/login" title="운영진·개발자 전용">직원용 로그인</a>
       </nav>
     </div>
@@ -90,16 +91,15 @@ export function GET() {
     <section class="inner hero" aria-labelledby="headline">
       <div class="copy">
         <h1 id="headline">오늘 밤 야장,<br> 어느 골목을 살필까요?</h1>
-        <p class="lead">오후 3시, 서울 야장 주변의 불편 위험을 예보해요.<br> 골목 QR로 소음·쓰레기 민원을 보내면 상생지원단이 가게와 함께 조치하고 <span>회신해요.</span></p>
+        <p class="lead"><span>오후 3시, 서울 야장 주변의 불편 위험을 예보해요.</span><br> <span>골목 QR로 소음·쓰레기 민원을 보내면 상생지원단이</span><br> <span>가게와 함께 조치하고 회신해요.</span></p>
         <p class="note">회원가입·로그인 없이 바로 둘러보기</p>
+        <p class="note-sub">상생지원단·운영 화면을 골라 봐요 (보기 전용)</p>
         <div class="actions">
           <div>
-            <a class="btn primary" href="#howto" aria-describedby="howto-note">사용법 영상 보기</a>
-            <p id="howto-note"><span>민원인·상생지원단·지자체가</span> <span>쓰는 모습을</span> <span>짧게 보여 드려요</span></p>
+            <a class="btn primary" href="#howto">사용법 영상 보기</a>
           </div>
           <div>
-            <a class="btn" href="/guest" aria-describedby="role-note">화면별로 둘러보기</a>
-            <p id="role-note"><span>상생지원단·운영 화면을</span> <span>골라 봐요</span> <span>(보기 전용)</span></p>
+            <a class="btn" href="/guest">화면별로 둘러보기</a>
           </div>
         </div>
       </div>
@@ -141,7 +141,7 @@ export function GET() {
     <section id="howto" class="howto" aria-labelledby="howto-h">
       <div class="inner">
         <h2 id="howto-h">사용법 영상</h2>
-        <p>민원인·상생지원단·지자체가 어떻게 쓰는지 짧게 보여 드려요. 소리는 꺼져 있어요.</p>
+        <p><span>민원인·상생지원단·지자체가</span> <span>쓰는 모습을 짧게 보여 드려요.</span></p>
         <video id="howto-video" src="/media/howto.mp4" poster="/media/howto-poster.jpg" muted playsinline loop controls preload="metadata" width="1280" height="720"><track kind="captions" src="/media/howto.vtt" srclang="ko" label="한국어"></video>
       </div>
     </section>
