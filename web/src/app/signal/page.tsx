@@ -2,6 +2,8 @@ import Queries from "@/components/queries";
 import { Brand } from "@/components/ui/brand";
 import { keys } from "@/lib/labels";
 import { areas, yajangSources } from "@/lib/ops-labels";
+import Guide from "@/components/guide";
+import { publicGuide } from "@/components/guide-text";
 import Board from "./board";
 import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
@@ -11,6 +13,7 @@ export const metadata = { title: "오늘 밤 신호 · 달빛신호등" };
 export default function Signal() {
   return (
     <>
+      <Guide text={publicGuide.signal} />
       <Brand>
         <a href="/login">직원 로그인</a>
       </Brand>

@@ -8,6 +8,8 @@ import {
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
+import Guide from "./guide";
+import { staffGuide } from "./guide-text";
 import { Toaster, toast } from "sonner";
 import { api, csrf, result, Problem } from "@/lib/api/client";
 import { type S, category, status, urgency } from "@/lib/labels";
@@ -97,6 +99,7 @@ export function Staff({
   }
   return (
     <GuestSession.Provider value={guest ? { busy, logout } : null}>
+      {guest && me && <Guide text={staffGuide(path, me.role)} />}
       <Toaster position={guest ? "bottom-center" : "top-center"} />
       <GuestBar />
       <Brand>

@@ -10,7 +10,7 @@ const roles = [
 ];
 
 const flow = [
-  { time: "15:00", title: "오늘 밤 신호 예보", text: "상권별 불편 위험을 초록·노랑·빨강으로 정해 고정합니다." },
+  { time: "15:00", title: "오늘 밤 신호 예보", text: "상권별 오늘 밤 불편 위험을 초록·노랑·빨강으로 정해 둡니다." },
   { time: "17:00", title: "장사 전 할 일", text: "예보가 노랑·빨강이면 가게에 장사 전 할 일이 갑니다." },
   { time: "18:00~06:00", title: "주민 QR 신고", text: "AI가 분류하고 당번이 확인합니다." },
   { time: "24시간 안", title: "회신 또는 자치구", text: "가게와 당번이 답합니다. 회신이 없으면 자치구로 넘어갑니다." },
@@ -43,6 +43,7 @@ export function GET() {
   <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/guide.css">
 </head>
 <body>
   ${mock ? '<div class="mock" role="note">목 자료</div>' : ""}
@@ -64,10 +65,10 @@ export function GET() {
           <h1>오늘 밤 민원, <span class="unit">장사 전에</span> <span class="unit">먼저 봅니다</span></h1>
           <p class="lead">서울 열린데이터로 상권별 불편 위험을 오후 3시에 예보합니다. 주민 QR 신고는 가게와 상인회 당번이 받아 24시간 안에 회신하고, 회신이 없으면 자치구로 넘어갑니다.</p>
           <div class="actions">
-            <a class="btn primary" href="/try">신고부터 회신까지 체험하기 <span aria-hidden="true">→</span></a>
+            <a class="btn primary" href="/try">3분 둘러보기 <span aria-hidden="true">→</span></a>
             <a class="btn" href="/guest">역할 골라 둘러보기</a>
           </div>
-          <p class="note">로그인 없이 · 주민·가게·당번·상인회·자치구</p>
+          <p class="note">신고부터 회신까지 직접 해 보기 · 로그인 없이 · 주민·가게·당번·상인회·자치구</p>
         </div>
         <figure class="shots">
           <div class="win">
@@ -136,6 +137,7 @@ export function GET() {
       </nav>
     </div>
   </footer>
+  <script src="/guide.js" defer></script>
 </body>
 </html>`,
     { headers: { "Content-Type": "text/html; charset=utf-8" } },

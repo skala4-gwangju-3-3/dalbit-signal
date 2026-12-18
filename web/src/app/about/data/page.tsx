@@ -5,6 +5,8 @@ import { formatNumber } from "@/lib/number";
 import { aiServiceName } from "@/lib/ops-labels";
 import { formatTime, periodEnd } from "@/lib/time";
 import { WhyLive } from "@/components/why-live";
+import Guide from "@/components/guide";
+import { publicGuide } from "@/components/guide-text";
 import { Public } from "@/components/public";
 import { Card, Wait, Table } from "@/components/ui";
 
@@ -50,6 +52,8 @@ export default function About() {
   });
   const d = q.data;
   return (
+    <>
+    <Guide text={publicGuide.data} />
     <Public wide>
       {(cfg) => (
         <>
@@ -178,5 +182,6 @@ export default function About() {
         </>
       )}
     </Public>
+    </>
   );
 }
