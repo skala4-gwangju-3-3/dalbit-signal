@@ -22,6 +22,7 @@ import {
   type S,
 } from "@/lib/labels";
 import { recommendedOwner } from "@/lib/handoff";
+import { ReplyMailStatus } from "@/components/reply-email";
 import { dateClock, receivedAt, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import {
@@ -674,6 +675,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                 초안 만들기
               </Button>
             </div>
+            {r.reply_mail && <ReplyMailStatus mail={r.reply_mail} />}
             {(template || r.replies.draft?.source === "template") && (
               <Badge>기본 문안</Badge>
             )}

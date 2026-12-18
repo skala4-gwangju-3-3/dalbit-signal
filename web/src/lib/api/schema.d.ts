@@ -902,6 +902,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/internal/mail/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 민원인 회신 메일 보내기(pg_cron 1분마다, 보낼 메일이 있을 때만). 접수·회신 승인 요청 안에서 못 보낸 것과 다시 보낼 것을 챙긴다. 만든 지 24시간 넘은 미발송 메일은 건너뜀 */
+        post: operations["internalMailDispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1026,6 +1043,8 @@ export interface components {
             map: boolean;
             /** @description 달빛야장 6곳 노출 스위치(app.settings 값 그대로. 실제 노출은 환경 변수 YAJANG_AREAS가 먼저). 없으면 꺼짐 */
             yajang?: boolean;
+            /** @description 회신 메일(접수 화면의 이메일 칸). 스위치가 켜져 있고 서버에 메일 발송 환경 변수가 있을 때만 true. 없으면 꺼짐 */
+            reply_email?: boolean;
         };
         PollHints: {
             /** @example 3000 */
@@ -1107,6 +1126,10 @@ export interface components {
             text: string;
             lang: components["schemas"]["Lang"];
             turnstile_token?: string | null;
+            /** @description 회신 받을 이메일(선택). features.reply_email 이 꺼져 있으면 서버가 버린다. 별도 표에만 저장하고 공개 조회·직원 응답·로그·AI 호출에 넣지 않는다 */
+            reply_email?: string | null;
+            /** @description 이메일 수집·이용 동의. reply_email 을 보내면 true 여야 한다(아니면 422) */
+            reply_email_consent?: boolean | null;
         };
         CreateReportResponse: {
             public_code: components["schemas"]["PublicCode"];
@@ -1119,6 +1142,8 @@ export interface components {
             emergency_notice: boolean;
             /** Format: date-time */
             created_at: string;
+            /** @description 이 민원의 처리 현황을 메일로 보내는지(이메일을 저장했을 때만 true). 꺼져 있으면 이 키가 없다 */
+            reply_mail?: boolean;
         };
         TimelineItem: {
             /** Format: date-time */
@@ -1391,6 +1416,15 @@ export interface components {
              * @description 이 시각까지 '되돌리기' 단추를 보인다
              */
             undo_until?: string | null;
+            /** @description 민원인이 회신 메일을 신청한 민원에만 있다(주소는 내지 않는다). 가게에게는 내지 않는다 */
+            reply_mail?: {
+                /** @description 보낸 메일 수 */
+                sent: number;
+                /** @description 보낼 차례를 기다리는 메일 수 */
+                pending: number;
+                /** @description 여러 번 해도 못 보낸 메일 수 */
+                failed: number;
+            };
         };
         ResolveRequest: {
             code: components["schemas"]["ResolveCode"];
@@ -1919,6 +1953,17 @@ export interface components {
             /** @description 404·410 이라 지운 기기 수 */
             gone?: number;
             failed?: number;
+        };
+        MailDispatchResult: {
+            /** @description 스위치(features.reply_email)와 메일 환경 변수가 모두 있을 때 true */
+            enabled: boolean;
+            /** @description 이번에 맡은 메일 수 */
+            claimed: number;
+            sent: number;
+            /** @description 못 보낸 수(다섯 번까지 다시 보낸다) */
+            failed?: number;
+            /** @description 주소가 지워졌거나 숨긴·보관된 민원이라 보내지 않은 수 */
+            skipped?: number;
         };
         ClassifyPendingResult: {
             picked: number;
@@ -3417,6 +3462,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PushDispatchResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+        };
+    };
+    internalMailDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDispatchResult"];
                 };
             };
             401: components["responses"]["Unauthenticated"];

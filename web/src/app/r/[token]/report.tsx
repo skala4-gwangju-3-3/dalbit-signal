@@ -10,6 +10,8 @@ import { readMyReports, saveMyReport, statusHref } from "@/lib/my-reports";
 import { useLanguage } from "@/components/language";
 import { Public } from "@/components/public";
 import { Button, ErrorState, Wait, TextArea, Card } from "@/components/ui";
+import { ReplyEmailField, ReplyMailNotice, type ReplyEmail } from "@/components/reply-email";
+import { emailIssue, replyEmailBody } from "@/lib/reply-email";
 const Push = dynamic(() => import("@/components/push"), { ssr: false });
 function safety(prefix = "위급하면", suffix = "에 먼저 전화하세요") {
   return (
@@ -79,6 +81,7 @@ function Form({
   const [busy, sending] = useState(false);
   const lock = useRef(false);
   const [copied, copy] = useState("");
+  const [mail, setMail] = useState<ReplyEmail>({ email: "", consent: false, issue: "" });
   const { selector, t, language, date } = useLanguage(cfg.features.i18n);
   const notice =
     language === "ko"
@@ -95,6 +98,11 @@ function Form({
       fail(t(invalid));
       return;
     }
+    const mailIssue = emailIssue(mail.email, mail.consent);
+    if (mailIssue) {
+      setMail({ ...mail, issue: mailIssue });
+      return;
+    }
     lock.current = true;
     sending(true);
     fail(null);
@@ -102,7 +110,7 @@ function Form({
       const r = await result(
         api.POST("/api/v1/public/reports", {
           params: { header: { "Idempotency-Key": value.key } },
-          body: { qr_token: token, text: value.text, lang: language },
+          body: { qr_token: token, text: value.text, lang: language, ...replyEmailBody(mail.email, mail.consent) },
         }),
       );
       done(r);
@@ -156,6 +164,7 @@ function Form({
             </time>
             {t("까지 회신을 드립니다")}
           </p>
+          {receipt.reply_mail && <ReplyMailNotice t={t} />}
           <h2>{t("회신은 이 폰으로 받아요")}</h2>
           <ol className="reply-steps">
             {pushShown && (
@@ -259,6 +268,9 @@ function Form({
             ) : undefined
           }
         />
+        {cfg.features.reply_email && (
+          <ReplyEmailField value={mail} onChange={setMail} t={t} busy={busy} />
+        )}
         <Button
           type="submit"
           className="primary big"
@@ -267,7 +279,7 @@ function Form({
           {t(error ? "다시 보내기" : "보내기")}
         </Button>
         <small className="privacy-note">
-          {t("이름·연락처는 받지 않아요. 전화번호 등을 가린 글만 저장하고, 접수·회신을 위해 AI(분류·번역에 OpenAI 등, 해외 서버일 수 있음)에 보냅니다. 민원 글 보관 기간은 아직 정하지 않았습니다.")}{" "}
+          {t(cfg.features.reply_email ? "이름·전화번호는 받지 않아요. 이메일은 적은 분만 받아 회신을 보내는 데만 쓰고, 최종 회신 7일 뒤 지웁니다. 전화번호 등을 가린 글만 저장하고, 접수·회신을 위해 AI(분류·번역에 OpenAI 등, 해외 서버일 수 있음)에 보냅니다. 이메일은 AI에 보내지 않습니다. 민원 글 보관 기간은 아직 정하지 않았습니다." : "이름·연락처는 받지 않아요. 전화번호 등을 가린 글만 저장하고, 접수·회신을 위해 AI(분류·번역에 OpenAI 등, 해외 서버일 수 있음)에 보냅니다. 민원 글 보관 기간은 아직 정하지 않았습니다.")}{" "}
           <a href="/about/data">{t("자세히 보기")}</a>
         </small>
       </form>

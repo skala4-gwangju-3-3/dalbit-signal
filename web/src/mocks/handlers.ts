@@ -181,12 +181,15 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         S["ReplyRequest"] &
         Required<S["ReassignRequest"]> &
         S["MaskRequest"] &
-        S["SandboxStepRequest"];
+        S["SandboxStepRequest"] &
+        S["CreateReportRequest"];
       const rows = load<S["ReportDetail"][]>(stateKey, initial());
       const r = rows.find(
         (row) => row.id === params.id || row.public_code === params.public_code,
       );
       const persist = () => store(stateKey, rows);
+      // ?mock=mail: 회신 메일 켜짐. 직원 상세에는 메일 신청 민원처럼 보낸 메일 1통을 붙인다.
+      if (sc === "mail" && r) r.reply_mail = { sent: 1, pending: 0, failed: 0 };
       if (id === "login" || id === "getMe") {
         const role =
           id === "login"
@@ -217,6 +220,8 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         return json(yajangAreas(data as S["AreaList"]));
       if (id === "getPublicConfig" && sc === "yajang")
         (data as S["PublicConfig"]).features.yajang = true;
+      if (id === "getPublicConfig" && sc === "mail")
+        (data as S["PublicConfig"]).features.reply_email = true;
       if (id === "readNotification")
         store("dalbit.mock.read", [
           ...load<number[]>("dalbit.mock.read", []),
@@ -244,6 +249,7 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         );
         if (prior) return json(prior, 201);
         const receipt = data as S["CreateReportResponse"];
+        if (sc === "mail" && body.reply_email) receipt.reply_mail = true;
         const row = initial()[0];
         if (receipt.emergency_notice) {
           row.id = crypto.randomUUID();

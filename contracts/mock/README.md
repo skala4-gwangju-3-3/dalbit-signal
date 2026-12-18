@@ -16,6 +16,7 @@
      - `empty`: 목록류는 `*_empty.json`이 있으면 그것
      - `ratelimit`: POST는 `error_429.json`(429, `Retry-After: 120`)
      - `unauth`: 직원 경로는 `error_401.json`(401)
+   - `mail`: 회신 메일 켜짐. 새 파일 없이 핸들러가 기본 응답을 고친다(공개 설정 `features.reply_email=true`, 이메일을 실은 접수는 `reply_mail=true`, 직원 상세 `reply_mail={sent:1,pending:0,failed:0}`). 기본 목은 그대로 꺼짐이다.
 4. 메모리 상태: 변경 API(`ackReport`, `resolveReport`, `undoReportAction`, `reassignReport`, `maskReportText`, `approveReply`, `escalateReport`, `hideReport`, `demoAgeReport`)는 메모리의 신고를 바꾸고 `report_detail.json` 모양으로 돌려준다. 이어지는 `listReports`·`getReport`·`getPublicReport`가 바뀐 상태를 보여 준다. 그래서 목만으로 접수 → 열람 → 조치 → 회신 → 내 신고 화면 회신 도착까지 한 번에 돈다.
    - `createReport` 뒤 `getPublicReport`는 `public_report_received.json`, `approveReply` 뒤에는 `public_report_replied.json` 모양.
    - `demoAgeReport`: minutes=1441이면 그 건만 `status=escalated`, 0이면 처음 상태로.
