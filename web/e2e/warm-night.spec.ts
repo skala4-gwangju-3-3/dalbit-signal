@@ -20,7 +20,8 @@ test("비 오는 밤 가정으로 보기: /signal에서 눌러 가면 노랑·�
   await warm.click();
   await expect(p.locator(".signal-info")).toContainText("가정값");
   await expect(p.locator(".warm-note")).toContainText("가정값 · 실제 예보 아님");
-  await expect(p.locator(".warm-note").getByRole("link", { name: /할 일 보기/ })).toHaveAttribute("href", "/guest?role=merchant");
+  // 직원 화면 안에서 둘러보기(/guest)로 가면 직원 로그인이 풀린다. 링크를 두지 않는다.
+  await expect(p.locator('.warm-note a[href^="/guest"]')).toHaveCount(0);
   await expect(p.locator(".hatch")).toBeVisible();
   await expect(p.locator(".cell.red, .cell.yellow").first()).toBeVisible();
   await p.getByRole("button", { name: "가정 끄기" }).click();
