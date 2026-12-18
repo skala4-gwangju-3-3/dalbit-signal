@@ -631,7 +631,7 @@ function Invoice({ cell }: { cell: S["SignalCell"] }) {
             </div>,
             "",
             "",
-            `×${weather.value}`,
+            `×${Number(weather.value).toFixed(1)}`,
           ],
         ]}
         total={[
