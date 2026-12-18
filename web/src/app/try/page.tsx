@@ -7,19 +7,19 @@ import { Public } from "@/components/public";
 import { Button, ErrorState, TextArea } from "@/components/ui";
 import styles from "./try.module.css";
 const stages = [
-  "주민 민원",
+  "민원 접수",
   "가게 열람·조치",
   "처리반 회신 승인",
-  "주민이 회신 받음",
+  "민원인이 회신 받음",
 ];
 // 단계마다 "누가 → 누구에게" 한 줄.
 const flow = {
-  start: "주민 → 가게·처리반: 불편을 민원으로 보냅니다.",
-  reported: "가게 → 주민: 민원을 열었다고 알립니다(열람 확인).",
-  acked: "가게 → 주민: 조치를 마쳤다고 알립니다.",
-  resolved: "처리반 → 주민: 가게 조치를 바탕으로 회신 초안을 만듭니다.",
-  drafted: "처리반 → 주민: 회신을 읽고 승인하면 주민에게 갑니다.",
-  replied: "처리반 → 주민: 승인한 회신이 도착했습니다.",
+  start: "민원인 → 가게·처리반: 불편을 민원으로 보냅니다.",
+  reported: "가게 → 민원인: 민원을 열었다고 알립니다(열람 확인).",
+  acked: "가게 → 민원인: 조치를 마쳤다고 알립니다.",
+  resolved: "처리반 → 민원인: 가게 조치를 바탕으로 회신 초안을 만듭니다.",
+  drafted: "처리반 → 민원인: 회신을 읽고 승인하면 민원인에게 갑니다.",
+  replied: "처리반 → 민원인: 승인한 회신이 도착했습니다.",
 } as const;
 const sample = "가게 앞에서 음악 소리가 크게 들려요. 소리를 줄여 주세요.";
 
@@ -37,7 +37,7 @@ export default function Sandbox() {
             "열람 확인",
             "ack",
             2,
-            "주민이 보낸 민원을 열어 보세요.",
+            "민원인이 보낸 민원을 열어 보세요.",
           ],
           acked: [
             "가게",
@@ -51,7 +51,7 @@ export default function Sandbox() {
             "초안 만들기",
             "draft",
             3,
-            "주민에게 보낼 회신 초안을 만들어 보세요.",
+            "민원인에게 보낼 회신 초안을 만들어 보세요.",
           ],
           drafted: [
             "처리반",
@@ -61,7 +61,7 @@ export default function Sandbox() {
             "회신을 확인하고 승인하세요.",
           ],
           replied: [
-            "주민",
+            "민원인",
             "다시 체험",
             null,
             4,
@@ -70,7 +70,7 @@ export default function Sandbox() {
         } as const
       )[s.step]
     : ([
-        "주민",
+        "민원인",
         "보내기",
         null,
         1,
@@ -170,13 +170,13 @@ export default function Sandbox() {
               )}
               {s && (
                 <p className="excerpt">
-                  <small>주민이 쓴 글</small>
+                  <small>민원인이 쓴 글</small>
                   <br />
                   {asked}
                 </p>
               )}
               {s && (s.step === "resolved" || s.step === "drafted") && (
-                <small>가게가 이미 조치를 마쳤어요. 회신은 그 결과를 주민에게 알리는 글입니다.</small>
+                <small>가게가 이미 조치를 마쳤어요. 회신은 그 결과를 민원인에게 알리는 글입니다.</small>
               )}
               {!s || action === "approve" ? (
                 <TextArea

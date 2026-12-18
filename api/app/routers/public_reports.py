@@ -1,4 +1,4 @@
-"""주민 신고 흐름: 접수 · AI 분류 시작 · 내 신고 · 만족도. 계약: contracts/openapi.yaml."""
+"""민원인 신고 흐름: 접수 · AI 분류 시작 · 내 신고 · 만족도. 계약: contracts/openapi.yaml."""
 from __future__ import annotations
 
 import asyncio
@@ -238,7 +238,7 @@ def _t(v: Any) -> str | None:
 
 def build_public_status(r: dict[str, Any], poll: dict[str, Any], now: datetime) -> dict[str, Any]:
     # '회신' 단계는 최종 회신 시각이다. replied_at(첫 회신, 진행 안내 포함)은 기한 집계용이라 여기서 쓰지 않는다:
-    # 진행 안내만 받은 주민에게 4단계 완료·만족도 단추가 보이면 안 된다(openapi ReplyRequest.kind progress = 상태는 그대로).
+    # 진행 안내만 받은 민원인에게 4단계 완료·만족도 단추가 보이면 안 된다(openapi ReplyRequest.kind progress = 상태는 그대로).
     final_at = r.get("final_at", r["replied_at"])
     done = {"received": r["created_at"], "acked": r["acked_at"], "resolved": r["resolved_at"], "replied": final_at}
     step = "received"

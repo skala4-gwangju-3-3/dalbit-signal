@@ -260,7 +260,7 @@ test("신호 지연, 재생, 예보 비교", async ({ page: p }) => {
 });
 test("체험 흐름", async ({ page: p }) => {
   await p.goto("/try?mock=enabled");
-  await expect(p.locator('[aria-current="step"]')).toContainText("주민 민원");
+  await expect(p.locator('[aria-current="step"]')).toContainText("민원 접수");
   await p.getByRole("button", { name: "예시 문장 넣기" }).click();
   await expect(p.locator("textarea")).not.toHaveValue("");
   await p.locator("textarea").fill("너무 시끄러워요");
@@ -274,7 +274,7 @@ test("체험 흐름", async ({ page: p }) => {
     await p.getByRole("button", { name, exact: true }).click();
   await expect(p.getByText("다시 체험")).toBeVisible();
   await expect(p.locator('[aria-current="step"]')).toContainText(
-    "주민이 회신 받음",
+    "민원인이 회신 받음",
   );
   await expect(
     p.getByRole("link", { name: /오늘 밤 신호 보기/ }),
@@ -318,7 +318,7 @@ test("화면 아래쪽 선택칸은 위로 열고, 글자 검색·창 크기 변
   await expect(list).toBeHidden();
 });
 
-test("주민 언어와 요청 lang", async ({ page: p }) => {
+test("민원인 언어와 요청 lang", async ({ page: p }) => {
   await p.goto(report);
   const hint = p.locator(".hint-sentence");
   await expect(hint).toHaveText([

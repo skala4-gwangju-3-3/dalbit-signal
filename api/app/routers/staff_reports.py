@@ -450,7 +450,7 @@ async def approve_reply(rid: RidPath, body: ReplyRequest, request: Request, p: P
             members.append({"id": rid, "status": r["status"], "lang": r["lang"]})
         for m in members:
             # 묶음의 다른 신고는 조치가 끝났을 때(resolved·escalated)만 최종 회신이 된다. 아니면 같은 글을 '진행 안내'로 단다
-            # (같은 회신이 달리되 주민에게 '회신 완료'·만족도를 먼저 보여 주지 않는다. 운영 시험에서 재현).
+            # (같은 회신이 달리되 민원인에게 '회신 완료'·만족도를 먼저 보여 주지 않는다. 운영 시험에서 재현).
             kind = body.kind if (m["id"] == rid or m["status"] in ("resolved", "escalated")) else "progress"
             cur = await conn.execute(
                 "update app.replies set approved_text = %s, approved_text_ko = %s, approved_kind = %s, approved_by = %s, approved_at = now() "
@@ -468,7 +468,7 @@ async def approve_reply(rid: RidPath, body: ReplyRequest, request: Request, p: P
                 (new_status, m["id"]),
             )
             await add_event(conn, m["id"], "replied" if kind == "final" else "progress_replied", p, {"kind": kind, "group": len(members) > 1})
-            # 주민이 이 신고의 회신 알림을 켰으면 한 번만(같은 신고·같은 종류는 다시 안 보냄)
+            # 민원인이 이 신고의 회신 알림을 켰으면 한 번만(같은 신고·같은 종류는 다시 안 보냄)
             await conn.execute(
                 "insert into app.resident_pushes (report_id, kind) select %s, %s"
                 " where exists (select 1 from app.push_subscriptions s where s.report_id = %s) on conflict do nothing",

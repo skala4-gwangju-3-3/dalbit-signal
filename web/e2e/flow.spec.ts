@@ -77,7 +77,7 @@ test("E01 접수증과 한 번만 분류", async ({ page: p }) => {
     ),
   ).toBeNull();
 });
-test("주민 접수 후 열린 운영 화면의 처리할 것에 새 민원이 들어온다", async ({ page, context }) => {
+test("민원인 접수 후 열린 운영 화면의 처리할 것에 새 민원이 들어온다", async ({ page, context }) => {
   await page.goto(report);
   await expect(page.getByRole("textbox")).toBeVisible();
   await page.evaluate(() => localStorage.setItem("dalbit.mock.reports", "[]"));

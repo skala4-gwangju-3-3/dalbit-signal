@@ -428,7 +428,7 @@ def check_text(text: str | None, table: dict[str, Any]) -> str | None:
     if "\n" in text or "http" in text.lower() or "@" in text or "<" in text:
         return "format"
     if re.search(r"[A-Za-z]\d", unicodedata.normalize("NFKC", text)):
-        return "code"  # 'p50'·'p90' 같은 영문+숫자 약어는 주민·구청 담당자가 못 읽는다
+        return "code"  # 'p50'·'p90' 같은 영문+숫자 약어는 민원인·구청 담당자가 못 읽는다
     if re.search(r"백분위|퍼센타일|분위수", text):
         return "jargon"  # '90백분위' 같은 통계 용어도 같은 이유로 거부(첫 회신은 중앙값만 말한다)
     bad = verify_numbers(text, table)

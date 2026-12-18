@@ -21,7 +21,7 @@ test.each(["", "role=resident", "role=constructor"])(
     expect(html).toContain('href="/try"');
     expect(html).toContain("연습 체험 — 실제 가게로 가지 않아요.");
     expect(html.match(/<button/g)).toHaveLength(4);
-    for (const name of ["주민", "가게 사장", "처리반", "운영", "지자체"])
+    for (const name of ["민원인", "가게 사장", "처리반", "운영", "지자체"])
       expect(html).toContain(name);
   },
 );

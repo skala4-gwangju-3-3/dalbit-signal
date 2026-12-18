@@ -1,4 +1,4 @@
-"""웹 푸시: 설정 조회, 직원 기기 등록·해제·시험, 주민 신고 한 건 회신 알림 등록·해제. 계약: contracts/openapi.yaml."""
+"""웹 푸시: 설정 조회, 직원 기기 등록·해제·시험, 민원인 신고 한 건 회신 알림 등록·해제. 계약: contracts/openapi.yaml."""
 from __future__ import annotations
 
 import re
@@ -90,7 +90,7 @@ async def send_test_push(request: Request, p: Principal = require_roles(*STAFF))
 
 
 def _open_path(public_code: str, t: str, open_path: str | None) -> str:
-    """주민 알림을 누르면 열 경로. /s/{code}?t={토큰} 만 허용(다른 주소로 보내는 피싱 막기)."""
+    """민원인 알림을 누르면 열 경로. /s/{code}?t={토큰} 만 허용(다른 주소로 보내는 피싱 막기)."""
     want = f"/s/{public_code}?t={t}"
     if open_path is None:
         return want

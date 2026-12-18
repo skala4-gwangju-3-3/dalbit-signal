@@ -370,7 +370,7 @@ export function p10Tests() {
     expect(state.writes[4].body).toEqual({ endpoint });
   });
 
-  test("P10 주민 회신 구독과 해제·아이폰 안내·서버 끔", async ({ page }) => {
+  test("P10 민원인 회신 구독과 해제·아이폰 안내·서버 끔", async ({ page }) => {
     const state = await intercept(page);
     const code = fixture<S["PublicReportStatus"]>(
       "public_report_received",
@@ -415,7 +415,7 @@ export function p10Tests() {
     await expect(page.locator(".push-control")).toHaveCount(0);
   });
 
-  test("P10 같은 기기의 직원과 주민 구독을 구분한다", async ({ page }) => {
+  test("P10 같은 기기의 직원과 민원인 구독을 구분한다", async ({ page }) => {
     const state = await intercept(page, "duty");
     await page.goto("/m");
     await button(page, "알림 켜기").click();
