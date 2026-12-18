@@ -7,6 +7,10 @@
 사용: uv run python compute_residential.py [--dry-run] [--geojson PATH]
       uv run python compute_residential.py --areas sadang,garosu,changdong --geojson PATH [--dry-run]
         → 그 상권만: 영역과 행정동 경계 겹침 10% 이상인 행정동을 골라 같은 기준으로 계산해 넣는다(성수·건대는 건드리지 않음).
+      uv run python compute_residential.py --yajang [--area-dongs yj-sangbong=11260XXX,...] [--dry-run]
+      uv run python compute_residential.py --area-dongs yj-kondae-mat=11215710 [--dry-run]
+        → 상권 → 행정동 **직접 지정**. 경계 겹침 계산·geojson·DB 조회가 필요 없다(dry-run 은 DB 에 접속하지 않는다).
+          --yajang 은 common.YJ_AREAS 의 동 코드를 쓰고, --area-dongs 가 같은 상권을 덮어쓴다. 동이 여럿이면 '+'로 잇는다(a=코드1+코드2).
 """
 
 from __future__ import annotations
@@ -213,12 +217,112 @@ def main_areas(area_ids: list[str], geojson: Path, dry_run: bool) -> int:
     return 0
 
 
+def parse_area_dongs(text: str | None) -> dict[str, list[str]]:
+    """'yj-a=11215710,yj-b=11620630+11590620' → {상권: [동 코드 8자리, ...]}. 상권 id 는 표에 있어야 하고 코드는 숫자 8자리."""
+    out: dict[str, list[str]] = {}
+    for part in (text or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        area, sep, codes = part.partition("=")
+        area = area.strip()
+        cs = [c.strip() for c in codes.split("+") if c.strip()]
+        if not sep or not cs:
+            raise SystemExit(f"--area-dongs 형식 오류: '{part}' (상권=코드[+코드])")
+        if area not in common.AREAS and area not in common.YJ_AREAS:
+            raise SystemExit(f"모르는 상권: {area}")
+        bad = [c for c in cs if not (c.isdigit() and len(c) == 8)]
+        if bad:
+            raise SystemExit(f"행정동 코드는 숫자 8자리여야 한다: {bad}")
+        out[area] = cs
+    return out
+
+
+def yajang_dongs() -> dict[str, list[str]]:
+    """common.YJ_AREAS 에 코드가 정해진 상권 → [동 코드]. 코드가 없는 곳(상봉)은 빠진다."""
+    return {a: [v[2]] for a, v in common.YJ_AREAS.items() if v[2]}
+
+
+def main_direct(area_dongs: dict[str, list[str]], dry_run: bool) -> int:
+    """상권 → 행정동 직접 지정. 겹침 계산 없이 성수와 같은 기준(금·토 밤 04시 ÷ 23시)으로 주거 비율을 낸다."""
+    codes = {c for v in area_dongs.values() for c in v}
+    recs, info = read_living_pop(codes)
+    means = {c: hourly_means(recs[c]) for c in recs}
+    nights = {c: night_counts(recs[c]) for c in recs}
+    names = {v[2]: v[3] for v in common.YJ_AREAS.values() if v[2]} | DONG_NAMES
+    lines = [f"- 생활인구 파일 {info['files']}개, {info['rows']:,}행(깨진 줄 {info['bad']}), 기간 {info['first']}~{info['last']}",
+             "- 기준: 상권이 속한 행정동을 사람이 직접 지정(겹침 계산 없음). 금·토 밤(0~5시는 전날 밤) 시간대별 평균을 반올림한 뒤 04시 ÷ 23시.", "",
+             "| 상권 | 행정동(코드) | 04시 평균 | 23시 평균 | 비율 | 04시 밤 수 | 23시 밤 수 |", "|---|---|---|---|---|---|---|"]
+    results = {}
+    for a, cs_all in area_dongs.items():
+        cs = [c for c in cs_all if c in means and 4 in means[c] and 23 in means[c]]
+        missing = [c for c in cs_all if c not in cs]
+        if not cs:
+            lines.append(f"| {a} | (생활인구에 없는 행정동: {missing}) | - | - | - | - | - |")
+            continue
+        for c in cs:
+            h04, h23 = round(means[c][4]), round(means[c][23])
+            lines.append(f"| {a} | {names.get(c, c)}({c}) | {h04:,} | {h23:,} | {round(residential_ratio(h04, h23), 3)} | {nights[c][4]} | {nights[c][23]} |")
+        comb = combine_dongs(means, cs)
+        h04, h23 = round(comb[4]), round(comb[23])
+        ratio = round(residential_ratio(h04, h23), 3)
+        results[a] = (h04, h23, ratio, cs, missing)
+        if len(cs) > 1:
+            lines.append(f"| **{a} 합산** | {'+'.join(names.get(c, c) for c in cs)} | {h04:,} | {h23:,} | **{ratio}** | | |")
+    print("\n".join(lines))
+    if len(results) != len(area_dongs):
+        print(f"[오류] 계산하지 못한 상권 {sorted(set(area_dongs) - set(results))}: 동 코드가 생활인구 파일에 없다")
+    if dry_run:
+        print("[dry-run] DB 에 쓰지 않음")
+        return 0 if len(results) == len(area_dongs) else 1
+    with common.connect() as conn:
+        for a, (h04, h23, ratio, cs, missing) in results.items():
+            basis = {
+                "dong": "+".join(names.get(c, c) for c in cs) + "(직접 지정)",
+                "dong_codes": cs,
+                "h04": h04,
+                "h23": h23,
+                "days": "금·토",
+                "month": MONTH,
+                "source": SOURCE,
+                "estimate": False,
+                "assignment": "direct",
+                "per_dong": {names.get(c, c): {"h04": round(means[c][4]), "h23": round(means[c][23]),
+                                               "ratio": round(residential_ratio(round(means[c][4]), round(means[c][23])), 3)} for c in cs},
+            }
+            if missing:
+                basis["missing_in_living_pop"] = missing
+            conn.execute(
+                """insert into app.area_coefficients (area_id, residential_ratio, basis, computed_at) values (%s, %s, %s::jsonb, now())
+                   on conflict (area_id) do update set residential_ratio = excluded.residential_ratio, basis = excluded.basis, computed_at = now()""",
+                (a, ratio, json.dumps(basis, ensure_ascii=False)),
+            )
+            conn.execute("update app.areas set admin_dong_codes = %s where id = %s", (cs, a))
+        conn.commit()
+    common.append_log_section(f"4c. 주거 비율(행정동 직접 지정) — {', '.join(results)}", "\n".join(lines) + "\n")
+    return 0 if len(results) == len(area_dongs) else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--geojson", default=None, help="행정동 경계 geojson(겹침 표 재계산용, 선택)")
     ap.add_argument("--areas", default=None, help="이 상권만 겹침으로 행정동을 골라 계산(쉼표). --geojson 필요")
+    ap.add_argument("--yajang", action="store_true", help="달빛야장 6곳(common.YJ_AREAS)의 행정동을 직접 지정으로 계산(동 코드 없는 상봉은 --area-dongs 로)")
+    ap.add_argument("--area-dongs", default=None, help="상권=행정동코드[+코드] 쉼표 목록. 겹침 계산 없이 이 동으로 계산")
     args = ap.parse_args()
+    if args.yajang or args.area_dongs:
+        if args.areas:
+            raise SystemExit("--areas(겹침 계산)와 --yajang/--area-dongs(직접 지정)는 같이 쓸 수 없다")
+        dongs = yajang_dongs() if args.yajang else {}
+        dongs.update(parse_area_dongs(args.area_dongs))
+        if not dongs:
+            raise SystemExit("계산할 상권이 없다")
+        if args.yajang:
+            lacking = [a for a in common.YJ_AREAS if a not in dongs]
+            if lacking:
+                print(f"[주의] 행정동 코드가 없어 건너뜀: {lacking} (--area-dongs 로 지정)")
+        return main_direct(dongs, args.dry_run)
     if args.areas:
         if not args.geojson:
             raise SystemExit("--areas 에는 --geojson(행정동 경계)이 필요하다")

@@ -18,7 +18,7 @@ import yaml
 from _dbenv import client_in_tx, needs_db, rollback_conn
 from _schema import assert_valid
 
-from app.core.areas import AREA_IDS, AreaId, known
+from app.core.areas import ALL_AREA_IDS, AREA_IDS, AreaId, _env_switch, known
 from app.core.auth import Principal
 from app.domain.collect import service as collect_service
 from app.domain.signal import inputs
@@ -39,10 +39,10 @@ def staff(role: str, areas: list[str] | None = None) -> Principal:
 
 def test_area_ids_one_source_matches_literal_and_contract():
     assert AREA_IDS == ("seongsu-cafe", "kondae", "sadang", "garosu", "changdong")  # 화면 순서, 시연 기본(성수) 맨 앞
-    assert get_args(AreaId) == AREA_IDS
+    assert get_args(AreaId) == ALL_AREA_IDS  # 새 6곳(yj-*)까지: 스위치 꺼짐일 때의 가림은 서비스 계층이 한다
     spec = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))
     schemas = spec["components"]["schemas"]
-    assert tuple(schemas["AreaId"]["enum"]) == AREA_IDS
+    assert tuple(schemas["AreaId"]["enum"]) == ALL_AREA_IDS
     zre, cre = re.compile(schemas["ZoneId"]["pattern"]), re.compile(schemas["PublicCode"]["pattern"])
     for p in PREFIX.values():
         assert zre.match(f"{p}-1") and cre.match(f"{p}1-K7QM")
@@ -64,13 +64,16 @@ def test_public_report_code_accepts_new_prefixes():
 # ---------- DB 행 ----------
 
 
+_ON = _env_switch() is True  # 기능 스위치 켬 시험(YAJANG_AREAS=1)이면 상권 11곳
+
+
 @needs_db
 @pytest.mark.asyncio
 async def test_db_has_five_areas_twenty_zones_and_seed_stores():
     async with rollback_conn() as conn:
         cur = await conn.execute(
             "select id, poi_code, code_prefix, geom_source, is_demo_primary, extensions.st_isvalid(geom) as ok, cardinality(admin_dong_codes) as dongs"
-            " from app.areas"
+            " from app.areas where id not like 'yj-%'"  # 달빛야장 6곳(0094)은 따로 본다
         )
         areas = {r["id"]: r for r in await cur.fetchall()}
         assert set(areas) == set(AREA_IDS)
@@ -82,7 +85,7 @@ async def test_db_has_five_areas_twenty_zones_and_seed_stores():
             "select z.id, z.area_id, z.zone_no, z.qr_token, z.is_provisional, extensions.st_isempty(z.geom) as empty,"
             " (select count(*)::int from app.stores s where s.zone_id = z.id and s.active) as stores,"
             " (select count(*)::int from app.stores s where s.zone_id = z.id and s.active and extensions.st_contains(z.geom, s.geom)) as inside"
-            " from app.zones z order by z.id"
+            " from app.zones z where z.area_id not like 'yj-%' order by z.id"
         )
         zones = await cur.fetchall()
         assert len(zones) == 20
@@ -139,7 +142,7 @@ async def test_areas_list_follows_profile_scope(monkeypatch):
         assert [a["id"] for a in res.json()["areas"]] == ["kondae", "garosu"]  # 순서는 AREA_IDS
     async with client_in_tx(monkeypatch, staff("gu", [])) as (c, _):
         res = await c.get("/api/v1/areas")
-        assert [a["id"] for a in res.json()["areas"]] == list(AREA_IDS)
+        assert [a["id"] for a in res.json()["areas"]] == list(ALL_AREA_IDS if _ON else AREA_IDS)  # 스위치 켬이면 11곳
 
 
 # ---------- 신호·예보 대 실제·가정 ----------
@@ -187,9 +190,10 @@ async def test_recompute_live_covers_five_areas(monkeypatch):
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "date": "2099-01-03"}, headers=h)
         assert res.status_code == 200
         assert_valid("RecomputeResult", res.json())
-        assert res.json()["cells_written"] == 5 * 4 * 12
+        assert res.json()["cells_written"] == (26 if _ON else 20) * 12  # 켬: 구역 26(상권 11곳), 끔: 구역 20(5곳)
         cur = await conn.execute("select area_id, count(*)::int as n from app.signals where target_date = '2099-01-03' and run = 'live' group by 1")
-        assert {r["area_id"]: r["n"] for r in await cur.fetchall()} == {a: 48 for a in AREA_IDS}
+        got = {r["area_id"]: r["n"] for r in await cur.fetchall()}
+        assert set(got) == set(ALL_AREA_IDS if _ON else AREA_IDS) and all(got[a] == 48 for a in AREA_IDS)
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "areas": ["changdong"], "date": "2099-01-03"}, headers=h)
         assert res.status_code == 200 and res.json()["cells_written"] == 48
         res = await c.post("/api/internal/signals/recompute", json={"run": "live", "areas": ["gangnam"]}, headers=h)

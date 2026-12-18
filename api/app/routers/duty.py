@@ -13,7 +13,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core import db
-from app.core.areas import AREA_ORDER, AreaId, known
+from app.core.areas import AREA_ORDER, AreaId, ensure_visible, known
 from app.core.auth import STAFF, Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
@@ -134,6 +134,7 @@ async def get_duty_roster(
     frm, to = _aware(frm, "from"), _aware(to, "to")
     if to <= frm or to - frm > MAX_GET_SPAN:
         raise ApiError(422, "VALIDATION_FAILED", "기간을 확인해 주세요(최대 31일).", fields=[{"field": "to", "reason": "invalid_value"}])
+    await ensure_visible(area_id)
     _check_area(p, area_id)
     async with db.tx() as conn:
         body = await roster_body(conn, area_id, frm, to)
@@ -186,6 +187,7 @@ async def put_duty_roster(body: DutyRosterPut, request: Request, p: Principal = 
     _rate(p)
     frm, to = _aware(body.frm, "from"), _aware(body.to, "to")
     shifts = validate_shifts(frm, to, body.shifts)
+    await ensure_visible(body.area_id)
     _check_area(p, body.area_id)
     people = {s[2] for s in shifts} | {s[3] for s in shifts if s[3] is not None}
     async with db.tx() as conn:

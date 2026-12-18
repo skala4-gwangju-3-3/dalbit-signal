@@ -4,7 +4,7 @@ import { MetaList } from "@/components/meta-list";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { getAreas } from "@/lib/api/client";
 import { keys } from "@/lib/labels";
-import { areaOptions } from "@/lib/ops-labels";
+import { areaGroups, areaOptions } from "@/lib/ops-labels";
 import { Select } from "@/components/ui/select";
 import { Staff } from "@/components/staff";
 import {
@@ -193,6 +193,7 @@ function Print() {
             label="상권"
             options={["all", ...available.map((a) => a.id)]}
             labels={areaOptions}
+            groups={areaGroups(available.map((a) => a.id))}
             value={area}
             onChange={setArea}
           />

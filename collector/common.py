@@ -30,6 +30,43 @@ FIRST_AREAS = ("seongsu-cafe", "kondae")  # 12/16까지 운영하던 두 곳(이
 NEW_AREAS = ("sadang", "garosu", "changdong")  # 나중에 더한 세 곳
 
 
+# 달빛야장 6곳(2026년 9월 선정, P22). AREAS 와 **따로** 둔다. AREAS 에 넣으면 load_places.py·load_archive.py 의
+# POI 사전이 덮어써져 기존 5곳의 경계·보관 자료가 망가진다. 이 표는 load_sdot.py·compute_residential.py 만 본다.
+# id → (접두어, 인구를 빌리는 상권 id 또는 None, 주거 비율 행정동 코드 8자리 또는 None, 행정동 이름)
+# 상봉 행정동은 D0 코드 대조 뒤 확정이라 비워 둔다(compute_residential.py --area-dongs 로 직접 준다).
+YJ_AREAS: dict[str, tuple[str, str | None, str | None, str]] = {
+    "yj-kondae-mat": ("KM", "kondae", "11215710", "화양동"),
+    "yj-sadang-orak": ("SO", "sadang", "11620630", "남현동"),
+    "yj-sadang1": ("SM", "sadang", "11590620", "사당1동"),
+    "yj-serosu": ("SR", "garosu", "11680510", "신사동"),
+    "yj-changdong-st": ("CS", "changdong", "11320514", "창4동"),
+    "yj-sangbong": ("SB", None, None, "상봉2동"),
+}
+YJ_ALIAS = "yajang"  # --areas yajang → 새 6곳 모두
+
+
+def parse_area_ids(text: str | None, default: tuple[str, ...]) -> list[str]:
+    """'--areas' 값 → 상권 id 목록. 기존 5곳(AREAS)과 달빛야장 6곳(YJ_AREAS)을 모두 받는다.
+    'all' 은 기존 5곳만(예전 동작 유지), 'yajang' 은 새 6곳 전부. 섞어 쓸 수 있다(예: 'kondae,yajang').
+    표에 없는 이름은 오류."""
+    if not text:
+        return list(default)
+    ids: list[str] = []
+    for t in (x.strip() for x in text.split(",")):
+        if not t:
+            continue
+        if t == "all":
+            ids += list(AREAS)
+        elif t == YJ_ALIAS:
+            ids += list(YJ_AREAS)
+        else:
+            ids.append(t)
+    bad = [i for i in ids if i not in AREAS and i not in YJ_AREAS]
+    if bad:
+        raise SystemExit(f"모르는 상권: {bad} (가능: {', '.join([*AREAS, *YJ_AREAS])}, all, {YJ_ALIAS})")
+    return list(dict.fromkeys(ids))
+
+
 def parse_areas(text: str | None, default: tuple[str, ...]) -> list[str]:
     """'--areas sadang,garosu' 또는 'all' → 상권 id 목록(표에 없는 이름은 오류)."""
     if not text:

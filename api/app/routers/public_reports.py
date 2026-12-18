@@ -16,6 +16,7 @@ from fastapi import APIRouter, Header, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core import appsettings, db
+from app.core.areas import visible_ids
 from app.core.errors import ApiError
 from app.core.http import CROCKFORD, device_hash, iso, json_response, key_hash, no_content, status_token, token_ok
 from app.core.ratelimit import enforce_db, enforce_mem, report_limits, rl_headers
@@ -26,7 +27,7 @@ log = logging.getLogger("dalbit.reports")
 router = APIRouter()
 
 QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
-CODE_RE = re.compile(r"^(SS|KD|SD|GR|CD)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$")  # 0092: 상권 5곳 접두어(app.reports 제약과 같음)
+CODE_RE = re.compile(r"^(SS|KD|SD|GR|CD|KM|SO|SM|SR|CS|SB)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$")  # 0092: 기준 5곳 + 달빛야장 6곳(KM SO SM SR CS SB) 접두어(app.reports 제약과 같음)
 TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -46,7 +47,7 @@ class FeedbackRequest(BaseModel):
 INSERT_SQL = """
 with z as (
   select z.id, z.area_id, z.zone_no, a.code_prefix, z.geom, z.accepting
-    from app.zones z join app.areas a on a.id = z.area_id where z.qr_token = %(qr)s),
+    from app.zones z join app.areas a on a.id = z.area_id where z.qr_token = %(qr)s and z.area_id = any(%(shown)s)),
 st as (
   select coalesce(array_agg(x.id order by x.d), '{}'::uuid[]) as ids from (
     select s.id, extensions.st_distance(s.geom::extensions.geography, extensions.st_centroid(z.geom)::extensions.geography) as d
@@ -118,6 +119,7 @@ async def create_report(
     dh = device_hash(did) if did else None
     limits, _profile = await report_limits(request, did)
 
+    shown = await visible_ids()  # 스위치 꺼짐이면 새 6곳 QR로는 접수하지 않는다(없는 QR과 같은 404)
     blocked_retry: int | None = None
     blocked_limit = 0
     row: dict[str, Any] | None = None
@@ -148,7 +150,7 @@ async def create_report(
                         INSERT_SQL,
                         {
                             "qr": body.qr_token, "urg": rule.urgency, "cat": rule.category, "lang": body.lang, "text": masked,
-                            "emerg": emergency, "dh": dh, "idem": idempotency_key, "bh": body_hash, "suffix": _suffix(),
+                            "shown": shown, "emerg": emergency, "dh": dh, "idem": idempotency_key, "bh": body_hash, "suffix": _suffix(),
                         },
                     )
                     row = await cur.fetchone()
@@ -167,7 +169,7 @@ async def create_report(
         return _with_did(json_response(_create_body(replay["public_code"], replay["created_at"], replay["reply_due_at"], replay["emergency_notice"]), 200), request, new_did)
     if row is None:
         async with db.tx() as conn:
-            cur = await conn.execute("select accepting from app.zones where qr_token = %s", (body.qr_token,))
+            cur = await conn.execute("select accepting from app.zones where qr_token = %s and area_id = any(%s)", (body.qr_token, shown))
             z = await cur.fetchone()
         if z is None:
             raise ApiError(404, "INVALID_QR")

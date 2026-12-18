@@ -922,12 +922,22 @@ export interface components {
         /** @enum {string} */
         FieldReason: "required" | "too_long" | "too_short" | "empty" | "invalid_value" | "contains_phone" | "contains_address" | "contains_money" | "contains_promise" | "contains_link" | "contains_pii";
         /**
-         * @description 운영 상권 5곳(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
+         * @description 앞 5곳은 기준 상권(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). 뒤 6곳(yj-*)은 달빛야장 6곳(2026년 9월 선정)이며
+         *     기능 스위치 features.yajang(env YAJANG_AREAS)이 켜져 있을 때만 목록·신호·신고에 나온다. 꺼져 있으면 yj-* 는 422/404다.
+         *     yj-kondae-mat=건대 맛의거리(KM), yj-sadang-orak=사당오락(SO), yj-sadang1=사당1동 먹자골목(SM), yj-serosu=세로수길(SR),
+         *     yj-changdong-st=창동역 상점가(CS), yj-sangbong=상봉 먹자골목(SB).
+         *     기준 상권 5곳: seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
          *     sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17에 추가했다.
          * @enum {string}
          */
-        AreaId: "seongsu-cafe" | "kondae" | "sadang" | "garosu" | "changdong";
-        /** @description 상권 접두어(SS 성수, KD 건대, SD 사당역, GR 가로수길, CD 창동)-구역 번호 */
+        AreaId: "seongsu-cafe" | "kondae" | "sadang" | "garosu" | "changdong" | "yj-kondae-mat" | "yj-sadang-orak" | "yj-sadang1" | "yj-serosu" | "yj-changdong-st" | "yj-sangbong";
+        /**
+         * @description 인구 축의 출처. live=서울시 실시간(기존 5곳, 배지 없음), borrowed=가장 가까운 실시간 관측 장소의 값(배지 '실시간 · ○○ 값'),
+         *     pattern=11월 생활인구로 만든 같은 요일·같은 시간의 평소 수준(배지 '평소 패턴 · 실시간 아님', 점선 테두리·옅은 색).
+         * @enum {string}
+         */
+        PopMode: "live" | "borrowed" | "pattern";
+        /** @description 상권 접두어(SS 성수, KD 건대, SD 사당역, GR 가로수길, CD 창동, KM 건대 맛의거리, SO 사당오락, SM 사당1동, SR 세로수길, CS 창동역 상점가, SB 상봉)-구역 번호 */
         ZoneId: string;
         /** @description 사람이 읽는 접수번호. 예 SS2-K7QM(Crockford base32, I L O U 없음) */
         PublicCode: string;
@@ -1014,6 +1024,8 @@ export interface components {
             what_if: boolean;
             /** @description 카카오맵. false면 구역 목록 */
             map: boolean;
+            /** @description 달빛야장 6곳 노출 스위치(app.settings 값 그대로. 실제 노출은 환경 변수 YAJANG_AREAS가 먼저). 없으면 꺼짐 */
+            yajang?: boolean;
         };
         PollHints: {
             /** @example 3000 */
@@ -1175,6 +1187,11 @@ export interface components {
             reason?: string;
             /** @description 오늘 밤에 보여 줄 모든 시간대(기본 18~05시, 18시부터 06시 전까지 12칸). hours에 없는 시각은 서울시 인구 예측이 닿지 않은 칸이라 '예측 없음'으로 보여 준다 */
             night_hours: number[];
+            pop_mode: components["schemas"]["PopMode"];
+            /** @description pop_mode=borrowed일 때 값을 빌려 온 관측 장소 이름(예 건대입구역). 그 밖에는 null */
+            pop_source_name: string | null;
+            /** @description 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null */
+            pop_note: string | null;
             /** @description 예측이 있는 시각만. 같은 시각에 점수가 가장 높은 구역의 값 */
             hours: {
                 hour: number;
@@ -1567,8 +1584,16 @@ export interface components {
         Area: {
             id: components["schemas"]["AreaId"];
             name: string;
-            /** @example POI068 */
-            poi_code: string;
+            pop_mode: components["schemas"]["PopMode"];
+            /** @description pop_mode=borrowed일 때 값을 빌려 온 관측 장소 이름(예 건대입구역). 그 밖에는 null */
+            pop_source_name: string | null;
+            /** @description 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null */
+            pop_note: string | null;
+            /**
+             * @description 서울시 실시간 장소 코드. 달빛야장 1기 6곳은 없어 null
+             * @example POI068
+             */
+            poi_code: string | null;
             center: components["schemas"]["LatLng"];
             geom: components["schemas"]["GeoJsonGeometry"];
             /** @description OA-21285 영역 파일 등 */
@@ -1642,6 +1667,11 @@ export interface components {
         SignalBoard: {
             area_id: components["schemas"]["AreaId"];
             area_name: string;
+            pop_mode: components["schemas"]["PopMode"];
+            /** @description pop_mode=borrowed일 때 값을 빌려 온 관측 장소 이름(예 건대입구역). 그 밖에는 null */
+            pop_source_name: string | null;
+            /** @description 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null */
+            pop_note: string | null;
             /** Format: date */
             date: string;
             run: components["schemas"]["SignalRun"];

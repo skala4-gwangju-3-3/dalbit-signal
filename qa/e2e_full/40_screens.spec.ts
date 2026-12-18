@@ -282,7 +282,7 @@ test("전체 상권 요약과 구역 선택은 API 순서와 개수를 따른다
   await expect(summary.locator(".light")).toHaveCount(areas.length);
   expect(await summary.locator("button").evaluateAll(bs => bs.map(b => b.getAttribute("title")))).toEqual(areas.map(a => a.name));
   await noHorizontalOverflow(page);
-  await summary.getByRole("button", { name: "창동" }).click();
+  await summary.getByRole("button", { name: "창동", exact: true }).click();
   for (const a of [...areas].reverse()) {
     await selectArea(page, a.id);
     await expect(page.locator(".zone")).toHaveCount(a.zones.length);
@@ -297,9 +297,11 @@ test("[O-13] QR 인쇄: 구역마다 canvas QR + 주민 링크가 200", async ({
   const response = await page.request.get("/api/v1/areas");
   expect(response.status()).toBe(200);
   const { areas }: { areas: { id: string; name: string; zones: { name: string }[] }[] } = await response.json();
-  expect(areas.map(a => a.id)).toEqual(["seongsu-cafe", "kondae", "sadang", "garosu", "changdong"]);
+  // 스위치 켬이면 달빛야장 1기 6곳(yj-*)이 기존 5곳 뒤에 더해진다
+  expect(areas.map(a => a.id).slice(0, 5)).toEqual(["seongsu-cafe", "kondae", "sadang", "garosu", "changdong"]);
+  expect(areas.slice(5).every(a => a.id.startsWith("yj-"))).toBe(true);
   const zones = areas.flatMap(a => a.zones);
-  expect(zones).toHaveLength(20);
+  expect(zones.length).toBeGreaterThanOrEqual(20);
   const wall = page.locator(".proof .sheet:not(.desk)");
   await expect(wall.locator("h2")).toHaveText(zones.map(z => z.name));
   await expect(wall.locator('canvas[width="900"]')).toHaveCount(zones.length);
@@ -310,7 +312,7 @@ test("[O-13] QR 인쇄: 구역마다 canvas QR + 주민 링크가 200", async ({
   await checkLinks(page, page.locator("main"));
   await expect(page.getByRole("button", { name: /인쇄/ })).toBeVisible();
   await page.getByRole("combobox", { name: "상권" }).click();
-  await page.getByRole("option", { name: "창동" }).click();
+  await page.getByRole("option", { name: "창동", exact: true }).click();
   await expect(wall.locator("h2")).toHaveText(areas[4].zones.map(z => z.name));
   await expect(page.locator(".proof .desk")).toHaveCount(1);
 });

@@ -6,7 +6,7 @@
 - 제외 규칙(app.settings 'sensor_exclusion'): 파일의 마지막 주 168시간에서 시간별 평균 소음의 표준편차 < std_7d_min_db → flat_values,
   유효 시간 결측률 > missing_rate_max → too_many_missing. stale(마지막 수신 3시간)은 파일만이라 뺀다.
   둘 다 해당하면 too_many_missing(자료 부족이 더 근본 문제)을 먼저 적고 stats 에 둘 다 남긴다.
-사용: uv run python load_sdot.py [--dry-run] [--areas sadang,garosu,changdong | all(기본)]
+사용: uv run python load_sdot.py [--dry-run] [--areas sadang,garosu,changdong | all(기본) | yajang(달빛야장 6곳, 반경 300m 그대로)]
 """
 
 from __future__ import annotations
@@ -203,9 +203,9 @@ def scan_weekly(files: list[Path], wanted: set[str]) -> tuple[dict[str, list], d
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--areas", default=None, help="쉼표로 나눈 상권 id(기본 all)")
+    ap.add_argument("--areas", default=None, help="쉼표로 나눈 상권 id. all=기존 5곳(기본), yajang=달빛야장 6곳(yj-*), 섞어 쓸 수 있다")
     args = ap.parse_args()
-    area_ids = common.parse_areas(args.areas, tuple(common.AREAS))
+    area_ids = common.parse_area_ids(args.areas, tuple(common.AREAS))
 
     sensors = read_xlsx_sensors()
     print(f"설치 위치 파일: {len(sensors)}대")

@@ -1,4 +1,4 @@
-"""구별 일반음식점 인허가(성동·광진 OA-18655/18656, 동작·관악·서초·강남·도봉 LOCALDATA_072404_<구>, 노원은 같은 fetch_permits.py 로 NW) → app.permit_restaurants,
+"""구별 일반음식점 인허가(성동·광진 OA-18655/18656, 동작·관악·서초·강남·도봉 LOCALDATA_072404_<구>, 노원·중랑은 같은 fetch_permits.py 로 NW·JR) → app.permit_restaurants,
 시드 가게(구역마다 3곳) 갱신.
 
 - 영업 중(TRDSTATEGBN=01)만. 쓰는 열은 MGTNO·TRDSTATEGBN·UPTAENM·X·Y(+검증용 RDNWHLADDR). 상호(BPLCNM)·전화(SITETEL) 열은
@@ -16,12 +16,11 @@ import argparse
 import csv
 import json
 import math
-import os
-import tempfile
 import random
 import re
 import statistics
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,6 +38,7 @@ FILES = {  # 파일 이름 앞부분 → (구, 데이터셋). 새 다섯 구는 
     "강남구": ("강남구", "LOCALDATA_072404_GN"),  # 가로수길
     "도봉구": ("도봉구", "LOCALDATA_072404_DB"),  # 창동 신경제 중심지(중랑천 서쪽)
     "노원구": ("노원구", "LOCALDATA_072404_NW"),  # 창동 신경제 중심지(중랑천 동쪽, CD-2·CD-4)
+    "중랑구": ("중랑구", "LOCALDATA_072404_JR"),  # 상봉 먹자골목(달빛야장, P22)
 }
 DATASET_BY_GU = {gu: ds for gu, ds in FILES.values()}
 # 읽는 열(허용 목록). 상호·전화 열은 절대 넣지 않는다.
@@ -51,7 +51,7 @@ PROJ_5174_TOWGS84 = (
     "+proj=tmerc +lat_0=38 +lon_0=127.0028902777778 +k=1 +x_0=200000 +y_0=500000 +ellps=bessel " + TOWGS84 + " +units=m +no_defs"
 )
 
-# 현장 범위(여덟 구 대략): 이 안이면 '정상'(통계만, 건너뛰지 않음)
+# 현장 범위(아홉 구 대략): 이 안이면 '정상'(통계만, 건너뛰지 않음)
 FIELD_LAT = (37.44, 37.70)
 FIELD_LON = (126.90, 127.12)
 # 건너뛰는 범위(서울 전체보다 약간 넉넉): 변환이 터무니없는 값
@@ -371,8 +371,14 @@ def main() -> int:
             f"{st.name}: 읽음 {st.rows}, 영업중 {st.open_rows}, 폐업 등 {st.closed_rows}, 중복 {st.dup_open}, "
             f"좌표 결측 {st.missing_xy}, 범위밖(서울 밖) {st.out_of_sane}, 현장범위 밖 {st.out_of_field}, 적재 {st.kept}"
         )
+    got = {st.gu for st in stats}
+    lacking = sorted({gu for gu, _ in FILES.values()} - got)
     if args.dry_run:
+        print(f"[dry-run] 구 {len(got)}개 읽음, 합계 적재 {sum(st.kept for st in stats)}" + (f", 없는 구 {lacking}" if lacking else ""))
         return 0
+    if lacking:
+        # upsert_permits 는 이번에 읽지 않은 mgtno 를 모두 지운다. 구 파일이 하나라도 빠지면 그 구 음식점이 통째로 사라진다.
+        raise SystemExit(f"원자료에 없는 구 {lacking}: 이대로 적재하면 그 구의 음식점이 지워진다. 파일을 모두 받은 뒤 다시 실행하라.")
     with common.connect() as conn:
         n = upsert_permits(conn, stats)
         conn.commit()

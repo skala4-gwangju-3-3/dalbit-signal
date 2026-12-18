@@ -7,7 +7,25 @@ export const areas = {
   sadang: "사당역",
   garosu: "가로수길",
   changdong: "창동",
+  "yj-kondae-mat": "건대맛의거리",
+  "yj-sadang-orak": "사당오락",
+  "yj-sadang1": "사당1동",
+  "yj-serosu": "세로수길",
+  "yj-changdong-st": "창동상점가",
+  "yj-sangbong": "상봉",
 } satisfies Record<S["AreaId"], string>;
+export type YajangId = Extract<S["AreaId"], `yj-${string}`>;
+export const isYajang = (id: S["AreaId"]): id is YajangId => id.startsWith("yj-");
+
+// 공개 대응표와 목 자료용. 실제 신호의 인구 출처는 응답을 따른다.
+export const yajangSources = {
+  "yj-kondae-mat": "건대입구역",
+  "yj-sadang-orak": "사당역",
+  "yj-sadang1": "사당역",
+  "yj-serosu": "가로수길",
+  "yj-changdong-st": "창동 신경제 중심지",
+  "yj-sangbong": null,
+} satisfies Record<YajangId, string | null>;
 export const areaOptions = { ...areas, all: "전체 상권" };
 export const shortZone = (name: string) =>
   name.replace(/^창동 신경제 중심지 /, `${areas.changdong} `);
@@ -59,3 +77,9 @@ export const noise = {
   weekly_file: "주간 평균, 실시간 아님",
   none: "소음 센서 없음(축 제외)",
 };
+
+// 상권 고르기 묶음 제목. 달빛야장 1기 6곳을 서울시 실시간 장소 5곳과 섞지 않는다(스위치 꺼짐이면 6곳이 없어 묶음을 안 그린다).
+export const areaGroup = (v: string) =>
+  v === "all" ? "" : v.startsWith("yj-") ? "달빛야장 1기" : "실시간 데이터 상권";
+export const areaGroups = (options: readonly string[]) =>
+  options.some((v) => v.startsWith("yj-")) ? areaGroup : undefined;

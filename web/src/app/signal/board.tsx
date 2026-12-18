@@ -1,10 +1,11 @@
 "use client";
 import { Fragment } from "react";
 import { useQueries, type UseQueryResult } from "@tanstack/react-query";
-import { api, result } from "../../lib/api/client";
+import { api, Problem, result } from "../../lib/api/client";
 import { fresh, keys, level, type S } from "../../lib/labels";
-import { areas } from "../../lib/ops-labels";
+import { areas, isYajang } from "../../lib/ops-labels";
 import { clock } from "../../lib/time";
+import { PatternSource } from "./pattern-source";
 import styles from "./signal.module.css";
 
 type Signal = S["PublicSignal"];
@@ -65,27 +66,37 @@ function Reason({ text, span }: { text: string; span: number }) {
   );
 }
 
-function Area({ id, query, hours }: { id: S["AreaId"]; query: UseQueryResult<Signal>; hours: number[] }) {
+type Row = { id: S["AreaId"]; query: UseQueryResult<Signal> };
+
+function Area({ id, query, hours }: Row & { hours: number[] }) {
   const { isError, refetch } = query;
   const data = isError ? undefined : query.data;
-  const name = data?.area_name ?? (id === "changdong" ? "창동 신경제 중심지" : areas[id]);
+  const name = isYajang(id)
+    ? areas[id]
+    : data?.area_name ?? (id === "changdong" ? "창동 신경제 중심지" : areas[id]);
   const ready = data && data.hours.length > 0;
+  const pattern = data?.pop_mode === "pattern";
+  const source = pattern ? "평소 패턴 · 실시간 아님" : data?.pop_mode === "borrowed"
+    ? `실시간 · ${data.pop_source_name ?? "인근 장소"} 값` : null;
+  const showFreshness = data && data.freshness !== "fresh" &&
+    (data.freshness !== "missing" || (ready && !pattern));
   return (
-    <tbody data-area={id}>
+    <tbody data-area={id} data-mode={data?.pop_mode} id={id} tabIndex={isYajang(id) ? -1 : undefined}>
       <tr>
         <th scope="row">
           <div className={styles.name}>
             {name}
             {ready && (
               <span className={`badge ${data.level_now}`}>
-                {badgeTime(query.dataUpdatedAt, hours)} {level[data.level_now]}
+                {pattern ? "평소" : badgeTime(query.dataUpdatedAt, hours)} {level[data.level_now]}
               </span>
             )}
-            {data && data.freshness !== "fresh" && (ready || data.freshness !== "missing") && (
+            {showFreshness && (
               <span className="badge warning">
                 {data.freshness === "stale" ? "직전 수집분 사용" : fresh[data.freshness]}
               </span>
             )}
+            {source && <span className={`badge ${styles.source}`}>{source}</span>}
           </div>
         </th>
         {ready ? hours.map((hour) => {
@@ -117,38 +128,82 @@ function Area({ id, query, hours }: { id: S["AreaId"]; query: UseQueryResult<Sig
           </td>
         )}
       </tr>
+      {source && (data?.pop_note || pattern) && (
+        <tr>
+          <td colSpan={hours.length + 1} className={styles.note}>
+            {data?.pop_note}
+            {pattern && <PatternSource />}
+          </td>
+        </tr>
+      )}
       {data?.reason && <tr><Reason text={data.reason} span={hours.length} /></tr>}
     </tbody>
   );
 }
 
+function SignalTable({ rows, title, hours }: { rows: Row[]; title: string; hours: number[] }) {
+  return (
+    <table className={styles.board} aria-label={title}>
+      <thead>
+        <tr>
+          <th scope="col">상권</th>
+          {hours.map((hour) => <th scope="col" key={hour}>{hour}시</th>)}
+        </tr>
+      </thead>
+      {rows.map((row) => <Area key={row.id} {...row} hours={hours} />)}
+    </table>
+  );
+}
+
 export default function Board() {
-  const rows = useQueries({ queries });
-  const loaded = rows.flatMap((row) => (row.isSuccess ? [row.data] : []));
+  const results = useQueries({ queries });
+  const rows = results.map((query, i) => ({ id: ids[i], query }));
+  const loaded = results.flatMap((row) => (row.isSuccess ? [row.data] : []));
   const hours = loaded.find((signal) => signal.night_hours.length > 0)?.night_hours ?? nightHours;
   const noForecast = loaded.some((signal) => signal.hours.length > 0 && hours.some((h) => !signal.hours.some((x) => x.hour === h)));
+  const base = rows.filter(({ id }) => !isYajang(id));
+  // 스위치가 꺼져 있을 때는 로딩 중에도 야장 묶음을 그리지 않는다.
+  const yajang = rows.filter(({ id, query }) => isYajang(id) &&
+    !(query.error instanceof Problem && [404, 422].includes(query.error.status)));
+  const enabled = yajang.some(({ id, query }) => query.data?.area_id === id);
+  const title = "서울 달빛야장 1기 6곳 (2026년 9월 선정)";
   return (
-    <div>
-      {rows.every((row) => row.isPending) ? (
-        <div aria-hidden="true" className={`${styles.times} ${styles.placeholder}`} />
-      ) : (
-        <Times signals={loaded} />
-      )}
-      <table className={styles.board} aria-label="오늘 밤 신호">
-        <thead>
-          <tr>
-            <th scope="col">상권</th>
-            {hours.map((hour) => <th scope="col" key={hour}>{hour}시</th>)}
-          </tr>
-        </thead>
-        {rows.map((query, i) => <Area key={ids[i]} id={ids[i]} query={query} hours={hours} />)}
-      </table>
-      {noForecast && (
-        <p className={styles.note}>
-          <span className="unit">회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.</span>{" "}
-          <span className="unit">10분마다 새 자료로 다시 계산해 채웁니다.</span>
+    <>
+      <div>
+        <h1>오늘 밤 신호</h1>
+        <p className="guide">
+          {enabled ? "인구와 날씨로, 상권마다" : "서울시 실시간 인구 예측과 날씨로, 상권마다"}{" "}
+          <span className="unit">저녁 6시부터 새벽 6시까지</span>{" "}
+          <span className="unit">밤 불편 위험을 미리 계산합니다.</span>
         </p>
-      )}
-    </div>
+        <small>
+          상권 칸은 그 시각 <span className="unit">점수가 가장 높은 구역의 값입니다.</span>
+        </small>
+      </div>
+      <div>
+        {!enabled && base.every(({ query }) => query.isPending) ? (
+          <div aria-hidden="true" className={`${styles.times} ${styles.placeholder}`} />
+        ) : (
+          <Times signals={loaded} />
+        )}
+        {enabled && (
+          <>
+            <h2 className={styles.heading}>{title}</h2>
+            <nav className={styles.jump} aria-label="달빛야장 신호 바로가기">
+              {yajang.map(({ id }) => <a key={id} href={`#${id}`}>{areas[id]}</a>)}
+            </nav>
+            <SignalTable rows={yajang} title={title} hours={hours} />
+            <h2 className={styles.heading}>실시간 데이터 상권 5곳</h2>
+          </>
+        )}
+        <SignalTable rows={base} title={enabled ? "실시간 데이터 상권 5곳" : "오늘 밤 신호"} hours={hours} />
+        {noForecast && (
+          <p className={styles.note}>
+            <span className="unit">회색 칸은 서울시 인구 예측이 아직 없는 시각입니다.</span>{" "}
+            <span className="unit">10분마다 새 자료로 다시 계산해 채웁니다.</span>
+          </p>
+        )}
+      </div>
+    </>
   );
 }

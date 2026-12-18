@@ -7,6 +7,7 @@ import pytest
 from _dbenv import client_in_tx, needs_db, principal
 from _schema import assert_valid
 
+from app.core.areas import _env_switch
 from app.domain.signal import engine, inputs, store
 from app.domain.signal import rule_v1 as r
 
@@ -172,9 +173,9 @@ async def test_internal_recompute_live_writes_rolled_back_and_idempotent(monkeyp
         assert_valid("RecomputeResult", body)
         assert (body["run"], body["cells_written"], body["already_frozen"]) == ("live", 48, False)
         again = await c.post("/api/internal/signals/recompute", json={"run": "live", "date": "2099-01-02"}, headers=h)
-        assert again.json()["cells_written"] == 240  # 상권 5곳 × 구역 4 × 밤 12시간
+        assert again.json()["cells_written"] == (312 if _env_switch() is True else 240)  # 끔: 상권 5곳 × 구역 4 × 12시간, 켬: 구역 26 × 12시간
         n = (await (await conn.execute("select count(*)::int as n from app.signals where run = 'live' and target_date = '2099-01-02'")).fetchone())["n"]
-        assert n == 240  # 덮어쓰기(상권 5곳 × 12시간)
+        assert n == (312 if _env_switch() is True else 240)  # 덮어쓰기
         # 15시 고정 호출은 오늘 밤 날짜가 필요하다 → 서비스 함수로 롤백 연결에 직접 시험
         from app.core import db
         from app.domain.signal import service

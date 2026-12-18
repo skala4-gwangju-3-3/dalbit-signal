@@ -311,3 +311,42 @@ def test_pick_dongs_overlap_threshold():
           ("sadang", "11000000", "서울특별시 어딘가 작은동", 100, 9.9), ("garosu", "11680510", "서울특별시 강남구 신사동", 648031, 99.1)]
     assert cr.pick_dongs(ov, "sadang") == [("11590620", "사당1동", 42.5), ("11650610", "방배2동", 37.2)]
     assert [c for c, _n, _p in cr.pick_dongs(ov, "garosu")] == ["11680510"]
+
+
+# ---- P22 달빛야장 6곳 ----
+def test_yj_areas_are_separate_from_areas():
+    import common
+
+    assert not set(common.YJ_AREAS) & set(common.AREAS)  # AREAS 에 섞이면 load_places·load_archive 사전이 덮어써진다
+    assert len(common.YJ_AREAS) == 6 and all(a.startswith("yj-") for a in common.YJ_AREAS)
+    assert len(common.AREAS) == 5
+
+
+def test_parse_area_ids_accepts_yajang_and_keeps_all_as_five():
+    import common
+
+    assert common.parse_area_ids("yajang", ()) == list(common.YJ_AREAS)
+    assert common.parse_area_ids("all", ()) == list(common.AREAS)
+    assert common.parse_area_ids("kondae,yj-sangbong,kondae", ()) == ["kondae", "yj-sangbong"]
+    with pytest.raises(SystemExit):
+        common.parse_area_ids("yj-nowhere", ())
+    with pytest.raises(SystemExit):
+        common.parse_areas("yj-sangbong", ())  # 예전 함수는 기존 5곳만 받는다(동작 불변)
+
+
+def test_parse_area_dongs_and_yajang_dongs():
+    import common
+    import compute_residential as cr
+
+    assert cr.parse_area_dongs("yj-sangbong=11260000,yj-sadang1=11590620+11620630") == {
+        "yj-sangbong": ["11260000"], "yj-sadang1": ["11590620", "11620630"]}
+    for bad in ("yj-sangbong", "yj-sangbong=123", "nowhere=11260000"):
+        with pytest.raises(SystemExit):
+            cr.parse_area_dongs(bad)
+    d = cr.yajang_dongs()
+    assert set(d) == set(common.YJ_AREAS) - {"yj-sangbong"}  # 상봉은 동 코드 확정 전이라 빠진다
+    assert d["yj-kondae-mat"] == ["11215710"]
+
+
+def test_permit_files_cover_nine_gu():
+    assert len({gu for gu, _ in lp.FILES.values()}) == 9 and "중랑구" in lp.FILES

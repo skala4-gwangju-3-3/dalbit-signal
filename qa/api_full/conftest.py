@@ -156,12 +156,22 @@ def api(sessions: dict[str, str]):
     return get
 
 
+def yajang_on() -> bool:
+    """운영 스위치 features.yajang (공개 /api/v1/public/config)."""
+    import httpx
+
+    r = httpx.get(f"{BASE}/api/v1/public/config", timeout=30)
+    return bool(r.json().get("features", {}).get("yajang"))
+
+
 def area_ids_db() -> list[str]:
     """운영 상권 id(5곳). 수는 DB(app.areas)에서, 순서는 API 기준(app/core/areas.py AREA_IDS)."""
-    from app.core.areas import AREA_IDS
+    from app.core.areas import AREA_ORDER
 
     ids = [r["id"] for r in sql("select id from app.areas")]
-    return sorted(ids, key=lambda a: (AREA_IDS.index(a) if a in AREA_IDS else len(AREA_IDS), a))
+    if not yajang_on():  # 스위치 끔이면 달빛야장 1기(yj-*)는 DB에 있어도 API에 안 나온다
+        ids = [a for a in ids if not a.startswith("yj-")]
+    return sorted(ids, key=lambda a: (AREA_ORDER.index(a) if a in AREA_ORDER else len(AREA_ORDER), a))
 
 
 @pytest.fixture(scope="session")

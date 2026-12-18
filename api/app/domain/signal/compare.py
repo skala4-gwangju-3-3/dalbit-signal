@@ -6,7 +6,7 @@ from typing import Any
 
 from psycopg import AsyncConnection
 
-from app.domain.signal import store
+from app.domain.signal import pop, store
 from app.domain.signal.board import iso
 from app.domain.signal.engine import target_datetime
 
@@ -56,12 +56,13 @@ def build_compare(
 async def compare(conn: AsyncConnection[Any], area_id: str, target_date: date, hours: list[int]) -> dict[str, Any]:
     daily = await store.read_cells(conn, area_id, target_date, "daily_15")
     snaps: list[tuple[datetime, str]] = []
-    if daily:
+    src = (await pop.load_pop_info(conn, area_id)).source_id  # 빌려 쓰는 상권은 빌려 온 상권의 실제값과 맞춰 본다(평소 패턴은 실제값 없음)
+    if daily and src is not None:
         lo = min(target_datetime(target_date, h) for h in hours) - TOLERANCE
         hi = max(target_datetime(target_date, h) for h in hours) + TOLERANCE
         cur = await conn.execute(
             "select data_time, congest_lvl from app.city_snapshots where area_id = %s and kind = 'ppltn' and data_time between %s and %s",
-            (area_id, lo, hi),
+            (src, lo, hi),
         )
         snaps = [(r["data_time"], r["congest_lvl"]) for r in await cur.fetchall()]
     return build_compare(area_id, target_date, hours, daily, snaps)

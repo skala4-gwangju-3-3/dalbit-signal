@@ -1,5 +1,6 @@
 "use client";
 import {
+  Fragment,
   useId,
   useLayoutEffect,
   useRef,
@@ -13,6 +14,8 @@ type Props<T extends string> = {
   name?: string;
   options: readonly T[];
   labels?: Record<T, string>;
+  // 묶음 제목: 값마다 묶음 이름을 돌려주면 이름이 바뀌는 곳에 제목(빈 문자열이면 구분선)을 그린다.
+  groups?: (v: T) => string;
   value?: T;
   defaultValue?: T;
   onChange?: (value: T) => void;
@@ -25,6 +28,7 @@ export function Select<T extends string>({
   name,
   options,
   labels,
+  groups,
   value,
   defaultValue,
   onChange,
@@ -99,7 +103,7 @@ export function Select<T extends string>({
   useLayoutEffect(() => {
     if (active === null) return;
     const box = list.current!;
-    const item = box.children[active] as HTMLElement;
+    const item = box.querySelectorAll<HTMLElement>('[role="option"]')[active];
     if (item.offsetTop < box.scrollTop) box.scrollTop = item.offsetTop;
     if (item.offsetTop + item.offsetHeight > box.scrollTop + box.clientHeight)
       box.scrollTop = item.offsetTop + item.offsetHeight - box.clientHeight;
@@ -191,33 +195,46 @@ export function Select<T extends string>({
         onMouseDown={(e) => e.preventDefault()}
       >
         {options.map((v, i) => (
-          <div
-            key={v}
-            role="option"
-            id={`${id}-${i}`}
-            data-value={v}
-            aria-selected={v === selected}
-            data-active={i === active}
-            onPointerMove={(e) => {
-              if (e.pointerType === "mouse") move(i);
-            }}
-            onClick={() => choose(i)}
-          >
-            {text(v)}
-            {selected === v && (
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <path d="m2 8 4 4 8-8" />
-              </svg>
-            )}
-          </div>
+          <Fragment key={v}>
+            {groups &&
+              (i === 0
+                ? !!groups(v)
+                : groups(v) !== groups(options[i - 1])) && (
+                <div
+                  role="presentation"
+                  className="group"
+                  data-bare={!groups(v) || undefined}
+                >
+                  {groups(v)}
+                </div>
+              )}
+            <div
+              role="option"
+              id={`${id}-${i}`}
+              data-value={v}
+              aria-selected={v === selected}
+              data-active={i === active}
+              onPointerMove={(e) => {
+                if (e.pointerType === "mouse") move(i);
+              }}
+              onClick={() => choose(i)}
+            >
+              {text(v)}
+              {selected === v && (
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="m2 8 4 4 8-8" />
+                </svg>
+              )}
+            </div>
+          </Fragment>
         ))}
       </div>
     </>

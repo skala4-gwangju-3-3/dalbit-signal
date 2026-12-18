@@ -9,7 +9,7 @@ import { AreaDuty } from "@/components/duty";
 import Share from "./share";
 import { api, csrf, result, getAreas } from "@/lib/api/client";
 import { type S, category, keys } from "@/lib/labels";
-import { areaOptions, shortZone } from "@/lib/ops-labels";
+import { areaGroups, areaOptions, shortZone } from "@/lib/ops-labels";
 import { MetaList } from "@/components/meta-list";
 import { interval, clock, duration, lastWeek, formatTime } from "@/lib/time";
 import { formatNumber, formatUnits } from "@/lib/number";
@@ -324,6 +324,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             value={area}
             options={[...me.area_ids, "all"]}
             labels={areaOptions}
+            groups={areaGroups(me.area_ids)}
             onChange={chooseArea}
           />
           <div className="refresh-status" role="status">

@@ -135,6 +135,8 @@ input:not([type="checkbox"]) {
 .options:popover-open,.menu { animation:unfold 135ms ease-out; }
 @keyframes unfold { from {opacity:0; translate:0 -4px} }
 .options [role=option] { display:flex; align-items:center; justify-content:space-between; gap:4px; height:var(--sm); padding:0 12px; cursor:pointer; white-space:nowrap; }
+.options .group {padding:8px 12px 2px; font-size:12px; color:var(--muted); white-space:nowrap; pointer-events:none}
+.options .group[data-bare] {padding:0; margin:4px 0; border-top:1px solid var(--line)}
 .options [aria-selected=true] { font-weight:750; color:var(--brand); }
 .options [data-active=true] {background:#eff3fa}
 @media (forced-colors:active) { .options [data-active=true]{outline:1px solid Highlight;outline-offset:-1px} }
@@ -226,6 +228,10 @@ textarea[aria-invalid="true"] {
 }
 .hint-sentence {
   display: block;
+}
+.privacy-note {
+  display: block;
+  line-height: 1.5;
 }
 .field small:empty {
   display: none;

@@ -191,7 +191,7 @@ function Form({
       >
         <div>
           <h1>{t("무슨 일이 있나요?")}</h1>
-          <small>{t("상인회 당번이 확인하고 24시간 안에 답합니다")}</small>
+          <small>{t("상인회가 24시간 안에 답하기로 정한 신고 창구예요 (법정 민원 아님)")}</small>
         </div>
         <TextArea
           suffix={t("자 남음")}
@@ -236,6 +236,10 @@ function Form({
         >
           {t(error ? "다시 보내기" : "보내기")}
         </Button>
+        <small className="privacy-note">
+          {t("이름·연락처는 받지 않아요. 전화번호 등을 가린 글만 저장하고, 접수·답변을 위해 AI(분류·번역에 OpenAI 등, 해외 서버일 수 있음)에 보냅니다. 신고 글 보관 기간은 아직 정하지 않았습니다.")}{" "}
+          <a href="/about/data">{t("자세히 보기")}</a>
+        </small>
       </form>
       {my.length > 0 && (
         <details>
