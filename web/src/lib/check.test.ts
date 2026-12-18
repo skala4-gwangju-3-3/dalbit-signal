@@ -75,7 +75,7 @@ test("AI 제공자와 모델의 원래 표기와 버전을 보존한다", () => 
 });
 test("알림과 교대 예약 작업은 한국어로 표시한다", () => {
   expect(ops.systems["dalbit-push"]).toBe("알림 발송");
-  expect(ops.systems["dalbit-roster"]).toBe("당번 교대");
+  expect(ops.systems["dalbit-roster"]).toBe("처리반 교대");
 });
 test("한국 시각", () => {
   expect(dateTime("2026-12-19T12:40:00Z")).toBe("12월 19일(토) 21:40");
@@ -115,8 +115,8 @@ test("폴링 간격과 정지", () => {
   expect(interval(15000)).toBe(15000);
 });
 test("다시 보낼 때만 같은 키", () => {
-  const d = draft("신고");
-  expect(draft("신고", d).key).toBe(d.key);
+  const d = draft("민원");
+  expect(draft("민원", d).key).toBe(d.key);
   expect(draft("변경", d).key).not.toBe(d.key);
 });
 test("MSW 직원 POST 위조 방지", async () => {

@@ -218,7 +218,7 @@ def _cleanup() -> Iterator[None]:
                 "where public_code = any(%s) and not is_demo_case and not is_synthetic",
                 (CREATED,),
             )
-            print(f"\n[정리] 시험 신고 {cur.rowcount}건 is_test·보관 처리")
+            print(f"\n[정리] 시험 민원 {cur.rowcount}건 is_test·보관 처리")
     if TIMINGS:
         print("\n[지연 ms] " + "; ".join(f"{k} n={len(v)} p50={sorted(v)[len(v) // 2]:.0f} max={max(v):.0f}" for k, v in sorted(TIMINGS.items())))
 

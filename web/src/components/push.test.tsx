@@ -26,7 +26,7 @@ vi.mock("react", async (orig) => ({
 const ua = (value: string) => vi.stubGlobal("navigator", { userAgent: value });
 vi.stubGlobal("location", { origin: "https://dalbit.example" });
 
-test("앱 안 브라우저면 안내를 보이고 카톡은 내 신고 주소로 바깥 열기를 건다", () => {
+test("앱 안 브라우저면 안내를 보이고 카톡은 내 민원 주소로 바깥 열기를 건다", () => {
   state.calls = 0;
   ua("Mozilla/5.0 (Linux; Android 14) KAKAOTALK 10.0");
   const html = renderToStaticMarkup(

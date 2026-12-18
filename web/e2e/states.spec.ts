@@ -70,13 +70,13 @@ test("운영 지표: 비율과 집계 건수, 유형별 막대와 숫자 열", a
     expect(row.digits).toBe("tabular-nums");
   }
 
-  await page.getByRole("checkbox", { name: /가상 신고/ }).uncheck();
+  await page.getByRole("checkbox", { name: /가상 민원/ }).uncheck();
   for (const card of [processed, replied]) {
     await expect(card.locator("b")).toHaveText("—");
     await expect(card).toContainText("집계 대상 없음");
   }
 });
-test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", async ({
+test("최근 7일 리포트: 스위치, 숫자 대조, 지자체와 오류", async ({
   page: p,
 }) => {
   const trigger = p.getByRole("button", { name: "최근 7일 리포트" });
@@ -107,7 +107,7 @@ test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", asy
     for (const value of ["124건", "122건 중 115건", "120건 중 110건"])
       await expect(table).toContainText(value);
     const checked = scenario === "enabled";
-    for (const text of ["요약", "신고 124건을 접수했습니다."])
+    for (const text of ["요약", "민원 124건을 접수했습니다."])
       await expect(dialog.getByText(text)).toHaveCount(checked ? 1 : 0);
     expect(await p.evaluate(() => document.documentElement.scrollHeight)).toBe(
       height,
@@ -116,7 +116,7 @@ test("최근 7일 리포트: 스위치, 숫자 대조, 자치구와 오류", asy
     await expect(trigger).toBeFocused();
     if (!checked)
       await expect(
-        p.getByRole("button", { name: /^자치구 인계 [\d,]+$/ }),
+        p.getByRole("button", { name: /^지자체 이관 [\d,]+$/ }),
       ).toHaveAttribute("aria-pressed", "true");
     await p.evaluate(() =>
       localStorage.setItem("dalbit.mock.role", JSON.stringify("gu")),
@@ -156,7 +156,7 @@ test("권한과 꺼진 기능", async ({ page: p }) => {
 test("접수 중단, 느린 응답, 500 오류와 글 복구", async ({ page: p }) => {
   await p.goto(report + "?mock=closed");
   await expect(p.locator("main")).toContainText(
-    "지금은 이 구역에서 신고를 받지 않습니다",
+    "지금은 이 구역에서 민원을 받지 않습니다",
   );
   await p.goto(report + "?mock=slow");
   await expect(p.getByText("불러오는 중")).toBeVisible();
@@ -260,7 +260,7 @@ test("신호 지연, 재생, 예보 비교", async ({ page: p }) => {
 });
 test("체험 흐름", async ({ page: p }) => {
   await p.goto("/try?mock=enabled");
-  await expect(p.locator('[aria-current="step"]')).toContainText("주민 신고");
+  await expect(p.locator('[aria-current="step"]')).toContainText("주민 민원");
   await p.getByRole("button", { name: "예시 문장 넣기" }).click();
   await expect(p.locator("textarea")).not.toHaveValue("");
   await p.locator("textarea").fill("너무 시끄러워요");
@@ -279,7 +279,7 @@ test("체험 흐름", async ({ page: p }) => {
   await expect(
     p.getByRole("link", { name: /오늘 밤 신호 보기/ }),
   ).toHaveAttribute("href", "/signal");
-  await p.getByRole("link", { name: /상인회 운영 화면 보기/ }).click();
+  await p.getByRole("link", { name: /운영 화면 보기/ }).click();
   await expect(p).toHaveURL(/\/ops$/);
   await expect(p.getByRole("button", { name: "시험 알림" })).toHaveCount(0);
   await p.getByRole("button", { name: "직원 로그인" }).click();
@@ -324,7 +324,7 @@ test("주민 언어와 요청 lang", async ({ page: p }) => {
   await expect(hint).toHaveText([
     "이름·연락처는 쓰지 않아도 됩니다.",
     "전화번호 등은 자동으로 가립니다.",
-    "당번이 이름을 발견하면 직접 가립니다.",
+    "처리반이 이름을 발견하면 직접 가립니다.",
   ]);
   for (const [code, title, ...sentences] of [
     [
@@ -373,18 +373,18 @@ test("서랍 중간에 취소하고 다시 열기", async ({ page: p }) => {
     await expect(row).toBeFocused();
   }
   await row.click();
-  await expect(p.getByRole("dialog")).toContainText("신고 상세");
+  await expect(p.getByRole("dialog")).toContainText("민원 상세");
 });
-test("구역 목록 필터와 자치구 읽기 전용", async ({ page: p }) => {
+test("구역 목록 필터와 지자체 읽기 전용", async ({ page: p }) => {
   await p.goto("/ops?mock=gu");
   await expect(
-    p.getByRole("button", { name: /^자치구 인계 [\d,]+$/ }),
+    p.getByRole("button", { name: /^지자체 이관 [\d,]+$/ }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
     p.getByText("지도 대신 구역 목록을 보여 드립니다."),
   ).toBeVisible();
   await p.locator(".zone").first().click();
-  await expect(p.getByText("자치구로 넘긴 신고가 없습니다")).toBeVisible();
+  await expect(p.getByText("지자체 이관한 민원이 없습니다")).toBeVisible();
   await p.getByText("구역 선택 해제").click();
   await p.locator("article .record").first().click();
   await expect(p.getByRole("dialog")).toContainText("처리 기록");

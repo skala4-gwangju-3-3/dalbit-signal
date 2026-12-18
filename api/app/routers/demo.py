@@ -40,8 +40,8 @@ router = APIRouter()
 RidPath = Annotated[UUID, Path(alias="id")]
 
 DEMO_CASES = [
-    ("noise", "urgent", "가게 앞에서 30분째 고성이 이어진다는 신고", "가게 앞에서 30분째 고성이 이어져요"),
-    ("trash", "normal", "골목에 쓰레기가 쌓여 냄새가 난다는 신고", "골목에 쓰레기가 쌓여서 냄새가 심해요"),
+    ("noise", "urgent", "가게 앞에서 30분째 고성이 이어진다는 민원", "가게 앞에서 30분째 고성이 이어져요"),
+    ("trash", "normal", "골목에 쓰레기가 쌓여 냄새가 난다는 민원", "골목에 쓰레기가 쌓여서 냄새가 심해요"),
 ]
 
 
@@ -189,7 +189,7 @@ async def rebuild_demo_roster(conn: Any, actor: UUID | None, now: datetime | Non
 
 # 시연 신고(처리 중)의 기한 기준 시각을 접수 시각보다 뒤로 미루는 분. 긴급(소음) 1건은 약 1시간, 보통(쓰레기) 건은 4시간 뒤가 열람 기한.
 DEMO_DUE_SHIFT_MIN = (50, 240)
-AWAITING_REPLY_CASE = ("passage", "normal", "가게 앞 입간판이 보행로를 막고 있다는 신고", "가게 앞 입간판이 보행로를 막고 있어요", "warned")
+AWAITING_REPLY_CASE = ("passage", "normal", "가게 앞 입간판이 보행로를 막고 있다는 민원", "가게 앞 입간판이 보행로를 막고 있어요", "warned")
 
 
 async def _new_demo_code(conn: Any) -> str:
@@ -200,7 +200,7 @@ async def _new_demo_code(conn: Any) -> str:
         cur = await conn.execute("select 1 from app.reports where public_code = %s", (code,))
         if await cur.fetchone() is None:
             return code
-    raise ApiError(500, "INTERNAL", "시연 신고 번호를 만들지 못했어요. 다시 눌러 주세요.")
+    raise ApiError(500, "INTERNAL", "시연 민원 번호를 만들지 못했어요. 다시 눌러 주세요.")
 
 
 async def _insert_awaiting_reply_case(conn: Any) -> str:
@@ -293,7 +293,7 @@ async def demo_reset(request: Request, p: Principal = _ops()):
             await conn.execute("update app.reports set archived_at = now() where is_synthetic and archived_at is null and area_id = any(%s)", (list(YAJANG_IDS),))
         await conn.execute(
             "insert into app.replies (report_id, lang, approved_text, approved_kind, approved_at) "
-            "select r.id, 'ko', '신고해 주셔서 고맙습니다. 해당 가게에 안내했고 조치를 마쳤습니다.', 'final', r.replied_at "
+            "select r.id, 'ko', '민원을 내 주셔서 고맙습니다. 해당 가게에 안내했고 조치를 마쳤습니다.', 'final', r.replied_at "
             "from app.reports r where r.is_synthetic and r.status = 'replied' and r.archived_at is null "
             "and not exists (select 1 from app.replies x where x.report_id = r.id)"
         )
@@ -338,7 +338,7 @@ async def demo_age(rid: RidPath, body: AgeRequest, request: Request, p: Principa
         raise ApiError(404, "NOT_FOUND") from None
     except psycopg.errors.RaiseException as e:
         if "not_demo_case" in str(e):
-            raise ApiError(409, "CONFLICT_STATE", "시연 신고만 시간을 옮길 수 있어요.") from None
+            raise ApiError(409, "CONFLICT_STATE", "시연 민원만 시간을 옮길 수 있어요.") from None
         raise ApiError(404, "NOT_FOUND") from None
     await push.push_now([rid])  # +20·+24시간 기한 알림·자치구 인계를 바로
     return json_response(d, cache=PRIVATE_NO_STORE)

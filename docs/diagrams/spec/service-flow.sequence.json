@@ -2,7 +2,7 @@
  "schema_version": 1,
  "diagram_type": "sequence",
  "meta": {
-  "title": "신고 한 건의 서비스 흐름",
+  "title": "민원 한 건의 서비스 흐름",
   "quality_profile": "showcase",
   "column_fit": "spread",
   "viewBox": [
@@ -24,7 +24,7 @@
   {
    "id": "duty",
    "type": "external",
-   "label": "당번"
+   "label": "처리반"
   },
   {
    "id": "push",
@@ -51,7 +51,7 @@
   {
    "id": "gu",
    "type": "external",
-   "label": "자치구"
+   "label": "지자체"
   }
  ],
  "segments": [
@@ -78,7 +78,7 @@
   {
    "from": 940,
    "to": 994,
-   "label": "기한 인계"
+   "label": "기한 이관"
   },
   {
    "from": 1030,
@@ -92,7 +92,7 @@
    "from": "res",
    "to": "api",
    "y": 196,
-   "label": "신고 접수 (QR, 4개 언어, 500자)",
+   "label": "민원 접수 (QR, 4개 언어, 500자)",
    "variant": "emphasis"
   },
   {
@@ -108,7 +108,7 @@
    "from": "api",
    "to": "push",
    "y": 252,
-   "label": "가게·당번 알림 (글 없음, 최대 4초)",
+   "label": "가게·처리반 알림 (글 없음, 최대 4초)",
    "variant": "default"
   },
   {
@@ -148,7 +148,7 @@
    "from": "api",
    "to": "db",
    "y": 454,
-   "label": "확신 낮으면 당번 확인, 같은 유형 묶기",
+   "label": "확신 낮으면 처리반 확인, 같은 유형 묶기",
    "variant": "default"
   },
   {
@@ -228,7 +228,7 @@
    "from": "res",
    "to": "api",
    "y": 858,
-   "label": "내 신고 조회 (3초마다)",
+   "label": "내 민원 조회 (3초마다)",
    "variant": "default"
   },
   {
@@ -244,7 +244,7 @@
    "from": "db",
    "to": "gu",
    "y": 976,
-   "label": "24시간 넘기면 자치구 인계 (1분마다 점검)",
+   "label": "24시간 넘기면 지자체 이관 (1분마다 점검)",
    "variant": "default"
   },
   {

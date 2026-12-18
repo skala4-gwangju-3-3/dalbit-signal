@@ -120,7 +120,7 @@ def staff_payload(n: dict[str, Any], role: str) -> dict[str, str]:
     url = f"{base}?report={rid}" if rid else base
     tag = f"{kind}-{rid or n.get('dedupe_key') or n['id']}"
     if kind == "new_report":
-        title = f"새 신고 · {zone}"
+        title = f"새 민원 · {zone}"
         if n.get("urgency") == "urgent" and n.get("ack_due_at") and n.get("created_at"):
             mins = max(1, round((n["ack_due_at"] - n["created_at"]).total_seconds() / 60))
             body = f"긴급 · {mins}분 안에 열람"
@@ -134,24 +134,24 @@ def staff_payload(n: dict[str, Any], role: str) -> dict[str, str]:
         left = "4시간" if kind == "reply_due_4h" else "1시간"
         title, body = f"회신 기한 {left} 전 · {zone}", f"{cat} · {_hm(n.get('reply_due_at'))}까지 회신"
     elif kind == "escalated":
-        title, body = f"자치구 인계 · {zone}", f"{cat} · 회신 기한 지남"
+        title, body = f"지자체 이관 · {zone}", f"{cat} · 회신 기한 지남"
     elif kind == "review_needed":
         title, body = f"확인 필요 · {zone}", f"{cat} · 분류를 확인해 주세요"
     elif kind == "zone_alert":
-        title, body = f"신고 몰림 · {zone}", "짧은 시간에 신고가 많아요"
+        title, body = f"민원 몰림 · {zone}", "짧은 시간에 민원이 많아요"
     elif kind == "shift_start":
-        title, body, url = "곧 당번 시작", f"{area} {_span(n.get('starts_at'), n.get('ends_at'))}", "/m"
+        title, body, url = "곧 근무 시작", f"{area} {_span(n.get('starts_at'), n.get('ends_at'))}", "/m"
     elif kind == "handover":
-        title, body, url = f"넘겨받은 미처리 {int(n.get('count') or 0)}건", f"{area} · {_hm(n.get('starts_at'))}부터 당번", "/m"
+        title, body, url = f"넘겨받은 미처리 {int(n.get('count') or 0)}건", f"{area} · {_hm(n.get('starts_at'))}부터 처리반", "/m"
     elif kind == "duty_gap":
-        title, body, url = "당번 빈 시간", f"{area} {_span(n.get('starts_at'), n.get('ends_at'))}", "/ops"
+        title, body, url = "처리반 빈 시간", f"{area} {_span(n.get('starts_at'), n.get('ends_at'))}", "/ops"
     else:
         title, body = "새 알림", zone or area
     return {"title": title, "body": body, "url": url, "tag": tag}
 
 
 def resident_payload(public_code: str, open_path: str | None, kind: str) -> dict[str, str]:
-    return {"title": "회신이 왔어요", "body": f"신고 {public_code}", "url": open_path or "/", "tag": f"reply-{public_code}-{kind}"}
+    return {"title": "회신이 왔어요", "body": f"민원 {public_code}", "url": open_path or "/", "tag": f"reply-{public_code}-{kind}"}
 
 
 def test_payload(role: str = "duty") -> dict[str, str]:

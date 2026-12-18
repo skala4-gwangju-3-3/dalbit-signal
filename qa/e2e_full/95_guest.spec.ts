@@ -32,16 +32,16 @@ const menus = {
 async function detail(page: Page, role: Role, inbox: boolean) {
   const list = page.locator(inbox ? ".inbox" : ".queue");
   await list.locator(".record:visible").first().click();
-  const panel = inbox ? page.locator(".details") : page.getByRole("dialog", { name: "신고 상세" });
+  const panel = inbox ? page.locator(".details") : page.getByRole("dialog", { name: "민원 상세" });
   await expect(panel.locator(".report-heading")).toBeVisible();
   if (!inbox) await expect(panel.locator(".guest-bar")).toBeVisible();
   if (role !== "merchant") await expect(panel.locator(".classification")).toBeVisible();
   expect.soft(await panel.locator(".time-tools").count(), "시간 이동 도구").toBe(0);
-  expect.soft(await panel.getByText(/시간 이동 \+|신고자 화면 열기/).count(), "시간 이동·신고자 화면").toBe(0);
+  expect.soft(await panel.getByText(/시간 이동 \+|민원인 화면 열기/).count(), "시간 이동·민원인 화면").toBe(0);
   if (role === "gu") await expect(panel.locator(".handle, .review-actions")).toHaveCount(0);
   await expect(panel.locator(".handle button:enabled, .review-actions button:enabled")).toHaveCount(0);
   const writes = panel.locator("button").filter({
-    hasText: /열람 확인|조치 완료|분류 고치기|개인정보 가리기|신고 숨기기|자치구로 넘기기|초안 만들기|회신 승인|진행 안내 보내기/,
+    hasText: /열람 확인|조치 완료|분류 고치기|개인정보 가리기|민원 숨기기|지자체 이관하기|초안 만들기|회신 승인|진행 안내 보내기/,
   });
   if (role === "gu") await expect(writes).toHaveCount(0);
   for (const button of await writes.all()) {
@@ -59,10 +59,10 @@ async function reports(page: Page, role: Role, inbox: boolean) {
   const label = `${role}-${inbox ? "inbox" : "ops"}`;
   const list = page.locator(inbox ? ".inbox" : ".queue");
   if (inbox) {
-    await expect(page.locator("h1")).toHaveText(role === "merchant" ? "가게 · 신고 처리" : "당번 · 신고 처리");
+    await expect(page.locator("h1")).toHaveText(role === "merchant" ? "가게 · 민원 처리" : "처리반 · 민원 처리");
   } else {
     await dashboardReady(page);
-    await expect(list.locator('.tabs [aria-pressed="true"]')).toContainText(role === "gu" ? "자치구 인계" : "처리할 것");
+    await expect(list.locator('.tabs [aria-pressed="true"]')).toContainText(role === "gu" ? "지자체 이관" : "처리할 것");
   }
   await page.locator(".notifications summary").click();
   await expect(page.locator(".notice-panel")).toBeVisible();
@@ -85,7 +85,7 @@ async function reports(page: Page, role: Role, inbox: boolean) {
     return;
   }
   const names = inbox ? ["회신 대기", "처리할 것", "확인 필요", "끝남"] :
-    role === "gu" ? ["자치구 인계", "처리할 것", "회신 완료", "전체"] : ["처리할 것", "자치구 인계", "회신 완료", "전체"];
+    role === "gu" ? ["지자체 이관", "처리할 것", "회신 완료", "전체"] : ["처리할 것", "지자체 이관", "회신 완료", "전체"];
   let opened = false;
   await expect(list.locator(".tabs button")).toHaveCount(names.length);
   // 비어 있는 큐는 건너뛰고 기존 신고 한 건만 연다. 신고를 만들지 않는다.
@@ -101,7 +101,7 @@ async function reports(page: Page, role: Role, inbox: boolean) {
       opened = true;
     }
   }
-  expect.soft(opened, `${label} 상세를 열 신고 없음`).toBe(true);
+  expect.soft(opened, `${label} 상세를 열 민원 없음`).toBe(true);
 }
 
 async function signals(page: Page, role: Role, compare: boolean) {
@@ -145,7 +145,7 @@ for (const role of Object.keys(roles) as Role[]) {
         if (path === "/ops/signal") return signals(page, role, data.features.compare);
         if (path === "/ops/duty") {
           await expect(page.locator(".week-grid")).toBeVisible();
-          expect.soft(await page.getByText(/알림 켜짐|알림 꺼짐/).count(), "당번표 알림 상태").toBe(0);
+          expect.soft(await page.getByText(/알림 켜짐|알림 꺼짐/).count(), "근무표 알림 상태").toBe(0);
           await expect(page.locator(".week-grid button:enabled")).toHaveCount(0);
           if (role === "ops") await expect(page.getByRole("button", { name: /근무 추가/ }).first()).toBeDisabled();
         } else await expect(page.locator(".system-tables")).toBeVisible();

@@ -147,7 +147,7 @@ function ShopQueue({
     <>
       <div className="row between">
         <h2>오늘 할 일</h2>
-        {active.some((r) => r.is_synthetic) && <small>가상 신고 포함</small>}
+        {active.some((r) => r.is_synthetic) && <small>가상 민원 포함</small>}
       </div>
       {active.length ? (
         <List
@@ -172,8 +172,8 @@ function ShopQueue({
       {past.length > 0 && (
         <details className="history">
           <summary>
-            지난 신고 {formatNumber(past.length)}건
-            {past.some((r) => r.is_synthetic) && <small>가상 신고 포함</small>}
+            지난 민원 {formatNumber(past.length)}건
+            {past.some((r) => r.is_synthetic) && <small>가상 민원 포함</small>}
           </summary>
           <List items={past} render={card} />
         </details>
@@ -205,7 +205,7 @@ function Inbox({ me }: { me: S["Me"] }) {
     <main className={shop ? "wrap stack tasks merchant" : "wrap stack tasks"}>
       <div className="row between">
         <div>
-          <h1>{shop ? "가게" : "당번"} · 신고 처리</h1>
+          <h1>{shop ? "가게" : "처리반"} · 민원 처리</h1>
           {shop && me.store_name && me.store_name !== me.display_name && (
             <small>{me.store_name}</small>
           )}
@@ -213,12 +213,12 @@ function Inbox({ me }: { me: S["Me"] }) {
         <Alerts me={me} select={select} />
       </div>
       {!shop && <MyDuty me={me} />}
-      <small>화면을 켜 두면 새 신고 알림을 받을 수 있습니다.</small>
+      <small>화면을 켜 두면 새 민원 알림을 받을 수 있습니다.</small>
       <span className="sr-only" aria-live="polite">
         {latest &&
           (me.read_only
-            ? `최근 신고 ${receivedAt(latest.created_at, me.server_time)} 접수`
-            : `최근 신고 ${latest.public_code}`)}
+            ? `최근 민원 ${receivedAt(latest.created_at, me.server_time)} 접수`
+            : `최근 민원 ${latest.public_code}`)}
       </span>
       <div className={"inbox " + (id ? "selected" : "")}>
         <div className="stack" aria-busy={q.isPlaceholderData}>
@@ -264,7 +264,7 @@ function Inbox({ me }: { me: S["Me"] }) {
                 <Detail key={id} id={id} me={me} />
               </>
             ) : (
-              <EmptyState>목록에서 신고를 선택하세요</EmptyState>
+              <EmptyState>목록에서 민원을 선택하세요</EmptyState>
             )}
           </Card>
         )}

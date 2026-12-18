@@ -6,7 +6,7 @@ export const status = {
   acked: "열람",
   resolved: "조치 완료",
   replied: "회신 완료",
-  escalated: "자치구 인계",
+  escalated: "지자체 이관",
   hidden: "숨김",
 };
 export const step = {
@@ -29,7 +29,7 @@ export const source = {
   ai: "AI 분류",
   cache: "AI 분류",
   rule: "규칙으로 분류",
-  human: "당번 수정",
+  human: "처리반 수정",
 };
 export const review = {
   low_confidence: "AI 확신 낮음",
@@ -62,9 +62,9 @@ export const tab = {
 };
 export const role = {
   merchant: "가게",
-  duty: "당번",
+  duty: "처리반",
   ops: "운영",
-  gu: "자치구",
+  gu: "지자체",
 };
 export const level = { green: "초록", yellow: "노랑", red: "빨강" };
 export const fresh = {
@@ -74,17 +74,17 @@ export const fresh = {
   missing: "자료 없음",
 };
 export const notice = {
-  new_report: "새 신고",
+  new_report: "새 민원",
   ack_overdue: "열람 기한 지남",
   action_overdue: "조치 기한 지남",
   reply_due_4h: "회신 4시간 전",
   reply_due_1h: "회신 1시간 전",
-  escalated: "자치구 인계",
+  escalated: "지자체 이관",
   zone_alert: "구역 경보",
   review_needed: "확인 필요",
-  shift_start: "곧 당번 시작",
+  shift_start: "곧 근무 시작",
   handover: "넘겨받은 미처리",
-  duty_gap: "당번 빈 시간",
+  duty_gap: "처리반 빈 시간",
 };
 export const reason = {
   required: "필수 항목입니다",
@@ -112,9 +112,9 @@ export const events = {
   draft_created: "초안 작성",
   progress_replied: "진행 안내",
   progress_note: "진행 안내",
-  auto_escalated: "자치구 자동 인계",
-  grouped: "같은 신고로 묶음",
-  demo_aged: "가상 신고 시간 이동",
+  auto_escalated: "지자체 자동 이관",
+  grouped: "같은 민원으로 묶음",
+  demo_aged: "가상 민원 시간 이동",
   demo_reverted: "시간 되돌림",
   feedback: "평가 도착",
 };

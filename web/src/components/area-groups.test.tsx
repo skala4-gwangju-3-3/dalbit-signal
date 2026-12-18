@@ -31,10 +31,10 @@ test("자료 종류 배지는 옆 상권과 평소 패턴을 구분한다", () =
 test("1기 빈 화면은 이유와 다음 행동을 보여 주고 다른 상권은 기존 문구를 쓴다", () => {
   const yj = renderToStaticMarkup(<FirstReport scope="yj-serosu" />);
   expect(yj).toContain("달빛야장 1기는 QR 안내판을 붙이기 전이라");
-  expect(yj).toContain("실제 신고가 아직 없어요.");
-  expect(yj).toContain("가상 신고로 처리 흐름 보기 → 성수카페거리");
+  expect(yj).toContain("실제 민원이 아직 없어요.");
+  expect(yj).toContain("가상 민원으로 처리 흐름 보기 → 성수카페거리");
   expect(yj).toContain('href="/ops?area=seongsu-cafe"');
-  expect(renderToStaticMarkup(<FirstReport scope="kondae" />)).toContain("QR 안내판을 붙이면 여기에 신고가 쌓입니다");
+  expect(renderToStaticMarkup(<FirstReport scope="kondae" />)).toContain("QR 안내판을 붙이면 여기에 민원이 쌓입니다");
 });
 
 test("왜 있나 설명은 연결 표를 담는다", () => {

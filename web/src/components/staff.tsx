@@ -27,14 +27,14 @@ export function FirstReport({ area, scope }: { area?: string; scope?: string }) 
   if (scope?.startsWith("yj-")) {
     return (
       <div className="queue-empty first-report yajang-empty">
-        <EmptyState>아직 들어온 신고가 없어요</EmptyState>
+        <EmptyState>아직 들어온 민원이 없어요</EmptyState>
         <small>
           <span className="unit">달빛야장 1기는 QR 안내판을 붙이기 전이라</span>{" "}
-          <span className="unit">실제 신고가 아직 없어요.</span>{" "}
+          <span className="unit">실제 민원이 아직 없어요.</span>{" "}
           <span className="unit">신호·구역·가게 목록은 준비돼 있어요.</span>
         </small>
         <a className="btn" href="/ops?area=seongsu-cafe">
-          가상 신고로 처리 흐름 보기 → 성수카페거리
+          가상 민원으로 처리 흐름 보기 → 성수카페거리
         </a>
         {area && (
           <a className="btn" href={`/ops/print/qr?area=${encodeURIComponent(area)}`}>
@@ -46,8 +46,8 @@ export function FirstReport({ area, scope }: { area?: string; scope?: string }) 
   }
   return (
     <div className="queue-empty first-report">
-      <EmptyState>아직 들어온 신고가 없습니다</EmptyState>
-      <small>QR 안내판을 붙이면 여기에 신고가 쌓입니다</small>
+      <EmptyState>아직 들어온 민원이 없습니다</EmptyState>
+      <small>QR 안내판을 붙이면 여기에 민원이 쌓입니다</small>
       {area && (
         <a className="btn" href={`/ops/print/qr?area=${encodeURIComponent(area)}`}>
           QR 인쇄
@@ -100,7 +100,11 @@ export function Staff({
   return (
     <GuestSession.Provider value={guest ? { busy, logout } : null}>
       {guest && me && <Guide text={staffGuide(path, me.role)} />}
-      <Toaster position={guest ? "bottom-center" : "top-center"} />
+      <Toaster
+        position={guest ? "bottom-center" : "top-center"}
+        offset={guest ? { bottom: 76 } : undefined}
+        mobileOffset={guest ? { bottom: 76 } : undefined}
+      />
       <GuestBar />
       <Brand>
         {me && (
@@ -108,7 +112,7 @@ export function Staff({
             <nav aria-label="직원 메뉴">
               {["merchant", "duty"].includes(me.role) && (
                 <a href="/m" aria-current={path === "/m" ? "page" : undefined}>
-                  신고 처리
+                  민원 처리
                 </a>
               )}
               {me.role !== "merchant" && (
@@ -127,7 +131,7 @@ export function Staff({
               </a>
               {me.role !== "merchant" && (
                 <a href="/ops/duty" aria-current={path === "/ops/duty" ? "page" : undefined}>
-                  당번표
+                  근무표
                 </a>
               )}
               {me.role === "ops" && (
@@ -182,7 +186,7 @@ export function Staff({
       ) : !allow.includes(me.role) ? (
         <main className="wrap">
           {guest && path === "/ops/system" ? (
-            <p>시스템 상태는 상인회 운영 역할로 볼 수 있어요.</p>
+            <p>시스템 상태는 운영 역할로 볼 수 있어요.</p>
           ) : (
             <ErrorState error={new Problem(403)} />
           )}
@@ -278,9 +282,9 @@ export function ReportCard({
       <ReportLocation r={r} />
       <strong>
         {merchant && r.is_flagged
-          ? "당번이 확인 중입니다"
+          ? "처리반이 확인 중입니다"
           : r.summary_ko?.trim().split("\n")[0] ||
-            `${r.zone_name} ${category[r.category]} 신고`}
+            `${r.zone_name} ${category[r.category]} 민원`}
       </strong>
       <span className="row between meta">
         <small>

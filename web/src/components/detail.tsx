@@ -69,7 +69,7 @@ export function useAction(id: string) {
     } catch (e) {
       fail(e);
       if (e instanceof Problem && e.status === 409) {
-        toast("이미 처리된 신고입니다");
+        toast("이미 처리된 민원입니다");
         void client.invalidateQueries({ queryKey: ["detail", id] });
         void client.invalidateQueries({ queryKey: ["reports"] });
       }
@@ -250,7 +250,7 @@ function Age({ r }: { r: S["ReportCore"] }) {
         ))}
         {r.demo_status_path?.startsWith("/s/") && (
           <a target="_blank" rel="noreferrer" href={r.demo_status_path}>
-            신고자 화면 열기
+            민원인 화면 열기
           </a>
         )}
         {error != null && <ErrorState error={error} />}
@@ -300,15 +300,15 @@ export function Detail({
       <div className="report-heading">
         <h2>
           {masked
-            ? "당번이 확인 중입니다"
-            : r.summary_ko || `${category[r.category]} 신고`}
+            ? "처리반이 확인 중입니다"
+            : r.summary_ko || `${category[r.category]} 민원`}
           <ReportLocation r={r} />
         </h2>
         <div className="row">
           <Labels r={r}>
             {(r.is_synthetic || r.is_demo_case) && (
               <Badge tone="shift">
-                가상 신고
+                가상 민원
                 {!me.read_only &&
                   r.is_demo_case &&
                   r.demo_shift_min > 0 &&
@@ -335,7 +335,7 @@ export function Detail({
           </small>
         )}
         {r.group_size > 1 && (
-          <small>같은 신고 {formatNumber(r.group_size)}건</small>
+          <small>같은 민원 {formatNumber(r.group_size)}건</small>
         )}
       </div>
       {!merchant && (
@@ -408,8 +408,8 @@ export function Detail({
 const reviewLabels = {
   고치기: "분류 고치기",
   가리기: "개인정보 가리기",
-  숨기기: "신고 숨기기",
-  "자치구로 넘기기": "자치구로 넘기기",
+  숨기기: "민원 숨기기",
+  "지자체 이관하기": "지자체 이관하기",
 };
 function Review({ r }: { r: S["ReportDetail"] }) {
   const guest = !!useContext(GuestSession);
@@ -496,7 +496,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
           ),
         close,
       );
-    if (mode === "자치구로 넘기기")
+    if (mode === "지자체 이관하기")
       void act(
         () =>
           result(
@@ -532,9 +532,9 @@ function Review({ r }: { r: S["ReportDetail"] }) {
         <>
           <div className="row review-actions">
             {keys(reviewLabels).map((m) =>
-              m === "자치구로 넘기기" && r.status === "escalated" ? (
+              m === "지자체 이관하기" && r.status === "escalated" ? (
                 <Badge key={m} tone="shift">
-                  자치구에 넘김{handedAt ? ` · ${dateClock(handedAt)}` : ""}
+                  지자체에 넘김{handedAt ? ` · ${dateClock(handedAt)}` : ""}
                 </Badge>
               ) : (
                 <Button
@@ -637,17 +637,17 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                       labels={hide}
                     />
                   </div>
-                ) : mode === "자치구로 넘기기" ? (
+                ) : mode === "지자체 이관하기" ? (
                   <>
-                    <p>자치구 담당자에게 인계 알림이 갑니다.</p>
+                    <p>지자체 담당자에게 이관 알림이 갑니다.</p>
                     <p className="handoff-hint">
                       추천 담당: {recommendedOwner(r.category, r.urgency)}{" "}
-                      (자치구마다 부서 이름이 달라요)
+                      (지자체마다 부서 이름이 달라요)
                     </p>
                     <Field
                       label="이유"
                       name="reason"
-                      placeholder="반복 소음, 상인회 조치로 해결 안 됨"
+                      placeholder="반복 소음, 현장 조치로 해결 안 됨"
                       maxLength={200}
                       required
                     />
@@ -662,14 +662,14 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                   disabled={mode === "고치기" && !areas.data}
                   className="primary"
                 >
-                  {mode === "자치구로 넘기기" ? mode : "저장"}
+                  {mode === "지자체 이관하기" ? mode : "저장"}
                 </Button>
               </form>
             </Dialog>
           )}
           <Card>
             <div className="row between">
-              <h3>신고자에게 회신</h3>
+              <h3>민원인에게 회신</h3>
               <Button busy={drafting && "작성 중"} onClick={draft}>
                 초안 만들기
               </Button>
@@ -743,7 +743,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             {approvalHint && <small id="approval-hint">{approvalHint}</small>}
             {kind && (
               <Dialog
-                title="신고자에게 이 글이 나갑니다"
+                title="민원인에게 이 글이 나갑니다"
                 close={() => confirm(undefined)}
               >
                 <p>{text}</p>

@@ -924,8 +924,8 @@ export interface components {
         /**
          * @description 앞 5곳은 기준 상권(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). 뒤 6곳(yj-*)은 달빛야장 6곳(2026년 9월 선정)이며
          *     기능 스위치 features.yajang(env YAJANG_AREAS)이 켜져 있을 때만 목록·신호·신고에 나온다. 꺼져 있으면 yj-* 는 422/404다.
-         *     yj-kondae-mat=건대 맛의거리(KM), yj-sadang-orak=사당오락(SO), yj-sadang1=사당1동 먹자골목(SM), yj-serosu=세로수길(SR),
-         *     yj-changdong-st=창동역 상점가(CS), yj-sangbong=상봉 먹자골목(SB).
+         *     yj-kondae-mat=건대맛의거리(KM), yj-sadang-orak=사당오락(SO), yj-sadang1=사당1동먹자골목(SM), yj-serosu=세로수길(SR),
+         *     yj-changdong-st=창동역상점가(CS), yj-sangbong=상봉먹자골목(SB).
          *     기준 상권 5곳: seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
          *     sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17에 추가했다.
          * @enum {string}
@@ -937,7 +937,7 @@ export interface components {
          * @enum {string}
          */
         PopMode: "live" | "borrowed" | "pattern";
-        /** @description 상권 접두어(SS 성수, KD 건대, SD 사당역, GR 가로수길, CD 창동, KM 건대 맛의거리, SO 사당오락, SM 사당1동, SR 세로수길, CS 창동역 상점가, SB 상봉)-구역 번호 */
+        /** @description 상권 접두어(SS 성수, KD 건대, SD 사당역, GR 가로수길, CD 창동, KM 건대맛의거리, SO 사당오락, SM 사당1동, SR 세로수길, CS 창동역상점가, SB 상봉)-구역 번호 */
         ZoneId: string;
         /** @description 사람이 읽는 접수번호. 예 SS2-K7QM(Crockford base32, I L O U 없음) */
         PublicCode: string;

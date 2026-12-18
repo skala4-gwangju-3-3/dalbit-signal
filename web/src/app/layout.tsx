@@ -6,7 +6,7 @@ import "./globals.css";
 export const metadata = {
   title: "달빛신호등",
   icons: { apple: "/apple-touch-icon.png" },
-  description: "우리 동네 밤 불편 신고와 처리 소식",
+  description: "우리 동네 밤 불편 민원과 처리 소식",
   robots: { index: false, follow: false },
 };
 export const viewport = { viewportFit: "cover", themeColor: "#0f1320" };

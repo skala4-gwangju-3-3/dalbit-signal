@@ -12,7 +12,7 @@ test.afterEach(() => {
   expect(errors, "콘솔 오류 0").toEqual([]);
 });
 
-test("셀프 체험: 한 화면에서 신고→열람→조치→초안→승인, 본 상황판에 안 섞임", async ({ browser, request }) => {
+test("셀프 체험: 한 화면에서 민원→열람→조치→초안→승인, 본 상황판에 안 섞임", async ({ browser, request }) => {
   const cfg = await (await request.get("/api/v1/public/config")).json();
   test.skip(!cfg.features?.sandbox, "features.sandbox 꺼짐");
   const ctx = await browser.newContext({ ...test.info().project.use });
@@ -31,7 +31,7 @@ test("셀프 체험: 한 화면에서 신고→열람→조치→초안→승인
   await button(p, "열람").click();
   await expect(button(p, "조치 완료")).toBeVisible();
   await button(p, "조치 완료").click();
-  await expect(p.getByRole("heading", { name: "지금은 당번 역할입니다" })).toBeVisible();
+  await expect(p.getByRole("heading", { name: "지금은 처리반 역할입니다" })).toBeVisible();
   await button(p, "초안 만들기").click();
   await expect(button(p, "승인")).toBeVisible();
   const draft = await p.getByRole("textbox").inputValue();
@@ -49,14 +49,14 @@ test("셀프 체험: 한 화면에서 신고→열람→조치→초안→승인
   const ops = await browser.newContext({ storageState: join(STATE, "ops.json") });
   const h = { "X-Requested-With": "dalbit-web" };
   const list = await (await ops.request.get("/api/v1/reports?limit=200", { headers: h })).text();
-  expect(list.includes(mark), "운영 목록에 체험 신고 없음").toBe(false);
+  expect(list.includes(mark), "운영 목록에 체험 민원 없음").toBe(false);
   const notes = await (await ops.request.get("/api/v1/notifications", { headers: h })).text();
-  expect(notes.includes(mark), "알림에 체험 신고 없음").toBe(false);
+  expect(notes.includes(mark), "알림에 체험 민원 없음").toBe(false);
   const op = await ops.newPage();
   await op.goto("/ops");
   await expect(op.locator("main")).toBeVisible();
   await op.waitForTimeout(2000);
-  expect(await op.locator("body").innerText(), "운영 화면 글에 체험 신고 없음").not.toContain(mark);
+  expect(await op.locator("body").innerText(), "운영 화면 글에 체험 민원 없음").not.toContain(mark);
   await ops.close();
   await ctx.close();
 });

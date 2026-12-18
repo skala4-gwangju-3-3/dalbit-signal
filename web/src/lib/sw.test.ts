@@ -27,10 +27,10 @@ test("푸시 표시·열린 탭 이동·새 창·외부 주소 차단, fetch 처
   expect(Object.keys(handlers).sort()).toEqual(["notificationclick", "push"]);
   const waitUntil = vi.fn();
   handlers.push({
-    data: { json: () => ({ title: "새 신고", body: "소음", url, tag: "n" }) },
+    data: { json: () => ({ title: "새 민원", body: "소음", url, tag: "n" }) },
     waitUntil,
   });
-  expect(showNotification).toHaveBeenCalledWith("새 신고", {
+  expect(showNotification).toHaveBeenCalledWith("새 민원", {
     body: "소음",
     tag: "n",
     data: { url },

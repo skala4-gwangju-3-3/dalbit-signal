@@ -15,7 +15,7 @@ function fixture<T>(name: string): T {
 const report = fixture<S["ReportDetail"]>("report_detail");
 const user = fixture<S["Me"]>("me_duty");
 const now = user.server_time;
-const people = ["김당번", "박당번"].map((display_name, i) => ({
+const people = ["김처리반", "박처리반"].map((display_name, i) => ({
   display_name,
   user_id: i ? "10000000-0000-4000-8000-000000000002" : user.user_id,
   push_devices: i ? 0 : 1,
@@ -26,9 +26,9 @@ const current: S["RosterShift"] = {
   ...span("2026-12-18", "18:00", "22:00"),
   id: 1,
   area_id,
-  user_name: "김당번",
+  user_name: "김처리반",
   user_id: user.user_id,
-  backup_user_name: "박당번",
+  backup_user_name: "박처리반",
   backup_user_id: people[1].user_id,
 };
 const gap = span("2026-12-19", "02:00", "06:00");
@@ -223,8 +223,8 @@ async function intercept(page: Page, role: S["Role"] = "ops", denied = false) {
                 ...s,
                 id: i + 10,
                 area_id,
-                user_name: "김당번",
-                backup_user_name: s.backup_user_id ? "박당번" : null,
+                user_name: "김처리반",
+                backup_user_name: s.backup_user_id ? "박처리반" : null,
               }));
       if (state.nextMondayBusy && range.from === target.from && range.to !== target.to)
         items.push({
@@ -242,7 +242,7 @@ async function intercept(page: Page, role: S["Role"] = "ops", denied = false) {
     }
     if (path === "/ops/brief")
       return json({
-        text: `${url.searchParams.get("area_id")} 신고 2건`,
+        text: `${url.searchParams.get("area_id")} 민원 2건`,
         url: "/ops",
         generated_at: now,
       });
@@ -531,7 +531,7 @@ export function p10Tests() {
     expect(state.writes).toEqual([]);
   });
 
-  test("P10 자치구 공유 취소는 오류나 복사 없이 끝난다", async ({ page }) => {
+  test("P10 지자체 공유 취소는 오류나 복사 없이 끝난다", async ({ page }) => {
     await intercept(page, "gu");
     await page.goto("/ops?area=all");
     await page.evaluate(() =>
@@ -545,7 +545,7 @@ export function p10Tests() {
     await button(page, "현황 공유").click();
     await expect
       .poll(() => page.evaluate(() => sessionStorage.getItem("share")))
-      .toBe("all 신고 2건");
+      .toBe("all 민원 2건");
     await expect(button(page, "현황 공유")).toBeEnabled();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     expect(
@@ -553,35 +553,35 @@ export function p10Tests() {
     ).toBeNull();
   });
 
-  test("P10 운영 알림함 읽음·상세·당번표 이동 및 현황 복사", async ({
+  test("P10 운영 알림함 읽음·상세·근무표 이동 및 현황 복사", async ({
     page,
   }) => {
     const state = await intercept(page);
     await page.goto("/ops");
     await expect(button(page, "알림 켜기")).toBeVisible();
-    await expect(page.getByText("지금 당번 김당번")).toBeVisible();
-    await expect(page.getByText("내일 02:00~06:00 당번 없음")).toBeVisible();
+    await expect(page.getByText("지금 처리반 김처리반")).toBeVisible();
+    await expect(page.getByText("내일 02:00~06:00 처리반 없음")).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 844 });
     await button(page, "현황 공유").click();
     await expect(
       page.getByText("복사했어요. 단톡방에 붙여 넣으세요"),
     ).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem("copy"))).toBe(
-      `${area_id} 신고 2건`,
+      `${area_id} 민원 2건`,
     );
     const bell = page.locator(".notifications summary");
     await expect(bell).toContainText("알림 4건");
     await bell.click();
     const panel = page.locator(".notice-panel");
     await expect(panel).toContainText("넘겨받은 미처리 3건");
-    await expect(panel).toContainText("곧 당번 시작");
+    await expect(panel).toContainText("곧 근무 시작");
     await widths(page);
-    await panel.getByText("새 신고").click();
+    await panel.getByText("새 민원").click();
     await expect(page.locator("dialog .timeline")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(bell).toContainText("알림 3건");
     await bell.click();
-    await panel.getByText(/당번 빈 시간/).click();
+    await panel.getByText(/처리반 빈 시간/).click();
     await expect(page).toHaveURL(`/ops/duty?area=${area_id}`);
     await expect(page.locator(".week-grid")).toBeVisible();
     expect(state.writes.map((w) => w.path)).toEqual([
@@ -590,7 +590,7 @@ export function p10Tests() {
     ]);
   });
 
-  test("P10 신고 링크와 없는 신고·당번·예비·다음 근무", async ({ page }) => {
+  test("P10 민원 링크와 없는 민원·처리반·예비·다음 근무", async ({ page }) => {
     const state = await intercept(page);
     for (const path of ["/ops", "/m"]) {
       state.role = path === "/m" ? "duty" : "ops";
@@ -602,11 +602,11 @@ export function p10Tests() {
       await expect(page.locator("main .problem")).toHaveCount(0);
     }
     await expect(page.locator(".duty-strip")).toContainText(
-      "지금 성수카페거리 당번이에요",
+      "지금 성수카페거리 처리반이에요",
     );
     state.onDuty = "backup";
     await page.reload();
-    await expect(page.locator(".duty-strip")).toContainText("예비 당번이에요");
+    await expect(page.locator(".duty-strip")).toContainText("예비 처리반원이에요");
     state.onDuty = "none";
     await page.reload();
     await expect(page.locator(".duty-strip")).toContainText(
@@ -621,15 +621,15 @@ export function p10Tests() {
     await expect(page.locator(".week-grid button")).toHaveCount(0);
   });
 
-  test("P10 교대 시각에 새로고침 없이 다음 당번을 표시한다", async ({ page }) => {
+  test("P10 교대 시각에 새로고침 없이 다음 처리반을 표시한다", async ({ page }) => {
     const state = await intercept(page);
     state.handover = true;
     state.onDuty = "none";
     await page.goto("/ops");
     const strip = page.locator(".duty-strip");
-    await expect(strip).toContainText("지금 당번 김당번");
-    await expect(strip).toContainText("다음 22:00 박당번");
-    await expect(strip).toContainText("지금 당번 박당번", { timeout: 5000 });
+    await expect(strip).toContainText("지금 처리반 김처리반");
+    await expect(strip).toContainText("다음 22:00 박처리반");
+    await expect(strip).toContainText("지금 처리반 박처리반", { timeout: 5000 });
     await expect(strip).toContainText("02:00까지");
     expect(state.refreshes).toBeGreaterThan(1);
     expect(state.writes).toEqual([]);
@@ -644,7 +644,7 @@ export function p10Tests() {
     await button(page, "22~02").click();
     const dialog = page.getByRole("dialog");
     await dialog
-      .getByRole("combobox", { name: "당번", exact: true })
+      .getByRole("combobox", { name: "처리반", exact: true })
       .selectOption(user.user_id);
     await button(page, "저장").click();
     await expect(dialog.getByRole("alert")).toContainText("다음 주 근무와 겹쳐요");
@@ -659,7 +659,7 @@ export function p10Tests() {
     await expect(page.locator('.shift[aria-current="time"]')).toContainText(
       "알림 꺼짐",
     );
-    await expect(page.locator(".gap")).toContainText("당번 없음");
+    await expect(page.locator(".gap")).toContainText("처리반 없음");
     await expect(button(page, "알림 켜기")).toBeVisible();
     await widths(page);
     for (let i = 0; i < 3; i++) await button(page, "다음 주").click();
@@ -668,10 +668,10 @@ export function p10Tests() {
     const dialog = page.getByRole("dialog");
     await button(page, "22~02").click();
     await dialog
-      .getByRole("combobox", { name: "당번", exact: true })
+      .getByRole("combobox", { name: "처리반", exact: true })
       .selectOption(user.user_id);
     await dialog
-      .getByRole("combobox", { name: /예비 당번/ })
+      .getByRole("combobox", { name: /예비 처리반원/ })
       .selectOption(people[1].user_id);
     await expect(dialog).toContainText("다음 날 02:00");
     await widths(page);

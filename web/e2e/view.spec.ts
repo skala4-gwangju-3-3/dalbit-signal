@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("상권, 구역, 인계 필터와 상세 복원 · 뒤로 가기로 닫기", async ({
+test("상권, 구역, 이관 필터와 상세 복원 · 뒤로 가기로 닫기", async ({
   page,
 }) => {
   await page.goto("/ops?status=all");
@@ -13,7 +13,7 @@ test("상권, 구역, 인계 필터와 상세 복원 · 뒤로 가기로 닫기"
   await area.press("Home");
   await area.press("Enter");
   await page.locator(".zone").nth(1).click();
-  const box = page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  const box = page.getByRole("button", { name: /^지자체 이관 [\d,]+$/ });
   await box.click();
   await page.locator("article .record").first().click();
   await expect(page.locator("dialog .timeline")).toBeVisible();
@@ -71,7 +71,7 @@ test("신호 날짜 포커스, 탭·날짜·근거 복원과 가정 제출", asy
   await expect(page.locator(".hatch .basis")).toBeVisible();
 });
 
-test("당번 탭 새로고침과 열람 후 다음 단추 포커스", async ({ page }) => {
+test("처리반 탭 새로고침과 열람 후 다음 단추 포커스", async ({ page }) => {
   await page.goto("/m?mock=duty");
   await page.getByRole("button", { name: /끝남/ }).click();
   await expect(page).toHaveURL(/tab=done/);
@@ -91,7 +91,7 @@ test("당번 탭 새로고침과 열람 후 다음 단추 포커스", async ({ p
   ).toBeFocused();
 });
 
-test("신고 목록 끝에서 페이드 해제 · 일반 목록과 가상 스크롤", async ({ page }) => {
+test("민원 목록 끝에서 페이드 해제 · 일반 목록과 가상 스크롤", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   for (const scenario of ["large", "many"]) {
     await page.goto("/ops?mock=" + scenario);
@@ -107,7 +107,7 @@ test("신고 목록 끝에서 페이드 해제 · 일반 목록과 가상 스크
     await expect(list.locator("article").last()).toBeInViewport();
     await list.evaluate((el) => (el.scrollTop = 0));
     await expect(frame).toHaveAttribute("data-more", "");
-    await page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ }).click();
+    await page.getByRole("button", { name: /^지자체 이관 [\d,]+$/ }).click();
     await expect(frame.locator(".empty")).toBeVisible();
     await expect(frame).not.toHaveAttribute("data-more", "");
   }

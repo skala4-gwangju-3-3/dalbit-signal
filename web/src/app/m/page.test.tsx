@@ -33,7 +33,7 @@ function renderShop(readOnly: boolean) {
   return html;
 }
 
-test("가게 둘러보기는 신고 열람과 미리 보기만 허용하고 처리 버튼은 막는다", () => {
+test("가게 둘러보기는 민원 열람과 미리 보기만 허용하고 처리 버튼은 막는다", () => {
   const guest = renderShop(true);
   const staff = renderShop(false);
   for (const label of ["했어요", "열람 확인"]) {

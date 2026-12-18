@@ -21,7 +21,7 @@ def test_api24_25_notifications_ok_read_and_denied(api, qr):
         items = [x for x in r.json()["items"] if x["public_code"] == b["public_code"]]
         if items:
             break
-    assert items, "새 신고 알림이 가게에 없다"
+    assert items, "새 민원 알림이 가게에 없다"
     nid = items[0]["id"]
     unread0 = r.json()["unread"]
     ids0 = {x["id"] for x in r.json()["items"]}

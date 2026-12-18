@@ -29,10 +29,16 @@ export const yajangSources = {
 export const areaOptions = { ...areas, all: "전체 상권" };
 // 1기 상권은 구역이 상권 하나뿐이라 DB 구역 이름이 상권 DB 이름과 같다. 화면에서는 상권 표시 이름으로 통일한다.
 const yajangDbNames: Record<string, string> = {
+  // 정식 이름(0096 적용 뒤)과 띄어 쓴 옛 이름(적용 전)을 모두 받는다.
+  "건대맛의거리": areas["yj-kondae-mat"],
+  "사당오락달빛야장": areas["yj-sadang-orak"],
+  "사당1동먹자골목": areas["yj-sadang1"],
+  세로수길: areas["yj-serosu"],
+  "창동역상점가": areas["yj-changdong-st"],
+  "상봉먹자골목": areas["yj-sangbong"],
   "건대 맛의거리": areas["yj-kondae-mat"],
   "사당오락 달빛야장": areas["yj-sadang-orak"],
   "사당1동 먹자골목": areas["yj-sadang1"],
-  세로수길: areas["yj-serosu"],
   "창동역 상점가": areas["yj-changdong-st"],
   "상봉 먹자골목": areas["yj-sangbong"],
 };
@@ -68,7 +74,7 @@ export const systems: Record<string, string> = {
   "dalbit-signal-live": "실시간 신호 계산",
   "dalbit-deadlines": "기한 점검",
   "dalbit-push": "알림 발송",
-  "dalbit-roster": "당번 교대",
+  "dalbit-roster": "처리반 교대",
   "dalbit-collect": "자료 수집",
   "dalbit-classify": "분류",
   "dalbit-classify-pending": "미분류 처리",

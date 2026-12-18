@@ -160,9 +160,9 @@ class FakeConn:
 
 
 NOW = datetime(2026, 12, 18, 21, 0, tzinfo=KST)
-Z_KM = {"zone_id": "KM-1", "area_id": "yj-kondae-mat", "name": "골목", "area_name": "건대 맛의거리", "adjacency": "adjacent", "lat": 37.54, "lng": 127.07,
+Z_KM = {"zone_id": "KM-1", "area_id": "yj-kondae-mat", "name": "골목", "area_name": "건대맛의거리", "adjacency": "adjacent", "lat": 37.54, "lng": 127.07,
         "ratio": 0.8, "sensor_id": None, "distance_m": None, "sensors_excluded": 0}
-Z_SB = {**Z_KM, "zone_id": "SB-1", "area_id": "yj-sangbong", "area_name": "상봉 먹자골목"}
+Z_SB = {**Z_KM, "zone_id": "SB-1", "area_id": "yj-sangbong", "area_name": "상봉먹자골목"}
 Z_KD = {**Z_KM, "zone_id": "KD-1", "area_id": "kondae", "area_name": "건대입구역"}
 
 
@@ -291,7 +291,7 @@ def test_pop_fields_and_notes():
 def test_responses_validate_against_contract_for_borrowed_and_pattern():
     cells = [{"zone_id": "KM-1", "hour": h, "level": "green", "score": 10.0, "reason": "x"} for h in CFG["hours"]]
     for info in (pop.PopInfo("borrowed", "kondae", "건대입구역"), pop.PopInfo("pattern")):
-        out = board.build_public(area_id="yj-kondae-mat", area_name="건대 맛의거리", target_date=date(2026, 12, 18), cfg=CFG, fetched_at=None,
+        out = board.build_public(area_id="yj-kondae-mat", area_name="건대맛의거리", target_date=date(2026, 12, 18), cfg=CFG, fetched_at=None,
                                  data_time=None, freshness="missing", cells=cells, now_hour=22, pop_fields=info.fields())
         assert_valid("PublicSignal", out)
         assert out["pop_mode"] == info.mode
@@ -299,7 +299,7 @@ def test_responses_validate_against_contract_for_borrowed_and_pattern():
 
 # ---------------------------------------------------------------- 평소 패턴 (리드 결정 12/18 18:50: 신호 계산에 넣지 않는다)
 def pattern_area() -> AreaInputs:
-    return AreaInputs(area_id="yj-sangbong", area_name="상봉 먹자골목", pop_mode="pattern")
+    return AreaInputs(area_id="yj-sangbong", area_name="상봉먹자골목", pop_mode="pattern")
 
 
 def test_pattern_axis_is_missing_so_weights_move_to_residential_and_noise():
@@ -311,7 +311,7 @@ def test_pattern_axis_is_missing_so_weights_move_to_residential_and_noise():
     assert pop_axis["weight"] == 0 and round(c["components"]["residential"]["weight"] + c["components"]["noise"]["weight"], 4) == 1.0
     assert c["fetched_at"] is None and c["data_time"] is None  # 실시간 수집이 없다
     # 기존 결측 경로와 같은 값: 인구 스냅샷이 아예 없는 live 상권과 점수가 같다
-    live_missing = engine.compute_cell(z, AreaInputs(area_id="yj-sangbong", area_name="상봉 먹자골목"), date(2026, 12, 18), 22, CFG, {})
+    live_missing = engine.compute_cell(z, AreaInputs(area_id="yj-sangbong", area_name="상봉먹자골목"), date(2026, 12, 18), 22, CFG, {})
     assert (c["score"], c["level"]) == (live_missing["score"], live_missing["level"])
 
 

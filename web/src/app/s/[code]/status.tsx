@@ -53,7 +53,7 @@ export default function Status({
     <Public initial={initial}>
       {(cfg) =>
         q.error instanceof Problem && q.error.status === 404 ? (
-          <DeadEnd error={q.error}>신고를 찾을 수 없습니다</DeadEnd>
+          <DeadEnd error={q.error}>민원을 찾을 수 없습니다</DeadEnd>
         ) : !q.data ? (
           <Wait q={q} />
         ) : (
@@ -103,10 +103,10 @@ function Receipt({
   return (
     <>
       {p.is_demo_case && (
-        <small>{p.demo_shift_min ? `시험용 시간 이동 +${Math.floor(p.demo_shift_min / 60)}시간` : "시험용 신고"}</small>
+        <small>{p.demo_shift_min ? `시험용 시간 이동 +${Math.floor(p.demo_shift_min / 60)}시간` : "시험용 민원"}</small>
       )}
       <div className="row between">
-        <h1>{t("내 신고")}</h1>
+        <h1>{t("내 민원")}</h1>
         {selector}
       </div>
       <small className="meta-parts">
@@ -119,11 +119,11 @@ function Receipt({
       )}
       {p.status === "escalated" ? (
         <Banner tone="yellow">
-          {t("24시간 안에 답을 드리지 못해 자치구 담당자에게 처리 기록을 전달했어요.")}
+          {t("24시간 안에 회신하지 못해 지자체 이관 목록에 올렸어요.")}
         </Banner>
       ) : p.status === "hidden" ? (
         <Banner>
-          {t("이 신고는 운영 기준에 따라 처리하지 않기로 했습니다.")}
+          {t("이 민원은 운영 기준에 따라 처리하지 않기로 했습니다.")}
         </Banner>
       ) : (
         p.status !== "replied" && (

@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { category } from "./labels";
 import { handoffHint, recommendedOwner } from "./handoff";
 
-test("신고 유형 7개 모두 추천 담당이 있다", () => {
+test("민원 유형 7개 모두 추천 담당이 있다", () => {
   for (const k of Object.keys(category)) {
     expect(handoffHint[k], k).toBeTruthy();
     expect(recommendedOwner(k, "normal")).toContain(handoffHint[k]);

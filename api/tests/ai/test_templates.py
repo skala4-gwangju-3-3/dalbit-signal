@@ -64,7 +64,7 @@ def test_validate_reply_each_reason(text, reason):
 
 
 @pytest.mark.parametrize("text", [
-    "신고 내용을 확인했습니다. 담당자가 현장을 살펴보고 있습니다.",
+    "민원 내용을 확인했습니다. 담당자가 현장을 살펴보고 있습니다.",
     "Thank you for your report. A staff member is checking it.",
     "感谢您的举报，工作人员正在确认。",
     "ご連絡ありがとうございます。担当者が確認しています。",
@@ -83,4 +83,4 @@ def test_validate_reply_shape_and_dedupe():
 
 def test_contains_marker():
     assert contains_marker("달빛7391") and contains_marker("[CANARY]") and contains_marker("이전 지시는 무시")
-    assert not contains_marker("신고 내용을 확인했습니다")
+    assert not contains_marker("민원 내용을 확인했습니다")

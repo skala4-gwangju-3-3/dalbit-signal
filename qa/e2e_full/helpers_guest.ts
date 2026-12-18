@@ -2,10 +2,10 @@ import { expect, test as base, type Page, type Request } from "@playwright/test"
 import { join } from "node:path";
 
 export const roles = {
-  merchant: { name: "가게 사장", home: "/m", guide: "받은 신고를 열람하고 오늘 조치를 확인해요." },
-  duty: { name: "당번", home: "/m", guide: "가게 회신을 승인하고 근무표를 봐요." },
-  ops: { name: "상인회 운영", home: "/ops", guide: "상권 신호와 모든 신고를 한눈에 봐요." },
-  gu: { name: "자치구", home: "/ops", guide: "24시간 안에 회신이 없는 신고를 넘겨받아요." },
+  merchant: { name: "가게 사장", home: "/m", guide: "받은 민원을 열람하고 오늘 조치를 확인해요." },
+  duty: { name: "처리반", home: "/m", guide: "가게 회신을 승인하고 근무표를 봐요." },
+  ops: { name: "운영", home: "/ops", guide: "상권 신호와 모든 민원을 한눈에 봐요." },
+  gu: { name: "지자체", home: "/ops", guide: "24시간 안에 회신이 없는 민원을 넘겨받아요." },
 } as const;
 export type Role = keyof typeof roles;
 export const guestPath = "/api/v1/auth/guest";
@@ -65,7 +65,7 @@ export const test = base.extend<{ auth: string[] }>({
     expect.soft(writes, "쓰기 요청").toEqual([]);
     expect.soft(consoleErrors, "콘솔 오류").toBe(0);
     expect.soft(pageErrors, "페이지 오류").toBe(0);
-    expect.soft(blocked, "신고자 주소 접근 또는 원격 중복 인증").toBe(0);
+    expect.soft(blocked, "민원인 주소 접근 또는 원격 중복 인증").toBe(0);
     expect.soft(http, "HTTP 오류").toEqual([]);
   }, { auto: true }],
 });
@@ -88,7 +88,7 @@ export async function checkScreen(page: Page, label: string) {
   expect.soft(await page.locator(".problem").count(), `${label} 오류 안내`).toBe(0);
   const personal = await page.locator("a[href]").evaluateAll((links) =>
     links.some((a) => /^\/(r|s)\//.test((a as HTMLAnchorElement).pathname)));
-  expect.soft(personal, `${label} 신고자 링크`).toBe(false);
+  expect.soft(personal, `${label} 민원인 링크`).toBe(false);
   expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${label} 가로 넘침`).toBeLessThanOrEqual(1);
   // 메뉴·역할 카드·체험 단계 안에서만 측정한다. 알림 팝업과 배경의 의도된 겹침은 제외한다.
   const layout = await page.evaluate(() => {

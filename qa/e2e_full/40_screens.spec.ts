@@ -30,7 +30,7 @@ test("[P-01][X-04][X-05] 메인 / : 링크(/try·/login·/about/data) 200, 넘�
 test("[R-01][R-15][X-05] 주민 QR /r/[token]: 구역 이름·입력 칸·언어 select 가 글자를 바꾼다·출처 링크 200", async ({ browser }) => {
   const { page } = await open(browser, null);
   await page.goto("/r/" + qrToken());
-  await expect(page.getByLabel(/신고 내용|내용|Report|内容/i).first()).toBeVisible();
+  await expect(page.getByLabel(/민원 내용|내용|Report|内容/i).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /보내기/ })).toBeVisible();
   await basic(page, "주민QR");
   await checkLinks(page);
@@ -63,7 +63,7 @@ test("[R-02] 잘못된 QR /r/xxxx: 오류 상태(깨짐 없음)", async ({ brows
   await shot(page, "40-잘못된QR");
 });
 
-test("[R-14] /s 잘못된 토큰: '신고를 찾을 수 없습니다' 상태", async ({ browser }) => {
+test("[R-14] /s 잘못된 토큰: '민원을 찾을 수 없습니다' 상태", async ({ browser }) => {
   const { page, w } = await open(browser, null);
   w.allow(/\/api\/v1\/public\/reports\//);
   await page.goto("/s/SS2-ZZZZ?t=qa-bad-token");
@@ -75,14 +75,14 @@ test("[R-14] /s 잘못된 토큰: '신고를 찾을 수 없습니다' 상태", a
   await shot(page, "40-s-없음");
 });
 
-test("[R-10][R-11] 내 신고 /s/[code]: 4단계·처리 기록·신고 글 비노출", async ({ browser }) => {
+test("[R-10][R-11] 내 민원 /s/[code]: 4단계·처리 기록·민원 글 비노출", async ({ browser }) => {
   const c = await createReport("화면 점검용 — 골목 쓰레기 봉투(40_screens)");
   const { page } = await open(browser, null);
   await page.goto(c.statusPath);
   await expect(page.locator(".steps li, ol li").first()).toBeVisible();
   await expect(page.locator("body")).toContainText(c.code);
   await expect(page.locator("body")).not.toContainText("화면 점검용");
-  await basic(page, "내신고");
+  await basic(page, "내민원");
   await checkLinks(page);
 });
 
@@ -169,7 +169,7 @@ for (const [path, roles] of views)
       await basic(page, `${path.replace(/\//g, "_")}-${role}`);
     });
 
-test("[X-03][G-03] 권한 없는 화면: 가게→/ops·/ops/system, 자치구→/m·/ops/print/qr, 당번→/ops/system 은 권한 안내", async ({ browser }) => {
+test("[X-03][G-03] 권한 없는 화면: 가게→/ops·/ops/system, 지자체→/m·/ops/print/qr, 처리반→/ops/system 은 권한 안내", async ({ browser }) => {
   for (const [role, path] of [["merchant1", "/ops"], ["merchant1", "/ops/system"], ["gu", "/m"], ["gu", "/ops/print/qr"], ["duty", "/ops/system"]] as [Role, string][]) {
     const { page } = await open(browser, role);
     await page.goto(path);
@@ -180,7 +180,7 @@ test("[X-03][G-03] 권한 없는 화면: 가게→/ops·/ops/system, 자치구�
   }
 });
 
-test("[D-01][X-06] 당번 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그 탭으로 바뀐다", async ({ browser }) => {
+test("[D-01][X-06] 처리반 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그 탭으로 바뀐다", async ({ browser }) => {
   const { page } = await open(browser, "duty");
   await page.goto("/m");
   const tabs = page.locator(".tabs").getByRole("button");
@@ -195,29 +195,29 @@ test("[D-01][X-06] 당번 /m 탭: 누른 탭만 aria-pressed=true, 목록이 그
     if (n >= 0 && n <= 200) await expect.poll(() => page.locator(".listing article").count(), { message: `탭 '${await t.innerText()}' 숫자와 줄 수` }).toBe(n);
   }
   await noBadText(page);
-  await shot(page, "40-당번-탭");
+  await shot(page, "40-처리반-탭");
 });
 
-test("[O-03][O-08][G-02] /ops 필터: '자치구 인계' 체크는 목록을 인계 건만으로, '가상 신고 포함'은 건수를 바꾼다", async ({ browser }) => {
+test("[O-03][O-08][G-02] /ops 필터: '지자체 이관' 체크는 목록을 이관 건만으로, '가상 민원 포함'은 건수를 바꾼다", async ({ browser }) => {
   const { page } = await open(browser, "ops");
   await page.goto("/ops?status=all");
-  const count = page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ });
+  const count = page.getByRole("heading", { name: /^민원 \d{1,3}(?:,\d{3})*건$/ });
   await expect(page.locator(".panel article").first()).toBeVisible(); // 목록이 다 온 뒤 건수를 읽는다
   const n0 = num(await count.innerText());
-  const gu = page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  const gu = page.getByRole("button", { name: /^지자체 이관 [\d,]+$/ });
   await gu.click();
   await expect(gu).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => num(await count.innerText())).toBeLessThanOrEqual(n0);
   const rows = page.locator(".panel article");
   const k = await rows.count();
-  for (let i = 0; i < Math.min(k, 10); i++) await expect(rows.nth(i)).toContainText(/인계/);
-  await shot(page, "40-운영-인계필터");
+  for (let i = 0; i < Math.min(k, 10); i++) await expect(rows.nth(i)).toContainText(/이관/);
+  await shot(page, "40-운영-이관필터");
   await page.getByRole("button", { name: /^전체 [\d,]+$/ }).click();
   await expect.poll(async () => num(await count.innerText())).toBe(n0);
-  const syn = page.getByRole("checkbox", { name: /가상 신고/ });
+  const syn = page.getByRole("checkbox", { name: /가상 민원/ });
   const was = await syn.isChecked();
   await syn.setChecked(!was);
-  await expect.poll(async () => num(await count.innerText()), { message: "가상 신고 토글이 건수를 바꾼다" }).not.toBe(n0);
+  await expect.poll(async () => num(await count.innerText()), { message: "가상 민원 토글이 건수를 바꾼다" }).not.toBe(n0);
   await syn.setChecked(was);
   await expect.poll(async () => num(await count.innerText())).toBe(n0);
   await noBadText(page);

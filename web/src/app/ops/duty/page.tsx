@@ -31,7 +31,7 @@ function Schedule({ me }: { me: S["Me"] }) {
     <main className="wrap stack roster">
       <div className="row between">
         <div className="row">
-          <h1>당번표</h1>
+          <h1>근무표</h1>
           <AreaSelect
             me={me}
             value={area}
@@ -116,7 +116,7 @@ function Board({
     if (JSON.stringify(latest.items) !== JSON.stringify(roster.items)) {
       client.setQueryData(queryKey, { ...latest, ...query });
       edit(undefined);
-      toast("당번표가 바뀌었어요. 새 표를 확인하고 다시 저장해 주세요.");
+      toast("근무표가 바뀌었어요. 새 표를 확인하고 다시 저장해 주세요.");
       return;
     }
     const updated = await result(
@@ -158,7 +158,7 @@ function Board({
         )}
       </div>
       {hasAlertsOff && (
-        <small>알림이 꺼진 당번은 근무 전에 알림을 켜 주세요.</small>
+        <small>알림이 꺼진 처리반은 근무 전에 알림을 켜 주세요.</small>
       )}
       <div className="week-grid">
         {dates.map((date) => {
@@ -212,7 +212,7 @@ function Board({
                         )
                       )}
                       <div>
-                        당번 {shift.user_name} {device(shift.user_id)}
+                        처리반 {shift.user_name} {device(shift.user_id)}
                       </div>
                       <div>
                         예비 {shift.backup_user_name || "없음"}{" "}
@@ -226,7 +226,7 @@ function Board({
                     <b>
                       {clock(gap.starts_at)}~{clock(gap.ends_at)}
                     </b>
-                    <span>당번 없음</span>
+                    <span>처리반 없음</span>
                   </div>
                 ))}
                 {editable ? (

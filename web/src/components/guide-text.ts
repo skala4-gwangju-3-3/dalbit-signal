@@ -5,9 +5,9 @@ const readOnly =
   "둘러보기 중이라 보기 전용입니다. 처리·회신은 직원 로그인 뒤 할 수 있어요.";
 const roleName = {
   merchant: "가게 사장",
-  duty: "당번",
-  ops: "상인회 운영",
-  gu: "자치구",
+  duty: "처리반",
+  ops: "운영",
+  gu: "지자체",
 } as const;
 
 // 직원 화면(둘러보기 모드)별 안내 문구. 역할 문구는 guest/roles.ts와 같은 사실만 쓴다.
@@ -17,16 +17,16 @@ export function staffGuide(path: string, role: string): GuideText {
     path === "/ops/signal"
       ? "상권별 오늘 밤 신호와 계산 근거를 봐요."
       : path === "/ops/duty"
-        ? "당번 근무표를 봐요."
+        ? "처리반 근무표를 봐요."
         : path === "/ops/system"
           ? "시스템 상태를 봐요."
           : path === "/m"
             ? role === "duty"
-              ? "가게 회신을 승인하고 근무표를 봐요."
-              : "받은 신고를 열람하고 오늘 조치를 확인해요."
+              ? "야간 생활민원 처리반이 가게 회신을 승인하고 근무표를 봐요."
+              : "받은 민원을 열람하고 오늘 조치를 확인해요."
             : role === "gu"
-              ? "24시간 안에 회신이 없는 신고를 넘겨받아요."
-              : "상권 신호와 모든 신고를 한눈에 봐요.";
+              ? "24시간 안에 회신이 없는 민원을 넘겨받아요."
+              : "상권 신호와 모든 민원을 한눈에 봐요.";
   return { lines: [`지금은 ${name} 화면입니다.`, here, readOnly], guest: true };
 }
 

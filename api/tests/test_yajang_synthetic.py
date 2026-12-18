@@ -64,9 +64,9 @@ def test_yajang_zone_ids_match_area_prefix_and_total_count():
 
 
 def test_banner_count_follows_constant():
-    b = "시연 중입니다. 가상 신고 120건(합성데이터)이 섞여 있습니다."
-    assert "가상 신고 120건(" in (banner_text(b, False) or "")
-    assert "가상 신고 167건(합성데이터)" in (banner_text(b, True) or "")
+    b = "시연 중입니다. 가상 민원 120건(합성데이터)이 섞여 있습니다."
+    assert "가상 민원 120건(" in (banner_text(b, False) or "")
+    assert "가상 민원 167건(합성데이터)" in (banner_text(b, True) or "")
     assert banner_text(None, True) is None
 
 
@@ -153,7 +153,7 @@ async def test_reset_switch_on_adds_47_and_is_idempotent(monkeypatch):
             assert set(per) == set(YAJANG_IDS) and all(6 <= n <= 10 for n in per.values())
             assert (await _q("select count(*)::int n from app.replies x join app.reports r on r.id = x.report_id where r.is_synthetic and r.area_id = any(%s)", list(YAJANG_IDS)))[0]["n"] > 0
             cfg = await c.get("/api/v1/public/config")
-            assert "가상 신고 167건(합성데이터)" in cfg.json()["demo_banner"]
+            assert "가상 민원 167건(합성데이터)" in cfg.json()["demo_banner"]
     finally:
         await _clean()
 
@@ -167,7 +167,7 @@ async def test_reset_switch_off_keeps_five_areas_only_and_archives_leftover(monk
             r = await c.post("/api/v1/demo/reset")
             assert r.status_code == 200 and r.json()["synthetic_count"] == 120
             assert await _counts() == {"base": 120}  # 꺼짐: 1기 가상 신고 0건
-            assert "가상 신고 120건(합성데이터)" in (await c.get("/api/v1/public/config")).json()["demo_banner"]
+            assert "가상 민원 120건(합성데이터)" in (await c.get("/api/v1/public/config")).json()["demo_banner"]
         async with _client(monkeypatch, "1") as c:
             assert (await c.post("/api/v1/demo/reset")).json()["synthetic_count"] == 167
         async with _client(monkeypatch, "0") as c:  # 켰다 끄고 초기화 → 1기 것은 보관 처리, 기존 120건은 그대로

@@ -16,5 +16,5 @@ export default async function teardown() {
   const n = psql(
     `with u as (update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where public_code in (${list}) and not is_demo_case and not is_synthetic returning 1) select count(*) from u`,
   );
-  console.log(`[teardown] 시험 신고 ${n}건 is_test·보관 처리`);
+  console.log(`[teardown] 시험 민원 ${n}건 is_test·보관 처리`);
 }

@@ -54,13 +54,13 @@ _ACTION = {
 }
 
 _FINAL = {
-    "ko": "{cat} 신고 감사합니다. {action} 다시 불편한 일이 있으면 언제든 알려 주세요.",
+    "ko": "{cat} 민원 감사합니다. {action} 다시 불편한 일이 있으면 언제든 알려 주세요.",
     "en": "Thank you for your {cat} report. {action} If the problem happens again, please let us know.",
     "zh": "感谢您的{cat}举报。{action}如果再次出现问题，请随时告诉我们。",
     "ja": "{cat}のご連絡ありがとうございます。{action}また困ったことがあれば、いつでもお知らせください。",
 }
 _PROGRESS = {
-    "ko": "{cat} 신고가 접수되어 담당자가 확인하고 있습니다. 진행 상황이 달라지면 이 화면에서 알려 드리겠습니다.",
+    "ko": "{cat} 민원이 접수되어 담당자가 확인하고 있습니다. 진행 상황이 달라지면 이 화면에서 알려 드리겠습니다.",
     "en": "Your {cat} report has been received and a staff member is looking into it. We will update this page when the status changes.",
     "zh": "您的{cat}举报已受理，工作人员正在确认。进展有变化时会在此页面通知您。",
     "ja": "{cat}のご連絡を受け付け、担当者が確認しています。状況が変わりましたら、この画面でお知らせします。",

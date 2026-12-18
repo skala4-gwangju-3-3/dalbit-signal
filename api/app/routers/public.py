@@ -25,12 +25,12 @@ def scale_poll(poll: dict, scale: float) -> dict:
     return {k: int(poll[k] * max(scale, 1)) for k in keys}
 
 
-_BANNER_COUNT = re.compile(r"가상 신고 \d+건")
+_BANNER_COUNT = re.compile(r"가상 (?:신고|민원) \d+건")
 
 
 def banner_text(banner: str | None, yajang: bool) -> str | None:
     """DB에 저장된 배너의 '가상 신고 N건'을 실제 가상 신고 수(synthetic.total_count)로 맞춘다. 숫자는 코드 상수에서만 온다."""
-    return _BANNER_COUNT.sub(f"가상 신고 {synthetic.total_count(yajang)}건", banner, count=1) if banner else banner
+    return _BANNER_COUNT.sub(f"가상 민원 {synthetic.total_count(yajang)}건", banner, count=1) if banner else banner
 
 
 @router.get("/api/v1/public/config")
@@ -77,18 +77,18 @@ async def get_public_zone(qr_token: str, request: Request):
 
 
 AI_SERVICES = [
-    {"name": "Jev jev-1.14.0 (TypeSafe)", "purpose": "신고 유형·긴급도 판정, 조작·욕설·개인정보 감지", "sends": "전화번호 등을 자동으로 가린 신고 글"},
-    {"name": "gpt-6-luna (OpenAI)", "purpose": "외국어 신고 한국어 요약, 회신 초안 문장", "sends": "전화번호 등을 자동으로 가린 신고 글과 작성 언어. 회신 초안을 만들 때는 신고 유형과 조치 결과도 보냅니다. 회신은 사람이 승인합니다."},
+    {"name": "Jev jev-1.14.0 (TypeSafe)", "purpose": "민원 유형·긴급도 판정, 조작·욕설·개인정보 감지", "sends": "전화번호 등을 자동으로 가린 민원 글"},
+    {"name": "gpt-6-luna (OpenAI)", "purpose": "외국어 민원 한국어 요약, 회신 초안 문장", "sends": "전화번호 등을 자동으로 가린 민원 글과 작성 언어. 회신 초안을 만들 때는 민원 유형과 조치 결과도 보냅니다. 회신은 사람이 승인합니다."},
 ]
 STORED = [
-    "전화번호 등을 자동으로 가린 신고 글",
-    "신고 유형·긴급도, 처리 기록(열람·조치·회신 시각)",
+    "전화번호 등을 자동으로 가린 민원 글",
+    "민원 유형·긴급도, 처리 기록(열람·조치·회신 시각)",
     "AI 호출 횟수·비용·지연(내용 없음)",
     "서울시 실시간 자료에서 뽑은 값(혼잡 단계·예측·날씨)",
 ]
 NOT_STORED = [
-    "신고 원문(전화번호·주민번호·이메일·차량번호·계좌번호 가리기 전 글)",
-    "신고자 이름과 연락처는 별도로 받지 않습니다. 신고 횟수 제한에는 IP 원본 대신 해시값을 씁니다.",
+    "민원 원문(전화번호·주민번호·이메일·차량번호·계좌번호 가리기 전 글)",
+    "민원인 이름과 연락처는 별도로 받지 않습니다. 민원 횟수 제한에는 IP 원본 대신 해시값을 씁니다.",
     "인허가 자료의 상호·전화번호",
     "서울시 실시간 응답 전체(뽑은 값만)",
 ]
