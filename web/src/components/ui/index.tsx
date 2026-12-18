@@ -135,7 +135,7 @@ export function SignalLight({
     </span>
   );
 }
-export function EmptyState({ children = "신고가 없습니다" }: Partial<Child>) {
+export function EmptyState({ children = "민원이 없습니다" }: Partial<Child>) {
   return <p className="empty">{children}</p>;
 }
 export function Skeleton() {
@@ -192,7 +192,7 @@ export function ErrorState({
     e?.status === 403
       ? "이 화면을 볼 권한이 없습니다"
       : e?.status === 409
-        ? "이미 처리된 신고입니다"
+        ? "이미 처리된 민원입니다"
         : e?.status === 429
           ? `잠시 뒤에 다시 보내 주세요(${duration(Math.ceil((info?.retry_after_s ?? 60) / 60))} 뒤)`
           : e?.message || "인터넷 연결을 확인해 주세요";

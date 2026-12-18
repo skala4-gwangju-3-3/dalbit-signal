@@ -38,7 +38,7 @@ export default function Demo() {
           <U.SignalLight value="yellow" score={53} />
         </U.Hatch>
       </U.Card>
-      <U.Table head={["이름", "건수"]} rows={[["신고", 1]]} />
+      <U.Table head={["이름", "건수"]} rows={[["민원", 1]]} />
       <U.Tabs items={{ a: "확인", b: "상세" }} value={panel} onSelect={set} />
       {panel === "a" && (
         <U.Dialog title="확인" close={() => set("")}>

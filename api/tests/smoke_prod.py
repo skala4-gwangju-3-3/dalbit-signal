@@ -104,7 +104,7 @@ def main() -> int:
     r = api.call("classify", "POST", f"/api/v1/public/reports/{code}/classify?t={tok}")
     check("classify 204", r.status_code == 204, f"HTTP {r.status_code}")
     r = api.call("status", "GET", f"/api/v1/public/reports/{code}?t={tok}")
-    check("내 신고 200", r.status_code == 200)
+    check("내 민원 200", r.status_code == 200)
     validate_response("getPublicReport", r.status_code, r.json())
     check("토큰 틀리면 404", api.call("status_bad", "GET", f"/api/v1/public/reports/{code}?t={'0' * 32}").status_code == 404)
     check("접수 본문에 개인정보 없음(상태 응답에 글이 없다)", "text_masked" not in r.text and "9999" not in r.text)
@@ -115,7 +115,7 @@ def main() -> int:
     check("가게 목록 200", r.status_code == 200)
     validate_response("listReports", r.status_code, r.json())
     items = {i["public_code"]: i["id"] for i in r.json()["items"]}
-    check("접수한 신고가 가게 목록에 있다", code in items)
+    check("접수한 민원이 가게 목록에 있다", code in items)
     rid = items.get(code)
     if rid:
         r = api.call("ack", "POST", f"/api/v1/reports/{rid}/ack", cookie=merchant)
@@ -129,15 +129,15 @@ def main() -> int:
         print("   초안 source:", r.json().get("source"), "latency_ms:", r.json().get("latency_ms"))
         bad = api.call("reply_bad", "POST", f"/api/v1/reports/{rid}/reply", cookie=duty, json={"text": "문의는 010-1234-5678 로 주세요", "kind": "final"})
         check("전화번호 든 회신 422", bad.status_code == 422 and bad.json().get("code") == "REPLY_REJECTED")
-        r = api.call("reply", "POST", f"/api/v1/reports/{rid}/reply", cookie=duty, json={"text": "신고해 주셔서 고맙습니다. 쓰레기를 수거했습니다.", "kind": "final"})
+        r = api.call("reply", "POST", f"/api/v1/reports/{rid}/reply", cookie=duty, json={"text": "민원을 내 주셔서 고맙습니다. 쓰레기를 수거했습니다.", "kind": "final"})
         check("회신 승인 200", r.status_code == 200, r.text[:100])
         validate_response("approveReply", r.status_code, r.json())
         r = api.call("status", "GET", f"/api/v1/public/reports/{code}?t={tok}")
-        check("신고자 화면에 회신", r.status_code == 200 and r.json()["reply"] is not None and r.json()["step"] == "replied")
+        check("민원인 화면에 회신", r.status_code == 200 and r.json()["reply"] is not None and r.json()["step"] == "replied")
         r = api.call("detail", "GET", f"/api/v1/reports/{rid}", cookie=duty)
         validate_response("getReport", r.status_code, r.json())
     check("가게는 지표 403", api.call("metrics_403", "GET", "/api/v1/metrics/summary", cookie=merchant).status_code == 403)
-    check("자치구는 열람 403", rid is not None and api.call("gu_ack", "POST", f"/api/v1/reports/{rid}/ack", cookie=gu).status_code == 403)
+    check("지자체는 열람 403", rid is not None and api.call("gu_ack", "POST", f"/api/v1/reports/{rid}/ack", cookie=gu).status_code == 403)
     for label, path, cookie, op in (
         ("me", "/api/v1/me", merchant, "getMe"),
         ("notifications", "/api/v1/notifications", duty, "listNotifications"),
@@ -173,7 +173,7 @@ def main() -> int:
         with psycopg.connect(conftest.session_dsn()) as conn:
             conn.execute("update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where public_code = any(%s))", (codes,))
             conn.execute("update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where public_code = any(%s)", (codes,))
-        print("정리: 시험 신고", len(codes), "건 is_test·보관 처리")
+        print("정리: 시험 민원", len(codes), "건 is_test·보관 처리")
     print("\n결과:", "실패 " + str(len(fails)) + "건 " + ", ".join(fails) if fails else "모두 통과")
     return 1 if fails else 0
 

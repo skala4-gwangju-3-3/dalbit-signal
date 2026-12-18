@@ -27,13 +27,13 @@ function Preview() {
   return (
     <main className="wrap stack qr-preview">
       <h1>QR 인쇄</h1>
-      <p>구역마다 붙이는 신고용 QR을 인쇄하는 화면이에요.</p>
+      <p>구역마다 붙이는 민원용 QR을 인쇄하는 화면이에요.</p>
       <figure className="poster card">
         <Wordmark />
-        <figcaption>신고 안내판 예시</figcaption>
+        <figcaption>민원 안내판 예시</figcaption>
         <svg
           role="img"
-          aria-label="신고용 QR 예시"
+          aria-label="민원용 QR 예시"
           width="168"
           height="168"
           viewBox="0 0 25 25"
@@ -103,7 +103,7 @@ function Code({ zone, verified }: { zone: Zone } & Verify) {
       <Wordmark />
       <h2>{zone.name}</h2>
       <p>휴대폰 카메라로 찍어 불편을 알려 주세요.</p>
-      <canvas ref={ref} aria-label={zone.name + " 신고 QR"} />
+      <canvas ref={ref} aria-label={zone.name + " 민원 QR"} />
       <p>이름과 전화번호는 쓰지 않아도 됩니다.</p>
       <a href={url}>
         {prefix}

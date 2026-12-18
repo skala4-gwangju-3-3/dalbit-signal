@@ -25,7 +25,7 @@ test("[M-04][X-06] 가게 '조치 완료' 대화 상자: Esc·닫기·포커스 
   await page.keyboard.press("Escape");
 });
 
-test("[D-06][D-09][D-10][D-11][D-12][X-06] 당번 상세: 승인 확인·고치기·가리기·숨기기·자치구로 넘기기 대화 상자", async ({ browser }) => {
+test("[D-06][D-09][D-10][D-11][D-12][X-06] 당번 상세: 승인 확인·고치기·가리기·숨기기·지자체 이관하기 대화 상자", async ({ browser }) => {
   const c = await createReport("대화 상자 점검 — 골목 소음(50_dialogs 당번)");
   const m = await staffApi("merchant1");
   const id = await reportId(m, c.code);
@@ -42,21 +42,21 @@ test("[D-06][D-09][D-10][D-11][D-12][X-06] 당번 상세: 승인 확인·고치�
   const details = page.locator(".details");
   await expect(details.getByRole("heading", { level: 2 })).toContainText(c.code);
   await details.getByLabel("회신 글").fill("확인하여 조치했습니다. 고맙습니다.");
-  await dialogChecks(page, details.getByRole("button", { name: /^회신 승인$/ }), /신고자에게 이 글이 나갑니다/);
-  await dialogChecks(page, details.getByRole("button", { name: /^진행 안내 보내기$/ }), /신고자에게 이 글이 나갑니다/);
-  for (const name of ["분류 고치기", "개인정보 가리기", "신고 숨기기", "자치구로 넘기기"])
+  await dialogChecks(page, details.getByRole("button", { name: /^회신 승인$/ }), /민원인에게 이 글이 나갑니다/);
+  await dialogChecks(page, details.getByRole("button", { name: /^진행 안내 보내기$/ }), /민원인에게 이 글이 나갑니다/);
+  for (const name of ["분류 고치기", "개인정보 가리기", "민원 숨기기", "지자체 이관하기"])
     await dialogChecks(page, details.getByRole("button", { name: new RegExp(`^${name}$`) }), new RegExp(name));
   await shot(page, "50-당번-상세");
 });
 
-test("[O-05][X-06] 운영 상세 서랍: role=dialog '신고 상세'·Esc·닫기·포커스 복귀", async ({ browser }) => {
+test("[O-05][X-06] 운영 상세 서랍: role=dialog '민원 상세'·Esc·닫기·포커스 복귀", async ({ browser }) => {
   const { page } = await open(browser, "ops");
   await page.goto("/ops");
   const first = page.locator(".panel article .record").first();
   await expect(first).toBeVisible();
-  await dialogChecks(page, first, /신고 상세/);
+  await dialogChecks(page, first, /민원 상세/);
   await first.click();
-  await expect(page.getByRole("dialog", { name: /신고 상세/ }).getByRole("heading", { level: 2 }).nth(1)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /민원 상세/ }).getByRole("heading", { level: 2 }).nth(1)).toBeVisible();
   await shot(page, "50-운영-서랍");
   await page.keyboard.press("Escape");
 });

@@ -52,23 +52,23 @@ function render(role: "ops" | "gu") {
   return html;
 }
 
-test("자치구 둘러보기는 인계 목록으로 시작하고 처리·회신을 제공하지 않는다", () => {
+test("지자체 둘러보기는 이관 목록으로 시작하고 처리·회신을 제공하지 않는다", () => {
   const html = render("gu");
-  expect(html).toMatch(/aria-pressed="true"[^>]*>자치구 인계 1</);
+  expect(html).toMatch(/aria-pressed="true"[^>]*>지자체 이관 1</);
   expect(html).not.toMatch(
-    /열람 확인|조치 완료|회신 승인|분류 고치기|자치구로 넘기기/,
+    /열람 확인|조치 완료|회신 승인|분류 고치기|지자체 이관하기/,
   );
   expect(html).not.toContain('href="/ops/system"');
 });
 
-test("운영 둘러보기는 신고 코드·시간 도구·입력칸을 빼고 QR 예시만 보여 준다", () => {
+test("운영 둘러보기는 민원 코드·시간 도구·입력칸을 빼고 QR 예시만 보여 준다", () => {
   const html = render("ops");
   expect(html).toMatch(/aria-pressed="true"[^>]*>처리할 것 2</);
   expect(html).toContain('aria-label="회신 승인 · 보기 전용"');
   expect(html).toContain("표시할 처리 기록이 없어요.");
   expect(html).not.toMatch(
-    /<textarea|class="code"|시간 이동|신고자 화면 열기|팀 기기|시험 자료 초기화/,
+    /<textarea|class="code"|시간 이동|민원인 화면 열기|팀 기기|시험 자료 초기화/,
   );
-  expect(html).toContain('aria-label="신고용 QR 예시"');
+  expect(html).toContain('aria-label="민원용 QR 예시"');
   expect(html).not.toMatch(/<canvas|href="\/(r\/|s\/|ops\/print\/qr)/);
 });

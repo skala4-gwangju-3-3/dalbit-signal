@@ -448,9 +448,9 @@ def template_text(table: dict[str, Any]) -> str:
     p = table["period"]
     span = f"{p['from']['month']}월 {p['from']['day']}일부터 {p['to']['month']}월 {p['to']['day']}일까지"
     if table["received"] == 0:
-        return f"{span} 접수된 신고가 없습니다."
+        return f"{span} 접수된 민원이 없습니다."
     pr = table["processed"]
-    s1 = f"{span} 접수된 신고는 {table['received']}건이고, 이 가운데 {pr['num']}건({int_pct(pr['num'], pr['den'])}%)이 처리됐습니다."
+    s1 = f"{span} 접수된 민원은 {table['received']}건이고, 이 가운데 {pr['num']}건({int_pct(pr['num'], pr['den'])}%)이 처리됐습니다."
     a = b = ""
     if table["top_categories"]:
         c = table["top_categories"][0]
@@ -458,7 +458,7 @@ def template_text(table: dict[str, Any]) -> str:
     if table["peak_hours"]:
         h = table["peak_hours"][0]
         b = f"{h['label']}에 가장 많이({h['count']}건) 접수됐습니다."
-    s2 = f"{a}이고, {b}" if a and b else (f"{a}입니다." if a else (f"신고는 {b}" if b else ""))
+    s2 = f"{a}이고, {b}" if a and b else (f"{a}입니다." if a else (f"민원은 {b}" if b else ""))
     rp = table["reply_within_24h"]
     fr = table["first_reply_min"]
     parts3: list[str] = []

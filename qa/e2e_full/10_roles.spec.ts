@@ -5,7 +5,7 @@ import { btn, row, note, qrArea, selectArea, submitViaUi, merchantFor, kstDay, f
 // 시연 초기화·+20/+24시간·되돌리기(시연)는 누르지 않는다. 셀프 체험(/try)은 여기서 쓰지 않는다.
 test.afterEach(() => assertClean());
 
-test("[R-01][O-01] 사당역 QR 신고가 운영 목록에 보인다", async ({ browser }) => {
+test("[R-01][O-01] 사당역 QR 민원이 운영 목록에 보인다", async ({ browser }) => {
   const { page: ops } = await open(browser, "ops");
   const response = await ops.request.get("/api/v1/areas");
   expect(response.status()).toBe(200);
@@ -36,10 +36,10 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   await shot(me, "flow-roles-01-QR화면");
   const { code, ms, text } = await submitViaUi(me, "가게 앞 골목에 쓰레기 봉투가 쌓여서 냄새가 나요. 역할 종단 시험.");
   note("접수증 ms", ms);
-  note("신고 번호", code);
+  note("민원 번호", code);
   expect(ms, "접수증 3초 안(R-04)").toBeLessThan(3000);
   await shot(me, "flow-roles-02-접수증");
-  await me.getByRole("link", { name: /내 신고 보기/ }).click();
+  await me.getByRole("link", { name: /내 민원 보기/ }).click();
   await expect(me.locator("main .unit").filter({ hasText: code })).toBeVisible();
   await expect(me.locator("[data-done]"), "4단계(R-10)").toHaveCount(4);
   await expect(me.locator("body"), "내 글은 안 보임").not.toContainText(text.slice(-20));
@@ -54,7 +54,7 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   // M-07 가게에게 없는 것: 승인·숨기기·고치기·가리기 단추 없음
   await r.getByRole("button", { name: new RegExp(code) }).click();
   await expect(shop.getByRole("heading", { name: new RegExp(code) })).toBeVisible();
-  await expect(shop.getByRole("button", { name: /^(회신 승인|신고 숨기기|분류 고치기|개인정보 가리기|초안 만들기)$/ })).toHaveCount(0);
+  await expect(shop.getByRole("button", { name: /^(회신 승인|민원 숨기기|분류 고치기|개인정보 가리기|초안 만들기)$/ })).toHaveCount(0);
   await expect(shop.getByText(/확신도/)).toHaveCount(0);
   // M-10: 휴대폰은 상세만 보이므로 '목록으로'로 돌아간다
   await btn(shop, "목록으로").click();
@@ -91,12 +91,12 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   const rid = await reportId(opsApi, code);
   const oApi = await staffApi(other);
   const mine2 = (await (await oApi.get("/api/v1/reports?limit=200")).json()).items.some((x: { public_code: string }) => x.public_code === code);
-  if (!mine2) expect.soft((await oApi.get(`/api/v1/reports/${rid}`)).status(), "남의 가게 신고 상세 403").toBe(403);
+  if (!mine2) expect.soft((await oApi.get(`/api/v1/reports/${rid}`)).status(), "남의 가게 민원 상세 403").toBe(403);
   else {
     // 둘 다 배정됐으면 다른 상권 신고(읽기만)로 대신 본다
     const far = (await (await opsApi.get("/api/v1/reports?limit=200")).json()).items.find((x: { area_id: string; zone_id: string }) => !x.zone_id.startsWith("SS"));
-    if (far) expect.soft((await oApi.get(`/api/v1/reports/${far.id}`)).status(), `남의 가게 신고(${far.public_code}) 상세 403`).toBe(403);
-    note("M-07", `${other} 도 이 신고에 배정됨 → 다른 상권 신고 ${far?.public_code ?? "없음"} 로 403 대조`);
+    if (far) expect.soft((await oApi.get(`/api/v1/reports/${far.id}`)).status(), `남의 가게 민원(${far.public_code}) 상세 403`).toBe(403);
+    note("M-07", `${other} 도 이 민원에 배정됨 → 다른 상권 민원 ${far?.public_code ?? "없음"} 로 403 대조`);
   }
   await oApi.dispose();
   await opsApi.dispose();
@@ -128,7 +128,7 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   const mark = `(QA ${kstStamp()} 확인)`;
   await box.fill((await box.inputValue()) + " " + mark);
   await btn(duty, /^회신 승인$/).click();
-  const confirm = duty.getByRole("dialog", { name: /신고자에게 이 글이 나갑니다/ });
+  const confirm = duty.getByRole("dialog", { name: /민원인에게 이 글이 나갑니다/ });
   await expect(confirm).toContainText(mark);
   await confirm.getByRole("button", { name: /^\s*회신 승인\s*$/ }).click();
   const t2 = Date.now();
@@ -150,9 +150,9 @@ test("[R-01][R-04][R-10][R-12][R-13][M-02][M-03][M-04][M-05][M-07][D-01][D-02][D
   await shot(me, "flow-roles-06-주민-회신만족도");
 });
 
-test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자치구로 넘기기, 다른 QA 신고 숨기기", async ({ browser }) => {
-  const a = await createReport(`당번 재분류·인계 시험 ${kstStamp()} 가게 앞 담배 연기가 들어와요.`);
-  const b = await createReport(`당번 숨기기 시험 ${kstStamp()} 장난 신고입니다.`);
+test("[D-09][D-12][D-11] 당번: 자기 QA 민원을 고치기(재분류)·지자체 이관하기, 다른 QA 민원 숨기기", async ({ browser }) => {
+  const a = await createReport(`당번 재분류·이관 시험 ${kstStamp()} 가게 앞 담배 연기가 들어와요.`);
+  const b = await createReport(`당번 숨기기 시험 ${kstStamp()} 장난 민원입니다.`);
   const { page } = await open(browser, "duty", "당번");
   await page.goto("/m");
   // 기본 탭은 '회신 대기'일 수 있다 → 새 신고는 '진행 중' 탭을 직접 눌러 찾는다
@@ -178,31 +178,31 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
       await save.click();
       await expect(d).toHaveCount(0);
       await expect(page.getByText("당번 수정").filter({ visible: true }).first(), "배지 '당번 수정'(D-09)").toBeVisible();
-      await btn(page, /^자치구로 넘기기$/).click();
-      const e = page.getByRole("dialog", { name: "자치구로 넘기기" });
-      await e.getByLabel("이유").fill("QA 시험 인계");
-      await e.getByRole("button", { name: /^\s*자치구로 넘기기\s*$/ }).click();
+      await btn(page, /^지자체 이관하기$/).click();
+      const e = page.getByRole("dialog", { name: "지자체 이관하기" });
+      await e.getByLabel("이유").fill("QA 시험 이관");
+      await e.getByRole("button", { name: /^\s*지자체 이관하기\s*$/ }).click();
       await expect(e).toHaveCount(0);
-      await expect(page.getByText("자치구 인계").filter({ visible: true }).first(), "상태 '자치구 인계'(D-12)").toBeVisible();
-      await expect(btn(page, /^회신 승인$/), "인계 뒤에도 회신 승인 단추").toBeVisible();
+      await expect(page.getByText("지자체 이관").filter({ visible: true }).first(), "상태 '지자체 이관'(D-12)").toBeVisible();
+      await expect(btn(page, /^회신 승인$/), "이관 뒤에도 회신 승인 단추").toBeVisible();
     } else {
-      await btn(page, /^신고 숨기기$/).click();
-      const d = page.getByRole("dialog", { name: "신고 숨기기" });
+      await btn(page, /^민원 숨기기$/).click();
+      const d = page.getByRole("dialog", { name: "민원 숨기기" });
       await expect(d.getByRole("combobox")).toBeVisible();
       await d.getByRole("button", { name: /^\s*저장\s*$/ }).click();
       await expect(d).toHaveCount(0);
-      await expect(btn(page, /^신고 숨기기$/), "숨기면 처리 단추 사라짐(D-11)").toHaveCount(0);
+      await expect(btn(page, /^민원 숨기기$/), "숨기면 처리 단추 사라짐(D-11)").toHaveCount(0);
     }
     await btn(page, /^목록으로$/).click();
   }
   await btn(page, /^처리할 것 \d+/).click();
-  await expect(row(page, b.code), "숨긴 신고는 목록에서 사라짐").toHaveCount(0, { timeout: 15000 });
+  await expect(row(page, b.code), "숨긴 민원은 목록에서 사라짐").toHaveCount(0, { timeout: 15000 });
   // 주민 쪽: 인계·숨김 안내(R-14)
   const pub = await pwRequest.newContext({ baseURL: test.info().project.use.baseURL });
   const sa = await (await pub.get(a.statusPath)).text();
   const { page: ra } = await open(browser, null, "주민");
   await ra.goto(a.statusPath);
-  await expect(ra.getByText(/자치구 담당자에게 처리 기록을 전달했어요/)).toBeVisible({ timeout: 10000 });
+  await expect(ra.getByText(/지자체 담당자에게 처리 기록을 전달했어요/)).toBeVisible({ timeout: 10000 });
   await ra.goto(b.statusPath);
   await expect(ra.getByText(/처리하지 않기로 했습니다/)).toBeVisible({ timeout: 10000 });
   await shot(ra, "flow-roles-08-주민-숨김안내");
@@ -210,7 +210,7 @@ test("[D-09][D-12][D-11] 당번: 자기 QA 신고를 고치기(재분류)·자�
   await pub.dispose();
 });
 
-test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목록·필터·서랍·재분류·인계 → 자치구는 보이고 처리 단추 없음", async ({ browser }) => {
+test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목록·필터·서랍·재분류·이관 → 지자체는 보이고 처리 단추 없음", async ({ browser }) => {
   const c = await createReport(`운영 서랍 시험 ${kstStamp()} 밤마다 야외 테이블 소음이 커요.`);
   const { page } = await open(browser, "ops", "운영");
   const api = await staffApi("ops");
@@ -218,20 +218,20 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await page.goto("/ops");
   await expect(page.getByRole("heading", { name: "운영 현황" })).toBeVisible();
   await selectArea(page, area);
-  const count = page.getByRole("heading", { name: /^신고 \d{1,3}(?:,\d{3})*건$/ });
+  const count = page.getByRole("heading", { name: /^민원 \d{1,3}(?:,\d{3})*건$/ });
   await expect(count).toBeVisible();
   const r = row(page, c.code);
   await expect(r).toBeVisible({ timeout: 15000 });
   await expect(page.locator("body")).not.toContainText(/NaN|undefined|Infinity/);
   // 필터: 자치구 인계 체크 → 인계 건만, 풀면 원래대로
   const before = num(await count.innerText());
-  const esc = page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  const esc = page.getByRole("button", { name: /^지자체 이관 [\d,]+$/ });
   await esc.click();
   await expect(r).toHaveCount(0);
   const arts = page.getByRole("article");
-  for (let i = 0; i < Math.min(await arts.count(), 10); i++) await expect(arts.nth(i)).toContainText("자치구 인계");
+  for (let i = 0; i < Math.min(await arts.count(), 10); i++) await expect(arts.nth(i)).toContainText("지자체 이관");
   await page.getByRole("button", { name: /^처리할 것 [\d,]+$/ }).click();
-  await expect(count).toHaveText(new RegExp(`^신고 (${[before, before + 1, before + 2].map(fmt).join("|")})건$`));
+  await expect(count).toHaveText(new RegExp(`^민원 (${[before, before + 1, before + 2].map(fmt).join("|")})건$`));
   // 상권 바꾸기 → 다른 상권 목록, 다시 돌아오면 원래 줄
   const opts = await page.locator('[role=listbox][aria-label="상권"] [role=option]').evaluateAll(os => os.map(o => o.getAttribute("data-value")!));
   const otherArea = opts.find((v) => v !== area && v !== "all");
@@ -242,14 +242,14 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
     await expect(r).toBeVisible();
   } else note("상권 선택지", opts.join(","));
   // 가상 신고 토글(숫자 대조는 30_data)
-  const syn = page.getByRole("checkbox", { name: /가상 신고 \d{1,3}(?:,\d{3})*건/ });
+  const syn = page.getByRole("checkbox", { name: /가상 민원 \d{1,3}(?:,\d{3})*건/ });
   await expect(syn).toBeChecked();
   await syn.uncheck();
   await expect(page.locator("article .record[data-synthetic]")).toHaveCount(0, { timeout: 15000 });
   await syn.check();
   // 상세 서랍
   await r.getByRole("button", { name: new RegExp(c.code) }).click();
-  const drawer = page.getByRole("dialog", { name: "신고 상세" });
+  const drawer = page.getByRole("dialog", { name: "민원 상세" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("heading", { name: new RegExp(c.code) })).toBeVisible();
   await expect(drawer.locator(".report-heading .classification")).toHaveText(/^(AI 분류 \(확신도 \d+%\)|규칙으로 분류)$/);
@@ -267,12 +267,12 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await fix.getByRole("button", { name: /^\s*저장\s*$/ }).click();
   await expect(fix).toHaveCount(0);
   await expect(drawer.getByText("당번 수정").first()).toBeVisible();
-  await drawer.getByRole("button", { name: /^\s*자치구로 넘기기\s*$/ }).click();
-  const e = page.getByRole("dialog", { name: "자치구로 넘기기" });
-  await e.getByLabel("이유").fill("QA 시험 운영 인계");
-  await e.getByRole("button", { name: /^\s*자치구로 넘기기\s*$/ }).click();
+  await drawer.getByRole("button", { name: /^\s*지자체 이관하기\s*$/ }).click();
+  const e = page.getByRole("dialog", { name: "지자체 이관하기" });
+  await e.getByLabel("이유").fill("QA 시험 운영 이관");
+  await e.getByRole("button", { name: /^\s*지자체 이관하기\s*$/ }).click();
   await expect(e).toHaveCount(0);
-  await expect(drawer.getByText("자치구 인계").first()).toBeVisible();
+  await expect(drawer.getByText("지자체 이관").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
   const id = await reportId(api, c.code);
@@ -282,22 +282,22 @@ test("[O-01][O-02][O-03][O-05][O-07][O-08][D-09][D-12][G-01][G-02] 운영: 목�
   await api.dispose();
 
   // 자치구: 인계 필터 기본 켬, 내 인계 건 보임, 처리 단추 없음, 시연 단추 없음
-  const { page: gu } = await open(browser, "gu", "자치구");
+  const { page: gu } = await open(browser, "gu", "지자체");
   await gu.goto("/ops");
   await selectArea(gu, area);
-  await expect(gu.getByRole("button", { name: /^자치구 인계 [\d,]+$/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(gu.getByRole("button", { name: /^지자체 이관 [\d,]+$/ })).toHaveAttribute("aria-pressed", "true");
   const gr = row(gu, c.code);
   await expect(gr).toBeVisible({ timeout: 15000 });
   await expect(gu.getByRole("button", { name: /^(시험 자료 초기화|이 기기를 팀 기기로|\+20시간|\+24시간)$/ })).toHaveCount(0);
   await gr.getByRole("button", { name: new RegExp(c.code) }).click();
-  const gd = gu.getByRole("dialog", { name: "신고 상세" });
+  const gd = gu.getByRole("dialog", { name: "민원 상세" });
   await expect(gd.getByRole("heading", { name: new RegExp(c.code) })).toBeVisible();
-  await fitsViewport(gu, gd, "자치구 서랍");
-  await expect(gd.getByRole("button", { name: /^\s*(열람 확인|조치 완료|회신 승인|초안 만들기|분류 고치기|개인정보 가리기|신고 숨기기|자치구로 넘기기|진행 안내 보내기)\s*$/ })).toHaveCount(0);
+  await fitsViewport(gu, gd, "지자체 서랍");
+  await expect(gd.getByRole("button", { name: /^\s*(열람 확인|조치 완료|회신 승인|초안 만들기|분류 고치기|개인정보 가리기|민원 숨기기|지자체 이관하기|진행 안내 보내기)\s*$/ })).toHaveCount(0);
   await noHorizontalOverflow(gu);
-  await shot(gu, "flow-roles-10-자치구-서랍");
+  await shot(gu, "flow-roles-10-지자체-서랍");
   const nav = await gu.getByRole("link").allInnerTexts();
-  note("자치구 메뉴", nav.join("|"));
+  note("지자체 메뉴", nav.join("|"));
 });
 
 test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·신호(탭·날짜·가정)·시스템·7일 리포트·시연 단추 존재만", async ({ browser }) => {
@@ -383,7 +383,7 @@ test("[O-13][O-14][O-15][O-16][O-17][O-18][O-19][O-09][O-11] 운영: QR 인쇄·
     // 시연 신고 줄(이 상권에 있을 때만): +20/+24/되돌리기 단추가 켜져 있는지만 본다(누르지 않음)
     await page.locator(".more summary").click();
     const n = await page.locator(".record[data-demo]").count();
-    note("시연 신고 줄 수(첫 상권)", n);
+    note("시연 민원 줄 수(첫 상권)", n);
     if (n) {
       await page.locator(".record[data-demo]").first().click();
       await page.locator(".time-tools summary").click();

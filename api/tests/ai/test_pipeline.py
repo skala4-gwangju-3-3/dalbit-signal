@@ -48,7 +48,7 @@ async def test_refine_mock_updates_report_event_and_calls(make_report, monkeypat
     assert row["ai_source"] == "ai" and row["ai_model"] == "mock" and row["ai_attempted_at"] and row["ai_classified_at"]
     assert float(row["ai_confidence"]) == float(row["ai_cat_p"]) == 0.95
     assert set(row["ai_flags"]) == {"manipulation", "abuse", "pii", "spam"}
-    assert row["summary_ko"].endswith("라는 신고") and len(row["summary_ko"]) <= 120
+    assert row["summary_ko"].endswith("라는 민원") and len(row["summary_ko"]) <= 120
     assert row["version"] == 2 and row["needs_review"] is False and row["review_reasons"] == []
     ev = await get_events(rid)
     assert [e["type"] for e in ev] == ["ai_classified"]
@@ -325,7 +325,7 @@ async def test_draft_reply_live_validator_rejects_bad_luna_output(make_report, m
     calls = await get_calls(rid)
     assert calls[0]["error_code"] == "validator" and not calls[0]["ok"] and calls[0]["tokens_in"] == 800 and float(calls[0]["cost_usd"]) > 0
 
-    good = {"text": "신고 내용을 확인했습니다. 담당자가 살펴보고 있습니다.", "text_ko": ""}
+    good = {"text": "민원 내용을 확인했습니다. 담당자가 살펴보고 있습니다.", "text_ko": ""}
 
     async def fake_good(masked, category, action, lang, kind, timeout_s):
         assert "010" not in masked

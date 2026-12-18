@@ -249,13 +249,13 @@ def test_staff_flow_roles_and_replies(client, merchant, duty, ops, gu, created_r
     validate_response("approveReply", 422, bad.json())
     # 승인 전 신고자 화면에는 회신이 없다
     assert client.get(f"/api/v1/public/reports/{code}", params={"t": tok}).json()["reply"] is None
-    ok = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "신고해 주셔서 고맙습니다. 쓰레기를 수거했습니다.", "kind": "final"})
+    ok = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "민원을 내 주셔서 고맙습니다. 쓰레기를 수거했습니다.", "kind": "final"})
     assert ok.status_code == 200, ok.text
     validate_response("approveReply", 200, ok.json())
     assert ok.json()["status"] == "replied"
     pub = client.get(f"/api/v1/public/reports/{code}", params={"t": tok})
     validate_response("getPublicReport", 200, pub.json())
-    assert pub.json()["reply"]["text"].startswith("신고해 주셔서") and pub.json()["step"] == "replied" and pub.json()["poll_after_ms"] == 0
+    assert pub.json()["reply"]["text"].startswith("민원을 내 주셔서") and pub.json()["step"] == "replied" and pub.json()["poll_after_ms"] == 0
     # 만족도 한 번만
     f = client.post(f"/api/v1/public/reports/{code}/feedback", params={"t": tok}, json={"score": 5})
     assert f.status_code == 204
@@ -331,7 +331,7 @@ def test_report_rate_limit_429_with_retry_after(client, created_reports):
         codes = []
         status = 0
         for _ in range(limit + 2):
-            r = post_report(client, "KD-2", "시험 신고: 가게 앞 쓰레기")
+            r = post_report(client, "KD-2", "시험 민원: 가게 앞 쓰레기")
             status = r.status_code
             if status == 201:
                 codes.append(r.json()["public_code"])
@@ -349,7 +349,7 @@ def test_report_rate_limit_429_with_retry_after(client, created_reports):
 def test_group_final_reply_is_progress_for_unresolved_members(client, duty, created_reports):
     """묶음 회신: 조치가 끝난 건만 최종 회신, 아직 열린 묶음 구성원에는 같은 글이 '진행 안내'로 달린다."""
     codes = []
-    for t in ("시험 신고: 묶음 대표 골목 쓰레기", "시험 신고: 묶음 구성원 골목 쓰레기"):
+    for t in ("시험 민원: 묶음 대표 골목 쓰레기", "시험 민원: 묶음 구성원 골목 쓰레기"):
         r = post_report(client, "KD-2", t)
         assert r.status_code == 201, r.text
         codes.append((r.json()["public_code"], r.json()["status_token"]))
@@ -360,7 +360,7 @@ def test_group_final_reply_is_progress_for_unresolved_members(client, duty, crea
         conn.execute("update app.reports set group_id = %s where id = %s", (root, member))
     assert duty.post(f"/api/v1/reports/{root}/ack").status_code == 200
     assert duty.post(f"/api/v1/reports/{root}/resolve", json={"code": "cleaned"}).status_code == 200
-    r = duty.post(f"/api/v1/reports/{root}/reply", json={"text": "신고해 주셔서 고맙습니다. 골목을 정리했습니다.", "kind": "final"})
+    r = duty.post(f"/api/v1/reports/{root}/reply", json={"text": "민원을 내 주셔서 고맙습니다. 골목을 정리했습니다.", "kind": "final"})
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "replied"
     m = duty.get(f"/api/v1/reports/{member}").json()
@@ -373,7 +373,7 @@ def test_group_final_reply_is_progress_for_unresolved_members(client, duty, crea
 def test_new_device_gets_cookie_on_first_report(client, created_reports):
     """구역 조회가 CDN 캐시 적중이면 Set-Cookie가 없다 → 쿠키 없이 온 첫 접수 201에 기기 쿠키를 심는다."""
     client.cookies.clear()
-    r = post_report(client, "KD-2", "시험 신고: 새 기기 쿠키")
+    r = post_report(client, "KD-2", "시험 민원: 새 기기 쿠키")
     assert r.status_code == 201, r.text
     created_reports.append(r.json()["public_code"])
     sc = r.headers.get("set-cookie", "").lower()
@@ -383,13 +383,13 @@ def test_new_device_gets_cookie_on_first_report(client, created_reports):
 
 def test_feedback_limit_is_db_backed_and_progress_is_not_final(client, duty, created_reports):
     """진행 안내만 받은 신고: 4단계 '회신'·만족도는 아직(409). 만족도 POST 한도는 DB(기기 10분 10)."""
-    r = post_report(client, "KD-2", "시험 신고: 진행 안내만 받은 신고")
+    r = post_report(client, "KD-2", "시험 민원: 진행 안내만 받은 민원")
     assert r.status_code == 201, r.text
     code, tok = r.json()["public_code"], r.json()["status_token"]
     created_reports.append(code)
     rid = duty.get("/api/v1/reports?limit=200").json()["items"]
     rid = next(i["id"] for i in rid if i["public_code"] == code)
-    r = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "신고를 확인했고 가게에 안내하고 있습니다.", "kind": "progress"})
+    r = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "민원을 확인했고 가게에 안내하고 있습니다.", "kind": "progress"})
     assert r.status_code == 200, r.text
     s = client.get(f"/api/v1/public/reports/{code}?t={tok}").json()
     validate_response("getPublicReport", 200, s)
@@ -434,7 +434,7 @@ def test_demo_reset_age_and_isolation(client, ops, created_reports):
     assert body["took_ms"] < 30000 and len(body["demo_case_ids"]) == 3 and body["synthetic_count"] in (synthetic.total_count(False), synthetic.total_count(True))
     a, b, _awaiting = body["demo_case_ids"]
     # 시연 신고가 아닌 신고는 age 불가(409)
-    plain = post_report(client, "SS-2", "시험 신고: 소음")
+    plain = post_report(client, "SS-2", "시험 민원: 소음")
     created_reports.append(plain.json()["public_code"])
     plain_id = next(i["id"] for i in ops.get("/api/v1/reports", params={"limit": 200}).json()["items"] if i["public_code"] == plain.json()["public_code"])
     assert ops.post(f"/api/v1/demo/reports/{plain_id}/age", json={"minutes": 1441}).status_code == 409

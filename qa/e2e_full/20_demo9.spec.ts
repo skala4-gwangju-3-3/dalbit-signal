@@ -20,7 +20,7 @@ async function demo(browser: Browser, step9: boolean) {
   const { code, ms } = await submitViaUi(me, "시연 흐름 시험: 가게 앞 쓰레기 봉투가 쌓여 냄새가 나요.");
   const tReceipt = Date.now();
   note("1 접수증 ms", ms);
-  note("신고 번호", code);
+  note("민원 번호", code);
   expect.soft(ms, "접수증 3초 안").toBeLessThan(3000);
   await shot(me, "flow-demo-1-접수증");
 
@@ -43,10 +43,10 @@ async function demo(browser: Browser, step9: boolean) {
   if (!top.includes(code)) {
     // 첫 줄이 다른 신고면 그 신고가 내 것보다 늦게 접수됐어야 한다(최신순)
     const topCode = top.match(/[A-Z0-9]{2,4}-[A-Z0-9]{4}/)?.[0] ?? "?";
-    note("2 첫 줄이 다른 신고", topCode);
+    note("2 첫 줄이 다른 민원", topCode);
     const items = (await (await ops.get("/api/v1/reports?limit=200")).json()).items as { public_code: string; created_at: string }[];
     const at = (c: string) => Date.parse(items.find((x) => x.public_code === c)?.created_at ?? "0");
-    expect.soft(at(topCode), `맨 위 ${topCode} 가 ${code} 보다 새 신고`).toBeGreaterThanOrEqual(at(code));
+    expect.soft(at(topCode), `맨 위 ${topCode} 가 ${code} 보다 새 민원`).toBeGreaterThanOrEqual(at(code));
   }
   await shot(op, "flow-demo-2-운영-AI분류");
   await op.locator("dialog.drawer").getByRole("button", { name: "닫기" }).click();
@@ -82,14 +82,14 @@ async function demo(browser: Browser, step9: boolean) {
   const edited = draft.replace(/\S+/, word); // 첫 낱말 하나만 바꾼다
   await box.fill(edited);
   await btn(duty, /^회신 승인$/).click();
-  const confirm = duty.getByRole("dialog", { name: /신고자에게 이 글이 나갑니다/ });
+  const confirm = duty.getByRole("dialog", { name: /민원인에게 이 글이 나갑니다/ });
   await confirm.getByRole("button", { name: /^\s*회신 승인\s*$/ }).click();
   const t5 = Date.now();
   await expect(confirm).toHaveCount(0);
   await shot(duty, "flow-demo-4-당번승인");
 
   // 5. 주민 내 신고 회신 도착(RT-03)
-  await me.getByRole("link", { name: /내 신고 보기/ }).click();
+  await me.getByRole("link", { name: /내 민원 보기/ }).click();
   await expect(me.getByText(word)).toBeVisible({ timeout: 15000 });
   const rt3 = Date.now() - t5;
   note("RT-03 승인→주민 회신 ms(화면 이동 포함)", rt3);
@@ -141,10 +141,10 @@ async function demo(browser: Browser, step9: boolean) {
   note("8 체험 한 바퀴 ms", Date.now() - t8);
   // DATA-06: 체험 신고는 본 상황판(운영 목록·알림)에 안 섞인다
   const opsList = await (await ops.get("/api/v1/reports?limit=200")).text();
-  expect.soft(opsList.includes(tmark), "운영 목록에 체험 신고 없음(DATA-06)").toBe(false);
+  expect.soft(opsList.includes(tmark), "운영 목록에 체험 민원 없음(DATA-06)").toBe(false);
   const dbHit = psql(`select count(*) from app.reports where not is_sandbox and text_masked like '%${tmark}%'`);
-  expect.soft(dbHit, "체험 글이 본 신고(is_sandbox=false)로 저장되지 않음").toBe("0");
-  expect.soft(psql(`select count(*) from app.reports where is_sandbox and text_masked like '%${tmark}%'`), "체험 신고는 is_sandbox 로 1건 저장(대조군)").toBe("1");
+  expect.soft(dbHit, "체험 글이 본 민원(is_sandbox=false)로 저장되지 않음").toBe("0");
+  expect.soft(psql(`select count(*) from app.reports where is_sandbox and text_masked like '%${tmark}%'`), "체험 민원은 is_sandbox 로 1건 저장(대조군)").toBe("1");
   await noHorizontalOverflow(t);
   await shot(t, "flow-demo-8-체험");
 
@@ -162,11 +162,11 @@ async function demo(browser: Browser, step9: boolean) {
     await mine.getByRole("button", { name: /^\s*\+24시간\s*$/ }).click();
     await mine.locator(".shift").filter({ hasText: "+24시간" }).waitFor();
     await mine.getByRole("button", { name: "닫기" }).click();
-    await op.getByRole("button", { name: /^자치구 인계 [\d,]+$/ }).click();
+    await op.getByRole("button", { name: /^지자체 이관 [\d,]+$/ }).click();
     await record.locator(".record").click();
     await mine.locator(".time-tools summary").click();
-    await expect(mine).toContainText("자치구 인계", { timeout: 30000 });
-    await shot(op, "flow-demo-9-인계");
+    await expect(mine).toContainText("지자체 이관", { timeout: 30000 });
+    await shot(op, "flow-demo-9-이관");
     await mine.getByRole("button", { name: /^\s*되돌리기\s*$/ }).click();
     await expect(mine.locator(".shift")).not.toContainText("시간 이동", { timeout: 30000 });
     await mine.getByRole("button", { name: "닫기" }).click();

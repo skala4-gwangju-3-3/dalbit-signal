@@ -5,7 +5,7 @@ import { psql } from "./paths";
 // 새로고침·뒤로/앞으로·중복 클릭·세션 만료·로그아웃(X-01·X-02·R-04·M-06).
 test.afterEach(() => assertClean());
 
-test("[R-10][R-11] /s 새로고침·뒤로/앞으로: 같은 신고·4단계 유지", async ({ browser }) => {
+test("[R-10][R-11] /s 새로고침·뒤로/앞으로: 같은 민원·4단계 유지", async ({ browser }) => {
   const c = await createReport("새로고침 점검 — 골목 쓰레기(70_nav)");
   const { page } = await open(browser, null);
   await page.goto("/r/" + qrToken());
@@ -24,11 +24,11 @@ test("[R-10][R-11] /s 새로고침·뒤로/앞으로: 같은 신고·4단계 유
   await noBadText(page);
 });
 
-test("[R-04][R-06] '보내기' 두 번 빠르게 눌러도 신고 하나(DB 대조)", async ({ browser }) => {
+test("[R-04][R-06] '보내기' 두 번 빠르게 눌러도 민원 하나(DB 대조)", async ({ browser }) => {
   const { page } = await open(browser, null);
   await page.goto("/r/" + qrToken());
   const uniq = `중복클릭${Date.now().toString(36)}`;
-  await page.getByLabel(/신고 내용/).fill(`${QA_TAG} ${uniq} ${kstStamp()} 가게 앞 쓰레기`);
+  await page.getByLabel(/민원 내용/).fill(`${QA_TAG} ${uniq} ${kstStamp()} 가게 앞 쓰레기`);
   const send = page.getByRole("button", { name: /^보내기$/ });
   await send.dblclick();
   const h = page.locator(".receipt-code").filter({ hasText: RECEIPT });
@@ -37,12 +37,12 @@ test("[R-04][R-06] '보내기' 두 번 빠르게 눌러도 신고 하나(DB 대�
   track(code);
   await page.waitForTimeout(2000);
   const n = psql(`select count(*) from app.reports where text_masked like '%${uniq}%'`);
-  expect(n, "같은 글로 만들어진 신고 수").toBe("1");
+  expect(n, "같은 글로 만들어진 민원 수").toBe("1");
   // 내 신고 목록(localStorage)도 하나만
   const my = await page.evaluate(() => localStorage.getItem("dalbit.my"));
-  expect((my?.match(new RegExp(code, "g")) ?? []).length, "내 신고 목록 중복").toBeLessThanOrEqual(1);
+  expect((my?.match(new RegExp(code, "g")) ?? []).length, "내 민원 목록 중복").toBeLessThanOrEqual(1);
   await page.goBack();
-  await expect(page.locator("body"), "뒤로 가면 신고 화면(깨짐 없음)").toBeVisible();
+  await expect(page.locator("body"), "뒤로 가면 민원 화면(깨짐 없음)").toBeVisible();
   await noBadText(page);
   await shot(page, "70-중복클릭-뒤로");
 });
@@ -125,11 +125,11 @@ test("[O-03][O-05] /ops 필터·서랍 상태에서 새로고침·뒤로", async
   const { page } = await open(browser, "ops");
   await page.goto("/ops/signal");
   await page.goto("/ops");
-  const list = page.locator("section").filter({ has: page.getByRole("heading", { name: /^신고 [\d,]+건$/ }) });
+  const list = page.locator("section").filter({ has: page.getByRole("heading", { name: /^민원 [\d,]+건$/ }) });
   const card = list.getByRole("article").first().getByRole("button").first();
-  const drawer = page.getByRole("dialog", { name: /신고 상세/ });
+  const drawer = page.getByRole("dialog", { name: /민원 상세/ });
   await expect(card).toBeVisible();
-  const gu = page.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  const gu = page.getByRole("button", { name: /^지자체 이관 [\d,]+$/ });
   await gu.click();
   await expect(page, "필터는 주소에 남는다(replaceState)").toHaveURL(/[?&]status=escalated/);
   await page.getByRole("button", { name: /^처리할 것 [\d,]+$/ }).click();
@@ -138,7 +138,7 @@ test("[O-03][O-05] /ops 필터·서랍 상태에서 새로고침·뒤로", async
   await expect(drawer).toBeVisible();
   await expect(page, "서랍을 열면 주소에 report").toHaveURL(reportParam);
   await page.reload();
-  await expect(page.getByRole("heading", { name: /^신고 [\d,]+건$/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^민원 [\d,]+건$/ })).toBeVisible();
   await expect(gu, "새로고침 뒤 필터 유지(해제)").toHaveAttribute("aria-pressed", "false");
   await expect(drawer, "새로고침 뒤 서랍도 주소대로 열린 채").toBeVisible();
   // 서랍 '닫기' = 상세 기록 하나 되돌리기 → /ops(report 없음)
@@ -192,7 +192,7 @@ test("[P-02][DEMO-08] /try 진행 중 새로고침: 깨짐 없음(체험 1회)",
   // 배포판마다 안내 문구가 다르다 → 예시 단추 대신 입력 칸(라벨 '신고 내용')에 직접 쓴다
   const example = page.getByRole("button", { name: /예시 문장/ });
   if (await example.count()) await example.click();
-  else await page.getByLabel(/신고 내용/).fill(`${QA_TAG} 체험 새로고침 시험: 가게 앞 음악이 커요`);
+  else await page.getByLabel(/민원 내용/).fill(`${QA_TAG} 체험 새로고침 시험: 가게 앞 음악이 커요`);
   const go = page.locator("button.primary.big");
   await go.click();
   // 시작되면 다음 할 일이 가게 '열람'이 된다

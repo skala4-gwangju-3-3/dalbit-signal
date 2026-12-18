@@ -47,7 +47,7 @@ def test_rt03_reply_reaches_resident(api, qr):
     m1, duty = api("merchant1"), api("duty")
     assert m1.post(f"/api/v1/reports/{rid}/ack").status_code == 200
     assert m1.post(f"/api/v1/reports/{rid}/resolve", json={"code": "cleaned"}).status_code == 200
-    text = "신고해 주셔서 고맙습니다. 가게에서 테이블을 정리했습니다. (실시간 시험)"
+    text = "민원을 내 주셔서 고맙습니다. 가게에서 테이블을 정리했습니다. (실시간 시험)"
     r = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": text, "kind": "final"})
     assert r.status_code == 200, r.text[:200]
     t0 = time.perf_counter()

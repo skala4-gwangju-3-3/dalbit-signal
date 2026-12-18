@@ -14,7 +14,7 @@
    "id": "res",
    "type": "external",
    "label": "주민",
-   "sublabel": "QR 신고, 설치 없음",
+   "sublabel": "QR 민원, 설치 없음",
    "pos": [
     50,
     90
@@ -28,7 +28,7 @@
    "id": "staff",
    "type": "external",
    "label": "가게 · 당번 · 운영",
-   "sublabel": "자치구 포함, 로그인",
+   "sublabel": "지자체 포함, 로그인",
    "pos": [
     50,
     490
@@ -247,7 +247,7 @@
    "id": "c1",
    "from": "res",
    "to": "edge",
-   "label": "화면 · 신고"
+   "label": "화면 · 민원"
   },
   {
    "id": "c2",

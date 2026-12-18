@@ -27,7 +27,7 @@ from app.domain.ai.templates import contains_marker, default_reply, validate_rep
 
 log = logging.getLogger("dalbit.ai")
 
-FOREIGN_FALLBACK_SUMMARY = "외국어 신고(번역 없음)"
+FOREIGN_FALLBACK_SUMMARY = "외국어 민원(번역 없음)"
 RETRY_CODES = ("http_429", "http_5xx")
 BREAKER_CODES = ("timeout", "http_429", "http_5xx", "network", "schema", "http_4xx")
 DEFAULT_REVIEW = {"category_p_min": 0.8, "urgency_p_min": 0.7, "flag_p_min": 0.5}

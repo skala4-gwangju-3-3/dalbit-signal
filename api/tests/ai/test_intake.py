@@ -144,7 +144,7 @@ def test_rule_classify_urgent_only_with_safety_word():
 # ---------------- 요약
 def test_summary_first_sentence_and_suffix():
     s = make_summary_ko("2층 술집 음악이 너무 커요. 창문이 울려요.")
-    assert s == '"2층 술집 음악이 너무 커요"라는 신고'
+    assert s == '"2층 술집 음악이 너무 커요"라는 민원'
     assert len(make_summary_ko("가" * 400 + ".")) <= 120
-    assert make_summary_ko("   ") == "내용이 없는 신고"
+    assert make_summary_ko("   ") == "내용이 없는 민원"
     assert "[전화번호]" in make_summary_ko("[전화번호]로 전화 주세요")

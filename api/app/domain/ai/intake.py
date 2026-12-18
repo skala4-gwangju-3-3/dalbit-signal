@@ -223,17 +223,17 @@ def rule_classify(text: str) -> RuleResult:
 # ---------------------------------------------------------------- 한국어 요약(AI 없이)
 _SENT_END = re.compile(r"(?<=[.!?。！？])\s+|\n")
 SUMMARY_MAX = 120
-_SUFFIX = "라는 신고"
+_SUFFIX = "라는 민원"
 
 
 def make_summary_ko(masked_text: str) -> str:
     """가린 글의 첫 문장을 따옴표로 감싸 '라는 신고'로 끝낸다. 전체 120자 이내."""
     t = normalize(masked_text)
     if not t:
-        return "내용이 없는 신고"
+        return "내용이 없는 민원"
     first = _SENT_END.split(t, maxsplit=1)[0].strip().strip("\"'“”‘’").rstrip(".!?。！？ ").strip()
     if not first:
-        return "내용이 없는 신고"
+        return "내용이 없는 민원"
     budget = SUMMARY_MAX - len(_SUFFIX) - 2  # 따옴표 2개
     if len(first) > budget:
         first = first[: budget - 1].rstrip() + "…"

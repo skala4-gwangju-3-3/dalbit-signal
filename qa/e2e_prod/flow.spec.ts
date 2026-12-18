@@ -41,7 +41,7 @@ test.afterEach(() => {
   expect(errors, "콘솔 오류 0").toEqual([]);
 });
 
-test("시연 흐름: 신고 → AI → 가게 → 당번 회신 → 내 신고", async ({ browser }) => {
+test("시연 흐름: 민원 → AI → 가게 → 당번 회신 → 내 민원", async ({ browser }) => {
   const qr = readFileSync(join(STATE, "qr.txt"), "utf8").trim();
   const stamp = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 19); // KST
   const text = `[종단시험 ${stamp}] 가게 앞 골목에 쓰레기 봉투가 잔뜩 쌓여서 냄새가 나요. 치워 주세요.`;
@@ -51,7 +51,7 @@ test("시연 흐름: 신고 → AI → 가게 → 당번 회신 → 내 신고",
   await citizen.goto("/r/" + qr);
   await expect(citizen.locator("main")).toContainText("성수");
   await noHorizontalOverflow(citizen);
-  await shot(citizen, "01-신고화면");
+  await shot(citizen, "01-민원화면");
   await citizen.getByRole("textbox").fill(text);
   const t0 = Date.now();
   await button(citizen, "보내기").click();
@@ -59,12 +59,12 @@ test("시연 흐름: 신고 → AI → 가게 → 당번 회신 → 내 신고",
   await expect(heading).toBeVisible({ timeout: 3000 });
   const receiptMs = Date.now() - t0;
   const code = (await heading.innerText()).trim();
-  test.info().annotations.push({ type: "접수증 ms", description: String(receiptMs) }, { type: "신고 번호", description: code });
+  test.info().annotations.push({ type: "접수증 ms", description: String(receiptMs) }, { type: "민원 번호", description: code });
   await shot(citizen, "02-접수증");
-  await citizen.getByRole("link", { name: "내 신고 보기" }).click();
+  await citizen.getByRole("link", { name: "내 민원 보기" }).click();
   await expect(citizen.locator(".steps li")).toHaveCount(4);
   await expect(citizen.locator("body")).not.toContainText("쓰레기 봉투가 잔뜩");
-  await shot(citizen, "03-내신고-접수");
+  await shot(citizen, "03-내민원-접수");
 
   // 2) 가게(merchant1): 10초 안에 목록에 뜨고 열람 → 조치 완료(정리함)
   const shop = await open(browser, "merchant1", "가게");
@@ -102,7 +102,7 @@ test("시연 흐름: 신고 → AI → 가게 → 당번 회신 → 내 신고",
   await box.fill((await box.inputValue()) + " " + mark);
   await details.getByRole("button", { name: "승인", exact: true }).click();
   const confirm = duty.getByRole("dialog");
-  await expect(confirm).toContainText("신고자에게 이 글이 나갑니다");
+  await expect(confirm).toContainText("민원인에게 이 글이 나갑니다");
   await confirm.getByRole("button", { name: "승인", exact: true }).click();
   await expect(confirm).toHaveCount(0);
   await expect(details.locator(".reply")).toContainText(mark);
@@ -126,11 +126,11 @@ test("시연 흐름: 신고 → AI → 가게 → 당번 회신 → 내 신고",
   // 4) 신고자: 5초 안 회신 도착, 평가
   await citizen.bringToFront();
   await expect(citizen.locator(".reply")).toContainText(mark, { timeout: 8000 });
-  test.info().annotations.push({ type: "승인→신고자 ms", description: String(Date.now() - t2) });
+  test.info().annotations.push({ type: "승인→민원인 ms", description: String(Date.now() - t2) });
   await expect(citizen.locator("[data-done=true]")).toHaveCount(4);
   await button(citizen, "5점").click();
   await expect(citizen.getByText("고맙습니다", { exact: true })).toBeVisible();
-  await shot(citizen, "07-내신고-회신");
+  await shot(citizen, "07-내민원-회신");
 });
 
 test("운영 화면: 목록·지표·신호등 지도(카카오 실제 타일)", async ({ browser }) => {
@@ -220,12 +220,12 @@ test("자료 출처: 실시간 수집 기간·출처 표기", async ({ browser }
   await shot(p, "12-자료출처");
 });
 
-test("자치구: 읽기 전용", async ({ browser }) => {
-  const p = await open(browser, "gu", "자치구");
+test("지자체: 읽기 전용", async ({ browser }) => {
+  const p = await open(browser, "gu", "지자체");
   await p.goto("/ops");
   await expect(p.locator("article").first()).toBeVisible();
   await expect(p.getByRole("button", { name: /^(열람|조치 완료|승인|숨기기)$/ })).toHaveCount(0);
-  await shot(p, "13-자치구");
+  await shot(p, "13-지자체");
 });
 
 test("나머지 화면 콘솔 오류 0: 로그인·시스템·QR 인쇄·체험·가게", async ({ browser }) => {
@@ -254,7 +254,7 @@ test("나머지 화면 콘솔 오류 0: 로그인·시스템·QR 인쇄·체험�
   await shot(ops, "15-QR인쇄");
   const shop = await open(browser, "merchant1", "가게");
   await shop.goto("/m");
-  await expect(shop.locator("main h1")).toContainText("신고 처리");
+  await expect(shop.locator("main h1")).toContainText("민원 처리");
   await noHorizontalOverflow(shop);
   await shop.goto("/ops");
   await expect(shop.locator("body")).toContainText(/권한|접근/);
@@ -281,7 +281,7 @@ test("시연 초기화 30초 안(M12)", async ({ browser }) => {
   await shot(p, "18-시연초기화");
 });
 
-test("기한 추적 시연(M5): 시연 신고 한 건만 +20시간 → +24시간(인계) → 되돌리기", async ({ browser }) => {
+test("기한 추적 시연(M5): 시연 민원 한 건만 +20시간 → +24시간(이관) → 되돌리기", async ({ browser }) => {
   const p = await open(browser, "ops", "운영");
   await p.goto("/ops?status=all");
   const item = p.locator("article").filter({ has: p.locator(".record[data-demo]") }).first();
@@ -302,20 +302,20 @@ test("기한 추적 시연(M5): 시연 신고 한 건만 +20시간 → +24시간
   await shot(p, "16-기한-20시간");
   await mine.getByRole("button", { name: "+24시간", exact: true }).click();
   // 인계된 건은 기본 목록에서 빠진다 → '자치구 인계' 걸러 보기를 켜서 확인
-  const escalated = p.getByRole("button", { name: /^자치구 인계 [\d,]+$/ });
+  const escalated = p.getByRole("button", { name: /^지자체 이관 [\d,]+$/ });
   await expect(mine.locator(".shift")).toContainText("시간 이동 +24시간");
   await mine.getByRole("button", { name: "닫기" }).click();
   await escalated.click();
   await openTools();
-  await expect(mine).toContainText("자치구 인계", { timeout: 20000 });
+  await expect(mine).toContainText("지자체 이관", { timeout: 20000 });
   await expect(mine).toContainText("시간 이동 +24시간");
-  await shot(p, "17-기한-인계");
+  await shot(p, "17-기한-이관");
   await mine.getByRole("button", { name: "되돌리기", exact: true }).click();
   await expect(mine.locator(".shift")).not.toContainText("시간 이동", { timeout: 15000 });
   await mine.getByRole("button", { name: "닫기" }).click();
   await p.getByRole("button", { name: /^전체 [\d,]+$/ }).click();
   await expect(record).toBeVisible({ timeout: 15000 });
-  await expect(record).not.toContainText("자치구 인계");
+  await expect(record).not.toContainText("지자체 이관");
   const otherNow = p.locator("article").filter({ hasText: otherCode }).locator(".record");
   // 다른 신고는 상태 라벨이 그대로(남은 시간 숫자는 시간이 흘러 바뀔 수 있어 상태 라벨만 비교)
   expect((await otherNow.innerText()).split("\n").slice(0, 3)).toEqual(otherBefore.split("\n").slice(0, 3));

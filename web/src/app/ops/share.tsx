@@ -17,15 +17,15 @@ export type ShareCounts = {
 export function withScreenCounts(text: string, c?: ShareCounts) {
   if (!c) return text;
   const line =
-    `신고 전체 ${c.all}건 · 처리할 것 ${c.pending}(긴급 ${c.urgent}) · 자치구 인계 ${c.escalated} · 회신 완료 ${c.replied}` +
-    (c.synthetic ? " · 가상 신고 포함" : "");
+    `민원 전체 ${c.all}건 · 처리할 것 ${c.pending}(긴급 ${c.urgent}) · 지자체 이관 ${c.escalated} · 회신 완료 ${c.replied}` +
+    (c.synthetic ? " · 가상 민원 포함" : "");
   const lines = text.split("\n");
-  const i = lines.findIndex((l) => /부터 신고 \d+건/.test(l));
+  const i = lines.findIndex((l) => /부터 (?:신고|민원) \d+건/.test(l));
   if (i < 0) lines.splice(1, 0, line);
   else lines[i] = line;
   // 신호는 점수 기준이라 신고 수와 별개다. 한 줄로 밝힌다.
   const j = lines.findIndex((l) => l.startsWith("신호 ·"));
-  if (j >= 0) lines[j] += " (점수 기준, 신고와 별개)";
+  if (j >= 0) lines[j] += " (점수 기준, 민원과 별개)";
   return lines.join("\n");
 }
 export default function Share({

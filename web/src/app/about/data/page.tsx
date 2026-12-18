@@ -14,20 +14,20 @@ import { Card, Wait, Table } from "@/components/ui";
 // Only clarify known phrases; keep new disclosures from the server intact.
 function privacyText(text: string) {
   switch (text) {
-    case "개인정보를 가린 신고 글(원문은 저장하지 않음)":
-    case "가린 신고 글":
-    case "개인정보를 정규식으로 가린 신고 글":
-    case "전화번호 등 개인정보를 가린 신고 글":
-      return "전화번호 등을 자동으로 가린 신고 글";
-    case "신고 원문":
-      return "전화번호 등을 가리기 전 신고 글의 별도 사본";
-    case "신고자 이름·연락처·IP 원본(IP는 해시로만 24시간)":
-      return "신고자 이름과 연락처는 별도로 받지 않습니다. 신고 횟수 제한에는 IP 원본 대신 해시값을 씁니다.";
+    case "개인정보를 가린 민원 글(원문은 저장하지 않음)":
+    case "가린 민원 글":
+    case "개인정보를 정규식으로 가린 민원 글":
+    case "전화번호 등 개인정보를 가린 민원 글":
+      return "전화번호 등을 자동으로 가린 민원 글";
+    case "민원 원문":
+      return "전화번호 등을 가리기 전 민원 글의 별도 사본";
+    case "민원인 이름·연락처·IP 원본(IP는 해시로만 24시간)":
+      return "민원인 이름과 연락처는 별도로 받지 않습니다. 민원 횟수 제한에는 IP 원본 대신 해시값을 씁니다.";
     case "이름·연락처":
-      return "신고자 이름과 연락처는 별도로 받지 않습니다.";
-    case "개인정보를 가린 신고 글과 신고 유형":
-    case "가린 신고 글 요약과 처리 결과 코드. 회신은 사람이 승인한다":
-      return "전화번호 등을 자동으로 가린 신고 글과 작성 언어. 회신 초안을 만들 때는 신고 유형과 조치 결과도 보냅니다. 회신은 사람이 승인합니다.";
+      return "민원인 이름과 연락처는 별도로 받지 않습니다.";
+    case "개인정보를 가린 민원 글과 민원 유형":
+    case "가린 민원 글 요약과 처리 결과 코드. 회신은 사람이 승인한다":
+      return "전화번호 등을 자동으로 가린 민원 글과 작성 언어. 회신 초안을 만들 때는 민원 유형과 조치 결과도 보냅니다. 회신은 사람이 승인합니다.";
     default:
       return text.replaceAll("·", ", ");
   }
@@ -75,13 +75,13 @@ export default function About() {
                   <span className="unit">상봉은 평소 패턴(실시간 아님)입니다.</span>
                 </li>}
                 <li>
-                  가상 신고 {formatNumber(d.synthetic_report_count)}건은{" "}
+                  가상 민원 {formatNumber(d.synthetic_report_count)}건은{" "}
                   {cfg.features.yajang
                     ? "실시간 상권 5곳과 달빛야장 1기 6곳에 나뉘어 있습니다."
                     : "성수카페거리와 건대입구역에만 있습니다."}{" "}
                   <span className="unit">가게 이름은 가상입니다.</span>
                 </li>
-                <li>운영 지표는 최근 15일간의 신고를 집계합니다.</li>
+                <li>운영 지표는 최근 15일간의 민원을 집계합니다.</li>
               </ul>
               <Table
                 head={[
@@ -139,7 +139,7 @@ export default function About() {
                 ])}
               />
               <div>
-                <h2>신고 글의 개인정보</h2>
+                <h2>민원 글의 개인정보</h2>
                 <p>
                   전화번호, 주민번호, 이메일, 차량번호, 계좌번호는 형식을 인식하면
                   자동으로 가립니다.
@@ -150,7 +150,7 @@ export default function About() {
                 </p>
                 <p>
                   작성 중인 글은 이 브라우저에 임시 저장합니다. 접수 후에는 임시
-                  저장한 글을 지우고 내 신고 조회 주소를 남깁니다.
+                  저장한 글을 지우고 내 민원 조회 주소를 남깁니다.
                 </p>
               </div>
               <div className="three privacy">

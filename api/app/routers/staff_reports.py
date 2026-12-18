@@ -124,7 +124,7 @@ async def load_detail(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
     if r is None:
         raise ApiError(404, "NOT_FOUND")
     if p.role == "merchant" and p.store_id not in (r["store_ids"] or []):
-        raise ApiError(403, "FORBIDDEN", "이 신고를 볼 권한이 없어요.")
+        raise ApiError(403, "FORBIDDEN", "이 민원을 볼 권한이 없어요.")
     stores = [{**s, "id": str(s["id"])} for s in r["stores_j"]]
     ev_rows = r["events_j"]
     events = [
@@ -256,7 +256,7 @@ async def lock_report(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
     if r is None:
         raise ApiError(404, "NOT_FOUND")
     if p.role == "merchant" and p.store_id not in (r["store_ids"] or []):
-        raise ApiError(403, "FORBIDDEN", "이 신고를 처리할 권한이 없어요.")
+        raise ApiError(403, "FORBIDDEN", "이 민원을 처리할 권한이 없어요.")
     return r  # type: ignore[no-any-return]
 
 
@@ -280,7 +280,7 @@ async def ack_report(rid: RidPath, request: Request, p: Principal = require_role
     async with db.tx() as conn:
         r = await lock_report(conn, rid, p)
         if r["status"] in ("acked", "resolved", "replied"):
-            raise conflict("이미 열람한 신고예요. 화면을 새로 고칩니다.", done=True)
+            raise conflict("이미 열람한 민원이에요. 화면을 새로 고칩니다.", done=True)
         if r["status"] not in ("received", "assigned"):
             raise conflict("지금 상태에서는 열람할 수 없어요.")
         await conn.execute("update app.reports set status = 'acked', acked_at = now(), version = version + 1 where id = %s", (rid,))
@@ -295,7 +295,7 @@ async def resolve_report(rid: RidPath, body: ResolveRequest, request: Request, p
     async with db.tx() as conn:
         r = await lock_report(conn, rid, p)
         if r["status"] in ("resolved", "replied"):
-            raise conflict("이미 조치한 신고예요. 화면을 새로 고칩니다.", done=True)
+            raise conflict("이미 조치한 민원이에요. 화면을 새로 고칩니다.", done=True)
         if r["status"] != "acked":
             raise conflict("열람한 뒤에 조치할 수 있어요.")
         await conn.execute(
@@ -494,7 +494,7 @@ async def escalate_report(rid: RidPath, body: ReasonRequest, request: Request, p
     async with db.tx() as conn:
         r = await lock_report(conn, rid, p)
         if r["status"] in ("escalated", "hidden", "replied"):
-            raise conflict("이미 처리된 신고예요.", done=r["status"] == "escalated")
+            raise conflict("이미 처리된 민원이에요.", done=r["status"] == "escalated")
         await conn.execute("update app.reports set status = 'escalated', escalated_at = now(), version = version + 1 where id = %s", (rid,))
         await add_event(conn, rid, "escalated", p, {"reason": body.reason, "manual": True})
         await conn.execute("select app.notify(%s, 'escalated', 'gu')", (rid,))
@@ -509,7 +509,7 @@ async def hide_report(rid: RidPath, body: HideRequest, request: Request, p: Prin
     async with db.tx() as conn:
         r = await lock_report(conn, rid, p)
         if r["status"] == "hidden":
-            raise conflict("이미 숨긴 신고예요.", done=True)
+            raise conflict("이미 숨긴 민원이에요.", done=True)
         await conn.execute(
             "update app.reports set status = 'hidden', hidden_at = now(), hide_reason = %s::app.hide_reason, is_flagged = true, flag_reason = %s, version = version + 1 where id = %s",
             (body.reason, body.memo, rid),

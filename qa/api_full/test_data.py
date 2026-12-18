@@ -101,9 +101,9 @@ def _check_metrics(m: dict[str, Any], db: dict[str, Any]) -> list[str]:
     if m["by_status"] != db["by_status"]:
         bad.append(f"by_status {m['by_status']} != {db['by_status']}")
     if sum(c["count"] for c in m["by_category"]) != m["received"] or sum(h["count"] for h in m["by_hour"]) != m["received"]:
-        bad.append("합계 불일치(유형별·시간대별 합 != 신고 수)")
+        bad.append("합계 불일치(유형별·시간대별 합 != 민원 수)")
     if m["processed"]["den"] != m["received"]:
-        bad.append("처리율 분모 != 신고 수")
+        bad.append("처리율 분모 != 민원 수")
     return bad
 
 

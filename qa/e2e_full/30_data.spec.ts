@@ -51,13 +51,13 @@ async function ratioOnPage(p: Page, name: string) {
 const cardRatio = (v: Ratio) =>
   v.den ? { pct: `${Math.round((100 * v.num) / v.den)}%`, detail: ratioText(v) } : { pct: "—", detail: "집계 대상 없음" };
 
-test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 가상 신고 토글 차이 = 합성 수 = /about/data", async ({ browser }) => {
+test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 가상 민원 토글 차이 = 합성 수 = /about/data", async ({ browser }) => {
   const api = await staffApi("ops");
   const area = await qrArea(api);
   const { page } = await open(browser, "ops", "운영");
   await page.goto("/ops");
   await selectArea(page, area);
-  const syn = page.getByRole("checkbox", { name: /가상 신고 \d{1,3}(?:,\d{3})*건/ });
+  const syn = page.getByRole("checkbox", { name: /가상 민원 \d{1,3}(?:,\d{3})*건/ });
   await expect(syn).toBeVisible({ timeout: 20000 });
   await expect(page.getByText("처리율", { exact: true }).first()).toBeVisible();
 
@@ -69,8 +69,8 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
       const ui = {
         processed: await ratioOnPage(page, "처리율"),
         reply24: await ratioOnPage(page, "24시간 안 회신"),
-        cats: await bars(page, "유형별 신고"),
-        hours: await hourBars(page, "시간대별 신고"),
+        cats: await bars(page, "유형별 민원"),
+        hours: await hourBars(page, "시간대별 민원"),
       };
       const m = await metrics(inc);
       const want = {
@@ -104,14 +104,14 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
     return [on.received - off.received, on.synthetic_count];
   }, "켬 − 끔 = synthetic_count(DATA-04)");
   const on = await metrics(true);
-  await expect.soft(syn, "체크박스 글자 = synthetic_count").toHaveAccessibleName(new RegExp(`가상 신고 ${fmt(on.synthetic_count)}건`));
+  await expect.soft(syn, "체크박스 글자 = synthetic_count").toHaveAccessibleName(new RegExp(`가상 민원 ${fmt(on.synthetic_count)}건`));
   const pub = await (await api.get("/api/v1/public/data-sources")).json();
   const dbSyn = psql("select count(*) from app.reports where is_synthetic and archived_at is null");
   const dbSyn15 = psql("select count(*) from app.reports where is_synthetic and archived_at is null and status <> 'hidden' and not is_test and not is_sandbox and created_at >= now() - interval '15 days'");
   note("합성 수", `about/data=${pub.synthetic_report_count} · ops(15일)=${on.synthetic_count} · DB 전체=${dbSyn} · DB 15일=${dbSyn15}`);
   const { page: about } = await open(browser, null, "공개");
   await about.goto("/about/data");
-  await expect(about.locator("main")).toContainText(new RegExp(`가상 신고 ${numRe(pub.synthetic_report_count)}건`));
+  await expect(about.locator("main")).toContainText(new RegExp(`가상 민원 ${numRe(pub.synthetic_report_count)}건`));
   // /about/data는 보관 안 된 합성 신고 전체, 운영 화면은 최근 15일 창만 센다. 시드 뒤 날이 지나면 둘은 달라진다(12/17: 120 대 118).
   // 그래서 각각을 같은 조건의 DB 값과 맞춘다(둘을 서로 같다고 단언하지 않는다).
   expect.soft(pub.synthetic_report_count, "/about/data 합성 수 = DB 보관 전 합성 전체(DATA-04)").toBe(Number(dbSyn));
@@ -122,7 +122,7 @@ test("[DATA-01][DATA-04][O-07][O-08][O-02] /ops 숫자 = /metrics/summary = DB, 
     const ui = num(await page.getByRole("button", { name: /^전체 [\d,]+$/ }).innerText());
     const list = await (await api.get("/api/v1/reports?limit=200&include_synthetic=true", { headers: H })).json();
     return [ui, list.items.filter((x: { area_id: string }) => x.area_id === area).length];
-  }, "화면 '신고 n건' = API 목록(상권)");
+  }, "화면 '민원 n건' = API 목록(상권)");
   await api.dispose();
 });
 
@@ -172,7 +172,7 @@ test("[DATA-02][O-09] 7일 리포트 화면 표 = /metrics/report = DB", async (
     await expect.soft(cell.locator("b"), name).toHaveText(expected.pct);
     await expect.soft(cell.locator("small"), `${name} 건수`).toHaveText(expected.detail);
   }
-  if (m.include_synthetic) await expect.soft(dlg).toContainText(`가상 신고 ${fmt(m.synthetic_count)}건`);
+  if (m.include_synthetic) await expect.soft(dlg).toContainText(`가상 민원 ${fmt(m.synthetic_count)}건`);
   const narrative = dlg.getByRole("heading", { name: /^요약$/ });
   if (await narrative.count()) {
     const text = await dlg.locator("section").last().innerText();

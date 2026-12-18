@@ -75,7 +75,7 @@ def _row(**kw):
 
 def test_payload_texts_and_no_private_fields():
     p = push.staff_payload(_row(), "merchant")
-    assert p == {"title": "새 신고 · 성수카페거리 2구역", "body": "소음 · 23:00까지 열람", "url": "/m?report=r1", "tag": "new_report-r1"}
+    assert p == {"title": "새 민원 · 성수카페거리 2구역", "body": "소음 · 23:00까지 열람", "url": "/m?report=r1", "tag": "new_report-r1"}
     u = push.staff_payload(_row(urgency="urgent", ack_due_at=_row()["created_at"] + timedelta(minutes=10)), "ops")
     assert u["body"] == "긴급 · 10분 안에 열람" and u["url"] == "/ops?report=r1"
     s = push.staff_payload(_row(kind="shift_start", report_id=None, starts_at=datetime(2027, 3, 10, 13, tzinfo=UTC), ends_at=datetime(2027, 3, 10, 17, tzinfo=UTC), dedupe_key="k"), "duty")
@@ -85,7 +85,7 @@ def test_payload_texts_and_no_private_fields():
     g = push.staff_payload(_row(kind="duty_gap", report_id=None, starts_at=datetime(2027, 3, 10, 17, tzinfo=UTC), ends_at=datetime(2027, 3, 10, 21, tzinfo=UTC), dedupe_key="g"), "ops")
     assert g["title"] == "당번 빈 시간" and g["body"] == "성수카페거리 02:00~06:00" and g["url"] == "/ops"
     r = push.resident_payload("SS2-7K4M", "/s/SS2-7K4M?t=" + "a" * 32, "final")
-    assert r["title"] == "회신이 왔어요" and r["body"] == "신고 SS2-7K4M" and r["url"].startswith("/s/SS2-7K4M?t=")
+    assert r["title"] == "회신이 왔어요" and r["body"] == "민원 SS2-7K4M" and r["url"].startswith("/s/SS2-7K4M?t=")
     for kind in ("new_report", "ack_overdue", "action_overdue", "reply_due_4h", "reply_due_1h", "escalated", "review_needed", "zone_alert"):
         blob = json.dumps(push.staff_payload(_row(kind=kind), "duty"), ensure_ascii=False)
         assert "비밀" not in blob and "010-" not in blob and "홍길동" not in blob
@@ -104,7 +104,7 @@ def test_brief_text_limits():
     t = ops_router.brief_text(now, since, {"total": 4, "done": 3, "waiting": 1, "overdue": 0}, ["성수카페거리 김당번(22:00~02:00)"], {"red": 0, "yellow": 2},
                               "https://dalbit-signal.vercel.app/ops")
     assert t.splitlines() == [
-        "달빛신호등 운영 현황 · 12/18(금) 23:00", "18:00부터 신고 4건 · 처리 3 · 대기 1 · 기한 지남 0", "지금 당번 · 성수카페거리 김당번(22:00~02:00)",
+        "달빛신호등 운영 현황 · 12/18(금) 23:00", "18:00부터 민원 4건 · 처리 3 · 대기 1 · 기한 지남 0", "지금 당번 · 성수카페거리 김당번(22:00~02:00)",
         "신호 · 노랑 2구역", "자세히 보기 https://dalbit-signal.vercel.app/ops",
     ]
     long = ops_router.brief_text(now, since, {"total": 1, "done": 0, "waiting": 1, "overdue": 1}, ["가" * 300, "나" * 300], None, "https://x/ops")
@@ -140,7 +140,7 @@ def _duty_ids(c: psycopg.Connection) -> tuple[str, str, str]:
     return p, b, third[0]
 
 
-def _report(c: psycopg.Connection, zone: str, created: datetime, urgency: str = "normal", text: str = "시험 신고", **flags) -> str:
+def _report(c: psycopg.Connection, zone: str, created: datetime, urgency: str = "normal", text: str = "시험 민원", **flags) -> str:
     prefix = zone.replace("-", "")
     code = prefix + "-" + "".join(secrets.choice(CROCK) for _ in range(4))
     cols = ", ".join(flags)
@@ -497,7 +497,7 @@ def test_resident_push_token_and_open_path(client, duty, mock_push, created_repo
         # 진행 안내 승인 → 주민 기기에 '회신이 왔어요' 한 번, 같은 종류 두 번째는 안 보냄
         rid = _db("select id from app.reports where public_code = %s", (code,))[0][0]
         for _ in range(2):
-            rr = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "신고를 확인했고 가게에 안내하고 있습니다.", "kind": "progress"})
+            rr = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "민원을 확인했고 가게에 안내하고 있습니다.", "kind": "progress"})
             assert rr.status_code == 200
         assert len([c for c in calls if str(c.url) == ep]) == 1
         assert _db("select kind, push_state from app.resident_pushes where report_id = %s", (rid,)) == [("progress", "done")]
@@ -579,7 +579,7 @@ def test_ops_brief_has_no_report_text(client, ops, gu, merchant, duty, created_r
         assert b.status_code == 200
         validate_response("getOpsBrief", 200, b.json())
         t = b.json()["text"]
-        assert len(t) <= 600 and t.startswith("달빛신호등 운영 현황 · ") and "신고 " in t and "지금 당번 · " in t and b.json()["url"].endswith("/ops")
+        assert len(t) <= 600 and t.startswith("달빛신호등 운영 현황 · ") and "민원 " in t and "지금 당번 · " in t and b.json()["url"].endswith("/ops")
         assert marker not in t and "010" not in t and r.json()["public_code"] not in t
     one = ops.get("/api/v1/ops/brief", params={"area_id": "seongsu-cafe"})
     assert one.status_code == 200 and "성수카페거리" in one.json()["text"]

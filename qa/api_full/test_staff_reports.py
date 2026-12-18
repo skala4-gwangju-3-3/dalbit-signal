@@ -209,7 +209,7 @@ def test_api21_final_before_resolve_409_progress_ok(api, qr):
     r = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "확인했습니다. 가게에 안내하겠습니다.", "kind": "final"})
     assert r.status_code == 409
     validate_response("approveReply", 409, r.json())
-    r = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "신고를 확인했고 가게에 안내하고 있습니다.", "kind": "progress"})
+    r = duty.post(f"/api/v1/reports/{rid}/reply", json={"text": "민원을 확인했고 가게에 안내하고 있습니다.", "kind": "progress"})
     assert r.status_code == 200, r.text[:200]
     assert r.json()["status"] in ("assigned", "received")
     s = Api().get(f"/api/v1/public/reports/{b['public_code']}?t={b['status_token']}").json()
@@ -218,7 +218,7 @@ def test_api21_final_before_resolve_409_progress_ok(api, qr):
     # 진행 안내는 '회신' 단계가 아니다: 4단계 표시·만족도는 최종 회신 뒤에만(접수→열람→조치→회신, openapi kind=progress '상태는 그대로')
     assert s["step"] != "replied" and s["steps"][3]["done_at"] is None, (s["step"], s["steps"])
     assert s["feedback_allowed"] is False, "진행 안내만 받은 주민에게 만족도를 묻는다"
-    r = api("gu").post(f"/api/v1/reports/{rid}/reply", json={"text": "자치구가 보내는 회신입니다.", "kind": "progress"})
+    r = api("gu").post(f"/api/v1/reports/{rid}/reply", json={"text": "지자체가 보내는 회신입니다.", "kind": "progress"})
     assert r.status_code == 403
 
 
@@ -294,14 +294,14 @@ def test_api20_draft_429_per_user(api, qr):
 # ---- API-22 escalate ----------------------------------------------------------
 def test_api22_escalate_ok_409_422_403_and_gu_sees(api, qr):
     """[D-12][G-01][G-02][R-14] 인계 → 자치구 목록·알림, 주민 화면 '자치구 인계'."""
-    b = new_report(qr, "매일 밤 가게 앞 소음이 계속돼요. 자치구에서 봐 주세요")
+    b = new_report(qr, "매일 밤 가게 앞 소음이 계속돼요. 지자체에서 봐 주세요")
     rid = report_id(b["public_code"])
     r = api("merchant1").post(f"/api/v1/reports/{rid}/escalate", json={"reason": "x"})
     assert r.status_code == 403
     validate_response("escalateReport", 403, r.json())
     r = api("duty").post(f"/api/v1/reports/{rid}/escalate", json={})
     assert r.status_code == 422
-    r = api("duty").post(f"/api/v1/reports/{rid}/escalate", json={"reason": "QA 인계 시험"})
+    r = api("duty").post(f"/api/v1/reports/{rid}/escalate", json={"reason": "QA 이관 시험"})
     assert r.status_code == 200, r.text[:200]
     validate_response("escalateReport", 200, r.json())
     assert r.json()["status"] == "escalated"
@@ -342,7 +342,7 @@ def test_api23_hide_ok_409_422_403_and_removed(api, qr):
     s = Api().get(f"/api/v1/public/reports/{b['public_code']}?t={b['status_token']}")
     assert s.status_code == 200 and s.json()["status"] == "hidden"
     # 숨긴 신고에는 회신 불가
-    r = api("duty").post(f"/api/v1/reports/{rid}/reply", json={"text": "숨긴 신고에 보내는 회신입니다.", "kind": "progress"})
+    r = api("duty").post(f"/api/v1/reports/{rid}/reply", json={"text": "숨긴 민원에 보내는 회신입니다.", "kind": "progress"})
     assert r.status_code == 409
 
 

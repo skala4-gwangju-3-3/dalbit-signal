@@ -7,15 +7,15 @@ import { Public } from "@/components/public";
 import { Button, ErrorState, TextArea } from "@/components/ui";
 import styles from "./try.module.css";
 const stages = [
-  "주민 신고",
+  "주민 민원",
   "가게 열람·조치",
   "당번 회신 승인",
   "주민이 회신 받음",
 ];
 // 단계마다 "누가 → 누구에게" 한 줄.
 const flow = {
-  start: "주민 → 가게·당번: 불편을 신고로 보냅니다.",
-  reported: "가게 → 주민: 신고를 열었다고 알립니다(열람 확인).",
+  start: "주민 → 가게·당번: 불편을 민원으로 보냅니다.",
+  reported: "가게 → 주민: 민원을 열었다고 알립니다(열람 확인).",
   acked: "가게 → 주민: 조치를 마쳤다고 알립니다.",
   resolved: "당번 → 주민: 가게 조치를 바탕으로 회신 초안을 만듭니다.",
   drafted: "당번 → 주민: 회신을 읽고 승인하면 주민에게 갑니다.",
@@ -37,7 +37,7 @@ export default function Sandbox() {
             "열람 확인",
             "ack",
             2,
-            "주민이 보낸 신고를 열어 보세요.",
+            "주민이 보낸 민원을 열어 보세요.",
           ],
           acked: [
             "가게",
@@ -51,14 +51,14 @@ export default function Sandbox() {
             "초안 만들기",
             "draft",
             3,
-            "주민에게 보낼 답변 초안을 만들어 보세요.",
+            "주민에게 보낼 회신 초안을 만들어 보세요.",
           ],
           drafted: [
             "당번",
             "회신 승인",
             "approve",
             3,
-            "답변을 확인하고 승인하세요.",
+            "회신을 확인하고 승인하세요.",
           ],
           replied: [
             "주민",
@@ -159,7 +159,7 @@ export default function Sandbox() {
               )}
               {!s && (
                 <div className="row between example">
-                  <small>가상 신고 예시</small>
+                  <small>가상 민원 예시</small>
                   <Button
                     disabled={busy || !!text.trim()}
                     onClick={() => write(sample)}
@@ -182,7 +182,7 @@ export default function Sandbox() {
                 <TextArea
                   rows={3}
                   readOnly={busy}
-                  label={s ? "회신 글" : "신고 내용"}
+                  label={s ? "회신 글" : "민원 내용"}
                   value={text}
                   onChange={(e) => write(e.target.value)}
                 />
@@ -207,12 +207,12 @@ export default function Sandbox() {
               {s?.step === "replied" && (
                 <div className={styles.next}>
                   <div>
-                    <p>상인회 기준 24시간 안에 회신이 없으면 자치구 담당자에게 처리 기록이 전달돼요.</p>
-                    <a href="/guest?role=gu">자치구 역할로 둘러보기</a>
+                    <p>24시간 안에 회신하지 못하면 지자체 이관 목록에 올라가요.</p>
+                    <a href="/guest?role=gu">지자체 역할로 둘러보기</a>
                   </div>
                   <div>
                     <p>상권 전체 신호는 운영 화면에서 봐요.</p>
-                    <a href="/guest?role=ops">상인회 운영 역할로 둘러보기</a>
+                    <a href="/guest?role=ops">운영 역할로 둘러보기</a>
                   </div>
                   <a className="foot" href="/signal">오늘 밤 신호 보기 →</a>
                 </div>

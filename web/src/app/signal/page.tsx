@@ -91,7 +91,7 @@ export default function Signal() {
           <PatternSource />
         </details>
         <footer className="row">
-          <a className="btn primary" href="/try">신고부터 회신까지 체험하기 →</a>
+          <a className="btn primary" href="/try">민원부터 회신까지 체험하기 →</a>
           {/* / serves a standalone HTML document, not an App Router page. */}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a className="foot" href="/">처음 화면</a>

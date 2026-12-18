@@ -26,8 +26,8 @@ AI에는 DB의 `text_masked`만 나간다. `ai_calls`·`report_events`·로그�
 ## 장애 때 (운영 화면 `ai.mode`로 확인)
 | 증상 | 일어나는 일 | 할 일 |
 |---|---|---|
-| Jev 시간 초과·5xx·429 | 그 신고는 규칙 분류 유지 + `ai_unavailable`(당번 확인), `ai_failed` 이벤트 | 보통 둔다. 60초 안 5회 연속이면 60초 동안 AI 건너뜀(자동 복구) |
-| 계속 실패 | 모든 신고가 규칙 분류 + 당번 확인 | 설정에서 `ai.mode`를 `off`로(또는 `AI_MODE=off`), 원인 해결 뒤 `live` |
+| Jev 시간 초과·5xx·429 | 그 민원은 규칙 분류 유지 + `ai_unavailable`(당번 확인), `ai_failed` 이벤트 | 보통 둔다. 60초 안 5회 연속이면 60초 동안 AI 건너뜀(자동 복구) |
+| 계속 실패 | 모든 민원이 규칙 분류 + 당번 확인 | 설정에서 `ai.mode`를 `off`로(또는 `AI_MODE=off`), 원인 해결 뒤 `live` |
 | 비용 상한 | 호출 없이 규칙·기본 문안 | 운영자 승인 없이 상한을 올리지 않는다 |
 | luna 초안 늦음·검사 실패 | 기본 문안(`source=template`) | 정상 동작. 2.5초 넘는 비율이 높으면 기본 문안을 그냥 쓴다 |
 | 요청 경로에서 취소(5초 대기 초과) | claim만 된 채 남을 수 있다(`ai_attempted_at`은 있고 `ai_classified_at`은 null) | 당번이 규칙 분류로 처리. 필요하면 `ai_attempted_at`을 null로 되돌려 다시 시도 |

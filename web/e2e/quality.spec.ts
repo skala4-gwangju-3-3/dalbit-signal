@@ -76,7 +76,7 @@ for (const [name, path, selector] of routes)
       await expect(p.locator(".roles li")).toHaveCount(5);
       await expect(p.locator(".shots .ops")).toHaveAttribute("loading", "eager");
       await expect(p.locator(".shots .phone img").first()).toHaveAttribute("loading", "eager");
-      await expect(p.locator("figcaption")).toHaveText("운영 화면과 주민 신고 화면 · 둘러보기의 가상 신고 자료");
+      await expect(p.locator("figcaption")).toHaveText("운영 화면과 주민 민원 화면 · 둘러보기의 가상 민원 자료");
       for (const href of ["/signal", "/try", "/guest", "/login", "/about/data", "/guest?role=ops", "/guest?role=merchant", "/guest?role=duty", "/guest?role=gu"])
         await expect(p.locator(`a[href="${href}"]:visible`).first()).toBeVisible();
     }

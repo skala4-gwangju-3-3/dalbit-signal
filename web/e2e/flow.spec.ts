@@ -10,7 +10,7 @@ async function send(p: Page, scenario = "") {
 }
 async function receipt(p: Page) {
   await send(p);
-  await p.getByRole("link", { name: "내 신고 보기" }).click();
+  await p.getByRole("link", { name: "내 민원 보기" }).click();
   await expect(p.locator(".steps")).toBeVisible();
 }
 async function byKey(p: Page, l: Locator) {
@@ -52,7 +52,7 @@ async function approve(p: Page, keyboard = false) {
     );
   await press(button(p, "회신 승인"));
   const dialog = p.getByRole("dialog");
-  await expect(dialog).toContainText("신고자에게 이 글이 나갑니다");
+  await expect(dialog).toContainText("민원인에게 이 글이 나갑니다");
   await press(dialog.getByRole("button", { name: "회신 승인" }));
   await expect(dialog).toHaveCount(0);
   await expect(p.locator(".details .reply")).toContainText("감사합니다");
@@ -77,7 +77,7 @@ test("E01 접수증과 한 번만 분류", async ({ page: p }) => {
     ),
   ).toBeNull();
 });
-test("주민 접수 후 열린 운영 화면의 처리할 것에 새 신고가 들어온다", async ({ page, context }) => {
+test("주민 접수 후 열린 운영 화면의 처리할 것에 새 민원이 들어온다", async ({ page, context }) => {
   await page.goto(report);
   await expect(page.getByRole("textbox")).toBeVisible();
   await page.evaluate(() => localStorage.setItem("dalbit.mock.reports", "[]"));
@@ -85,7 +85,7 @@ test("주민 접수 후 열린 운영 화면의 처리할 것에 새 신고가 �
   await ops.goto("/ops");
   const active = ops.locator('.queue [aria-pressed="true"]');
   await expect(active).toHaveText("처리할 것 0");
-  await expect(ops.locator(".queue-empty")).toContainText("아직 들어온 신고가 없습니다");
+  await expect(ops.locator(".queue-empty")).toContainText("아직 들어온 민원이 없습니다");
   await page.getByRole("textbox").fill(text);
   await button(page, "보내기").click();
   await expect(page.locator(".receipt-code")).toContainText("SS2-K7QM");
@@ -98,7 +98,7 @@ test("E02 두 번 눌러도 한 건", async ({ page: p }) => {
   await p.goto(report);
   await p.getByRole("textbox").fill(text);
   await button(p, "보내기").dblclick();
-  await expect(p.getByText("내 신고 보기")).toBeVisible();
+  await expect(p.getByText("내 민원 보기")).toBeVisible();
   expect(calls).toHaveLength(1);
 });
 test("E03 접수 단계만 채움, 원문 없음", async ({ page: p }) => {
@@ -128,7 +128,7 @@ test("E05 가게 제한과 10초 되돌리기", async ({ page: p }) => {
   const undo = button(p, "되돌리기");
   await expect(undo).toBeVisible();
   await expect(
-    p.getByRole("button", { name: /회신 승인|신고 숨기기|분류 고치기/ }),
+    p.getByRole("button", { name: /회신 승인|민원 숨기기|분류 고치기/ }),
   ).toHaveCount(0);
   await undo.click();
   await expect(undo).toHaveCount(0);
@@ -146,13 +146,13 @@ test("E06 한 건만 시연 시간 이동", async ({ page: p }) => {
   const item = p.locator("dialog.drawer");
   await item.locator(".time-tools summary").click();
   await button(p, "+20시간").click();
-  await expect(item).toContainText("가상 신고 · 시간 이동 +20시간");
+  await expect(item).toContainText("가상 민원 · 시간 이동 +20시간");
   await expect(item.locator(".deadline .yellow").last()).toContainText("남음");
   await button(p, "+24시간").click();
-  await expect(item).toContainText("자치구 인계");
+  await expect(item).toContainText("지자체 이관");
   await button(p, "되돌리기").click();
   await expect(item.locator(".shift")).not.toContainText("시간 이동");
-  await expect(item).not.toContainText("자치구 인계");
+  await expect(item).not.toContainText("지자체 이관");
   expect(await other.innerText()).toBe(before);
 });
 test("E07 신호 근거 일치", async ({ page: p }) => {
@@ -199,19 +199,19 @@ test("E09 오류 5종과 오프라인 재전송 키", async ({ page: p }) => {
   await expect(p.getByRole("textbox")).toHaveValue(text);
   await p.evaluate(() => history.replaceState(null, "", location.pathname));
   await button(p, "다시 보내기").click();
-  await expect(p.getByText("내 신고 보기")).toBeVisible();
+  await expect(p.getByText("내 민원 보기")).toBeVisible();
   expect(calls).toHaveLength(2);
   expect(calls[0]).toMatch(/^[0-9a-f-]{36}$/);
   expect(calls[1]).toBe(calls[0]);
 });
 test("E10 빈 목록과 분모 0", async ({ page: p }) => {
   await p.goto("/ops?mock=empty");
-  await expect(p.getByText("아직 들어온 신고가 없습니다", {exact:true})).toBeVisible();
+  await expect(p.getByText("아직 들어온 민원이 없습니다", {exact:true})).toBeVisible();
   await expect(p.locator(".queue-empty a")).toHaveAttribute("href", /\/ops\/print\/qr\?area=.+/);
   await expect(p.locator(".ratios")).toContainText("—집계 대상 없음");
   await expect(p.locator("body")).not.toContainText(/Infinity|NaN/);
   await p.goto("/m?mock=empty");
-  await expect(p.locator(".first-report")).toContainText("아직 들어온 신고가 없습니다");
+  await expect(p.locator(".first-report")).toContainText("아직 들어온 민원이 없습니다");
   await expect(p.locator(".first-report a")).toHaveCount(0);
   await p.evaluate(() =>
     localStorage.setItem("dalbit.mock.role", JSON.stringify("merchant")),
@@ -229,7 +229,7 @@ test("E12 긴급 전화", async ({ page: p }) => {
     await expect(
       p.locator("main").getByRole("alert").locator(`a[href="tel:${n}"]`),
     ).toBeVisible();
-  await p.getByText("내 신고 보기").click();
+  await p.getByText("내 민원 보기").click();
   await expect(p.locator(".steps")).toBeVisible();
 });
 test("E13 출처 원문", async ({ page: p }) => {
@@ -238,13 +238,13 @@ test("E13 출처 원문", async ({ page: p }) => {
     p.getByText("서울특별시·KT, 서울시 통신데이터", { exact: true }),
   ).toBeVisible();
 });
-test("E16 키보드 신고와 당번 승인", async ({ page: p }) => {
+test("E16 키보드 민원과 당번 승인", async ({ page: p }) => {
   await p.goto(report);
   await byKey(p, p.getByRole("textbox"));
   await p.keyboard.insertText(text);
   await byKey(p, button(p, "보내기"));
   await p.keyboard.press("Enter");
-  await expect(p.getByText("내 신고 보기")).toBeVisible();
+  await expect(p.getByText("내 민원 보기")).toBeVisible();
   await approve(p, true);
 });
 test("E17 움직임 줄이기와 서랍 중단", async ({ page: p }) => {

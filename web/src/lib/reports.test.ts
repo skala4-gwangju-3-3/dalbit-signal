@@ -29,7 +29,7 @@ function delta(prev: S["ReportList"], seconds: number): S["ReportList"] {
 }
 
 test.each(["received", "assigned", "acked", "resolved"] as const)(
-  "%s: 변경 행 없이 회신 기한을 넘긴 경우에만 자치구로 인계한다",
+  "%s: 변경 행 없이 회신 기한을 넘긴 경우에만 지자체로 이관한다",
   (status) => {
     const prev = list();
     prev.items[0].status = status;

@@ -157,7 +157,7 @@ const chooseArea = (area: keyof typeof areaOptions) =>
   updateView({ area, zone: undefined });
 const queueLabels = {
   pending: "처리할 것",
-  escalated: "자치구 인계",
+  escalated: "지자체 이관",
   replied: "회신 완료",
   all: "전체",
 };
@@ -394,7 +394,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         <section className="panel queue">
           <div className="row between">
             <h2 aria-live="polite">
-              신고{ready ? ` ${formatNumber(visible.length)}건` : ""}
+              민원{ready ? ` ${formatNumber(visible.length)}건` : ""}
             </h2>
             <div className="row">
               <small>유형</small>
@@ -445,7 +445,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                   />
                 ) : queue === "pending" && !visible.length ? (
                   <div className="queue-empty">
-                    <EmptyState>지금 처리할 신고가 없어요</EmptyState>
+                    <EmptyState>지금 처리할 민원이 없어요</EmptyState>
                     <Button onClick={() => selectQueue("all")}>
                       전체 보기
                     </Button>
@@ -453,10 +453,10 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                 ) : !visible.length ? (
                   <EmptyState>
                     {queue === "escalated"
-                      ? "자치구로 넘긴 신고가 없습니다"
+                      ? "지자체 이관한 민원이 없습니다"
                       : queue === "replied"
-                        ? "회신을 마친 신고가 없습니다"
-                        : "조건에 맞는 신고가 없습니다"}
+                        ? "회신을 마친 민원이 없습니다"
+                        : "조건에 맞는 민원이 없습니다"}
                   </EmptyState>
                 ) : undefined
               }
@@ -513,7 +513,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
               <label>
                 <input
                   type="checkbox"
-                  aria-label={`가상 신고 ${syntheticCount}건 포함`}
+                  aria-label={`가상 민원 ${syntheticCount}건 포함`}
                   checked={synthetic}
                   onChange={(e) =>
                     updateView({
@@ -521,13 +521,13 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                     })
                   }
                 />{" "}
-                가상 신고 포함
+                가상 민원 포함
               </label>
               <details className="help">
-                <summary aria-label="가상 신고 안내">ⓘ</summary>
+                <summary aria-label="가상 민원 안내">ⓘ</summary>
                 <p>
-                  가상 신고 {syntheticCount}건은 시험을 위해 만든 자료입니다.
-                  선택을 풀면 신고 목록과 지표에서 빠집니다.
+                  가상 민원 {syntheticCount}건은 시험을 위해 만든 자료입니다.
+                  선택을 풀면 민원 목록과 지표에서 빠집니다.
                 </p>
               </details>
             </div>
@@ -535,7 +535,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
           {metrics.data && (
             <MetaList
               items={[
-                ["신고", `${formatNumber(metrics.data.received)}건`],
+                ["민원", `${formatNumber(metrics.data.received)}건`],
               ]}
             />
           )}
@@ -546,7 +546,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         </section>
       </div>
       {id && (
-        <Drawer title="신고 상세" close={() => inspect("")}>
+        <Drawer title="민원 상세" close={() => inspect("")}>
           <Detail
             me={me}
             id={id}
@@ -619,7 +619,7 @@ function PeriodReport({ now, places }: { now: string; places?: number }) {
                   : "전체 상권",
               ],
               [
-                "가상 신고",
+                "가상 민원",
                 metrics.include_synthetic
                   ? `${formatNumber(metrics.synthetic_count)}건 포함`
                   : null,
@@ -667,7 +667,7 @@ function PeriodReport({ now, places }: { now: string; places?: number }) {
           {!!metrics.by_category?.length && (
             <Bars
               categories
-              name="신고가 많은 유형"
+              name="민원이 많은 유형"
               values={[...metrics.by_category]
                 .sort((a, b) => b.count - a.count)
                 .slice(0, 3)
@@ -753,11 +753,11 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
       </div>
       <Bars
         categories
-        name="유형별 신고"
+        name="유형별 민원"
         values={d.by_category.map((x) => [category[x.category], x.count])}
       />
       <Bars
-        name="시간대별 신고"
+        name="시간대별 민원"
         values={d.by_hour.map((x) => [String(x.hour), x.count])}
       />
       <section className="hotspots">
@@ -772,7 +772,7 @@ function Metrics({ d, actions }: { d: S["MetricsSummary"]; actions: boolean }) {
         {spots.length ? (
           <div className="spot-list">{spots.slice(0, 5)}</div>
         ) : (
-          <small>반복된 신고가 없습니다</small>
+          <small>반복된 민원이 없습니다</small>
         )}
         {all && (
           <Drawer title="반복 지점" close={() => show(false)}>

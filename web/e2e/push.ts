@@ -242,7 +242,7 @@ async function intercept(page: Page, role: S["Role"] = "ops", denied = false) {
     }
     if (path === "/ops/brief")
       return json({
-        text: `${url.searchParams.get("area_id")} 신고 2건`,
+        text: `${url.searchParams.get("area_id")} 민원 2건`,
         url: "/ops",
         generated_at: now,
       });
@@ -531,7 +531,7 @@ export function p10Tests() {
     expect(state.writes).toEqual([]);
   });
 
-  test("P10 자치구 공유 취소는 오류나 복사 없이 끝난다", async ({ page }) => {
+  test("P10 지자체 공유 취소는 오류나 복사 없이 끝난다", async ({ page }) => {
     await intercept(page, "gu");
     await page.goto("/ops?area=all");
     await page.evaluate(() =>
@@ -545,7 +545,7 @@ export function p10Tests() {
     await button(page, "현황 공유").click();
     await expect
       .poll(() => page.evaluate(() => sessionStorage.getItem("share")))
-      .toBe("all 신고 2건");
+      .toBe("all 민원 2건");
     await expect(button(page, "현황 공유")).toBeEnabled();
     await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     expect(
@@ -567,7 +567,7 @@ export function p10Tests() {
       page.getByText("복사했어요. 단톡방에 붙여 넣으세요"),
     ).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem("copy"))).toBe(
-      `${area_id} 신고 2건`,
+      `${area_id} 민원 2건`,
     );
     const bell = page.locator(".notifications summary");
     await expect(bell).toContainText("알림 4건");
@@ -576,7 +576,7 @@ export function p10Tests() {
     await expect(panel).toContainText("넘겨받은 미처리 3건");
     await expect(panel).toContainText("곧 당번 시작");
     await widths(page);
-    await panel.getByText("새 신고").click();
+    await panel.getByText("새 민원").click();
     await expect(page.locator("dialog .timeline")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(bell).toContainText("알림 3건");
@@ -590,7 +590,7 @@ export function p10Tests() {
     ]);
   });
 
-  test("P10 신고 링크와 없는 신고·당번·예비·다음 근무", async ({ page }) => {
+  test("P10 민원 링크와 없는 민원·당번·예비·다음 근무", async ({ page }) => {
     const state = await intercept(page);
     for (const path of ["/ops", "/m"]) {
       state.role = path === "/m" ? "duty" : "ops";

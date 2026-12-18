@@ -14,7 +14,7 @@ async function chooser(page: Page) {
     await expect(page.getByText(guide)).toBeVisible();
   }
   await expect(card(page, "주민")).toBeVisible();
-  await expect(page.getByText("신고하고 처리 과정을 확인해요.")).toBeVisible();
+  await expect(page.getByText("민원을 내고 처리 과정을 확인해요.")).toBeVisible();
   await checkScreen(page, "guest");
 }
 
@@ -37,7 +37,7 @@ test("첫 화면에서 다섯 역할을 차례로 바꾼다", async ({ page, aut
   }
   await card(page, "주민").click();
   await expect(page).toHaveURL("/try");
-  await expect(page.locator('.journey [aria-current="step"]')).toContainText("주민 신고");
+  await expect(page.locator('.journey [aria-current="step"]')).toContainText("주민 민원");
   expect(auth).toEqual(Object.keys(roles).map(() => guestPath));
 });
 
@@ -45,7 +45,7 @@ test("잘못된 역할은 선택 화면, 연속 클릭은 인증 한 번, 나가
   await page.goto("/guest?role=unknown");
   await chooser(page);
   expect(auth).toEqual([]);
-  await asGuest(page, "ops", () => card(page, "상인회 운영").dblclick());
+  await asGuest(page, "ops", () => card(page, "운영").dblclick());
   await bar(page).getByRole("button", { name: "나가기" }).click();
   await expect(page).toHaveURL("/");
   expect(auth).toEqual([guestPath, "/api/v1/auth/logout"]);
@@ -55,7 +55,7 @@ test("잘못된 역할은 선택 화면, 연속 클릭은 인증 한 번, 나가
 test("QR 인쇄 주소는 설명과 예시만 제공한다", async ({ page, auth }) => {
   await asGuest(page, "ops", () => page.goto("/guest?role=ops"));
   await page.goto("/ops/print/qr");
-  await expect(page.getByText("구역마다 붙이는 신고용 QR을 인쇄하는 화면이에요")).toBeVisible();
+  await expect(page.getByText("구역마다 붙이는 민원용 QR을 인쇄하는 화면이에요")).toBeVisible();
   await expect(page.locator("main").getByRole("img")).toHaveCount(1);
   await expect(page.locator("canvas")).toHaveCount(0);
   await checkScreen(page, "ops-qr");
@@ -116,7 +116,7 @@ for (const role of ["resident", "gu", "ops"] as const) {
     await button("예시 문장 넣기").click();
     const calls = await sandboxUI(page);
     for (const [stage, actions] of [
-      ["주민 신고", ["보내기"]],
+      ["주민 민원", ["보내기"]],
       ["가게 열람·조치", ["열람 확인", "조치 완료"]],
       ["당번 회신 승인", ["초안 만들기", "회신 승인"]],
       ["주민이 회신 받음", []],
@@ -130,7 +130,7 @@ for (const role of ["resident", "gu", "ops"] as const) {
     await expect(page.locator(".excerpt")).not.toBeEmpty();
     expect(auth).toEqual([]);
     if (role === "resident") return;
-    await expect(page.getByText("24시간 안에 회신이 없으면 자치구로 넘어가요.")).toBeVisible();
+    await expect(page.getByText("24시간 안에 회신하지 못하면 지자체 이관 목록에 올라가요.")).toBeVisible();
     await expect(page.getByText("상권 전체 신호는 운영 화면에서 봐요.")).toBeVisible();
     const link = page.getByRole("link", { name: new RegExp(`${roles[role].name} 화면 보기`) });
     await expect(link).toHaveAttribute("href", `/guest?role=${role}`);

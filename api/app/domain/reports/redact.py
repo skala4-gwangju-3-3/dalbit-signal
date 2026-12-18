@@ -11,7 +11,7 @@ from typing import Any
 
 from app.domain.ai.intake import mask_pii_regex
 
-HIDDEN_SUMMARY = "개인정보가 포함된 신고예요(요약 숨김)"
+HIDDEN_SUMMARY = "개인정보가 포함된 민원이에요(요약 숨김)"
 _ADDR = "[상세주소]"
 
 # 12번지, 12-3번지

@@ -174,7 +174,7 @@ async def create_report(
         if z is None:
             raise ApiError(404, "INVALID_QR")
         if not z["accepting"]:
-            raise ApiError(409, "CONFLICT_STATE", "지금은 신고를 받지 않는 구역이에요.")
+            raise ApiError(409, "CONFLICT_STATE", "지금은 민원을 받지 않는 구역이에요.")
         raise ApiError(500, "INTERNAL")
     await push.push_now([row["id"]])  # 커밋 뒤 최대 4초(가게·당번·운영 기기). 실패해도 접수 응답은 그대로
     return _with_did(json_response(_create_body(row["public_code"], row["created_at"], row["reply_due_at"], row["emergency_notice"]), 201), request, new_did)

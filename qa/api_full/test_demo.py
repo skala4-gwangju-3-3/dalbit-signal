@@ -31,9 +31,9 @@ def test_api35_age_validation_and_non_demo_409(api, qr):
     r = api("ops").post(f"/api/v1/demo/reports/{NOPE}/age", json={"minutes": 1200})
     assert r.status_code == 404
     validate_response("demoAgeReport", 404, r.json())
-    b = new_report(qr, "시연 아닌 신고 시간 이동 거부 시험")
+    b = new_report(qr, "시연 아닌 민원 시간 이동 거부 시험")
     r = api("ops").post(f"/api/v1/demo/reports/{report_id(b['public_code'])}/age", json={"minutes": 1200})
-    assert r.status_code == 409, "시연 신고가 아니면 시간 이동 409"
+    assert r.status_code == 409, "시연 민원이 아니면 시간 이동 409"
     validate_response("demoAgeReport", 409, r.json())
 
 
@@ -111,7 +111,7 @@ def test_api37_sandbox_many_per_ip():
 def test_api35_age_20h_24h_back(api):
     """[O-11][RT-04][DEMO-09] 시연 신고 한 건만 +20h(경고)→+24h(인계)→되돌리기, 다른 시연 신고는 그대로."""
     ids = _demo_case_ids()
-    assert ids, "시연 신고가 없다(시연 초기화 필요)"
+    assert ids, "시연 민원이 없다(시연 초기화 필요)"
     rid = ids[0]
     other = ids[1] if len(ids) > 1 else None
     before_other = api("ops").get(f"/api/v1/reports/{other}").json() if other else None
@@ -142,6 +142,6 @@ def test_api34_reset_ok_and_clean(api):
     items = api("ops").get("/api/v1/reports?limit=200").json()["items"]
     assert not any("[QA" in (i.get("summary_ko") or "") for i in items)
     non_syn = [i for i in items if not i["is_synthetic"]]
-    assert sorted(i["id"] for i in non_syn) == sorted(j["demo_case_ids"]), "초기화 뒤 합성 아닌 신고는 시연 3건뿐"
+    assert sorted(i["id"] for i in non_syn) == sorted(j["demo_case_ids"]), "초기화 뒤 합성 아닌 민원은 시연 3건뿐"
     left = sql("select count(*)::int as n from app.reports where archived_at is null and not is_synthetic and not is_demo_case and not is_sandbox")[0]["n"]
     assert left == 0

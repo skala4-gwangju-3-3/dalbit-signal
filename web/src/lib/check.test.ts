@@ -115,8 +115,8 @@ test("폴링 간격과 정지", () => {
   expect(interval(15000)).toBe(15000);
 });
 test("다시 보낼 때만 같은 키", () => {
-  const d = draft("신고");
-  expect(draft("신고", d).key).toBe(d.key);
+  const d = draft("민원");
+  expect(draft("민원", d).key).toBe(d.key);
   expect(draft("변경", d).key).not.toBe(d.key);
 });
 test("MSW 직원 POST 위조 방지", async () => {

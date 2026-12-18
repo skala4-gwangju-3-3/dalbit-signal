@@ -124,7 +124,7 @@ def detail(
     elif lang_ko:
         src = "template"
     else:
-        src = None if summary.startswith("외국어 신고(번역 없음)") else "luna"
+        src = None if summary.startswith(("외국어 민원(번역 없음)", "외국어 신고(번역 없음)")) else "luna"
     out.update(
         {
             "text_masked": text_masked,

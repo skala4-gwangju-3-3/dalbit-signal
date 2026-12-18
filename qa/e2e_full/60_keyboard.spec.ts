@@ -4,12 +4,12 @@ import { focusVisible, RECEIPT, tabTo } from "./helpers_ui";
 // 키보드만(Tab/Shift+Tab/Enter/Space/Escape) — 마우스 클릭 없음. 줄이 많은 목록은 locator.focus()로 그 줄에 포커스만 옮긴다(클릭 아님).
 test.afterEach(() => assertClean());
 
-test("[R-04][R-10][X-06] 키보드: 주민 QR → 글 → 보내기 → 접수증 → 내 신고", async ({ browser }) => {
+test("[R-04][R-10][X-06] 키보드: 주민 QR → 글 → 보내기 → 접수증 → 내 민원", async ({ browser }) => {
   const { page } = await open(browser, null);
   await page.goto("/r/" + qrToken());
   await expect(page.getByRole("button", { name: /보내기/ })).toBeVisible();
-  expect(await tabTo(page, (e) => e.tag === "TEXTAREA"), "Tab 으로 신고 칸 도달").toBe(true);
-  await focusVisible(page, "신고 칸");
+  expect(await tabTo(page, (e) => e.tag === "TEXTAREA"), "Tab 으로 민원 칸 도달").toBe(true);
+  await focusVisible(page, "민원 칸");
   await page.keyboard.type(`${QA_TAG} 키보드 점검 ${kstStamp()} 골목에 쓰레기가 쌓였어요`);
   expect(await tabTo(page, (e) => /보내기/.test(e.text), 5), "Tab 으로 보내기 도달").toBe(true);
   await focusVisible(page, "보내기");
@@ -20,8 +20,8 @@ test("[R-04][R-10][X-06] 키보드: 주민 QR → 글 → 보내기 → 접수�
   track(code);
   await expect(h, "접수증 번호로 포커스 이동").toBeFocused();
   await shot(page, "60-키보드-접수증");
-  expect(await tabTo(page, (e) => /내 신고/.test(e.text), 6), "Tab 으로 '내 신고 보기'").toBe(true);
-  await focusVisible(page, "내 신고 보기");
+  expect(await tabTo(page, (e) => /내 민원/.test(e.text), 6), "Tab 으로 '내 민원 보기'").toBe(true);
+  await focusVisible(page, "내 민원 보기");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/s\//);
   await expect(page.locator("body")).toContainText(code);
@@ -65,7 +65,7 @@ test("[M-03][M-04][D-04][D-06][X-06] 키보드: 가게 열람 → 조치 완료 
   const drow = duty.locator("article").filter({ hasText: c.code });
   await expect(drow).toBeVisible({ timeout: 15000 });
   await drow.locator(".record").focus();
-  await focusVisible(duty, "신고 줄");
+  await focusVisible(duty, "민원 줄");
   await duty.keyboard.press("Enter");
   const details = duty.locator(".details");
   await expect(details.getByRole("heading", { level: 2 })).toContainText(c.code);
@@ -83,7 +83,7 @@ test("[M-03][M-04][D-04][D-06][X-06] 키보드: 가게 열람 → 조치 완료 
   expect(await tabTo(duty, (e) => e.text === "회신 승인", 6), "Tab 으로 회신 승인").toBe(true);
   await focusVisible(duty, "회신 승인");
   await duty.keyboard.press("Enter");
-  const confirm = duty.getByRole("dialog", { name: /신고자에게/ });
+  const confirm = duty.getByRole("dialog", { name: /민원인에게/ });
   await expect(confirm).toBeVisible();
   expect(await tabTo(duty, (e) => e.text === "회신 승인", 4), "대화 상자 안 회신 승인").toBe(true);
   await focusVisible(duty, "확인 회신 승인");

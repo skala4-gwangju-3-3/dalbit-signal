@@ -68,5 +68,5 @@ async def summarize_foreign(mode: str, text: str, lang: str, timeout_s: float) -
             return SummaryOut(str(row["summary_ko"])[:120], 0, 0, 1, "recorded", 0.0)
     if mode in ("mock", "recorded"):
         rc = rule_classify(text)
-        return SummaryOut(make_summary_ko(f"({lang}) 외국어 신고, 유형 {rc.category}")[:120], 0, 0, 1, "mock", 0.0)
+        return SummaryOut(make_summary_ko(f"({lang}) 외국어 민원, 유형 {rc.category}")[:120], 0, 0, 1, "mock", 0.0)
     raise AiCallError("timeout")
