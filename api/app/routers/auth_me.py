@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 import httpx
@@ -106,11 +106,16 @@ async def login(body: LoginRequest, request: Request):
     return resp_out
 
 
+class GuestLoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["merchant", "duty", "ops", "gu"] = "ops"
+
+
 GUEST_IP_LIMIT = 120  # 같은 IP 10분(행사장 한 와이파이 = 한 IP라 넉넉히)
 
 
 @router.post("/api/v1/auth/guest")
-async def guest_login(request: Request):
+async def guest_login(request: Request, body: GuestLoginRequest | None = None):
     """심사용 둘러보기. 대회 규칙 '시연 URL은 로그인 없이 바로 사용'에 맞춰 비밀번호 없이
     운영 상황판을 보기 전용으로 연다. 쿠키마다 다른 손님 id(속도 제한이 서로 안 섞이게),
     바꾸는 요청은 auth._guest_auth 가 전부 403. 끄려면 app.settings features.guest_view=false."""
@@ -120,12 +125,22 @@ async def guest_login(request: Request):
     ok, retry = mem_hit(f"guest:ip:{key_hash(client_ip(request))}", GUEST_IP_LIMIT, LOGIN_WINDOW_S)
     if not ok:
         raise ApiError(429, "RATE_LIMITED", retry_after_s=retry, headers=rl_headers(GUEST_IP_LIMIT))
+    role = body.role if body else "ops"
+    store_id: str | None = None
+    if role == "merchant":
+        # 시연 가게 A: 성수 2구역의 활성 가게 중 이름순 첫 번째(운영 DB 기준 '성수 2구역 가게 A').
+        async with db.tx() as conn:
+            cur = await conn.execute("select id from app.stores where active and zone_id = 'SS-2' order by display_name, id limit 1")
+            row = await cur.fetchone()
+        if row is None:
+            raise ApiError(404, "NOT_FOUND")
+        store_id = str(row["id"])
     gid = str(uuid4())
-    principal = auth.guest_principal(gid)
+    principal = auth.guest_principal(gid, role, store_id)
     resp_out = json_response(await build_me(principal), cache="no-store")
     secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
     resp_out.set_cookie(
-        auth.COOKIE_NAME, auth.seal_guest(gid),
+        auth.COOKIE_NAME, auth.seal_guest(gid, role, store_id),
         max_age=auth.COOKIE_MAX_AGE, httponly=True, secure=secure, samesite="lax", path="/",
     )
     return resp_out

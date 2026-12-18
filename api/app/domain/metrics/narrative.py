@@ -593,7 +593,7 @@ async def _store_put(key: bytes, table_hash_: str, text: str) -> None:
         await conn.execute("update app.ai_cache set result = %s where key = %s", (Jsonb({"text": text, "table_hash": table_hash_}), key))
 
 
-async def make(m: dict[str, Any], frm: date, to: date, *, force: bool = False) -> Narrative:
+async def make(m: dict[str, Any], frm: date, to: date, *, force: bool = False, allow_ai: bool = True) -> Narrative:
     """compute_summary 결과(m)와 기간(KST 날짜)으로 문장을 만든다. 예외를 밖으로 내지 않는다.
     force=True는 직원 '다시 만들기'(15분 규칙 대신 60초 규칙)."""
     table: dict[str, Any] | None = None
@@ -605,6 +605,8 @@ async def make(m: dict[str, Any], frm: date, to: date, *, force: bool = False) -
         env = ai_mode.get_env()
         model = openai.writer_model()
         h = table_hash(table, model)
+        if not allow_ai:  # 둘러보기: 이미 만든 문장(메모리 캐시)만 보여 주고, AI 호출·DB 캐시 쓰기는 하지 않는다
+            return _get(h) or _from_template(table, "guest")
         if not force:
             hit = _get(h)
             if hit is not None:

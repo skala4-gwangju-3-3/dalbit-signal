@@ -57,21 +57,36 @@ def seal_session(access_token: str, refresh_token: str | None) -> str:
     return _fernet().encrypt(payload).decode()
 
 
-def seal_guest(guest_id: str) -> str:
-    """심사용 둘러보기 쿠키. 비밀번호·Supabase 토큰 없이 서버 키로만 봉인한다(위조 불가)."""
-    return _fernet().encrypt(json.dumps({"guest": guest_id}).encode()).decode()
+def seal_guest(guest_id: str, role: str = "ops", store_id: str | None = None) -> str:
+    """심사용 둘러보기 쿠키. 비밀번호·Supabase 토큰 없이 서버 키로만 봉인한다(위조 불가).
+    역할(role)·시연 가게(store)도 봉인 안에 넣는다. 클라이언트가 바꿀 수 없다."""
+    body: dict[str, str] = {"guest": guest_id, "role": role}
+    if store_id:
+        body["store"] = store_id
+    return _fernet().encrypt(json.dumps(body).encode()).decode()
 
 
 GUEST_NAME = "둘러보기(보기 전용)"
 READ_ONLY_MSG = "둘러보기는 보기만 할 수 있어요. 처리·회신 버튼은 직원 로그인 뒤 쓸 수 있어요."
 
 
-def guest_principal(guest_id: str) -> Principal:
+# 둘러보기 역할: 보이는 상권. 가게는 시연 가게 한 곳(store_id)의 신고만 본다.
+GUEST_ROLES = ("merchant", "duty", "ops", "gu")
+GUEST_DUTY_AREAS = ("seongsu-cafe", "kondae")  # 시연 당번이 맡은 두 상권
+
+
+def guest_principal(guest_id: str, role: str = "ops", store_id: str | None = None) -> Principal:
     from app.core.areas import AREA_ORDER
 
+    if role not in GUEST_ROLES:
+        raise ValueError(role)
+    if role == "merchant" and not store_id:
+        raise ValueError("store")  # 가게 둘러보기는 가게가 없으면 전체 신고가 보인다 → 만들지 않는다
+    areas = list(GUEST_DUTY_AREAS) if role in ("merchant", "duty") else list(AREA_ORDER)
     return Principal(
-        user_id=UUID(guest_id), role="ops", display_name=GUEST_NAME, store_id=None,
-        area_ids=list(AREA_ORDER), via="cookie", read_only=True,
+        user_id=UUID(guest_id), role=role, display_name=GUEST_NAME,
+        store_id=UUID(store_id) if role == "merchant" else None,
+        area_ids=areas, via="cookie", read_only=True,
     )
 
 
@@ -171,7 +186,7 @@ async def authenticate(request: Request) -> Principal:
         if raw:
             sess = unseal_session(raw)
             if sess and sess.get("guest"):
-                return _guest_auth(request, str(sess["guest"]))
+                return _guest_auth(request, str(sess["guest"]), str(sess.get("role") or "ops"), sess.get("store"))
             if sess:
                 token, refresh, via = sess.get("at"), sess.get("rt"), "cookie"
     if not token:
@@ -206,9 +221,9 @@ async def authenticate(request: Request) -> Principal:
 GUEST_WRITE_ALLOWED = ("/api/v1/auth/logout", "/api/v1/auth/guest")
 
 
-def _guest_auth(request: Request, guest_id: str) -> Principal:
+def _guest_auth(request: Request, guest_id: str, role: str = "ops", store_id: str | None = None) -> Principal:
     try:
-        p = guest_principal(guest_id)
+        p = guest_principal(guest_id, role, store_id)
     except ValueError:
         raise ApiError(401, "UNAUTHENTICATED") from None
     if request.method not in ("GET", "HEAD", "OPTIONS"):

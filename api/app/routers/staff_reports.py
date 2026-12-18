@@ -234,7 +234,7 @@ async def get_report(rid: RidPath, request: Request, p: Principal = require_role
         d = await load_detail(conn, rid, p)
         cur = await conn.execute("select status::text as s from app.reports where id = %s", (rid,))
         raw = (await cur.fetchone() or {}).get("s")
-        if raw != d["status"]:  # 읽는 시각에 기한이 넘었으면 지금 반영(스케줄러가 멈춰도 같은 결과)
+        if raw != d["status"] and not p.read_only:  # 읽는 시각에 기한이 넘었으면 지금 반영(스케줄러가 멈춰도 같은 결과). 둘러보기는 쓰지 않는다
             await conn.execute("select app.sla_tick(%s)", (rid,))
             d = await load_detail(conn, rid, p)
     return json_response(d, cache=PRIVATE_NO_STORE)

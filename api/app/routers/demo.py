@@ -68,7 +68,7 @@ DEMO_ROSTER_AREAS = ["seongsu-cafe", "kondae"]
 DEMO_ROSTER_HOURS = 8
 
 
-async def rebuild_demo_roster(conn: Any, actor: UUID | None) -> int:
+async def rebuild_demo_roster(conn: Any, actor: UUID | None, now: datetime | None = None) -> int:
     """성수·건대의 '지금부터 8시간' 근무 칸을 무대 휴대폰 당번(settings.demo_duty.primary)=주, backup=예비로 다시 만든다.
     겹치는 칸은 잘라 낸다(앞 칸은 지금에서 끝, 뒤 칸은 8시간 뒤부터). 계정이 없으면 건드리지 않는다."""
     dd = await appsettings.get("demo_duty", {}) or {}
@@ -80,11 +80,18 @@ async def rebuild_demo_roster(conn: Any, actor: UUID | None) -> int:
     if primary not in ok:
         return 0
     backup = backup if backup in ok and backup != primary else None
-    t0 = datetime.now(UTC).replace(second=0, microsecond=0)
+    t0 = (now or datetime.now(UTC)).replace(second=0, microsecond=0)
     t1 = t0 + timedelta(hours=DEMO_ROSTER_HOURS)
     a = DEMO_ROSTER_AREAS
     cur = await conn.execute("select count(*)::int as n from app.duty_roster where area_id = any(%s) and starts_at < %s and ends_at > %s", (a, t1, t0))
     before = (await cur.fetchone() or {"n": 0})["n"]
+    # 앞서 초기화가 만든 칸(roster_changes 'demo_reset' 과 created_at 이 같은 칸)이 지금을 지나고 있으면 자르지 않고 지운다.
+    # 자르면 초기화할 때마다 1~3분짜리 칸이 하나씩 남는다(운영 QA 12/18 02:41~02:48 에 8줄). 원래 근무표 칸은 건드리지 않는다.
+    await conn.execute(
+        "delete from app.duty_roster d where d.area_id = any(%s) and d.ends_at > %s and exists (select 1 from app.roster_changes rc "
+        "where rc.reason = 'demo_reset' and rc.area_id = d.area_id and rc.created_at = d.created_at)",
+        (a, t0),
+    )
     await conn.execute(
         "insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id, created_at) "
         "select area_id, %s, ends_at, user_id, backup_user_id, created_at from app.duty_roster where area_id = any(%s) and starts_at < %s and ends_at > %s",
@@ -93,7 +100,7 @@ async def rebuild_demo_roster(conn: Any, actor: UUID | None) -> int:
     await conn.execute("update app.duty_roster set ends_at = %s where area_id = any(%s) and starts_at < %s and ends_at > %s", (t0, a, t0, t0))
     await conn.execute("update app.duty_roster set starts_at = %s where area_id = any(%s) and starts_at >= %s and starts_at < %s and ends_at > %s", (t1, a, t0, t1, t1))
     await conn.execute("delete from app.duty_roster where area_id = any(%s) and starts_at >= %s and ends_at <= %s", (a, t0, t1))
-    await conn.execute("delete from app.duty_roster where area_id = any(%s) and ends_at - starts_at < interval '1 minute'", (a,))
+    await conn.execute("delete from app.duty_roster where area_id = any(%s) and ends_at - starts_at < interval '15 minutes'", (a,))
     async with conn.cursor() as c2:
         await c2.executemany(
             "insert into app.duty_roster (area_id, starts_at, ends_at, user_id, backup_user_id) values (%s, %s, %s, %s, %s)",

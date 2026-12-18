@@ -113,5 +113,5 @@ async def get_monthly_report(request: Request, from_: date = Query(alias="from")
     async with db.tx() as conn:
         m = await compute_summary(conn, frm, end, True)
     # 문장은 DB 연결을 놓은 뒤에 만든다(AI를 기다리는 동안 연결을 잡고 있지 않는다). 실패하면 narrative는 null이고 표는 그대로 나간다.
-    nar = await narrative.make(m, from_, to)
+    nar = await narrative.make(m, from_, to, allow_ai=not p.read_only)
     return json_response({"metrics": m, "narrative": nar.text, "narrative_checked": nar.checked, "control_area": None}, cache=PRIVATE_NO_STORE)
