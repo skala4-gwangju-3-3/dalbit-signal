@@ -34,6 +34,9 @@ class AreaInputs:
     history: dict[tuple[date, int, str], int] = field(default_factory=dict)
     last_fetched_at: datetime | None = None
     fail_streak: int = 0
+    pop_mode: str = "live"  # live | borrowed | pattern (app.areas.pop_mode)
+    pop_source_name: str | None = None  # borrowed: 값을 빌려 온 관측 장소 이름
+    pattern: dict[tuple[int, int], str] = field(default_factory=dict)  # pattern: {(요일 0=월, 시): 혼잡 단계}
 
 
 @dataclass
@@ -69,7 +72,37 @@ def _parse_t(text: Any) -> datetime | None:
 def population_axis(
     area: AreaInputs, target_date: date, hour: int, cfg: dict[str, Any], what_if: r.WhatIf
 ) -> dict[str, Any]:
-    """{score, label, basis, typical_days, input}. 순서: 가정 → 예측 → 같은 요일·시각 중앙값 → 모든 밤 중앙값 → 없음."""
+    """{score, label, basis, typical_days, input}. 순서: 가정 → 예측 → 같은 요일·시각 중앙값 → 모든 밤 중앙값 → 없음.
+
+    평소 패턴(pop_mode=pattern)은 가정 다음에 그 칸의 (요일, 시) 단계를 쓴다. 빌려 쓰는 상권은 같은 순서에 출처 이름만 입력 끝에 붙인다.
+    """
+    if area.pop_mode == "pattern":
+        return _pattern_axis(area, target_date, hour, cfg, what_if)
+    res = _live_axis(area, target_date, hour, cfg, what_if)
+    if area.pop_mode == "borrowed" and area.pop_source_name and what_if.congest is None and res["basis"] != "none":
+        res["input"] = f"{res['input']}({area.pop_source_name} 값)"
+    return res
+
+
+def _pattern_axis(area: AreaInputs, target_date: date, hour: int, cfg: dict[str, Any], what_if: r.WhatIf) -> dict[str, Any]:
+    if what_if.congest is not None:
+        return {"score": r.congest_to_score(what_if.congest, cfg), "label": what_if.congest, "basis": "forecast", "typical_days": None, "input": f"'{what_if.congest}'(가정값)"}
+    tdt = target_datetime(target_date, hour)  # 0~5시는 다음 날 달력 요일
+    lvl = area.pattern.get((tdt.weekday(), tdt.hour))
+    if lvl is not None and lvl in cfg["congest_score"]:
+        return {
+            "score": r.congest_to_score(lvl, cfg),
+            "label": lvl,
+            "basis": "pattern",
+            "typical_days": None,
+            "input": f"'{lvl}'({r.PATTERN_TAG})",
+        }
+    return {"score": None, "label": None, "basis": "none", "typical_days": None, "input": "자료 없음"}
+
+
+def _live_axis(
+    area: AreaInputs, target_date: date, hour: int, cfg: dict[str, Any], what_if: r.WhatIf
+) -> dict[str, Any]:
     if what_if.congest is not None:
         return {
             "score": r.congest_to_score(what_if.congest, cfg),
@@ -231,6 +264,7 @@ def compute_cell(
         noise_db=nz["db"],
         weather_text=wx["text"],
         assumed=wi.active,
+        pop_source=area.pop_source_name if area.pop_mode == "borrowed" else None,
     )
     res_in = (
         f"주택가 {r.ADJACENCY_KO[zone.adjacency]} · 주거 비율 {zone.ratio:g}" if res_score is not None and zone.ratio is not None else "자료 없음"

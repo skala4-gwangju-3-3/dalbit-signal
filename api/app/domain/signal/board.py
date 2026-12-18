@@ -6,6 +6,8 @@ from typing import Any
 
 from app.domain.signal.rule_v1 import WhatIf
 
+LIVE_POP: dict[str, Any] = {"pop_mode": "live", "pop_source_name": None, "pop_note": None}  # 기존 5곳
+
 _CELL_KEYS = (
     "zone_id", "hour", "level", "score", "components", "weather_multiplier", "reason", "forecast_basis", "typical_days",
     "noise_basis", "sensors_used", "sensors_excluded",
@@ -40,6 +42,7 @@ def build_board(
     what_if: WhatIf | None,
     zones: list[dict[str, str]],
     cells: list[dict[str, Any]],
+    pop_fields: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     assumed = bool(what_if and what_if.active)
     return {
@@ -59,6 +62,7 @@ def build_board(
         "zones": zones,
         "hours": [int(h) for h in cfg["hours"]],
         "cells": [api_cell(c) for c in cells],
+        **(pop_fields or LIVE_POP),
     }
 
 
@@ -101,6 +105,7 @@ def build_public(
     freshness: str,
     cells: list[dict[str, Any]],
     now_hour: int,
+    pop_fields: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     hours = [int(h) for h in cfg["hours"]]
     worst = worst_by_hour(cells, hours)
@@ -116,6 +121,7 @@ def build_public(
         "rule_version": cfg["rule_version"],
         "night_hours": hours,
         "hours": [{"hour": c["hour"], "level": c["level"], "score": float(c["score"])} for c in worst],
+        **(pop_fields or LIVE_POP),
     }
     if worst:
         h_now = pick_now_hour(now_hour, [c["hour"] for c in worst])

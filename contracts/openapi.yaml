@@ -1529,17 +1529,27 @@ components:
              contains_money, contains_promise, contains_link, contains_pii]
     AreaId:
       type: string
-      enum: [seongsu-cafe, kondae, sadang, garosu, changdong]
+      enum: [seongsu-cafe, kondae, sadang, garosu, changdong, yj-kondae-mat, yj-sadang-orak, yj-sadang1, yj-serosu, yj-changdong-st, yj-sangbong]
       description: |
-        운영 상권 5곳(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
+        앞 5곳은 기준 상권(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). 뒤 6곳(yj-*)은 달빛야장 6곳(2026년 9월 선정)이며
+        기능 스위치 features.yajang(env YAJANG_AREAS)이 켜져 있을 때만 목록·신호·신고에 나온다. 꺼져 있으면 yj-* 는 422/404다.
+        yj-kondae-mat=건대 맛의거리(KM), yj-sadang-orak=사당오락(SO), yj-sadang1=사당1동 먹자골목(SM), yj-serosu=세로수길(SR),
+        yj-changdong-st=창동역 상점가(CS), yj-sangbong=상봉 먹자골목(SB).
+        기준 상권 5곳: seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
         sadang=사당역(POI029), garosu=가로수길(POI059), changdong=창동 신경제 중심지(POI079). 사당역·가로수길·창동은 2026-12-17에 추가했다.
+    PopMode:
+      type: string
+      enum: [live, borrowed, pattern]
+      description: |
+        인구 축의 출처. live=서울시 실시간(기존 5곳, 배지 없음), borrowed=가장 가까운 실시간 관측 장소의 값(배지 '실시간 · ○○ 값'),
+        pattern=11월 생활인구로 만든 같은 요일·같은 시간의 평소 수준(배지 '평소 패턴 · 실시간 아님', 점선 테두리·옅은 색).
     ZoneId:
       type: string
-      pattern: '^(SS|KD|SD|GR|CD)-[1-9]$'
-      description: 상권 접두어(SS 성수, KD 건대, SD 사당역, GR 가로수길, CD 창동)-구역 번호
+      pattern: '^(SS|KD|SD|GR|CD|KM|SO|SM|SR|CS|SB)-[1-9]$'
+      description: 상권 접두어(SS 성수, KD 건대, SD 사당역, GR 가로수길, CD 창동, KM 건대 맛의거리, SO 사당오락, SM 사당1동, SR 세로수길, CS 창동역 상점가, SB 상봉)-구역 번호
     PublicCode:
       type: string
-      pattern: '^(SS|KD|SD|GR|CD)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$'
+      pattern: '^(SS|KD|SD|GR|CD|KM|SO|SM|SR|CS|SB)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$'
       description: 사람이 읽는 접수번호. 예 SS2-K7QM(Crockford base32, I L O U 없음)
     StatusToken:
       type: string
@@ -1811,7 +1821,8 @@ components:
     PublicSignal:
       type: object
       additionalProperties: false
-      required: [area_id, area_name, date, run, level_now, freshness, fetched_at, data_time, rule_version, night_hours, hours]
+      required: [area_id, area_name, date, run, level_now, freshness, fetched_at, data_time, rule_version, night_hours, hours,
+                 pop_mode, pop_source_name, pop_note]
       properties:
         area_id: { $ref: '#/components/schemas/AreaId' }
         area_name: { type: string }
@@ -1833,6 +1844,13 @@ components:
           type: array
           items: { type: integer, minimum: 0, maximum: 23 }
           description: 오늘 밤에 보여 줄 모든 시간대(기본 18~05시, 18시부터 06시 전까지 12칸). hours에 없는 시각은 서울시 인구 예측이 닿지 않은 칸이라 '예측 없음'으로 보여 준다
+        pop_mode: { $ref: '#/components/schemas/PopMode' }
+        pop_source_name:
+          type: [string, 'null']
+          description: pop_mode=borrowed일 때 값을 빌려 온 관측 장소 이름(예 건대입구역). 그 밖에는 null
+        pop_note:
+          type: [string, 'null']
+          description: 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null
         hours:
           type: array
           description: 예측이 있는 시각만. 같은 시각에 점수가 가장 높은 구역의 값
@@ -2347,10 +2365,17 @@ components:
     Area:
       type: object
       additionalProperties: false
-      required: [id, name, poi_code, center, geom, zones, stores, sensors, open_restaurants]
+      required: [id, name, poi_code, center, geom, zones, stores, sensors, open_restaurants, pop_mode, pop_source_name, pop_note]
       properties:
         id: { $ref: '#/components/schemas/AreaId' }
         name: { type: string }
+        pop_mode: { $ref: '#/components/schemas/PopMode' }
+        pop_source_name:
+          type: [string, 'null']
+          description: pop_mode=borrowed일 때 값을 빌려 온 관측 장소 이름(예 건대입구역). 그 밖에는 null
+        pop_note:
+          type: [string, 'null']
+          description: 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null
         poi_code: { type: string, examples: [POI068] }
         center: { $ref: '#/components/schemas/LatLng' }
         geom: { $ref: '#/components/schemas/GeoJsonGeometry' }
@@ -2459,10 +2484,17 @@ components:
       type: object
       additionalProperties: false
       required: [area_id, area_name, date, run, rule_version, weights, thresholds, computed_at, fetched_at,
-                 data_time, freshness, assumed, zones, hours, cells]
+                 data_time, freshness, assumed, zones, hours, cells, pop_mode, pop_source_name, pop_note]
       properties:
         area_id: { $ref: '#/components/schemas/AreaId' }
         area_name: { type: string }
+        pop_mode: { $ref: '#/components/schemas/PopMode' }
+        pop_source_name:
+          type: [string, 'null']
+          description: pop_mode=borrowed일 때 값을 빌려 온 관측 장소 이름(예 건대입구역). 그 밖에는 null
+        pop_note:
+          type: [string, 'null']
+          description: 인구 축이 왜 이런지 한 줄 이유(화면 표시용). live면 null
         date: { type: string, format: date }
         run: { $ref: '#/components/schemas/SignalRun' }
         rule_version: { type: string }

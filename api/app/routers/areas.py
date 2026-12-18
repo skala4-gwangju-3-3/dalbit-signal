@@ -5,8 +5,9 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.core import db
-from app.core.areas import AREA_ORDER, known
+from app.core.areas import AREA_ORDER, known_visible, yajang_on
 from app.core.auth import Principal, require_roles
+from app.domain.signal.pop import PopInfo
 
 router = APIRouter()
 PRIVATE_SHORT = "private, max-age=30"
@@ -14,6 +15,7 @@ STAFF = require_roles("merchant", "duty", "ops", "gu")
 
 _SQL = """
 select a.id, a.name, a.poi_code, a.geom_source,
+       /*POP*/
        jsonb_build_object('lat', extensions.st_y(a.center), 'lng', extensions.st_x(a.center)) as center,
        extensions.st_asgeojson(a.geom)::jsonb as geom,
        coalesce((select jsonb_agg(jsonb_build_object(
@@ -38,10 +40,21 @@ select a.id, a.name, a.poi_code, a.geom_source,
 """
 
 
+# 스위치가 꺼져 있으면 pop_* 열을 읽지 않는다(아직 열이 없는 DB에서도 지금과 똑같이 동작). 켜져 있으면 app.areas의 열을 읽는다.
+_POP_OFF = "'live'::text as pop_mode, null::text as pop_source_name,"
+_POP_ON = (
+    "coalesce(a.pop_mode, 'live') as pop_mode,"
+    " (select s.name from app.areas s where s.id = a.pop_source_area_id and a.pop_mode = 'borrowed') as pop_source_name,"
+)
+
+
 @router.get("/api/v1/areas")
 async def list_areas(p: Principal = STAFF) -> JSONResponse:
-    ids = known(p.area_ids)
+    ids = await known_visible(p.area_ids)
+    sql = _SQL.replace("/*POP*/", _POP_ON if await yajang_on() else _POP_OFF)
     async with db.tx() as conn:
-        cur = await conn.execute(_SQL, {"ops": p.role == "ops" and not p.read_only, "ids": ids, "order": AREA_ORDER})
+        cur = await conn.execute(sql, {"ops": p.role == "ops" and not p.read_only, "ids": ids, "order": AREA_ORDER})
         rows = await cur.fetchall()
+    for r in rows:
+        r["pop_note"] = PopInfo(r["pop_mode"], None, r["pop_source_name"]).note  # live면 null
     return JSONResponse({"areas": rows}, headers={"Cache-Control": PRIVATE_SHORT})

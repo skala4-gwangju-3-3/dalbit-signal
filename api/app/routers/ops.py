@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from app.core import appsettings, db
-from app.core.areas import AREA_ORDER, is_area, known
+from app.core.areas import AREA_ORDER, is_visible, known_visible, visible_ids
 from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
@@ -46,7 +46,12 @@ async def get_ops_status(request: Request, p: Principal = require_roles("ops")):
     async with db.tx() as conn:
         cur = await conn.execute("select source, area_id, last_fetched_at, last_data_time, fail_streak from app.collector_state")
         states = {(r["source"], r["area_id"]): r for r in await cur.fetchall()}
-        cur = await conn.execute("select id from app.areas order by array_position(%s::text[], id) nulls last, id", (AREA_ORDER,))
+        # 수집 상태 표는 서울시 실시간 장소를 직접 부르는 상권만(새 6곳은 빌려 쓰거나 평소 패턴이라 수집 줄이 없다 → '자료 없음'으로 뜨지 않게).
+        shown = await visible_ids()
+        cur = await conn.execute(
+            "select id from app.areas where id = any(%s) and citydata_area_nm is not null order by array_position(%s::text[], id) nulls last, id",
+            (shown, AREA_ORDER),
+        )
         areas = [r["id"] for r in await cur.fetchall()]
         cur = await conn.execute("select job, last_run_at, last_status from app.cron_status()")
         cron = [{"job": r["job"], "last_run_at": iso(r["last_run_at"]), "last_status": r["last_status"]} for r in await cur.fetchall()]
@@ -138,11 +143,11 @@ def brief_text(now: datetime, since: datetime, counts: dict[str, int], duty_part
 
 @router.get("/api/v1/ops/brief")
 async def get_ops_brief(request: Request, area_id: str = "all", p: Principal = require_roles("ops", "gu")):
-    if area_id != "all" and not is_area(area_id):
+    if area_id != "all" and not await is_visible(area_id):
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "area_id", "reason": "invalid_value"}])
     if area_id != "all" and area_id not in (p.area_ids or []):
         raise ApiError(403, "FORBIDDEN", "맡은 상권이 아니에요.")
-    scope = [area_id] if area_id != "all" else known(p.area_ids)
+    scope = [area_id] if area_id != "all" else await known_visible(p.area_ids)
     now = datetime.now(UTC)
     since = night_start(now)
     k = now.astimezone(KST)
