@@ -516,7 +516,7 @@ body:has(.phone) > .banner {
   font-weight: 700;
 }
 .journey [aria-current] b {
-  background: var(--y-bg);
+  background: #fff;
   color: var(--brand);
   border-color: transparent;
 }
@@ -1705,8 +1705,13 @@ body [data-sonner-toaster][data-x-position="center"] {
   position:sticky;top:0;z-index:20;flex:none;
   display:flex;align-items:center;justify-content:center;gap:8px;
   padding:calc(6px + env(safe-area-inset-top)) 10px 6px;
-  background:var(--y-bg);color:var(--brand);font-size:14px;
+  /* Not yellow: yellow means a signal level in this app. Navy continues the nav. */
+  background:var(--brand);color:#fff;font-size:14px;
+  border-bottom:1px solid rgb(255 255 255 / .08);
 }
+.guest-bar button:not(:disabled) {background:transparent;color:#fff;border-color:rgb(255 255 255 / .38);}
+.guest-bar button:not(:disabled):hover {background:rgb(255 255 255 / .1);}
+.guest-bar button:focus-visible {outline:2px solid #fff;outline-offset:2px;}
 html:has(.guest-bar),.drawer:has(.guest-bar) {scroll-padding-top:calc(60px + env(safe-area-inset-top));}
 .guest-bar p {text-wrap:balance;}
 .guest-bar button {flex:none;}

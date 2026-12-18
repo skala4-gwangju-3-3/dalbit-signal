@@ -3,19 +3,43 @@
 .opening:target:has(~ main:empty) { display: block; order: 1; }
 .opening:target ~ main:empty { display: none; }
 
+/* One line on desktop: tag · role · note · actions. Narrow screens drop the
+   note, then the role description, before anything wraps. */
 .bar {
   flex-wrap: wrap;
   text-align: center;
 }
 
-.bar p { line-height: 1.4; }
-.bar p > span { display: block; }
+.bar p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 12px;
+  line-height: 1.4;
+}
+.tag {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.role b { font-weight: 700; }
+.note { color: rgb(255 255 255 / 0.72); }
 .bar .actions { display: flex; gap: inherit; }
 
 dialog[open]:has(.bar) {
   scroll-padding-top: calc(116px + env(safe-area-inset-top));
 }
 
+@media (max-width: 1279px) {
+  .note { display: none; }
+}
+@media (max-width: 899px) {
+  .desc { display: none; }
+}
 @media (max-width: 720px) {
   html:has(.bar) { scroll-padding-top: calc(116px + env(safe-area-inset-top)); }
 }
