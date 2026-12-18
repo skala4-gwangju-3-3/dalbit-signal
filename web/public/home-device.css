@@ -121,10 +121,9 @@
 @container (width < 440px) {
   .devices { aspect-ratio: 100 / 76; }
   .tablet { width: 85%; }
-  /* Keep the fixed help button clear of all three controls while scrolling. */
-  .device-steps { gap: 4px; margin: 12px 52px 4px 0; }
+  .device-steps { gap: 4px; margin: 12px auto 4px; justify-content: center; }
   .device-steps button { flex: 1 0 auto; white-space: nowrap; padding-inline: 4px; gap: 4px; }
-  .shots figcaption { margin-right: 52px; font-size: 13px; text-wrap: balance; }
+  .shots figcaption { font-size: 13px; text-align: center; text-wrap: balance; }
 }
 @container (width < 340px) {
   .device-steps button { padding-inline: 0; font-size: 13px; }
