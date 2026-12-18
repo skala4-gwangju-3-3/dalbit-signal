@@ -7,7 +7,7 @@
   "column_fit": "spread",
   "viewBox": [
    1760,
-   1264
+   1320
   ]
  },
  "participants": [
@@ -30,6 +30,11 @@
    "id": "push",
    "type": "external",
    "label": "웹 푸시"
+  },
+  {
+   "id": "mail",
+   "type": "external",
+   "label": "네이버 SMTP"
   },
   {
    "id": "api",
@@ -72,17 +77,17 @@
   },
   {
    "from": 682,
-   "to": 904,
+   "to": 960,
    "label": "초안·승인·회신"
   },
   {
-   "from": 940,
-   "to": 994,
+   "from": 996,
+   "to": 1050,
    "label": "기한 이관"
   },
   {
-   "from": 1030,
-   "to": 1168,
+   "from": 1086,
+   "to": 1224,
    "label": "민원 위험도"
   }
  ],
@@ -236,14 +241,30 @@
    "from": "api",
    "to": "res",
    "y": 886,
-   "label": "승인한 회신 (알림 켰으면 웹 푸시)",
+   "label": "승인한 회신 (내 민원에서 확인)",
    "variant": "return"
+  },
+  {
+   "id": "m25",
+   "from": "api",
+   "to": "mail",
+   "y": 914,
+   "label": "회신 메일 (선택·동의)",
+   "variant": "default"
+  },
+  {
+   "id": "m26",
+   "from": "mail",
+   "to": "res",
+   "y": 942,
+   "label": "메일: 접수 확인·진행 안내·최종 회신",
+   "variant": "dashed"
   },
   {
    "id": "m20",
    "from": "db",
    "to": "gu",
-   "y": 976,
+   "y": 1032,
    "label": "24시간 넘기면 지자체 이관 (1분마다 점검)",
    "variant": "default"
   },
@@ -251,7 +272,7 @@
    "id": "m21",
    "from": "db",
    "to": "api",
-   "y": 1066,
+   "y": 1122,
    "label": "매일 15시 예보 (pg_cron)",
    "variant": "dashed"
   },
@@ -259,7 +280,7 @@
    "id": "m22",
    "from": "api",
    "to": "db",
-   "y": 1094,
+   "y": 1150,
    "label": "신호 계산 저장 (규칙 v1)",
    "variant": "default"
   },
@@ -267,7 +288,7 @@
    "id": "m23",
    "from": "store",
    "to": "api",
-   "y": 1122,
+   "y": 1178,
    "label": "민원 위험도, 오늘 할 일",
    "variant": "default"
   },
@@ -275,7 +296,7 @@
    "id": "m24",
    "from": "api",
    "to": "store",
-   "y": 1150,
+   "y": 1206,
    "label": "신호 · 할 일",
    "variant": "return"
   }

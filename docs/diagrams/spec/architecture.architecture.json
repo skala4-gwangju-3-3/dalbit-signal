@@ -174,7 +174,7 @@
    "id": "push",
    "type": "external",
    "label": "웹 푸시 서비스",
-   "sublabel": "브라우저 표준 (FCM 등)",
+   "sublabel": "브라우저 표준 (FCM 등), 직원 기기만",
    "pos": [
     500,
     490
@@ -209,6 +209,20 @@
    ],
    "size": [
     200,
+    72
+   ]
+  },
+  {
+   "id": "mail",
+   "type": "external",
+   "label": "네이버 SMTP",
+   "sublabel": "회신 메일 (선택·동의)",
+   "pos": [
+    1260,
+    90
+   ],
+   "size": [
+    220,
     72
    ]
   }
@@ -315,7 +329,8 @@
    "to": "kma",
    "label": "3시간마다",
    "fromSide": "right",
-   "toSide": "left"
+   "toSide": "left",
+   "labelSegment": 0
   },
   {
    "id": "c12",
@@ -361,13 +376,35 @@
    "toSide": "top"
   },
   {
+   "id": "c19",
+   "from": "api",
+   "to": "mail",
+   "label": "메일 발송",
+   "toSide": "left",
+   "fromSide": "top"
+  },
+  {
    "id": "c18",
-   "from": "push",
+   "from": "mail",
    "to": "res",
-   "label": "회신 알림 (켠 민원인만)",
+   "label": "회신 메일 (이메일 적은 민원인만)",
    "variant": "dashed",
    "fromSide": "top",
-   "toSide": "bottom"
+   "toSide": "right",
+   "via": [
+    [
+     1370,
+     45
+    ],
+    [
+     365,
+     45
+    ],
+    [
+     365,
+     126
+    ]
+   ]
   }
  ]
 }
