@@ -164,6 +164,14 @@ async def guest_login(request: Request, body: GuestLoginRequest | None = None):
 
 @router.post("/api/v1/auth/logout")
 async def logout(request: Request, p: Principal = require_roles(*STAFF)):
+    # 쿠키만 지우면 복사본이 계속 쓰인다 → Supabase 쪽 세션(리프레시 토큰)도 폐기한다(실패해도 로그아웃은 진행).
+    if not p.read_only:
+        sealed = getattr(request.state, "new_session", None) or request.cookies.get(auth.COOKIE_NAME)  # 방금 갱신됐으면 새 토큰으로
+        sess = auth.unseal_session(sealed) if sealed else None
+        if sess and sess.get("at"):
+            await auth.upstream_logout(str(sess["at"]))
+    request.state.new_session = None  # 만료 토큰을 갱신하며 새 쿠키를 심었더라도 로그아웃 응답에서 다시 심지 않는다
+    auth.forget_profile(str(p.user_id))
     resp = no_content()
     resp.delete_cookie(auth.COOKIE_NAME, path="/")
     return resp
