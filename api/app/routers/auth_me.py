@@ -100,6 +100,10 @@ async def login(body: LoginRequest, request: Request):
     except httpx.HTTPError:
         await _refund_login(keys)
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from None
+    if resp.status_code not in (200, 400, 401, 422):
+        # 인증 서버의 5xx·429 등은 비밀번호 틀림이 아니다: 잠금 횟수에 세지 않고 일시 오류로 안내한다
+        await _refund_login(keys)
+        raise ApiError(503, "UPSTREAM_UNAVAILABLE", "지금은 로그인 서버가 바빠요. 잠시 뒤에 다시 시도해 주세요.")
     tok = resp.json() if resp.status_code == 200 else None
     principal: Principal | None = None
     if tok and tok.get("access_token"):

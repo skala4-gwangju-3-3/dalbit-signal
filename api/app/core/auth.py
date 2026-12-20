@@ -30,6 +30,11 @@ SESSION_ABS_MAX_S = 24 * 3600  # 로그인한 뒤 갱신(refresh)을 아무리 �
 GUEST_REQ_LIMIT = 1200  # 둘러보기: 같은 IP 에서 1분 요청 수(손님 id 는 매번 새로 받을 수 있어 id 기준 한도는 무의미)
 CSRF_VALUE = "dalbit-web"
 
+
+def csrf_ok(value: str) -> bool:
+    """x-requested-with 값 비교. 비ASCII 는 str 끼리 compare_digest 가 TypeError(500)라 바이트로 비교한다."""
+    return hmac.compare_digest(value.encode(), CSRF_VALUE.encode())
+
 _jwk_client: jwt.PyJWKClient | None = None
 _profile_cache: dict[str, tuple[float, dict[str, Any] | None]] = {}
 PROFILE_TTL_S = 20.0
@@ -260,7 +265,7 @@ async def authenticate(request: Request) -> Principal:
     if claims is None:
         raise ApiError(401, "UNAUTHENTICATED")
     if via == "cookie" and request.method not in ("GET", "HEAD", "OPTIONS"):
-        if not hmac.compare_digest(request.headers.get("x-requested-with", ""), CSRF_VALUE):
+        if not csrf_ok(request.headers.get("x-requested-with", "")):
             raise ApiError(403, "FORBIDDEN", "요청 출처를 확인할 수 없어요.")
     prof = await load_profile(str(claims["sub"]))
     if prof is None:
@@ -292,7 +297,7 @@ def _guest_auth(request: Request, guest_id: str, role: str = "ops", store_id: st
     if not ok:
         raise ApiError(429, "RATE_LIMITED", retry_after_s=retry, headers=rl_headers(GUEST_REQ_LIMIT))
     if request.method not in ("GET", "HEAD", "OPTIONS"):
-        if not hmac.compare_digest(request.headers.get("x-requested-with", ""), CSRF_VALUE):
+        if not csrf_ok(request.headers.get("x-requested-with", "")):
             raise ApiError(403, "FORBIDDEN", "요청 출처를 확인할 수 없어요.")
         if request.url.path not in GUEST_WRITE_ALLOWED:
             raise ApiError(403, "FORBIDDEN", READ_ONLY_MSG)

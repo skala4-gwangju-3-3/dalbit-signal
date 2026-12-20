@@ -74,6 +74,13 @@ def device_hash(did: str) -> bytes:
     return hmac.new(_secret("DEVICE_HASH_SECRET"), did.encode(), hashlib.sha256).digest()
 
 
+def idem_hash(qr_token: str, lang: str, masked_text: str) -> bytes:
+    """Idempotency-Key 재전송 판별용 본문 해시(D-04). 가리기 전 원문이 아니라 가린 글로, 서버 비밀 HMAC 으로 만든다.
+    소금 없는 SHA-256(원문)이면 DB 를 읽는 사람이 전화번호 숫자를 대입해 되찾을 수 있다.
+    새 환경 변수 없이 기존 DEVICE_HASH_SECRET 을 쓰고 'idem:' 접두로 용도를 나눈다."""
+    return hmac.new(_secret("DEVICE_HASH_SECRET"), f"idem:{qr_token}|{lang}|{masked_text}".encode(), hashlib.sha256).digest()
+
+
 _DID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 DID_COOKIE = "dalbit_did"
 
@@ -89,7 +96,8 @@ def device_cookie(request: Request) -> str | None:
     if not raw or len(raw) > 100:
         return None
     did, _, sig = raw.rpartition(".")
-    if not _DID_RE.fullmatch(did) or not hmac.compare_digest(sign_did(did).rpartition(".")[2], sig):
+    # 비ASCII 서명은 str 끼리 compare_digest 가 TypeError(500)라 바이트로 비교한다
+    if not _DID_RE.fullmatch(did) or not sig.isascii() or not hmac.compare_digest(sign_did(did).rpartition(".")[2].encode(), sig.encode()):
         return None
     return did
 
@@ -104,7 +112,7 @@ def status_token(public_code: str) -> str:
 
 
 def token_ok(public_code: str, t: str) -> bool:
-    return hmac.compare_digest(status_token(public_code), t)
+    return t.isascii() and hmac.compare_digest(status_token(public_code).encode(), t.encode())
 
 
 def iso(v: datetime | date | None) -> str | None:
@@ -145,6 +153,6 @@ def team_cookie_ok(value: str | None) -> bool:
     if not value or "." not in value:
         return False
     exp_s, _, sig = value.partition(".")
-    if not exp_s.isdigit() or int(exp_s) < time.time():
+    if not (exp_s.isascii() and exp_s.isdigit()) or int(exp_s) < time.time():  # '²' 같은 글자는 isdigit 이 참인데 int() 는 ValueError
         return False
-    return hmac.compare_digest(hmac_hex("TEAM_DEVICE_SIGNING_SECRET", f"team.{exp_s}", 32), sig)
+    return sig.isascii() and hmac.compare_digest(hmac_hex("TEAM_DEVICE_SIGNING_SECRET", f"team.{exp_s}", 32).encode(), sig.encode())

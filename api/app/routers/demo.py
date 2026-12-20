@@ -258,7 +258,7 @@ async def _seed_synthetic_events(conn: Any) -> int:
     return int(cur.rowcount)
 
 
-RESET_RL_PREFIXES = ("ip:", "dev:", "devday:", "sbx:")  # 접수·체험 한도 키. 'login:'(로그인 잠금) 등은 지우지 않는다
+RESET_RL_PREFIXES = ("ip:", "dev:", "devday:", "sbx:", "newdev:", "newdevc:")  # 접수·체험 한도 키(newdev: 쿠키 없는 접수, newdevc: 새 기기 쿠키 발급). 'login:'(로그인 잠금) 등은 지우지 않는다
 
 
 @router.post("/api/v1/demo/reset")
@@ -274,7 +274,7 @@ async def demo_reset(request: Request, p: Principal = _ops()):
         )
         archived = cur.rowcount
         await conn.execute("update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where archived_at is not null)")
-        # 속도 제한 기록은 접수 한도(ip·dev·devday·sbx)만 지운다. 로그인 잠금(login:)·메일 한도·그 밖의 키는 남긴다.
+        # 속도 제한 기록은 접수 한도(ip·dev·devday·sbx·newdev·newdevc)만 지운다. 로그인 잠금(login:)·메일 한도·그 밖의 키는 남긴다.
         cur = await conn.execute("delete from app.rate_limits where " + " or ".join(["key like %s"] * len(RESET_RL_PREFIXES)), [p + "%" for p in RESET_RL_PREFIXES])
         cleared = cur.rowcount
         # 성수·건대 120건(1기 yj-*와 사당·가로수길·창동 제외)
