@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { notice } from "./safety";
 import { DeadEnd } from "@/app/s/dead-end";
 import { Button, Card } from "@/components/ui";
 import { ReplyMailNotice } from "@/components/reply-email";
@@ -11,9 +12,10 @@ import { statusHref, type readMyReports } from "@/lib/my-reports";
 
 // report.tsx가 next/dynamic으로 늦게 받는 화면들. 첫 화면 JS 예산(scripts/analyze.mjs)을 지키려고 나눴다.
 export function Closed({ cfg }: { cfg: S["PublicConfig"] }) {
-  const { selector, t } = useLanguage(cfg.features.i18n);
+  const { selector, t, language } = useLanguage(cfg.features.i18n);
   return (
     <div className="stack">
+      {notice(language, t)}
       <div className="row between">
         <h1>{t("지금은 이 구역에서 민원을 받지 않습니다")}</h1>
         {selector}

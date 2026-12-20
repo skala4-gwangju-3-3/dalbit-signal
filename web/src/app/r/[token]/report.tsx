@@ -12,23 +12,13 @@ import { Public } from "@/components/public";
 import { Button, ErrorState, Wait, TextArea } from "@/components/ui";
 import { ReplyEmailField, type ReplyEmail } from "@/components/reply-email";
 import { emailIssue, replyEmailBody } from "@/lib/reply-email";
+import { notice as safetyNotice, safety } from "./safety";
 // 처음 화면에 필요 없는 세 화면(접수증·접수 중지·QR 없음)은 따로 받는다.
 // 처음 내려받는 JS(성능 예산 150KB)를 줄이려는 것이고, 모두 사용자가 한 번 누르거나 응답을 받은 뒤에야 보인다.
 const Closed = dynamic(() => import("./after").then((m) => m.Closed));
 const NotFound = dynamic(() => import("./after").then((m) => m.NotFound));
 const MyReports = dynamic(() => import("./after").then((m) => m.MyReports));
 const Receipt = dynamic(() => import("./after").then((m) => m.Receipt));
-function safety(prefix = "위급하면", suffix = "에 먼저 전화하세요") {
-  return (
-    <p className="safety">
-      {prefix}{" "}
-      <span className="calls">
-        <a href="tel:112">112</a> <a href="tel:119">119</a>
-        {suffix}
-      </span>
-    </p>
-  );
-}
 export default function Report({
   token,
   initial,
@@ -51,7 +41,7 @@ export default function Report({
     <Public initial={initial} pending={safety()}>
       {(cfg) => (
         <>
-          {!q.data?.accepting && safety()}
+          {!q.data && safety()}
           {q.error instanceof Problem && q.error.status === 404 ? (
             <NotFound error={q.error} retry={() => q.refetch()} />
           ) : !q.data ? (
@@ -83,10 +73,7 @@ function Form({
   const lock = useRef(false);
   const [mail, setMail] = useState<ReplyEmail>({ email: "", consent: false, issue: "" });
   const { selector, t, language, date } = useLanguage(cfg.features.i18n);
-  const notice =
-    language === "ko"
-      ? safety()
-      : safety(t("위급하면"), `\u00a0${t("먼저 신고하세요")}`);
+  const notice = safetyNotice(language, t);
   const invalid = !value.text.trim()
     ? "내용을 써 주세요"
     : Array.from(value.text).length > cfg.text_max

@@ -11,6 +11,7 @@ import {
 import { reason } from "@/lib/reason";
 import { duration } from "@/lib/time";
 import { Problem } from "@/lib/api/client";
+import { Words } from "./words";
 type Child = { children: ReactNode };
 export { GuestSession } from "./guest-session";
 import { GuestSession } from "./guest-session";
@@ -63,6 +64,7 @@ export function EmptyState({ children = "민원이 없습니다" }: Partial<Chil
   return <p className="empty">{children}</p>;
 }
 export function Skeleton() {
+  const t = useContext(Words);
   const [show, set] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => set(true), 300);
@@ -70,7 +72,7 @@ export function Skeleton() {
   }, []);
   return show ? (
     <div role="status" className="skeleton">
-      <span>불러오는 중…</span>
+      <span>{t("불러오는 중…")}</span>
       <i />
       <i />
       <i />
@@ -110,27 +112,42 @@ export function ErrorState({
   id?: string;
 }) {
   const e = error instanceof Problem ? error : null;
+  const t = useContext(Words);
   if (useContext(GuestSession) && e?.status === 403) return <GuestNotice />;
   const info = e?.info;
+  // 409는 서버가 이유를 준다(CONFLICT_STATE). 이미 끝난 일(ALREADY_DONE)이거나 문구가 없을 때만 고정 문구.
   const msg =
     e?.status === 403
-      ? "이 화면을 볼 권한이 없습니다"
+      ? t("이 화면을 볼 권한이 없습니다")
       : e?.status === 409
-        ? "이미 처리된 민원입니다"
+        ? info?.code !== "ALREADY_DONE" && info?.message
+          ? info.message
+          : t("이미 처리된 민원입니다")
         : e?.status === 429
-          ? `잠시 뒤에 다시 보내 주세요(${duration(Math.ceil((info?.retry_after_s ?? 60) / 60))} 뒤)`
-          : e?.message || "인터넷 연결을 확인해 주세요";
+          ? t("잠시 뒤에 다시 보내 주세요(") +
+            `${duration(Math.ceil((info?.retry_after_s ?? 60) / 60))} 뒤`.replace(
+              /시간|분 뒤/g,
+              t,
+            ) +
+            t(")")
+          : e?.message
+            ? t(e.message)
+            : t("인터넷 연결을 확인해 주세요");
   return (
     <div role="alert" id={id} className="problem stack">
       <strong>{children ?? msg}</strong>
       {info?.fields?.map(
         (f, i) =>
-          !msg.includes(reason[f.reason]) && (
-            <span key={i}>{reason[f.reason]}</span>
+          !msg.includes(t(reason[f.reason])) && (
+            <span key={i}>{t(reason[f.reason])}</span>
           ),
       )}
-      {retry && <Button onClick={retry}>다시 시도</Button>}
-      {info?.request_id && <small>문의 번호 {info.request_id}</small>}
+      {retry && <Button onClick={retry}>{t("다시 시도")}</Button>}
+      {info?.request_id && (
+        <small>
+          {t("문의 번호")} {info.request_id}
+        </small>
+      )}
     </div>
   );
 }

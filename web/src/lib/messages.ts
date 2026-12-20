@@ -68,7 +68,7 @@ const dict: Record<string, string[]> = {
     "送信中",
     "受付票",
     "までに返信します",
-    "状況を見る",
+    "相談の状況を見る",
     "リンクをコピー",
     "画面またはリンクを保存してください。",
   ],
@@ -167,7 +167,7 @@ dict.zh.push(
   "分钟超时",
 );
 dict.ja.push(
-  "状況",
+  "相談の状況",
   "受付",
   "確認",
   "対応",
@@ -186,7 +186,7 @@ dict.ja.push(
   "終了",
   "点",
   "24時間以内に返信できなかったため、自治体への引き継ぎ一覧に載せました。",
-  "運用基準により、この報告の対応を終了しました。",
+  "運用基準により、この相談の対応を終了しました。",
   "けがや危険があれば今すぐ112・119に電話してください。",
   "データ出典・プライバシー",
   "リンクをコピーしました",
@@ -219,16 +219,25 @@ dict.zh.push("即使已移交地方政府，共生支援团的回复也会显示
 dict.ja.push("自治体への引き継ぎ後も、共生支援団の返信が届いたらこの画面に表示されます。");
 dict.ko.push("회신은 메일과 내 민원 화면으로 받아요", "회신은 내 민원 화면으로 받아요");
 dict.en.push("Replies come by email and on your report screen", "Replies come on your report screen");
-dict.zh.push("回复会发到邮箱和“我的举报”页面", "回复会显示在“我的举报”页面");
-dict.ja.push("返信はメールと「マイ通報」画面に届きます", "返信は「マイ通報」画面に届きます");
+dict.zh.push("回复会发到邮箱和“我的投诉”页面", "回复会显示在“我的投诉”页面");
+dict.ja.push("返信はメールと「相談の状況」画面に届きます", "返信は「相談の状況」画面に届きます");
 dict.ko.push("지금은 이 구역에서 민원을 받지 않습니다", "처음 화면으로");
 dict.en.push("This area is not accepting reports right now", "Back to the start page");
-dict.zh.push("目前此区域暂不受理举报", "返回首页");
-dict.ja.push("現在このエリアでは通報を受け付けていません", "最初の画面へ");
+dict.zh.push("目前此区域暂不受理投诉", "返回首页");
+dict.ja.push("現在このエリアでは相談を受け付けていません", "最初の画面へ");
 dict.ko.push("이 기기에서 지우기");
 dict.en.push("Clear from this device");
 dict.zh.push("从此设备清除");
 dict.ja.push("この端末から削除");
+// 시민 화면의 오류·대기 안내(ui/index.tsx, public.tsx, providers.tsx). 이 사전은 외국어를 고른 사람만 늦게 받는다.
+dict.ko.push("이 화면을 볼 권한이 없습니다", "이미 처리된 민원입니다", "잠시 뒤에 다시 보내 주세요(", "분 뒤", ")", "인터넷 연결을 확인해 주세요", "서버에 잠시 문제가 있어요. 잠시 뒤 다시 시도해 주세요", "요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요", "다시 시도", "문의 번호", "불러오는 중…", "가상 민원", "시간 이동");
+dict.en.push("You do not have permission to view this screen", "This report has already been handled", "Please try again shortly (", " min later", ")", "Please check your internet connection", "The server has a temporary problem. Please try again shortly.", "We could not process the request. Please try again shortly.", "Try again", "Reference number", "Loading…", "Demo report", "Time shift");
+dict.zh.push("您没有查看此页面的权限", "该投诉已处理", "请稍后再试（", "分钟后", "）", "请检查网络连接", "服务器暂时出现问题，请稍后重试。", "未能处理请求，请稍后重试。", "重试", "咨询编号", "加载中…", "模拟投诉", "时间偏移");
+dict.ja.push("この画面を見る権限がありません", "この相談はすでに処理されています", "しばらくしてから再送してください（", "分後", "）", "インターネット接続を確認してください", "サーバーに一時的な問題があります。しばらくしてからもう一度お試しください。", "リクエストを処理できませんでした。しばらくしてからもう一度お試しください。", "再試行", "お問い合わせ番号", "読み込み中…", "デモ相談", "時間移動");
+dict.ko.push("필수 항목입니다", "조금 더 길게 써 주세요", "입력한 값을 확인해 주세요", "전화번호가 들어 있습니다", "주소가 들어 있습니다", "금액이 들어 있습니다", "보상 약속이 들어 있습니다", "링크가 들어 있습니다", "개인정보가 들어 있습니다");
+dict.en.push("This field is required", "Please write a little more", "Please check the value you entered", "It contains a phone number", "It contains an address", "It contains an amount of money", "It contains a promise of compensation", "It contains a link", "It contains personal information");
+dict.zh.push("此项为必填", "请再多写一些", "请检查输入的内容", "包含电话号码", "包含地址", "包含金额", "包含补偿承诺", "包含链接", "包含个人信息");
+dict.ja.push("必須項目です", "もう少し詳しく入力してください", "入力内容を確認してください", "電話番号が含まれています", "住所が含まれています", "金額が含まれています", "補償の約束が含まれています", "リンクが含まれています", "個人情報が含まれています");
 export function translate(locale: string) {
   const messages = Object.fromEntries(dict[locale].map((v, i) => ["m" + i, v]));
   const t = createTranslator({ locale, messages });
