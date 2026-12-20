@@ -376,7 +376,8 @@ export function Detail({
       {["duty", "ops"].includes(me.role) ? (
         <Review key={r.id} r={r} />
       ) : (
-        !masked && <div className="excerpt">{r.text_masked}</div>
+        !masked &&
+        r.text_masked && <div className="excerpt">{r.text_masked}</div>
       )}
       {r.replies.approved.map((reply) => (
         <p className="reply" key={reply.approved_at}>
@@ -532,7 +533,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
   }
   return (
     <>
-      <div className="excerpt">{r.text_masked}</div>
+      {r.text_masked && <div className="excerpt">{r.text_masked}</div>}
       {!closed && (
         <>
           <div className="row review-actions">
