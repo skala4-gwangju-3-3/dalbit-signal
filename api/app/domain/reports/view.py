@@ -85,9 +85,9 @@ def scope_sql(p: Principal) -> tuple[str, list[Any]]:
     return "", []
 
 
-QA_TAG = "[QA시험]"
-# 둘러보기(read_only)는 제목이 [QA시험]으로 시작하는 신고를 목록·개수·지표에서 뺀다. 직원 화면은 그대로(시험이 끝나 is_test가 켜지기 전 구간용).
-QA_HIDE_SQL = f" and coalesce(left(r.text_masked, {len(QA_TAG)}), '') <> '{QA_TAG}'"
+# 시험 신고(is_test)는 서버 표식으로만 가른다. 글 머리말([QA시험])은 시민이 공개 접수로 흉내 낼 수 있어 쓰지 않는다(QB-03/AI-3).
+# is_test 는 내부 비밀을 가진 시험 접수와 시험 정리만 켠다. 목록·개수·지표의 기본 조건에 이미 들어 있어, 둘러보기에서도 같은 조건을 한 번 더 건다.
+QA_HIDE_SQL = " and not r.is_test"
 
 
 def qa_hide_sql(p: Principal) -> str:

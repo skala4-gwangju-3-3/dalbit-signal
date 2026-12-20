@@ -217,8 +217,7 @@ async def list_reports(
             rs, rp = view.scope_sql(p)
             cur = await conn.execute(
                 "select r.id from app.reports r where (r.archived_at is not null or r.status = 'hidden' or r.is_test"
-                + (f" or coalesce(left(r.text_masked, {len(view.QA_TAG)}), '') = '{view.QA_TAG}'" if p.read_only else "")
-                + ") and not r.is_sandbox"
+                ") and not r.is_sandbox"
                 " and r.updated_at > %s" + rs,
                 [since] + rp,
             )

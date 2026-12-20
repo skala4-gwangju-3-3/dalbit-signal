@@ -1,4 +1,4 @@
-"""둘러보기(read_only)에서 [QA시험] 신고 숨김. 직원 화면은 그대로. DB 없이 SQL·질의 확인."""
+"""둘러보기(read_only)에서 시험 신고(is_test)를 서버 표식으로만 숨김(글 머리말 [QA시험]은 보지 않는다). DB 없이 SQL·질의 확인."""
 from __future__ import annotations
 
 import asyncio
@@ -42,7 +42,7 @@ def _p(read_only: bool) -> Principal:
 def test_qa_hide_sql_only_for_guest():
     assert view.qa_hide_sql(_p(False)) == ""
     s = view.qa_hide_sql(_p(True))
-    assert "[QA시험]" in s and "r.text_masked" in s and "coalesce" in s and "%" not in s
+    assert "r.is_test" in s and "QA시험" not in s and "text_masked" not in s and "%" not in s  # 글 머리말이 아니라 서버 표식
 
 
 @pytest.fixture(autouse=True)
@@ -60,4 +60,4 @@ def test_metrics_queries_hide_qa_only_when_asked(hide):
     asyncio.run(metrics.compute_summary(conn, to - timedelta(days=15), to, True, hide))
     rep = [sql for sql, _ in conn.calls if "from app.reports r" in sql]
     assert len(rep) >= 6
-    assert all(("[QA시험]" in q) == hide for q in rep), [q[-80:] for q in rep]
+    assert all("not r.is_test" in q and "QA시험" not in q for q in rep), [q[-80:] for q in rep]  # 서버 표식으로만 거른다(글 머리말로는 안 거른다)

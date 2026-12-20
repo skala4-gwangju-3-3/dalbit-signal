@@ -147,8 +147,8 @@ def _report(c: psycopg.Connection, zone: str, created: datetime, urgency: str = 
     vals = ", ".join(["%s"] * len(flags))
     row = c.execute(
         "insert into app.reports (public_code, zone_id, area_id, text_masked, category, urgency, rule_category, rule_urgency, status, created_at,"
-        f" ack_due_at, action_due_at, reply_due_at, is_test{', ' + cols if cols else ''})"
-        " select %s, z.id, z.area_id, %s, 'noise', %s::app.urgency, 'noise', %s::app.urgency, 'assigned', %s, d.ack_due, d.action_due, d.reply_due, true"
+        f" ack_due_at, action_due_at, reply_due_at{', ' + cols if cols else ''})"
+        " select %s, z.id, z.area_id, %s, 'noise', %s::app.urgency, 'noise', %s::app.urgency, 'assigned', %s, d.ack_due, d.action_due, d.reply_due"
         f"{', ' + vals if vals else ''} from app.zones z, app.due_times(%s, %s::app.urgency) d where z.id = %s returning id",
         (code, text, urgency, urgency, created, *flags.values(), created, urgency, zone),
     ).fetchone()
@@ -214,12 +214,14 @@ def test_recipients_ops_gu_store_and_excluded(conn):
     store = conn.execute("select store_id from app.profiles where role = 'merchant' and active limit 1").fetchone()[0]  # type: ignore[index]
     merchants = {(str(r[0]), "merchant") for r in conn.execute("select user_id from app.profiles where store_id = %s and active", (store,))}
     assert _to(conn, _notif(conn, rid, "new_report", store=str(store)), at) == merchants
-    # 가상(합성)·체험·보관·숨김·자동 시험([QA시험]) 신고는 푸시 안 함
-    for flags in ({"is_synthetic": True}, {"is_sandbox": True}, {"archived_at": _kst("2027-03-10T22:40")}):
+    # 가상(합성)·체험·보관·시험(is_test) 신고는 푸시 안 함
+    for flags in ({"is_synthetic": True}, {"is_sandbox": True}, {"archived_at": _kst("2027-03-10T22:40")}, {"is_test": True}):
         x = _report(conn, "SS-2", _kst("2027-03-10T22:30"), urgency="urgent", **flags)
         assert _to(conn, _notif(conn, x, "new_report", "ops"), at) == set()
-    q = _report(conn, "SS-2", _kst("2027-03-10T22:30"), urgency="urgent", text="[QA시험] 자동 시험")
-    assert _to(conn, _notif(conn, q, "new_report", "ops"), at) == set()
+    # QB-03: 글 머리말만으로는 빠지지 않는다(시민이 공개 접수로 흉내 낼 수 있다). 빠지는 기준은 서버 표식 is_test 뿐
+    q = _report(conn, "SS-2", _kst("2027-03-10T22:30"), urgency="urgent", text="[QA시험] 시민이 단 글머리")
+    assert _to(conn, _notif(conn, q, "new_report", "ops"), at) == ops_set
+    assert _to(conn, _notif(conn, q, "new_report", store=str(store)), at) == merchants
 
 
 def _rows(c: psycopg.Connection, kind: str, area: str) -> list[tuple]:
