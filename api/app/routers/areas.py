@@ -1,16 +1,17 @@
 """상권·구역·가게·센서 위치(지도용). 한 문장으로 JSON까지 만든다(문장 수가 곧 지연)."""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from app.core import db
+from app.core import db, ratelimit
 from app.core.areas import AREA_ORDER, known_visible, yajang_on
 from app.core.auth import Principal, require_roles
 from app.domain.signal.pop import PopInfo
 
 router = APIRouter()
 PRIVATE_SHORT = "private, max-age=30"
+AREAS_IP_PER_MIN = 120  # IP 당 분당 상한(상권 지도 한 번이 큰 집계 한 번이다)
 STAFF = require_roles("merchant", "duty", "ops", "gu")
 
 _SQL = """
@@ -49,7 +50,8 @@ _POP_ON = (
 
 
 @router.get("/api/v1/areas")
-async def list_areas(p: Principal = STAFF) -> JSONResponse:
+async def list_areas(request: Request, p: Principal = STAFF) -> JSONResponse:
+    ratelimit.enforce_mem(request, "areas", AREAS_IP_PER_MIN, 60)
     ids = await known_visible(p.area_ids)
     sql = _SQL.replace("/*POP*/", _POP_ON if await yajang_on() else _POP_OFF)
     async with db.tx() as conn:
