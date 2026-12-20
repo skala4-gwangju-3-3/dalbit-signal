@@ -17,3 +17,5 @@ select jobname, schedule, active from cron.job order by jobname;
 select 'zones_before_0102b' as check, case when to_regclass('app.zones_before_0102b') is null then 'none' else (select count(*)::text from app.zones_before_0102b) end as value
 union all select 'weather_multiplier_check', pg_get_constraintdef(oid) from pg_constraint where conrelid = 'app.signals'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%weather_multiplier%'
 union all select 'settings_signal_weather_precip', value #>> '{weather,precip}' from app.settings where key = 'signal';
+-- 0108·0109 순서 확인(읽기 전용). 기대: true. false 면 0109 뒤에 0108 만 다시 적용했거나 0108 롤백만 적용한 것 → 0109 를 다시 적용한다(재전송 해시 24시간 정리 idem_cleared 가 빠진다)
+select 'purge_ephemeral_has_idem_cleared' as check, coalesce(pg_get_functiondef(to_regprocedure('app.purge_ephemeral()')) like '%idem_cleared%', false)::text as value;
