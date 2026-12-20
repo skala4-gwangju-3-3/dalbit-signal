@@ -178,7 +178,19 @@ def test_upstream_5xx_ip_limit_still_applies_so_logins_do_not_pass_through_forev
     assert [e.status for e in errs[:50]] == [503] * 50
     assert [e.status for e in errs[50:]] == [429] * 10
     em = next(k for k in fake.count if k.startswith("login:em:"))
-    assert fake.count[em] == 10  # 환불된 503 50번은 계정 잠금에 안 남고, IP 한도로 막힌 429 10번만 센다(A-17 유지)
+    assert fake.count[em] == 0  # 환불된 503 50번도, IP 한도로 막힌 429 10번도 계정 잠금에 안 남는다(A-17, V1-02)
+    # 상위가 살아난 뒤 같은 계정으로 틀린 비밀번호 5번이면 여전히 잠긴다는 것은 아래 시험이 따로 본다.
+
+
+def test_account_not_locked_after_ip_limit_blocked_attempts(monkeypatch):
+    fake = _Db()
+    for _ in range(60):
+        _login_with_upstream(monkeypatch, 500, fake)
+    ip = next(k for k in fake.count if k.startswith("login:ip:"))
+    fake.count[ip] = 0  # IP 창이 지난 뒤
+    errs = [_login_with_upstream(monkeypatch, 401, fake)[1] for _ in range(auth_me.LOGIN_LIMIT)]
+    assert [e.status for e in errs] == [401] * auth_me.LOGIN_LIMIT  # 틀린 비밀번호가 없었던 계정이 잠겨 있지 않다
+    assert _login_with_upstream(monkeypatch, 401, fake)[1].status == 429  # 틀린 비밀번호 5번이면 여전히 잠긴다
 
 
 @pytest.mark.parametrize("status", [400, 401, 422])
