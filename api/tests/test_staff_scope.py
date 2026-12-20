@@ -63,6 +63,8 @@ def no_area(monkeypatch):
 
 def _make(client, zone: str, text: str, created_reports) -> str:  # noqa: F811
     client.cookies.clear()
+    with psycopg.connect(session_dsn(), autocommit=True) as conn:  # 쿠키 없는 접수는 같은 IP 10분 20건 한도(S-04)라, 쿠키를 비우는 이 시험은 한도 키를 치운다
+        conn.execute("delete from app.rate_limits where key like 'newdev%%'")
     r = post_report(client, zone, text)
     assert r.status_code == 201, r.text
     code = r.json()["public_code"]

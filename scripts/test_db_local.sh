@@ -55,7 +55,12 @@ run_tests() {
   [[ "$DBURL" == *"@127.0.0.1:"* ]] || { echo "로컬 주소가 아님 — 중단" >&2; exit 3; }
   (cd api && clean env DALBIT_SECRETS="$STATE/.env" DATABASE_URL="$DBURL" DALBIT_TEST_PG="$DBURL" uv run pytest -q -rs "$@")
 }
-down() { [ -f "$STATE/auth.pid" ] && kill "$(cat "$STATE/auth.pid")" 2>/dev/null || true; docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$STATE"; echo "정리함: $NAME"; }
+down() {
+  [ -f "$STATE/auth.pid" ] && kill "$(cat "$STATE/auth.pid")" 2>/dev/null || true
+  # uv 가 띄운 자식 python 이 남아 다음 실행이 죽은 DB 를 보는 일을 막는다: 가짜 Auth 포트를 듣는 프로세스도 끝낸다
+  local lp; lp=$(lsof -t -iTCP:"$GPORT" -sTCP:LISTEN 2>/dev/null || true); [ -n "$lp" ] && kill $lp 2>/dev/null || true
+  docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$STATE"; echo "정리함: $NAME"
+}
 case "$CMD" in
   up) up;; apply) apply;; seed) seed;; test) run_tests "$@";; down) down;;
   all) up; apply; seed; run_tests "$@";;
