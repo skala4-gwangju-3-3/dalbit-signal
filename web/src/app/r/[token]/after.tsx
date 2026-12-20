@@ -33,6 +33,8 @@ export function NotFound({ error, retry }: { error: Problem; retry: () => void }
   );
 }
 
+// 렌더마다 새 함수를 주면 다시 그릴 때(주소 복사) 포커스가 접수번호로 되돌아간다. 한 번만 맞춘다.
+const focusOnce = (el: HTMLElement | null) => el?.focus();
 export function Receipt({
   receipt,
   zone,
@@ -59,13 +61,7 @@ export function Receipt({
           <h1>
             {t("접수증")} · {zone.zone_name}
           </h1>
-          <strong
-            className="receipt-code"
-            tabIndex={-1}
-            ref={(el) => {
-              el?.focus();
-            }}
-          >
+          <strong className="receipt-code" tabIndex={-1} ref={focusOnce}>
             {receipt.public_code}
           </strong>
           <p>

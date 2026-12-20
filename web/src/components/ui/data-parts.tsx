@@ -32,11 +32,14 @@ export function SignalLight({
 
 export function Timeline({
   now,
+  at,
   items,
   t = (s) => s,
 }: {
   t?: (s: string) => string;
   now?: string;
+  // 시각 표기를 직접 정한다(시민 화면: 다른 날이면 날짜 포함, 언어별).
+  at?: (iso: string) => string;
   items: (S["TimelineItem"] | S["ReportEvent"])[];
 }) {
   return (
@@ -44,7 +47,7 @@ export function Timeline({
       {items.map((e, i) => (
         <li key={i}>
           <time dateTime={e.at}>
-            {now ? receivedAt(e.at, now) : clock(e.at)}
+            {at ? at(e.at) : now ? receivedAt(e.at, now) : clock(e.at)}
           </time>
           {t(events["type" in e ? e.type : e.kind])}
         </li>
@@ -55,9 +58,11 @@ export function Timeline({
 
 export function StepBar({
   report,
+  at = clock,
   t = (s) => s,
 }: {
   t?: (s: string) => string;
+  at?: (iso: string) => string;
   report: S["PublicReportStatus"];
 }) {
   return (
@@ -69,7 +74,7 @@ export function StepBar({
           aria-current={report.step === s.key ? "step" : undefined}
         >
           <b>{t(step[s.key])}</b>
-          <small>{s.done_at ? clock(s.done_at) : t("대기")}</small>
+          <small>{s.done_at ? at(s.done_at) : t("대기")}</small>
         </li>
       ))}
     </ol>

@@ -7,3 +7,11 @@ export function receiptPoll(p: { status: string; poll_after_ms: number }) {
   if (p.status === "escalated") return p.poll_after_ms || HANDOFF_POLL_MS;
   return p.poll_after_ms;
 }
+
+// 서버는 server_time을 뺀 본문으로 ETag를 만들어, 바뀐 게 없으면 304를 준다. 그때 옛 응답을 그대로 쓰면
+// 남은 시간이 멈춘다. 200을 받은 때의 서버-브라우저 시각 차이(skew)로 지금의 서버 시각을 다시 만든다.
+export const clockSkew = (serverTime: string, now = Date.now()) => Date.parse(serverTime) - now;
+export const withClock = <T extends { server_time: string }>(report: T, skew: number, now = Date.now()): T => ({
+  ...report,
+  server_time: new Date(now + skew).toISOString(),
+});

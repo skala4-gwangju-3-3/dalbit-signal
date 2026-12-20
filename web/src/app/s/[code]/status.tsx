@@ -5,8 +5,8 @@ import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import type { S } from "@/lib/labels";
 import { useLanguage } from "@/components/language";
-import { duration, remaining } from "@/lib/time";
-import { receiptPoll } from "@/lib/receipt-poll";
+import { duration, remaining, stamp } from "@/lib/time";
+import { clockSkew, receiptPoll, withClock } from "@/lib/receipt-poll";
 import { Public } from "@/components/public";
 import { Banner, Button, ErrorState, Wait, Card } from "@/components/ui";
 import { StepBar, Timeline } from "@/components/ui/data-parts";
@@ -22,7 +22,11 @@ export default function Status({
   token: string;
   initial?: S["PublicConfig"];
 }) {
-  const last = useRef<{ tag: string; report: S["PublicReportStatus"] } | null>(
+  const last = useRef<{
+    tag: string;
+    skew: number;
+    report: S["PublicReportStatus"];
+  } | null>(
     null,
   );
   const q = useResource(
@@ -35,10 +39,11 @@ export default function Status({
         },
       });
       if (res.response.status === 304 && last.current)
-        return last.current.report;
+        return withClock(last.current.report, last.current.skew);
       if (!res.data) throw new Problem(res.response.status, res.error);
       const tag = res.response.headers.get("ETag");
-      if (tag) last.current = { tag, report: res.data };
+      if (tag)
+        last.current = { tag, skew: clockSkew(res.data.server_time), report: res.data };
       return res.data;
     }, [code, token]),
     poll,
@@ -75,6 +80,7 @@ function Receipt({
   enabled: boolean;
 }) {
   const { t, selector, date, language } = useLanguage(enabled);
+  const at = stamp(language, p.server_time);
   const params = { path: { public_code: p.public_code }, query: { t: token } };
   const seconds =
     (Date.parse(p.reply_due_at) - Date.parse(p.server_time)) / 1000 -
@@ -109,7 +115,12 @@ function Receipt({
   return (
     <>
       {p.is_demo_case && (
-        <small>{p.demo_shift_min ? `가상 민원 · 시간 이동 +${Math.floor(p.demo_shift_min / 60)}시간` : "가상 민원"}</small>
+        <small>
+          {t("가상 민원")}
+          {p.demo_shift_min
+            ? ` · ${t("시간 이동")} +${Math.floor(p.demo_shift_min / 60)}${t("시간")}`
+            : ""}
+        </small>
       )}
       <div className="row between">
         <h1>{t("내 민원")}</h1>
@@ -119,7 +130,7 @@ function Receipt({
         <span>{p.zone_name}</span>
         <span className="unit">{p.public_code}</span>
       </small>
-      <StepBar report={p} t={t} />
+      <StepBar report={p} t={t} at={at} />
       {p.status !== "replied" && p.status !== "hidden" && (
         <>
           <small>
@@ -181,7 +192,7 @@ function Receipt({
         )}
       </div>
       <h2>{t("처리 기록")}</h2>
-      <Timeline items={p.timeline} t={t} />
+      <Timeline items={p.timeline} t={t} at={at} />
       {/* / serves a standalone HTML document, not an App Router page. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a className="foot" href="/">← {home[language]}</a>
