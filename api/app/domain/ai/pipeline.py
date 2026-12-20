@@ -411,7 +411,7 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
     async with db.tx() as conn:
         cur = await conn.execute(sql, params)
         if cur.rowcount != 1:  # 그 사이 직원이 재배정·열람·숨김·처리했다 → 직원 필드(분류·긴급도·담당)는 그대로 두고, 판정 값만 저장한다(A-03)
-            await _discard(conn, row, env, calls, puts, mode, src, res=res, elapsed=elapsed, summary=summary)
+            await _discard(conn, row, env, calls, puts, mode, src, res=res, elapsed=elapsed, summary=summary, flag=flag)
             return {"status": "discarded", "ai_source": src, "latency_ms": elapsed}
         await conn.execute(
             "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_classified', 'system', %s)",
@@ -430,14 +430,14 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
 
 
 async def _discard(conn: Any, row: dict[str, Any], env: str, calls: list[CallLog], puts: list[tuple[bytes, str, str, str, dict[str, Any]]],
-                   mode: str, src: str | None, res: JevResult | None = None, elapsed: int | None = None, summary: str | None = None) -> None:
+                   mode: str, src: str | None, res: JevResult | None = None, elapsed: int | None = None, summary: str | None = None, flag: str | None = None) -> None:
     """늦게 끝난 AI 결과에서 직원이 건드린 필드를 지킨다. 이미 쓴 호출의 비용·캐시는 남기고, 같은 건을 다시 집지 않게 분류 시각을 찍는다.
 
     res 가 있고 숨김 신고가 아니면 유형·긴급도·기한·검토 표시·담당은 두고 AI 판정(ai_flags·확률·모델)과 비어 있는 요약만 저장한다.
-    개인정보 판정을 버리면 가게·둘러보기에 그 민원이 영구 비공개가 된다(A-03)."""
+    개인정보 판정을 버리면 가게·둘러보기에 그 민원이 영구 비공개가 된다(A-03).
+    flag(욕설·조작·스팸 사유)는 호출자가 트랜잭션을 열기 전에 계산해 넘긴다: 여기서 설정을 다시 읽으면 연결을 쥔 채 풀에서 둘째 연결을 기다릴 수 있다(V1-07)."""
     kept = False
     if res is not None:
-        flag = decide_flag(res, await appsettings.get("ai_review", {}) or {})
         cur = await conn.execute(
             "update app.reports set ai_flags = %s, ai_model = %s, ai_confidence = %s, ai_cat_p = %s, ai_urg_p = %s, ai_latency_ms = %s, "
             "ai_classified_at = coalesce(ai_classified_at, now()), "

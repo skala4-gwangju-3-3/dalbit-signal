@@ -79,9 +79,10 @@ async def login(body: LoginRequest, request: Request):
     keys = [k_ip, k_em]
     # 시도마다 먼저 DB에서 원자적으로 센다(app.rl_hit = insert … on conflict do update). 확인 뒤 증가하면
     # 동시 요청이 모두 한도 아래로 읽고 통과한다. 성공·상위 오류는 아래에서 되돌린다.
+    # IP 를 먼저 센다: IP 한도로 막힌 시도는 이메일(계정) 키를 건드리지 않아야, 틀린 비밀번호 없이 계정이 잠기지 않는다(V1-02).
     blocked: tuple[int, int] | None = None
     async with db.tx() as conn:
-        for k, lim in ((k_em, LOGIN_LIMIT), (k_ip, LOGIN_IP_LIMIT)):
+        for k, lim in ((k_ip, LOGIN_IP_LIMIT), (k_em, LOGIN_LIMIT)):
             cur = await conn.execute("select allowed, retry_after_s from app.rl_hit(%s, %s, %s)", (k, LOGIN_WINDOW_S, lim))
             row = await cur.fetchone()
             if row is not None and not row["allowed"]:

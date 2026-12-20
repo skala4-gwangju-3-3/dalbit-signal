@@ -34,7 +34,7 @@ def repo(tmp_path: Path) -> Path:
     (r / "vercel.json").write_text("{}")
     (r / ".vercel").mkdir()
     (r / ".vercel/project.json").write_text("{}")
-    (r / ".gitignore").write_text(".env\n.env.*\n*.env\n*.pem\n*.key\n.vercel/\n")
+    (r / ".gitignore").write_text(".env\n.env.*\n*.env\n*.pem\n*.key\n.vercel/\nnode_modules/\n.venv/\n*.log\n.schemathesis/\n")
     _git(r, "init", "-q", "-b", "main")
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "init")
@@ -53,7 +53,8 @@ def fake_vercel(tmp_path: Path) -> Path:
     v.write_text(
         '#!/bin/bash\n'
         'echo "ARGS: $*" >> "$FAKE_VERCEL_LOG"\n'
-        'echo "SECRET_FILES: $(find . \\( -name "*.env" -o -name ".env*" \\) | sort | tr "\\n" " ")" >> "$FAKE_VERCEL_LOG"\n'
+        'echo "SECRET_FILES: $(find . \\( -name "*.env" -o -name ".env*" -o -name "*.pem" -o -name "*.key" -o -name "*.p12" -o -name "id_rsa*" -o -name "credentials*.json" -o -name "*service-account*.json" \\) | sort | tr "\\n" " ")" >> "$FAKE_VERCEL_LOG"\n'
+        'echo "ALL_FILES: $(find . -type f | sort | tr "\\n" " ")" >> "$FAKE_VERCEL_LOG"\n'
     )
     v.chmod(0o755)
     return b
@@ -84,6 +85,8 @@ def test_clean_tree_on_main_deploys_with_commit_mark_and_no_secret_files(repo: P
     assert p.returncode == 0, p.stdout + p.stderr
     sha = _git(repo, "rev-parse", "HEAD")
     assert "--prod" in log and f"dalbitCommit={sha}" in log, log  # 커밋 표식(배포 메타)
+    if script != "deploy_staged.sh":
+        assert f"DALBIT_COMMIT_SHA={sha}" in log and "-dirty" not in log, log  # 깨끗한 배포는 -dirty 가 없다
     assert "dalbitDirty=0" in log or script == "deploy_staged.sh", log
     secret_line = next(x for x in log.splitlines() if x.startswith("SECRET_FILES:"))
     assert secret_line.strip() == "SECRET_FILES:", f"배포물에 비밀 파일이 들어갔다: {secret_line}"
@@ -189,6 +192,8 @@ def test_allow_dirty_flag_goes_through_and_is_marked(repo: Path, fake_vercel: Pa
     p, log = run(repo, "deploy_full.sh", fake_vercel, DEPLOY_ALLOW_DIRTY="1")
     assert p.returncode == 0, p.stderr
     assert "dalbitDirty=1" in log
+    sha = _git(repo, "rev-parse", "HEAD")
+    assert f"DALBIT_COMMIT_SHA={sha}-dirty" in log, log  # V1-04: 헬스 version 에서도 구분된다
 
 
 @pytest.mark.parametrize(("script", "args"), FULL)
@@ -221,6 +226,8 @@ def test_staged_marks_overlay(repo: Path, fake_vercel: Path):
     p, log = run(repo, "deploy_staged.sh", fake_vercel, "api/app/main.py")
     assert p.returncode == 0, p.stderr  # 덮을 파일만 달라도 된다(배포 의도)
     assert "dalbitDirty=1" in log and "dalbitOverlay=api/app/main.py" in log
+    sha = _git(repo, "rev-parse", "HEAD")
+    assert f"DALBIT_COMMIT_SHA={sha}-dirty" in log, log  # V1-04
 
 
 def test_rsync_lines_exclude_env_variants_statically():
@@ -234,3 +241,87 @@ def test_headers_do_not_promise_checks_they_dont_do():
     full = (ROOT / "scripts" / "deploy_full.sh").read_text(encoding="utf-8")
     assert "_deploy_guard.sh" in full
     assert os.access(ROOT / "scripts" / "deploy_full.sh", os.R_OK)
+
+
+# ---- V1-03: 알림 소음 줄이기 · 올라가는 무시 파일 요약 · 위험 이름 추가 ----
+@pytest.mark.parametrize("script", ["deploy_full.sh", "deploy_backend.sh"])
+def test_dependency_folders_do_not_flood_the_ignored_notice(repo: Path, fake_vercel: Path, script: str):
+    for d in ("api/.venv/lib/certifi", "web/node_modules/pkg"):
+        (repo / d).mkdir(parents=True)
+        (repo / d / "cacert.pem").write_text("x")
+        (repo / d / "tls.key").write_text("x")
+    p, log = run(repo, script, fake_vercel)
+    assert p.returncode == 0, p.stderr
+    assert "cacert.pem" not in p.stderr and "tls.key" not in p.stderr, p.stderr  # 의존성 폴더는 알림에서 뺀다
+    assert "cacert.pem" not in log  # 배포물에도 없다(rsync 제외)
+
+
+def test_lead_flow_with_node_modules_and_vercel_link_has_no_dependency_noise(repo: Path, fake_vercel: Path):
+    (repo / "web/node_modules/a").mkdir(parents=True)
+    (repo / "web/node_modules/a/cert.pem").write_text("x")
+    (repo / ".omc").mkdir()
+    (repo / ".omc/s.json").write_text("{}")
+    p, log = run(repo, "deploy_full.sh", fake_vercel, DEPLOY_DRY_RUN="1")
+    assert p.returncode == 0 and "cert.pem" not in p.stderr, p.stderr
+    p, log = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode == 0 and "cert.pem" not in p.stderr + log
+
+
+@pytest.mark.parametrize("script", ["deploy_full.sh", "deploy_backend.sh"])
+def test_ignored_files_that_rsync_uploads_are_summarized(repo: Path, fake_vercel: Path, script: str):
+    (repo / "api/debug.log").write_text("log")  # 이름 규칙 밖의 무시 파일은 올라간다 → 요약에 나와야 한다
+    (repo / "api/.schemathesis").mkdir()
+    (repo / "api/.schemathesis/x.json").write_text("{}")  # rsync 제외 대상이라 올라가지 않는다
+    p, log = run(repo, script, fake_vercel)
+    assert p.returncode == 0, p.stderr
+    out = p.stdout + p.stderr
+    assert "api/debug.log" in out, out
+    assert "x.json" not in out
+    assert "debug.log" in log  # 실제로 올라간다는 것을 가짜 vercel 이 확인
+
+
+def test_summary_is_quiet_when_no_ignored_file_goes_up(repo: Path, fake_vercel: Path):
+    p, _ = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode == 0, p.stderr
+    assert "무시된 파일" not in p.stdout + p.stderr
+
+
+@pytest.mark.parametrize("name", ["api/credentials.json", "api/credentials-prod.json", "api/my-service-account-key.json", "web/id_rsa", "api/id_rsa.pub", "api/cert.p12"])
+def test_tracked_credential_names_block(repo: Path, fake_vercel: Path, name: str):
+    (repo / name).write_text("x")
+    _git(repo, "add", "-f", name)
+    _git(repo, "commit", "-qm", "oops")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    for script in ("deploy_full.sh", "deploy_backend.sh"):
+        p, log = run(repo, script, fake_vercel)
+        assert p.returncode != 0 and log == "", script
+        assert name in p.stderr
+
+
+@pytest.mark.parametrize("script", ["deploy_full.sh", "deploy_backend.sh"])
+def test_ignored_credential_names_do_not_reach_the_bundle(repo: Path, fake_vercel: Path, script: str):
+    (repo / ".gitignore").write_text((repo / ".gitignore").read_text() + "credentials*.json\n*service-account*.json\nid_rsa*\n*.p12\n")
+    _git(repo, "add", ".gitignore")
+    _git(repo, "commit", "-qm", "ignore")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    for n in ("api/credentials.json", "api/gcp-service-account.json", "web/id_rsa", "api/cert.p12"):
+        (repo / n).write_text("x")
+    p, log = run(repo, script, fake_vercel)
+    assert p.returncode == 0, p.stderr
+    line = next(x for x in log.splitlines() if x.startswith("SECRET_FILES:"))
+    assert line.strip() == "SECRET_FILES:", line
+    assert "credentials.json" in p.stderr  # 올라갈 뻔한 무시 파일 알림
+
+
+def test_rsync_lines_exclude_credential_names_statically():
+    for n in ("deploy_full.sh", "deploy_backend.sh"):
+        src = (ROOT / "scripts" / n).read_text(encoding="utf-8")
+        for pat in ("credentials*.json", "*service-account*.json", "id_rsa*", "*.p12"):
+            assert f"--exclude '{pat}'" in src, (n, pat)
+
+
+def test_staged_refuses_credential_overlay_files(repo: Path, fake_vercel: Path):
+    for n in ("api/credentials.json", "api/x-service-account-1.json", "api/id_rsa", "api/a.p12"):
+        (repo / n).write_text("x")
+        p, log = run(repo, "deploy_staged.sh", fake_vercel, n)
+        assert p.returncode != 0 and log == "", n

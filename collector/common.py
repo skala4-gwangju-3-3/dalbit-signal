@@ -15,6 +15,21 @@ import psycopg
 REPO = Path(__file__).resolve().parents[1]  # 저장소 루트
 R = Path(os.environ.get("DALBIT_ROOT") or REPO.parent)  # 원자료·보관 자료를 두는 상위 폴더
 RAW = Path(os.environ.get("DALBIT_RAW_DIR") or R / "data" / "source")  # 내려받은 원자료(인허가·생활인구·S-DoT·장소 영역). 저장소 밖
+
+
+def require_raw(path: Path) -> None:
+    """원자료 입력이 없으면 어느 환경 변수를 정할지 알려 주고 끝낸다. import 때가 아니라 입력을 읽을 때(실행 시점) 부른다."""
+    if path.exists():
+        return
+    if os.environ.get("DALBIT_RAW_DIR"):
+        raise SystemExit(f"원자료를 찾을 수 없다: {path} (DALBIT_RAW_DIR={RAW} 아래에 있어야 한다)")
+    raise SystemExit(
+        f"원자료를 찾을 수 없다: {path}\n"
+        f"기본 경로({RAW})에 파일이 없다. 원자료가 있는 폴더를 환경 변수 DALBIT_RAW_DIR 로 정한다"
+        " (기본은 DALBIT_ROOT/data/source, DALBIT_ROOT 기본은 저장소의 상위 폴더)."
+    )
+
+
 SECRETS_PATH = Path(os.environ.get("DALBIT_SECRETS") or REPO / ".env")  # 비밀 파일(.env). 값은 출력하지 않는다
 ARCHIVE_DIR = Path(os.environ.get("DALBIT_DATA_DIR") or R / "data" / "raw")  # 수집 원자료(저장소 밖)
 DOCS_LOG = REPO / "docs" / "적재_기록.md"

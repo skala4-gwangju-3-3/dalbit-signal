@@ -101,6 +101,7 @@ def night_counts(records: list[tuple[date, int, float]], weekdays=(4, 5)) -> dic
 def read_living_pop(codes: set[str]) -> tuple[dict[str, list[tuple[date, int, float]]], dict]:
     recs: dict[str, list[tuple[date, int, float]]] = defaultdict(list)
     info = {"files": 0, "rows": 0, "bad": 0, "first": None, "last": None}
+    common.require_raw(LP_DIR)
     for f in sorted(LP_DIR.glob("250_LOCAL_RESD_ADMDONG_*.csv")):
         info["files"] += 1
         with open(f, encoding="cp949", newline="") as fh:

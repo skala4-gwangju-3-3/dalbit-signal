@@ -21,3 +21,11 @@ def test_falls_back_to_vercel_sha_then_deployment_then_dev(monkeypatch: pytest.M
     assert config.version() == "dpl_xyz"
     monkeypatch.delenv("VERCEL_DEPLOYMENT_ID")
     assert config.version() == "dev"
+
+
+def test_dirty_suffix_is_kept_after_the_12_chars(monkeypatch: pytest.MonkeyPatch):
+    """V1-04: 변경이 섞인 배포(가드가 -dirty 를 붙인다)는 헬스 version 에서 깨끗한 배포와 구분된다."""
+    monkeypatch.setenv("DALBIT_COMMIT_SHA", "abcdef0123456789abcdef-dirty")
+    assert config.version() == "abcdef012345-dirty"
+    monkeypatch.setenv("DALBIT_COMMIT_SHA", "abcdef0123456789abcdef")
+    assert config.version() == "abcdef012345"  # 깨끗한 배포는 12자리 그대로

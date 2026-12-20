@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 import common
 from shp import polygon_wkt, read_zip_shapefile
@@ -43,6 +44,11 @@ select zone_id, g, e, ageom from cut
 """
 
 
+def source_zip() -> Path:
+    common.require_raw(ZIP)
+    return ZIP
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -51,7 +57,7 @@ def main() -> int:
     only = set(common.parse_areas(args.areas, tuple(common.AREAS)))
     poi_to_area = {poi: a for poi, a in POI_TO_AREA.items() if a in only}
 
-    recs = read_zip_shapefile(ZIP)
+    recs = read_zip_shapefile(source_zip())
     found = {r.attrs.get("AREA_CD"): r for r in recs if r.attrs.get("AREA_CD") in poi_to_area}
     missing = set(poi_to_area) - set(found)
     if missing:

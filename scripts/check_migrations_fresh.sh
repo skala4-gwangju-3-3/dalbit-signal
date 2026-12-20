@@ -7,7 +7,7 @@
 #           ③ supabase/tests/post_apply_check.sql 실행 + 핵심 수치 ④ settings.signal.weather.precip = 0.9
 #           ⑤ 롤백: supabase/rollback/*_down.sql 을 번호 내림차순으로 모두 적용 → 짝이 되는 migrations 파일을 번호순으로 다시 적용 → post_apply_check 한 번 더
 #              롤백 단계마다 '되돌려졌는지'를 단언한다(함수 정의 지문·객체 존재·예약 유무. 정의 문자열은 보지 않는다 → 갈래가 0108·0109 를 고쳐도 깨지지 않는다):
-#                0109 down → purge_ephemeral 이 바뀜, cron_health·예약은 남음 / 0108 down → cron_health·purge_cron_history·예약·인덱스 사라짐, 함수 5개 바뀜
+#                0109 down → purge_ephemeral 이 바뀜, cron_health·예약은 남음 / 0108 down → cron_health·purge_cron_history·예약·인덱스 사라짐, 함수 5개 바뀜(call_internal·cron_status·push_pending·tg_touch, purge_ephemeral 은 0109 롤백 뒤 판과 비교)
 #                0107 down → purge_sandbox 사라짐 / 0106 down → ai_budget_ok 바뀜 / 0104 down → demo_submit 열·트리거 사라짐
 #                다 마치면 함수 지문과 post_apply_check 핵심 수치가 롤백 전과 같다
 #              (파일 목록으로 자동 처리하므로 새 마이그레이션·롤백을 추가하면 이 시험이 알아서 포함한다. 끄려면 ROLLBACK_CHECK=0)
@@ -32,7 +32,7 @@ psqlc -c 'select 1' >/dev/null 2>&1 || { echo "DB 가 안 뜸"; exit 2; }
 
 fail=0; n=0
 # --- 롤백 단언 도우미: 정의 문자열 대신 지문(md5)·객체 존재·예약 유무로 본다 ---
-FNS="purge_ephemeral() call_internal(text,jsonb,integer) cron_status() push_pending() push_recipients(bigint,timestamptz) ai_budget_ok(text,numeric) tg_forbid_change() purge_sandbox(integer) cron_health(integer) purge_cron_history(integer)"
+FNS="purge_ephemeral() tg_touch() call_internal(text,jsonb,integer) cron_status() push_pending() push_recipients(bigint,timestamptz) ai_budget_ok(text,numeric) tg_forbid_change() purge_sandbox(integer) cron_health(integer) purge_cron_history(integer)"
 fp() { psqlc -At -c "select coalesce(md5(pg_get_functiondef(to_regprocedure('app.$1'))), 'absent')"; }
 snap() { for f in $FNS; do echo "$f $(fp "$f")"; done; }
 base_fp() { echo "$SNAP0" | awk -v k="$1" '$1==k{print $2}'; }
@@ -48,6 +48,7 @@ metrics() { grep -E "^ *(tables_app|tables_without_rls|anon_auth_policies|functi
 after_down() {  # 롤백 파일 하나를 적용한 직후 상태를 확인한다
   case "$1" in
     0109_*) chk "0109 down: purge_ephemeral 이 롤백 전 판과 다르다" changed "purge_ephemeral()"
+            PE_AFTER_0109_DOWN="$(fp "purge_ephemeral()")"  # 0108 단계가 '직전 단계(0109 롤백 뒤)와 달라졌는지' 비교하는 기준
             chk "0109 down: cron_health 는 남아 있다(0108 은 그대로)" fn_exists "cron_health(integer)"
             chk "0109 down: 예약 dalbit-cron-purge 는 남아 있다" job_on;;
     0108_*) nchk "0108 down: cron_health 가 사라졌다" fn_exists "cron_health(integer)" && true
@@ -55,7 +56,9 @@ after_down() {  # 롤백 파일 하나를 적용한 직후 상태를 확인한�
             nchk "0108 down: 예약 dalbit-cron-purge 가 사라졌다" job_on
             nchk "0108 down: 인덱스 notifications_push_sending 이 사라졌다" rel_exists "app.notifications_push_sending"
             nchk "0108 down: 인덱스 resident_pushes_push_sending 이 사라졌다" rel_exists "app.resident_pushes_push_sending"
-            for f in "call_internal(text,jsonb,integer)" "cron_status()" "push_pending()" "purge_ephemeral()"; do chk "0108 down: $f 가 롤백 전 판과 다르다" changed "$f"; done;;
+            for f in "call_internal(text,jsonb,integer)" "cron_status()" "push_pending()" "tg_touch()"; do chk "0108 down: $f 가 롤백 전 판과 다르다" changed "$f"; done
+            # purge_ephemeral 은 0109 롤백 때 이미 롤백 전 판과 달라져 있다(항상 참). 직전 단계(0109 롤백 뒤) 판과 달라졌는지로 본다
+            chk "0108 down: purge_ephemeral 이 직전 단계(0109 롤백 뒤) 판과 다르다" test "$(fp "purge_ephemeral()")" != "${PE_AFTER_0109_DOWN:-}";;
     0107_*) nchk "0107 down: purge_sandbox 가 사라졌다" fn_exists "purge_sandbox(integer)"
             chk "0107 down: tg_forbid_change 가 롤백 전 판과 다르다" changed "tg_forbid_change()";;
     0106_*) chk "0106 down: ai_budget_ok 가 롤백 전 판과 다르다" changed "ai_budget_ok(text,numeric)";;
