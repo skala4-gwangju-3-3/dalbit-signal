@@ -146,7 +146,11 @@ begin
   end if;
   select max(1 - extensions.st_area(extensions.st_intersection(u.geom, a.geom)::extensions.geography) / extensions.st_area(a.geom::extensions.geography)) into gap
     from app.areas a join (select area_id, extensions.st_union(geom) as geom from app.zones group by area_id) u on u.area_id = a.id
-   where a.id in ('seongsu-cafe','kondae','sadang','garosu','changdong');
+   where a.id in ('seongsu-cafe','kondae','sadang','garosu','changdong')
+     and a.geom_source <> 'bbox_placeholder';  -- 실제 경계가 적재된 상권만 덮음을 본다(새 DB 의 외곽 사각형은 collector/load_places 가 나중에 바꾼다)
+  if exists (select 1 from app.areas where id in ('seongsu-cafe','kondae','sadang','garosu','changdong') and geom_source = 'bbox_placeholder') then
+    raise notice '%: 경계가 bbox_placeholder 인 상권은 덮음 검사를 건너뜀(실제 경계 적재 뒤 다시 확인)', 'zones_v2b';
+  end if;
   if gap > 0.001 then
     raise exception 'zones_v2b: 상권을 덮지 못한 비율 최대 % (0.1%% 넘음)', round(gap::numeric, 4);
   end if;

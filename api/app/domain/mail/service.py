@@ -183,7 +183,7 @@ def _due(t: datetime | None, lang: str) -> str:
 
 def build(row: dict[str, Any], sender: str) -> EmailMessage:
     """대기 한 줄(+민원·구역·회신 글) → 메일. 글은 민원을 낸 언어로, 큰 글씨 HTML 과 텍스트 대체를 함께."""
-    lang = row.get("lang") if row.get("lang") in TEXTS else "ko"
+    lang: str = str(row["lang"]) if row.get("lang") in TEXTS else "ko"
     tx = TEXTS[lang]
     kind = row["kind"]
     code = row["public_code"]
@@ -371,6 +371,13 @@ _pause_until = 0.0  # 이 시각(monotonic)까지는 요청 안에서 보내지 
 _running: set[asyncio.Task[Any]] = set()  # 응답 뒤에도 끝까지 가야 하는 발송(루프는 태스크를 약하게만 잡는다)
 
 
+def _on_dispatch_done(t: asyncio.Task[Any]) -> None:
+    """끝난 발송 태스크를 집합에서 빼고, 예외를 꺼내 '처리되지 않은 예외' 경고를 막는다."""
+    _running.discard(t)
+    if not t.cancelled():
+        t.exception()
+
+
 async def send_now(report_ids: Iterable[UUID | str]) -> None:
     """커밋 뒤 같은 요청 안에서 바로 발송. 무슨 일이 있어도 예외를 밖으로 내지 않는다(응답을 막지 않음)."""
     global _pause_until
@@ -381,7 +388,7 @@ async def send_now(report_ids: Iterable[UUID | str]) -> None:
         # shield: 시간이 넘어 응답을 먼저 돌려줘도 발송은 끝까지 가서 결과를 적는다(중간에 끊으면 '보내는 중'으로 남아 5분 뒤 한 번 더 간다)
         task = asyncio.ensure_future(dispatch(ids, budget_s=IMMEDIATE_BUDGET_S))
         _running.add(task)
-        task.add_done_callback(lambda t: (_running.discard(t), t.cancelled() or t.exception()))
+        task.add_done_callback(_on_dispatch_done)
         res = await asyncio.wait_for(asyncio.shield(task), timeout=IMMEDIATE_BUDGET_S + SMTP_TIMEOUT_S)
         if res.get("failed") and not res.get("sent"):
             _pause_until = time.monotonic() + PAUSE_AFTER_FAIL_S

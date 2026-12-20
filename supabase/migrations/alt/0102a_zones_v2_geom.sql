@@ -4,6 +4,7 @@
 --   달빛야장 6곳(yj-*)은 상권마다 구역 1개(골목 전체)라 건드리지 않는다(0094b: 늘리면 가게 id 공식이 깨진다).
 -- 근거: 본선준비/데이터/가중치_구역_근거/REPORT.md, 분석/z7_make_sql.py (zones_v2.geojson 에서 만든 좌표, 손으로 옮긴 좌표 없음)
 -- 영향: 같은 가중치에서 신호 칸 일부 색이 달라지고, 저장해 둔 15시 예보·할 일과의 대조가 적용 시각에서 끊긴다. 같은 id가 다른 땅을 가리킨다(CD-1·GR-1·KD-3 등).
+-- 위치: migrations/alt/ — 0102b 와 택일이라 번호순 일괄 적용(scripts/check_migrations_fresh.sh) 대상이 아니다. 필요할 때만 psql -f 로 직접 적용한다. 0102b 는 이 파일의 백업 표가 남아 있으면 멈춘다.
 -- 순서: 이 파일 한 번 적용(트랜잭션, 검사 실패 시 전체 취소) → API 재배포 필요 없음(구역·가게는 읽기만 하는 값). 되돌리기: supabase/rollback/0102a_zones_v2_geom_down.sql
 -- 멱등: 두 번 돌려도 같은 결과. 되돌리기용 백업(app.zones_before_0102)은 처음 한 번만 만든다.
 
@@ -111,7 +112,11 @@ begin
   end if;
   select max(1 - extensions.st_area(extensions.st_intersection(u.geom, a.geom)::extensions.geography) / extensions.st_area(a.geom::extensions.geography)) into gap
     from app.areas a join (select area_id, extensions.st_union(geom) as geom from app.zones group by area_id) u on u.area_id = a.id
-   where a.id in ('seongsu-cafe','kondae','sadang','garosu','changdong');
+   where a.id in ('seongsu-cafe','kondae','sadang','garosu','changdong')
+     and a.geom_source <> 'bbox_placeholder';  -- 실제 경계가 적재된 상권만 덮음을 본다(새 DB 의 외곽 사각형은 collector/load_places 가 나중에 바꾼다)
+  if exists (select 1 from app.areas where id in ('seongsu-cafe','kondae','sadang','garosu','changdong') and geom_source = 'bbox_placeholder') then
+    raise notice '%: 경계가 bbox_placeholder 인 상권은 덮음 검사를 건너뜀(실제 경계 적재 뒤 다시 확인)', 'zones_v2';
+  end if;
   if gap > 0.001 then
     raise exception 'zones_v2: 상권을 덮지 못한 비율 최대 % (0.1%% 넘음)', round(gap::numeric, 4);
   end if;
