@@ -4,11 +4,14 @@
 
 - 서비스 키(SUPABASE_SERVICE_ROLE_KEY)는 이 스크립트 실행 때만 쓴다(배포 환경에 넣지 않는다).
 - 비밀번호는 새로 무작위로 만들어 비밀 파일과 같은 폴더의 demo_accounts.env(O_EXCL 로 0600 생성, 저장소 밖. .gitignore 에도 있다)에만 쓴다. 화면에 찍지 않는다.
-사용: cd api && uv run python ../scripts/seed_accounts.py [--rotate] [--reactivate]
-  --rotate: 이미 있는 계정도 비밀번호를 새로 만든다. --reactivate: 비활성으로 바꿔 둔 계정도 되살린다(없으면 비활성은 그대로).
+사용: cd api && uv run python ../scripts/seed_accounts.py [--rotate | --passwords-only] [--reactivate]
+  --rotate: 이미 있는 계정도 비밀번호를 새로 만든다(프로필·근무표도 시드 값으로 맞춘다). --reactivate: 비활성으로 바꿔 둔 계정도 되살린다(없으면 비활성은 그대로).
+  --passwords-only: 이미 있는 계정의 비밀번호만 새로 만든다. DB 에 접속하지 않고 프로필·근무표·roster_changes 를 건드리지 않는다(운영 비밀번호 교체용).
+  새 비밀번호는 계정 하나를 바꾼 직후 파일에 쓴다 → 중간에 실패해도 이미 바뀐 계정의 비밀번호가 남는다(다시 실행하면 그 값을 쓰지 않고 다시 바꾸므로, 실패하면 같은 명령을 다시 실행한다).
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import secrets
 import stat
@@ -77,7 +80,8 @@ def load_env() -> dict[str, str]:
 
 
 def main() -> int:
-    rotate = "--rotate" in sys.argv
+    passwords_only = "--passwords-only" in sys.argv
+    rotate = "--rotate" in sys.argv or passwords_only
     reactivate = "--reactivate" in sys.argv
     env = load_env()
     url = env["SUPABASE_URL"].rstrip("/")
@@ -85,7 +89,7 @@ def main() -> int:
     hdr = {"apikey": svc, "Authorization": f"Bearer {svc}", "Content-Type": "application/json"}
     # 로컬 시험 DB(scripts/test_db_local.sh): DATABASE_URL 이 127.0.0.1 이면 그대로 쓴다
     local = os.environ.get("DATABASE_URL", "")
-    dsn = local if "@127.0.0.1" in local or "@localhost" in local else (f"postgresql://postgres.{env['SUPABASE_PROJECT_REF']}:{quote(env['SUPABASE_DB_PASSWORD'], safe='')}@{env['SUPABASE_POOLER_HOST']}:5432/postgres?sslmode=require")
+    dsn = "" if passwords_only else local if "@127.0.0.1" in local or "@localhost" in local else (f"postgresql://postgres.{env['SUPABASE_PROJECT_REF']}:{quote(env['SUPABASE_DB_PASSWORD'], safe='')}@{env['SUPABASE_POOLER_HOST']}:5432/postgres?sslmode=require")
     out_file = SECRETS / "demo_accounts.env"
     saved: dict[str, str] = {}
     if out_file.exists():
@@ -97,13 +101,19 @@ def main() -> int:
     uids: dict[str, str] = {}
     users = client.get(f"{url}/auth/v1/admin/users", params={"per_page": 1000}, headers=hdr).json().get("users", [])
     by_email = {u["email"]: u for u in users}
-    with psycopg.connect(dsn) as conn:
-        stores = [r[0] for r in conn.execute("select id from app.stores where zone_id = 'SS-2' order by id")]
+    def persist() -> None:  # 계정 하나가 바뀔 때마다 파일에 쓴다(중간 실패에도 새 비밀번호를 잃지 않는다)
+        write_secret_file(out_file, "\n".join(f"{k}={v}" for k, v in saved.items()) + "\n")
+
+    with contextlib.nullcontext(None) if passwords_only else psycopg.connect(dsn) as conn:
+        stores = [r[0] for r in conn.execute("select id from app.stores where zone_id = 'SS-2' order by id")] if conn is not None else []
         for key, role, store_idx, name in ACCOUNTS:
             email = f"{key}@{DOMAIN}"
             pw = saved.get(f"DEMO_PASSWORD_{key}")
             existing = by_email.get(email)
             if existing is None:
+                if passwords_only:
+                    print(f"[{key}] Auth 에 없음 — --passwords-only 는 만들지 않는다(건너뜀)")
+                    continue
                 pw = pw or secrets.token_urlsafe(18)
                 r = client.post(f"{url}/auth/v1/admin/users", headers=hdr, json={"email": email, "password": pw, "email_confirm": True})
                 if r.status_code >= 300:
@@ -120,22 +130,26 @@ def main() -> int:
                         return 1
             saved[f"DEMO_EMAIL_{key}"] = email
             saved[f"DEMO_PASSWORD_{key}"] = pw
+            persist()
+            if conn is None:
+                print(f"[{key}] 비밀번호만 바꿈")
+                continue
             store_id = stores[store_idx] if store_idx is not None else None
             conn.execute(profile_upsert_sql(reactivate), (uid, role, store_id, name))
             if key in AREAS:
                 conn.execute("update app.profiles set area_ids = %s where user_id = %s", (AREAS[key], uid))
             uids[key] = str(uid)
             print(f"[{key}] {role} 준비됨")
-        # 시연 초기화(POST /api/v1/demo/reset)가 '지금부터 8시간' 칸을 만들 때 쓰는 주·예비(무대 휴대폰 = duty)
-        conn.execute(
-            "insert into app.settings (key, value, note) values ('demo_duty', %s, '시연 초기화 근무 칸: 주 당번·예비 당번 user_id') "
-            "on conflict (key) do update set value = excluded.value, updated_at = now()",
-            (Jsonb({"primary": uids["duty"], "backup": uids["duty2"]}),),
-        )
-        n = seed_roster(conn, uids)
-        print(f"근무 칸 {n}개 넣음(겹치는 칸이 이미 있으면 건너뜀)")
-        conn.commit()
-    write_secret_file(out_file, "\n".join(f"{k}={v}" for k, v in saved.items()) + "\n")
+        if conn is not None:
+            # 시연 초기화(POST /api/v1/demo/reset)가 '지금부터 8시간' 칸을 만들 때 쓰는 주·예비(무대 휴대폰 = duty)
+            conn.execute(
+                "insert into app.settings (key, value, note) values ('demo_duty', %s, '시연 초기화 근무 칸: 주 당번·예비 당번 user_id') "
+                "on conflict (key) do update set value = excluded.value, updated_at = now()",
+                (Jsonb({"primary": uids["duty"], "backup": uids["duty2"]}),),
+            )
+            n = seed_roster(conn, uids)
+            print(f"근무 칸 {n}개 넣음(겹치는 칸이 이미 있으면 건너뜀)")
+            conn.commit()
     print("비밀번호는 demo_accounts.env(권한 600)에만 있다.")
     return 0
 
@@ -157,6 +171,8 @@ def seed_roster(conn: psycopg.Connection, uids: dict[str, str], today: date | No
                     (area, start, end, uids[who], uids[backup], area, end, start),
                 )
                 n += cur.rowcount
+    if n == 0:  # 새로 넣은 칸이 없으면 변경 기록도 남기지 않는다(실행할 때마다 상권마다 한 줄씩 쌓이지 않게)
+        return 0
     day0 = datetime(today.year, today.month, today.day, tzinfo=KST)
     for area in ROSTER_AREAS:
         conn.execute(
