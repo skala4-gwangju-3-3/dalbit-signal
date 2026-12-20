@@ -38,6 +38,7 @@ DAILY_SEND_CAP = 300  # 하루에 보내는 메일 수 상한(보내는 계정�
 SMTP_TIMEOUT_S = 5.0
 IMMEDIATE_BUDGET_S = 4.0  # 요청 안 즉시 발송 상한(넘으면 cron 이 마저). 웹 푸시와 같은 4초라 응답이 더 늦어지지 않는다
 PAUSE_AFTER_FAIL_S = 300.0  # 즉시 발송이 통째로 실패하면(SMTP 접속 불가 등) 5분 동안은 cron 에만 맡긴다 → 접수·승인 응답이 매번 느려지지 않게
+TLS_PORTS = (465, 587)
 MAX_ATTEMPTS = 5
 RETRY_MIN = (1, 5, 15, 60)  # n번째 실패 뒤 기다리는 분
 STALE_HOURS = 24  # 만든 지 하루 넘은 미발송 메일은 건너뜀
@@ -61,6 +62,8 @@ def smtp_conf() -> tuple[str, int, str, str, str] | None:
     try:
         port = int(os.environ.get("MAIL_SMTP_PORT", "465"))
     except ValueError:
+        return None
+    if port not in TLS_PORTS:  # 465(암묵 TLS)·587(STARTTLS)만. 그 밖의 포트는 TLS 없이 로그인·발송하게 되므로 설정 오류로 본다
         return None
     return os.environ.get("MAIL_SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com", port, user, pw, sender
 
@@ -283,9 +286,10 @@ with c as (select id from app.mail_outbox
               and attempts < %(max)s
               and created_at > now() - make_interval(hours => %(stale)s)
               and (%(rids)s::uuid[] is null or report_id = any(%(rids)s::uuid[]))
-            order by id limit %(lim)s for update skip locked)
+            order by (kind = 'received'), id limit %(lim)s for update skip locked)
 update app.mail_outbox o set state = 'sending', claimed_at = now(), attempts = o.attempts + 1 from c where o.id = c.id returning o.id
 """
+# 직원 회신·진행 안내·이관(kind <> 'received')을 '접수됨' 확인보다 먼저 맡는다: 방이 모자라도 직원 회신이 접수 확인에 밀리지 않게
 # cron 때만: 다섯 번 넘게 맡았던 것은 failed, 하루 넘은 것은 skipped 로 닫는다(맡은 채 멈춘 것 포함)
 CLOSE_OLD = """
 update app.mail_outbox set state = case when attempts >= %(max)s then 'failed' else 'skipped' end
@@ -314,7 +318,13 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
     async with db.tx() as conn:
         if rids is None:
             await conn.execute(CLOSE_OLD, params)
-        cur = await conn.execute("select count(*) as n from app.mail_outbox where state = 'done' and sent_at > now() - interval '1 day'")
+        # 발송기들이 방(room)을 계산하는 동안 서로 끼어들지 못하게 같은 트랜잭션에서 잠그고, 보낸 것(done)뿐 아니라 보내는 중(sending)도 센다.
+        # 잠금은 이 트랜잭션이 끝날 때(선점 커밋) 풀리므로, 다음 발송기는 방금 선점한 행까지 센 값으로 계산한다.
+        await conn.execute("select pg_advisory_xact_lock(hashtext('dalbit_mail_cap'))")
+        cur = await conn.execute(
+            "select count(*) as n from app.mail_outbox where (state = 'done' and sent_at > now() - interval '1 day')"
+            " or (state = 'sending' and claimed_at > now() - interval '1 day')"
+        )
         room = DAILY_SEND_CAP - int((await cur.fetchone())["n"])
         if room <= 0:  # 하루 상한: 대기에 남겨 둔다(하루가 지나면 CLOSE_OLD 가 닫는다)
             return {"enabled": True, "claimed": 0, "sent": 0}
