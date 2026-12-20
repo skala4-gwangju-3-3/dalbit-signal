@@ -227,9 +227,9 @@ async def test_cookieless_reports_are_limited_per_ip(dbp, monkeypatch):
         await conn.execute("update app.reports set archived_at = now(), is_test = true where text_masked like '[QA시험] 쿠키 없는 접수 %'")
 
 
-async def test_cookie_issuing_counts_against_newdev_limit(dbp, monkeypatch):
+async def test_cookie_issuing_is_capped_per_ip_without_blocking_cookieless_reports(dbp, monkeypatch):
     """서명 쿠키를 구역 조회에서 무제한으로 받아 '기존 기기'로 접수하면 쿠키 없는 접수의 IP 한도(newdev)를 피할 수 있었다.
-    새 기기 쿠키를 내줄 때도 같은 IP 카운터에 센다. 한도를 넘으면 쿠키를 주지 않고, 그 요청의 접수는 쿠키 없는 접수로 막힌다."""
+    새 기기 쿠키는 같은 IP 10분 한도까지만 내준다. 이 카운터는 접수의 newdev 와 따로라서, 구역 조회를 반복해도 같은 와이파이의 새 시민의 접수는 막히지 않는다."""
     import uuid
 
     from app.core import http, ratelimit
@@ -241,20 +241,26 @@ async def test_cookie_issuing_counts_against_newdev_limit(dbp, monkeypatch):
     monkeypatch.setattr(http, "_trust_forwarded", lambda: True)  # 시험마다 다른 IP 를 쓰려고 x-real-ip 를 믿게 한다
     hdr = {"x-real-ip": f"10.{uuid.uuid4().int % 250}.{uuid.uuid4().int % 250}.7"}
     issued: list[bool] = []
+    codes: list[int] = []
     async with _client() as c:
         for _ in range(5):
             r = await c.get(f"/api/v1/public/zones/{qr}", headers=hdr)
             assert r.status_code == 200
             issued.append("dalbit_did" in r.headers.get("set-cookie", ""))
             c.cookies.clear()  # 쿠키를 새로 받아 쓰는 스크립트
-        # 쿠키를 못 받은 같은 IP 의 새 기기 접수도 막힌다
-        r = await c.post(
-            "/api/v1/public/reports",
-            json={"qr_token": qr, "text": f"[QA시험] 쿠키 발급 한도 {rand_word()}", "lang": "ko"},
-            headers={**hdr, "Idempotency-Key": str(uuid.uuid4())},
-        )
+        # 쿠키를 못 받은 새 시민: 접수는 쿠키 없는 접수 한도(newdev)로 센다. 구역 조회가 이 카운터를 쓰지 않았으므로 한도 안에서는 접수된다
+        for i in range(4):
+            r = await c.post(
+                "/api/v1/public/reports",
+                json={"qr_token": qr, "text": f"[QA시험] 쿠키 발급 한도 {rand_word()} {i}", "lang": "ko"},
+                headers={**hdr, "Idempotency-Key": str(uuid.uuid4())},
+            )
+            codes.append(r.status_code)
+            c.cookies.clear()
         # 다른 IP 는 영향이 없다(같은 와이파이 밖)
         other = await c.get(f"/api/v1/public/zones/{qr}", headers={"x-real-ip": "10.250.250.8"})
-    assert issued == [True, True, True, False, False], issued
-    assert r.status_code == 429, r.text
+    async with db.tx() as conn:  # 시험이 만든 접수는 보관 처리(삭제 안 함)
+        await conn.execute("update app.reports set archived_at = now(), is_test = true where text_masked like '[QA시험] 쿠키 발급 한도 %'")
+    assert issued == [True, True, True, False, False], issued  # 쿠키로 얻는 새 기기 수가 한도에서 멈춘다
+    assert codes == [201, 201, 201, 429], codes  # 쿠키 없는 접수는 구역 조회에 소진되지 않고 자기 한도(3)까지
     assert "dalbit_did" in other.headers.get("set-cookie", "")

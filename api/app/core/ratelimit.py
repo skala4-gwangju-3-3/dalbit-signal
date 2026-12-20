@@ -9,7 +9,8 @@ from app.core import appsettings
 from app.core.errors import ApiError
 from app.core.http import TEAM_COOKIE, client_ip, device_cookie, key_hash, team_cookie_ok
 
-NEW_DEVICE_IP_10M = 20  # 새 기기(쿠키 없는 접수 + 새로 내준 기기 쿠키): 같은 IP 10분 20대(정상 사용자는 첫 접수 뒤 쿠키를 보낸다)
+NEW_DEVICE_IP_10M = 20  # 새 기기: 같은 IP 10분 20대. 쿠키 없는 접수(newdev)와 쿠키 발급(newdevc)에 따로 적용
+# (정상 사용자는 첫 접수 뒤 쿠키를 보낸다)
 
 _mem: dict[str, list[float]] = {}  # key -> [window_start, count]
 _blocked_mem = {"count": 0}
@@ -98,12 +99,15 @@ async def report_limits(request: Request, did: str | None = None) -> tuple[list[
 
 
 def newdev_key(request: Request) -> str:
-    """새 기기 IP 카운터 키. 쿠키 없는 접수와 새 기기 쿠키 발급이 같은 키를 쓴다(어느 쪽으로 새 기기를 만들어도 한 번씩 센다)."""
+    """쿠키 없는 접수의 IP 카운터 키(접수 경로가 센다)."""
     return f"newdev:{key_hash(client_ip(request))}"
 
 
-async def newdev_allow(conn, request: Request) -> bool:
-    """새 기기 쿠키를 내줘도 되는지(같은 IP 10분 NEW_DEVICE_IP_10M 대 이내). 넘으면 False 이고 호출한 쪽은 쿠키를 주지 않는다."""
-    cur = await conn.execute("select allowed from app.rl_hit(%s, 600, %s)", (newdev_key(request), NEW_DEVICE_IP_10M))
+async def cookie_issue_allow(conn, request: Request) -> bool:
+    """새 기기 쿠키를 내줘도 되는지: 같은 IP 10분 NEW_DEVICE_IP_10M 대까지. 넘으면 False 이고 호출한 쪽은 쿠키를 주지 않는다.
+    접수 경로의 newdev 카운터와 키를 나눈다. 값이 싼 구역 조회로 접수 한도를 소진시켜
+    같은 와이파이의 새 시민이 접수하지 못하게 하는 일을 막는다.
+    쿠키로 얻을 수 있는 새 기기 수는 이 한도로, 쿠키 없는 접수는 newdev 한도로 따로 묶인다."""
+    cur = await conn.execute("select allowed from app.rl_hit(%s, 600, %s)", (f"newdevc:{key_hash(client_ip(request))}", NEW_DEVICE_IP_10M))
     r = await cur.fetchone()
     return r is None or bool(r["allowed"])
