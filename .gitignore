@@ -51,3 +51,6 @@ loadtest/.lighthouse-run/
 supabase/.temp/
 
 api/.schemathesis/
+
+# 로컬 도구 작업 폴더(배포 가드가 "커밋 안 된 새 파일"로 읽지 않게)
+.omc/
