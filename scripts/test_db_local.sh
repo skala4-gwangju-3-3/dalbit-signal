@@ -7,6 +7,7 @@
 #   test   DATABASE_URL=127.0.0.1 로 pytest(운영 비밀은 모두 지운다, AI_MODE=mock)
 #   down   이 스크립트가 띄운 컨테이너·가짜 Auth 만 지운다
 #   statedir  상태 폴더(.env·auth.pid)의 경로를 출력한다(검사 포함)
+#   cleanenv  비밀을 지운 뒤 남는 환경을 출력한다(scripts/tests 가 확인한다)
 # 환경: NAME(컨테이너 이름, 기본 dalbit-test-db) PORT(기본 54329) IMAGE
 # 날씨·유동인구·상권 실경계가 필요한 시험은 새 DB 에 데이터가 없어 건너뛴다(적재했다면 DALBIT_HAS_DATA=1).
 set -euo pipefail
@@ -30,21 +31,21 @@ PSQL=(psql -h 127.0.0.1 -p "$PORT" -U postgres -d postgres -X -q -v ON_ERROR_STO
 DBURL="postgresql://postgres:pw@127.0.0.1:$PORT/postgres"
 CMD="${1:-all}"; [ $# -gt 0 ] && shift
 
-# 운영 비밀이 들어 있을 수 있는 환경 변수를 모두 지우고 AI 는 mock 으로 실행한다.
-clean() {
-  local u=() n
-  for n in $(env | cut -d= -f1 | grep -E '^(DEMO_|WEB_PUSH_|SESSION_ENC_KEY|INTERNAL_CRON_SECRET|SUPABASE_|OPENAI_|ANTHROPIC_|DALBIT_|DATABASE_URL|YJ_LOCAL_DB|MAIL_|KMA_|SEOUL_|JEV_|AI_|ALLOW_PROD)'); do u+=(-u "$n"); done
-  env "${u[@]}" AI_MODE=mock "$@"
-}
+# 운영 비밀·운영 동작 값(APP_ENV·VERCEL*·TRUST_PROXY_HEADERS·서명 비밀 포함)이 들어 있을 수 있는 환경 변수를 모두 지우고 AI 는 mock 으로 실행한다.
+# 목록은 scripts/_env_clean.sh (ci_local.sh 와 같이 쓴다).
+source "$ROOT/scripts/_env_clean.sh"
+clean() { clean_run "$@"; }
 up() {
   docker ps -a --format '{{.Names}}' | grep -qx "$NAME" || docker run -d --name "$NAME" -p "127.0.0.1:$PORT:5432" -e POSTGRES_PASSWORD=pw "$IMAGE" >/dev/null
   for _ in $(seq 1 60); do "${PSQL[@]}" -c 'select 1' >/dev/null 2>&1 && { echo "DB 준비됨 127.0.0.1:$PORT"; return; }; sleep 1; done
   echo "DB 가 뜨지 않음" >&2; exit 1
 }
 apply() {
-  for f in supabase/migrations/*.sql; do
+  # 하나라도 실패하면 그 자리에서 멈춘다(반쯤 적용된 DB 로 시험이 초록이 되지 않게). MIGRATIONS_DIR 로 폴더를 바꿀 수 있다(시험용).
+  local f b
+  for f in "${MIGRATIONS_DIR:-supabase/migrations}"/*.sql; do
     b=$(basename "$f")
-    "${PSQL[@]}" -f "$f" >/dev/null && echo "OK   $b"
+    if "${PSQL[@]}" -f "$f" >/dev/null; then echo "OK   $b"; else echo "FAIL $b" >&2; exit 1; fi
   done
 }
 envfile() {
@@ -75,7 +76,8 @@ down() {
 }
 case "$CMD" in
   statedir) echo "$STATE";;
+  cleanenv) clean env;;  # 시험용: 지운 뒤 남는 환경을 출력한다
   up) up;; apply) apply;; seed) seed;; test) run_tests "$@";; down) down;;
   all) up; apply; seed; run_tests "$@";;
-  *) echo "사용: $0 up|apply|seed|test|down|all|statedir [pytest 인자]" >&2; exit 2;;
+  *) echo "사용: $0 up|apply|seed|test|down|all|statedir|cleanenv [pytest 인자]" >&2; exit 2;;
 esac
