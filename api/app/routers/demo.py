@@ -23,6 +23,7 @@ from app.core.http import (
     PRIVATE_NO_STORE,
     TEAM_COOKIE,
     TEAM_MAX_AGE,
+    device_cookie,
     device_hash,
     iso,
     json_response,
@@ -367,7 +368,7 @@ async def demo_age(rid: RidPath, body: AgeRequest, request: Request, p: Principa
 @router.post("/api/v1/demo/device")
 async def demo_device(body: DeviceRequest, request: Request, p: Principal = _ops()):
     await require_demo_on()
-    did = request.cookies.get("dalbit_did") or f"team-{p.user_id}-{body.label}"
+    did = device_cookie(request) or f"team-{p.user_id}-{body.label}"
     exp = datetime.now(UTC) + timedelta(seconds=TEAM_MAX_AGE)
     async with db.tx() as conn:
         await conn.execute(
