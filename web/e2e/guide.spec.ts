@@ -51,7 +51,7 @@ test("첫 화면 주 버튼은 사용법 영상 보기(#howto)", async ({ page }
   ).toHaveAttribute("href", "#howto");
   const guest = page.getByRole("link", { name: "화면별로 둘러보기" });
   await expect(guest).toHaveAttribute("href", "/guest");
-  await expect(guest).toHaveAccessibleDescription(/상생지원단·운영\(지자체 이관 포함\).*보기 전용/);
+  await expect(guest).toHaveAccessibleDescription(/상생지원단·운영 화면을 골라 봐요.*보기 전용/);
   await expect(page.getByRole("link", { name: "직원용 로그인" })).toHaveAttribute("title", "운영진·개발자 전용");
 });
 
@@ -80,7 +80,7 @@ test("사용법 영상 칸: 16:9, 소리 끔, 자막 트랙, 넘침 없음", asy
     await page.goto("/");
     const v = page.locator("#howto video");
     await expect(v).toHaveJSProperty("muted", true);
-    await expect(v.locator('track[kind="captions"]')).toHaveAttribute("src", "/media/howto.vtt");
+    await expect(v.locator('track[kind="captions"]')).toHaveAttribute("src", "/media/howto-resident.vtt");
     const r = (await v.boundingBox())!;
     expect(Math.abs(r.width / r.height - 16 / 9)).toBeLessThan(0.02);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

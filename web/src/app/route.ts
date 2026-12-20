@@ -1,5 +1,18 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 // A static document needs no hydration scripts or request-specific CSP nonce.
 export const dynamic = "force-static";
+
+// /device/* 그림은 파일 이름이 그대로라 1일+7일 캐시가 걸린다(next.config.ts).
+// 주소에 파일 내용 해시를 붙여, 그림을 바꾸면 이 정적 HTML을 다시 빌드할 때 주소도 함께 바뀌게 한다.
+// 이 라우트는 빌드 때 한 번만 실행되므로 요청마다 파일을 읽지 않는다.
+function versioned(path: string) {
+  try {
+    return `${path}?v=${createHash("sha256").update(readFileSync("public" + path)).digest("hex").slice(0, 8)}`;
+  } catch {
+    return path;
+  }
+}
 
 const previews = [
   {
@@ -43,11 +56,11 @@ function frames(wide: boolean) {
   return previews.map((step, index) => {
     const path = `/device/${wide ? step.tablet : step.phone}`;
     const first = wide
-      ? `${path}-small.webp?v=0654`
-      : `${path}-small.webp" srcset="${path}-med.webp 2x`;
+      ? versioned(`${path}-small.webp`)
+      : `${versioned(`${path}-small.webp`)}" srcset="${versioned(`${path}-med.webp`)} 2x`;
     const source = index === 0
       ? `src="${first}" loading="eager" fetchpriority="high"`
-      : `data-src="${wide ? `${path}-small.webp?v=0654` : `${path}-med.webp`}" aria-hidden="true"`;
+      : `data-src="${versioned(`${path}-${wide ? "small" : "med"}.webp`)}" aria-hidden="true"`;
     return `<img ${source} ${size} decoding="async" alt="${wide ? step.wideAlt : step.alt}">`;
   }).join("");
 }
@@ -67,7 +80,7 @@ export function GET() {
   <link rel="icon" href="/icon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preload" as="image" href="/device/forecast-small.webp" type="image/webp" fetchpriority="high">
+  <link rel="preload" as="image" href="${versioned("/device/forecast-small.webp")}" type="image/webp" fetchpriority="high">
   <link rel="stylesheet" href="/tokens.css?v=0619">
   <link rel="stylesheet" href="/fonts/pretendardvariable-dynamic-subset.css">
   <link rel="stylesheet" href="/home.css?v=0620">
@@ -94,13 +107,13 @@ export function GET() {
         <h1 id="headline">오늘 밤 야장,<br> 어느 골목을 살필까요?</h1>
         <p class="lead"><span>오후 3시, 서울 야장 주변의 불편 위험을 예보해요.</span><br> <span>골목 QR로 소음·쓰레기 민원을 보내면 상생지원단이</span><br> <span>가게와 함께 조치하고 회신해요.</span></p>
         <p class="note">회원가입·로그인 없이 바로 둘러보기</p>
-        <p class="note-sub">상생지원단·운영 화면을 골라 봐요 (보기 전용)</p>
+        <p class="note-sub" id="note-sub">상생지원단·운영 화면을 골라 봐요 (보기 전용)</p>
         <div class="actions">
           <div>
             <a class="btn primary" href="#howto">사용법 영상 보기</a>
           </div>
           <div>
-            <a class="btn" href="/guest">화면별로 둘러보기</a>
+            <a class="btn" href="/guest" aria-describedby="note-sub">화면별로 둘러보기</a>
           </div>
         </div>
       </div>
