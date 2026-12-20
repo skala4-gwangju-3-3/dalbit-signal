@@ -268,11 +268,12 @@ async def test_classify_pending_counts_and_limit(monkeypatch):
 
     async def fake_refine(rid, trigger="request"):
         seen.append(trigger)
+        nth = len(seen)  # 시작 순서로 정한다(끝나는 시점의 길이는 동시 실행 타이밍에 따라 달라진다)
         active["n"] += 1
         active["max"] = max(active["max"], active["n"])
         await _REAL_SLEEP(0.02)
         active["n"] -= 1
-        return {"status": "ok" if len(seen) % 3 else "fallback"}
+        return {"status": "ok" if nth % 3 else "fallback"}
 
     monkeypatch.setattr(pipeline.db, "tx", lambda api_role=True: FakeTx())
     monkeypatch.setattr(pipeline, "refine_report", fake_refine)
