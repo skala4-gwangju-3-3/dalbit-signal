@@ -15,9 +15,10 @@
 
 do $$
 begin
-  perform set_config('app.skip_touch', 'on', true);  -- 이 DO 블록 안에서만(트랜잭션 로컬)
+  perform set_config('app.skip_touch', 'on', true);  -- 트랜잭션 로컬
   update app.reports set idempotency_key = null, idem_body_hash = null
    where idem_body_hash is not null or idempotency_key is not null;
+  perform set_config('app.skip_touch', 'off', true);  -- 블록이 끝나면 끈다(이 파일 뒤나 같은 트랜잭션의 보통 UPDATE 는 updated_at 을 올린다)
 end $$;
 
 create or replace function app.purge_ephemeral() returns jsonb

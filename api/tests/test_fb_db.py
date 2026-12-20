@@ -116,6 +116,10 @@ def test_0109_bulk_update_does_not_bump_updated_at():
         conn.execute((MIG / "0109_idem_hash_purge.sql").read_text(encoding="utf-8"))
         row = conn.execute("select updated_at, idempotency_key, idem_body_hash from app.reports where public_code = 'SS2-ZW02'").fetchone()
         assert row == (before, None, None), row
+        # V1-05: 일괄 비우기 DO 블록이 끝나면 스위치를 끈다(같은 트랜잭션에 이어지는 보통 UPDATE 는 updated_at 을 올린다)
+        assert conn.execute("select current_setting('app.skip_touch', true)").fetchone() == ("off",)
+        conn.execute("update app.reports set text_masked = '고침' where public_code = 'SS2-ZW02'")
+        assert conn.execute("select updated_at > %s from app.reports where public_code = 'SS2-ZW02'", (before,)).fetchone() == (True,)
         conn.rollback()
 
 
@@ -136,5 +140,27 @@ def test_0108_gives_up_instead_of_queueing_behind_a_long_transaction():
             holder.execute("rollback")
         # 멈춘 뒤 다시 적용하면 된다(멱등) 그리고 세션에 제한이 남지 않는다
         for f in ("0108_ops_cron_health.sql", "0109_idem_hash_purge.sql"):  # 0108 이 purge_ephemeral 을 덮으므로 0109 로 다시 맞춘다
+            ddl.execute((MIG / f).read_text(encoding="utf-8"))
+        assert ddl.execute("show lock_timeout").fetchone() == ("0",)
+
+
+@needs_db
+def test_0108_down_gives_up_instead_of_queueing_behind_a_long_transaction():
+    """V1-06: 롤백은 장애 중에 돌린다. drop index 가 notifications 를 기다리며 접수를 줄 세우지 않게 3초 뒤 멈춘다."""
+    down = REPO / "supabase" / "rollback" / "0108_ops_cron_health_down.sql"
+    with psycopg.connect(session_dsn(), autocommit=True) as holder, psycopg.connect(session_dsn(), autocommit=True) as ddl:
+        ddl.execute("set statement_timeout = '15s'")
+        holder.execute("begin")
+        holder.execute("lock table app.notifications in access exclusive mode")
+        try:
+            t0 = time.monotonic()
+            with pytest.raises(psycopg.errors.LockNotAvailable):
+                ddl.execute(down.read_text(encoding="utf-8"))
+            assert time.monotonic() - t0 < 8, "3초 제한이 없으면 무한 대기"
+        finally:
+            holder.execute("rollback")
+        ddl.execute("reset statement_timeout")
+        # 되돌리는 도중에 멈췄을 수 있으니 원래 상태(0108 → 0109)로 다시 맞춘다. 세션에 제한이 남지 않는다
+        for f in ("0108_ops_cron_health.sql", "0109_idem_hash_purge.sql"):
             ddl.execute((MIG / f).read_text(encoding="utf-8"))
         assert ddl.execute("show lock_timeout").fetchone() == ("0",)
