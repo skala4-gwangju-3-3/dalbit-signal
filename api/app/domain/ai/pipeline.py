@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
@@ -30,6 +30,17 @@ log = logging.getLogger("dalbit.ai")
 FOREIGN_FALLBACK_SUMMARY = "외국어 민원(번역 없음)"
 RETRY_CODES = ("http_429", "http_5xx")
 BREAKER_CODES = ("timeout", "http_429", "http_5xx", "network", "schema", "http_4xx")
+URG_RANK = {"low": 0, "normal": 1, "urgent": 2}
+# 접수 직후 요청이 취소·종료돼 claim만 찍힌 채 굳은 건(요약·분류 시각 없음)을 2분 뒤 다시 집는다. 건당 최대 2번(ai_failed 이벤트 수로 센다).
+STALE_RETRY_MAX = 2
+STALE_SQL = (
+    "(ai_classified_at is null and coalesce(summary_ko, '') = '' and ai_attempted_at < now() - interval '2 minutes' "
+    "and (select count(*) from app.report_events e where e.report_id = reports.id and e.type = 'ai_failed') < " + str(STALE_RETRY_MAX) + ")"
+)
+PENDING_SQL = (
+    "select id from app.reports where (ai_attempted_at is null or " + STALE_SQL + ") and created_at < now() - interval '20 seconds' "
+    "and not is_sandbox and archived_at is null order by created_at limit %s"
+)
 DEFAULT_REVIEW = {"category_p_min": 0.8, "urgency_p_min": 0.7, "flag_p_min": 0.5}
 
 
@@ -239,23 +250,44 @@ async def _group(conn: Any, row: dict[str, Any], new_category: str, window_min: 
 async def refine_report(report_id: Any, trigger: str = "request") -> dict[str, Any]:
     t0 = time.perf_counter()
     async with db.tx() as conn:
+        # 처음 시도하거나, 이전 시도가 결과 없이 굳은 건(STALE_SQL)만 claim 한다. 굳은 건을 다시 잡을 때는 ai_failed(stale_claim)를 남겨 횟수를 센다.
+        cur = await conn.execute("select ai_attempted_at is not null as had from app.reports where id = %s for update", (report_id,))
+        prev = await cur.fetchone()
         cur = await conn.execute(
-            "update app.reports set ai_attempted_at = now() where id = %s and ai_attempted_at is null "
+            "update app.reports set ai_attempted_at = now() where id = %s and (ai_attempted_at is null or " + STALE_SQL + ") "
             "returning id, text_masked, lang, category::text as category, urgency::text as urgency, zone_id, created_at, is_test, group_id",
             (report_id,),
         )
         row = await cur.fetchone()
+        if row is not None and prev is not None and prev["had"]:
+            await conn.execute(
+                "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_failed', 'system', %s)",
+                (row["id"], Jsonb({"code": "stale_claim", "reasons": []})),
+            )
     if row is None:
         return {"status": "already"}
     try:
         return await _refine_claimed(row, trigger, t0)
+    except asyncio.CancelledError:
+        # 접수 응답의 5초 제한이 작업을 취소하면 여기로 온다. claim 만 남기면 영영 분류되지 않으므로 규칙 결과로 대체 저장한 뒤 취소를 그대로 전한다.
+        log.warning("refine_report cancelled report=%s", report_id)
+        try:
+            await asyncio.shield(_fallback_after_error(row, "cancelled", t0))
+        except BaseException:  # noqa: BLE001 - 대체 저장이 실패해도 취소는 전한다(굳은 건은 classify_pending이 다시 집는다)
+            log.exception("fallback save after cancel failed report=%s", report_id)
+        raise
     except Exception:
         log.exception("refine_report failed report=%s", report_id)  # 본문은 로그에 없다
         try:
-            await _save_fallback(row, ai_mode.get_env(), "internal", [], [FOREIGN_FALLBACK_SUMMARY if row["lang"] != "ko" else make_summary_ko(row["text_masked"])], t0)
+            await _fallback_after_error(row, "internal", t0)
         except Exception:
             log.exception("fallback save failed report=%s", report_id)
         return {"status": "fallback", "ai_source": "rule", "latency_ms": int((time.perf_counter() - t0) * 1000)}
+
+
+async def _fallback_after_error(row: dict[str, Any], code: str, t0: float) -> None:
+    summary = FOREIGN_FALLBACK_SUMMARY if row["lang"] != "ko" else make_summary_ko(row["text_masked"])
+    await _save_fallback(row, ai_mode.get_env(), code, [], [summary], t0)
 
 
 async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[str, Any]:
@@ -284,6 +316,12 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
         return {"status": "skipped" if mode == "off" else "fallback", "ai_source": "rule", "latency_ms": elapsed}
 
     reasons = decide_review(res, row["text_masked"], review_cfg)
+    # 안전 낱말이 든 글은 AI가 긴급도를 내리지 못한다(올리는 쪽은 decide_review 가 검토 표시). 규칙 값을 지키고 사람이 보게 한다.
+    urgency_floor = detect_emergency(row["text_masked"]) and URG_RANK[res.urgency] < URG_RANK.get(row["urgency"], 1)
+    if urgency_floor:
+        res = replace(res, urgency=row["urgency"])
+        if "low_confidence" not in reasons:
+            reasons.append("low_confidence")
     if foreign and not fsum:
         reasons.append("foreign_language")
     flag = decide_flag(res, review_cfg)
@@ -310,7 +348,7 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
         await conn.execute(
             "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_classified', 'system', %s)",
             (row["id"], Jsonb({
-                "source": src, "mode": mode, "category_changed": changed_cat, "urgency_changed": changed_urg,
+                "source": src, "mode": mode, "category_changed": changed_cat, "urgency_changed": changed_urg, "urgency_floor": urgency_floor,
                 "cat_p": res.cat_p, "urg_p": res.urg_p, "latency_ms": elapsed, "needs_review": needs_review, "reasons": reasons,
             })),
         )
@@ -350,11 +388,7 @@ async def _save_fallback(
 async def classify_pending(limit: int = 20) -> dict[str, Any]:
     t0 = time.perf_counter()
     async with db.tx() as conn:
-        cur = await conn.execute(
-            "select id from app.reports where ai_attempted_at is null and created_at < now() - interval '20 seconds' "
-            "and not is_sandbox and archived_at is null order by created_at limit %s",
-            (limit,),
-        )
+        cur = await conn.execute(PENDING_SQL, (limit,))
         ids = [r["id"] for r in await cur.fetchall()]
     sem = asyncio.Semaphore(4)
 

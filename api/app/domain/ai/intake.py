@@ -213,6 +213,8 @@ def rule_classify(text: str) -> RuleResult:
     past = bool(_PAST.search(t))
     if emergency and not past:
         urgency = "urgent"
+    elif emergency:  # 과거 표현이 섞여도 안전 낱말이 있으면 low 로 내리지 않는다(폴백은 안전한 쪽으로 틀린다)
+        urgency = "normal"
     elif _LOW.search(t) or (cat == "other" and _INQUIRY.search(t)):
         urgency = "low"
     else:
