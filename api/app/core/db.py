@@ -15,7 +15,19 @@ from psycopg_pool import AsyncConnectionPool
 from app.core import config, timing
 
 _pool: AsyncConnectionPool | None = None
-BEGIN_API = "begin; set local role dalbit_api"
+# 문 하나가 이 시간을 넘기면 DB 가 취소한다(D-09). 풀은 최대 5개 연결이라 느린 문 5개면 나머지가 모두 대기→503 이 된다.
+# 근거: 운영 부하 측정에서 요청 최대 1.2초(loadtest/results/2026-12-16), 수집 외부 호출 제한 10초(docs/운영/수집_한도.md) →
+#   정상 문(수 ms~1초대)의 6배쯤 여유를 두고, 풀 대기 한도(5초)보다는 길게 8초. 환경 변수 DB_STATEMENT_TIMEOUT_MS 로 1~30초 안에서 조정.
+# set local 이라 이 트랜잭션에만 걸리고, 같은 문장에 붙여 보내므로 왕복이 늘지 않는다.
+def _statement_timeout_ms() -> int:
+    try:
+        return max(1000, min(30000, int(os.environ.get("DB_STATEMENT_TIMEOUT_MS", "8000"))))
+    except ValueError:
+        return 8000
+
+
+STATEMENT_TIMEOUT_MS = _statement_timeout_ms()
+BEGIN_API = f"begin; set local role dalbit_api; set local statement_timeout = {STATEMENT_TIMEOUT_MS}"
 
 
 def pool_max() -> int:
