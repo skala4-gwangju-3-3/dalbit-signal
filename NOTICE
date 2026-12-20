@@ -11,13 +11,44 @@
    Simple Icons의 아이콘은 CC0 1.0 으로 공개되어 있습니다.
 
 3. Pretendard (SIL Open Font License 1.1)
-   docs/diagrams/overview.html 과 docs/diagrams/fonts/ 의 글꼴입니다. 개발자: Kil Hyung-jin 외
-   (https://github.com/orioncactus/pretendard). OFL 1.1 전문은 https://openfontlicense.org 에 있습니다.
+   docs/diagrams/overview.html 과 docs/diagrams/fonts/ 의 글꼴입니다(웹 앱은 npm 패키지 pretendard를
+   설치해 씁니다). 개발자: Kil Hyung-jin 외 (https://github.com/orioncactus/pretendard).
+   저작권 줄과 OFL 1.1 전문은 docs/diagrams/fonts/OFL.txt 에 있습니다. 이 파일은 배포처 저장소의
+   LICENSE 원문 그대로이며, Pretendard가 바탕으로 한 Source Han Sans(Adobe), Inter, M PLUS 1의
+   저작권 줄도 들어 있습니다. 글꼴 파일은 바꾸지 않고 서브셋으로 나눈 것을 그대로 넣었습니다.
 
 4. 상표
    위 로고와 이름은 각 소유자의 상표입니다. 이 저장소의 사용은 기술 스택을 밝히기 위한 것이며
    해당 회사의 보증이나 제휴를 뜻하지 않습니다.
 
 5. 공공 자료
-   서울 열린데이터광장, 공공데이터포털, 카카오 지도·로컬 API 등 외부 자료의 출처와 쓰임은
-   docs/데이터_외부API.md 에 있습니다. 원자료는 이 저장소에 넣지 않았습니다.
+   원자료는 이 저장소에 넣지 않았습니다. 자료별 번호·쓰임·기간은 docs/데이터_외부API.md 에 있습니다.
+   - 서울 열린데이터광장(https://data.seoul.go.kr), 서울특별시: 실시간 인구데이터(OA-21778),
+     실시간 도시데이터(OA-21285)와 서울 주요 121장소 영역, 스마트서울 도시데이터 센서 S-DoT
+     환경정보(OA-22833), 행정동별 서울 생활인구(OA-23016, 출처: 서울특별시·KT),
+     성동·광진 등 구별 일반음식점 인허가 정보(OA-18655, OA-18656 외).
+   - 공공데이터포털(https://www.data.go.kr), 기상청: 단기예보 조회서비스(15084084).
+   - 서울시 민원 통계: 서울시의회 황인구 의원실 자료(서울시 제출), 뉴스핌 2026.11.13 보도
+     (README에 출처 표시).
+   - 주택가 거리 계산에는 OpenStreetMap의 건물 정보(© OpenStreetMap contributors, ODbL)를
+     썼습니다(docs/신호_계산식.md). 원자료는 넣지 않았고 계산 결과만 DB 시드에 있습니다.
+   - 공공누리(KOGL) 유형: 이 저장소와 docs에는 자료별 유형이 적혀 있지 않습니다. 각 자료의
+     이용 조건은 위 제공처 페이지의 표시를 따르며, 유형을 확인해 이 항목에 덧붙일 예정입니다.
+
+6. 지도·외부 서비스
+   운영 화면(/ops)의 구역 지도는 카카오맵 JS SDK가 내려 주는 지도와 타일을 브라우저에서 불러 씁니다.
+   지도 타일과 SDK는 이 저장소에 넣지 않았고, 카카오의 이용약관을 따릅니다. 주소 좌표 검증에는
+   카카오 로컬 API를 적재 때 20회 호출했습니다. 그 밖의 외부 서비스(AI, 웹 푸시)는
+   docs/데이터_외부API.md 에 있습니다.
+
+7. 화면·영상·그림
+   - docs/images/ 의 화면 그림, web/public/media/ 의 사용법 영상과 포스터, web/public/device/ 와
+     web/public/home-report.webp 등 첫 화면 기기 그림은 팀이 이 서비스 화면을 직접 찍거나 녹화한 것입니다.
+     화면의 민원과 가게 상호는 가상입니다.
+   - 서비스 로고와 아이콘(web/public/mark*.svg, icon-*.png 등), docs/images/overview.png 와 docs/diagrams 의
+     구성도 그림은 팀이 만들었습니다(구성도는 위 1번 도구로 배치). 위 2번의 기술 로고는 예외입니다.
+
+8. 의존성 라이선스
+   npm·Python 패키지는 각자의 라이선스를 따릅니다(web/package-lock.json, api/uv.lock). 대부분 MIT·Apache-2.0·
+   BSD·ISC이고, 동적으로 쓰는 LGPL-3.0 패키지(psycopg, sharp-libvips)가 있습니다.
+   이 저장소 자체의 라이선스는 아직 정하지 않았습니다.
