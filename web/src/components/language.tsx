@@ -5,15 +5,22 @@ import { lang, keys } from "@/lib/lang";
 import type { S } from "@/lib/labels";
 import { load, store, dateTime } from "@/lib/time";
 const CHANGED = "dalbit-language";
-const pick = (enabled: boolean): S["Lang"] => {
+// 저장소가 막힌 브라우저에서도 이 탭에서 고른 언어를 오류·대기 문구에 넘긴다.
+let chosen = "";
+export const pick = (enabled: boolean): S["Lang"] => {
   if (!enabled) return "ko";
-  const selected = load<string>("dalbit.language", "");
+  const selected = load<string>("dalbit.language", "") || chosen;
   return (
     keys(lang).find((l) => l === selected) ??
     keys(lang).find((l) => navigator.language.startsWith(l)) ??
     "ko"
   );
 };
+export function rememberLanguage(v: S["Lang"]) {
+  chosen = v;
+  store("dalbit.language", v);
+  dispatchEvent(new Event(CHANGED));
+}
 // 번역 사전은 한국어가 아닐 때만 늦게 받는다.
 function useTranslate(language: S["Lang"]) {
   const [words, setWords] = useState<Record<string, string>>({});
@@ -58,8 +65,7 @@ export function useLanguage(enabled: boolean) {
       value={language}
       onChange={(v) => {
         set(v);
-        store("dalbit.language", v);
-        dispatchEvent(new Event(CHANGED));
+        rememberLanguage(v);
       }}
     />
   );

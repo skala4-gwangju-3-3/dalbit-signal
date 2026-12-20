@@ -1,5 +1,5 @@
 import { createTranslator } from "next-intl";
-const dict: Record<string, string[]> = {
+export const dict: Record<string, string[]> = {
   ko: [
     "위급하면",
     "먼저 신고하세요",
@@ -234,6 +234,10 @@ dict.ko.push("이 화면을 볼 권한이 없습니다", "이미 처리된 민�
 dict.en.push("You do not have permission to view this screen", "This report has already been handled", "Please try again shortly (", " min later", ")", "Please check your internet connection", "The server has a temporary problem. Please try again shortly.", "We could not process the request. Please try again shortly.", "Try again", "Reference number", "Loading…", "Demo report", "Time shift");
 dict.zh.push("您没有查看此页面的权限", "该投诉已处理", "请稍后再试（", "分钟后", "）", "请检查网络连接", "服务器暂时出现问题，请稍后重试。", "未能处理请求，请稍后重试。", "重试", "咨询编号", "加载中…", "模拟投诉", "时间偏移");
 dict.ja.push("この画面を見る権限がありません", "この相談はすでに処理されています", "しばらくしてから再送してください（", "分後", "）", "インターネット接続を確認してください", "サーバーに一時的な問題があります。しばらくしてからもう一度お試しください。", "リクエストを処理できませんでした。しばらくしてからもう一度お試しください。", "再試行", "お問い合わせ番号", "読み込み中…", "デモ相談", "時間移動");
+dict.ko.push("처음 화면");
+dict.en.push("Home");
+dict.zh.push("首页");
+dict.ja.push("ホーム");
 dict.ko.push("필수 항목입니다", "조금 더 길게 써 주세요", "입력한 값을 확인해 주세요", "전화번호가 들어 있습니다", "주소가 들어 있습니다", "금액이 들어 있습니다", "보상 약속이 들어 있습니다", "링크가 들어 있습니다", "개인정보가 들어 있습니다");
 dict.en.push("This field is required", "Please write a little more", "Please check the value you entered", "It contains a phone number", "It contains an address", "It contains an amount of money", "It contains a promise of compensation", "It contains a link", "It contains personal information");
 dict.zh.push("此项为必填", "请再多写一些", "请检查输入的内容", "包含电话号码", "包含地址", "包含金额", "包含补偿承诺", "包含链接", "包含个人信息");
