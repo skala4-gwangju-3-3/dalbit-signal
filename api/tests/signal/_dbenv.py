@@ -1,7 +1,6 @@
 """시험용 환경. 비밀 파일(.env)에서 이름만 읽어 환경 변수로 올린다(값은 어디에도 찍지 않는다)."""
 from __future__ import annotations
 
-import os
 from contextlib import asynccontextmanager
 
 import pytest

@@ -207,8 +207,8 @@ def test_logout_revokes_upstream_session_and_does_not_replant_cookie(monkeypatch
 
     monkeypatch.setattr(auth, "upstream_logout", upstream_logout)
     cookie = auth.seal_session("at-ok", "rt")
-    with TestClient(app) as c:
-        r = c.post("/api/v1/auth/logout", headers={"X-Requested-With": "dalbit-web", "Cookie": f"{auth.COOKIE_NAME}={cookie}"})
+    c = TestClient(app)  # with 를 쓰지 않아 lifespan(DB 풀 열기)을 건너뛴다. DB 없이 돈다.
+    r = c.post("/api/v1/auth/logout", headers={"X-Requested-With": "dalbit-web", "Cookie": f"{auth.COOKIE_NAME}={cookie}"})
     assert r.status_code == 204
     assert called == ["at-ok"]
     sc = r.headers.get("set-cookie", "")
@@ -234,8 +234,8 @@ def test_logout_for_guest_does_not_call_upstream(monkeypatch):
     from app.core import appsettings
 
     monkeypatch.setattr(appsettings, "get", feat)
-    with TestClient(app) as c:
-        r = c.post("/api/v1/auth/logout", headers={"X-Requested-With": "dalbit-web", "Cookie": f"{auth.COOKIE_NAME}={cookie}"})
+    c = TestClient(app)  # with 를 쓰지 않아 lifespan(DB 풀 열기)을 건너뛴다. DB 없이 돈다.
+    r = c.post("/api/v1/auth/logout", headers={"X-Requested-With": "dalbit-web", "Cookie": f"{auth.COOKIE_NAME}={cookie}"})
     assert r.status_code == 204 and called == []
 
 
