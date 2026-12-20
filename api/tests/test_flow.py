@@ -503,3 +503,30 @@ def test_sandbox_flow_is_isolated_and_gated(client, duty, created_reports):
             conn.execute("update app.settings set value = jsonb_set(value, '{sandbox}', %s::jsonb) where key = 'features'", (json.dumps(orig),))
             conn.commit()
         appsettings.invalidate()
+
+
+def test_ops_status_shows_http_results_of_cron_calls_not_only_sql_success(ops):
+    """R1R-06: 예약 작업 표가 SQL 성공(succeeded)만 보여 주면 호출이 401 로 막혀도 화면은 정상이다. 최근 호출 결과 수를 같이 내려 준다.
+    0108 적용 전 DB(app.cron_health 없음)에서는 이 키만 빠지고 나머지는 그대로다."""
+    with psycopg.connect(session_dsn(), autocommit=True) as c:
+        c.execute("delete from net._http_response")
+        for i in range(4):
+            c.execute("insert into net._http_response (id, status_code) values (%s, 401)", (900301 + i,))
+        try:
+            o = ops.get("/api/v1/ops/status")
+            assert o.status_code == 200, o.text
+            body = o.json()
+            validate_response("getOpsStatus", 200, body)
+            assert body["cron_http"] == {"window_min": 15, "total": 4, "ok": 0, "purge_failed": False}, body.get("cron_http")
+            assert {"job", "last_run_at", "last_status"} == set(body["cron"][0])  # 기존 키는 그대로
+            c.execute("insert into net._http_response (id, status_code) values (900399, 200)")
+            assert ops.get("/api/v1/ops/status").json()["cron_http"]["ok"] == 1
+            c.execute("alter function app.cron_health(integer) rename to cron_health_hidden_by_test")
+            try:
+                o = ops.get("/api/v1/ops/status")
+                assert o.status_code == 200 and "cron_http" not in o.json()
+                validate_response("getOpsStatus", 200, o.json())
+            finally:
+                c.execute("alter function app.cron_health_hidden_by_test(integer) rename to cron_health")
+        finally:
+            c.execute("delete from net._http_response where id >= 900301 and id <= 900399")

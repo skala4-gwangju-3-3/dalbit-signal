@@ -69,8 +69,9 @@ export interface paths {
         put?: never;
         /**
          * 신고 접수(AI를 기다리지 않는다)
-         * @description 순서: 입력 검사 → 속도 제한 → 같은 Idempotency-Key면 처음 응답 재전송 → 정규화·개인정보 가림·안전 낱말·규칙 분류
-         *     → 저장·배정(한 트랜잭션) → 응답. 원문은 어디에도 저장하지 않는다.
+         * @description 순서: 입력 검사 → (이미 저장된 접수와 같은 Idempotency-Key·같은 본문이면 새 접수 속도 제한을 거치지 않고 처음 응답 재전송.
+         *     이 재전송에는 IP 당 분당 30회의 따로 느슨한 한도만 걸린다) → 새 접수 속도 제한 → 정규화·개인정보 가림·안전 낱말·규칙 분류
+         *     → 저장·배정(한 트랜잭션) → 응답. 같은 키에 본문이 다르면 속도 제한을 먼저 거친 뒤 409. 원문은 어디에도 저장하지 않는다.
          *     분류 결과는 응답에 넣지 않는다. 접수증 화면이 이어서 `classifyReport`를 부른다.
          *     요청에 기기 쿠키 `dalbit_did`가 없으면 201·200 응답에 새로 심는다(구역 조회가 CDN 캐시 적중이면 쿠키가 안 실리므로).
          *     429에는 `Retry-After`·`RateLimit-Limit`·`RateLimit-Remaining` 헤더가 붙는다.
@@ -1856,6 +1857,17 @@ export interface components {
                 last_run_at: string | null;
                 last_status: string | null;
             }[];
+            /** @description 최근 예약 호출(pg_cron → API)의 HTTP 결과. 작업이 SQL 로는 succeeded 여도 호출이 401 이면 total>0·ok=0 이다. 0108 적용 전 DB 에서는 이 키가 없다. */
+            cron_http?: {
+                /** @description 집계 구간(분) */
+                window_min: number;
+                /** @description 구간 안 응답 수(시간 초과·연결 실패 포함) */
+                total: number;
+                /** @description 그중 2xx 수 */
+                ok: number;
+                /** @description 개인정보 정리 작업 실패 또는 체험 신고 삭제 실패 표시가 남아 있음 */
+                purge_failed: boolean;
+            };
             ai: {
                 /** @enum {string} */
                 mode: "live" | "recorded" | "mock" | "fail" | "off";
@@ -1946,13 +1958,16 @@ export interface components {
         };
         PushDispatchResult: {
             enabled: boolean;
-            /** @description 이번에 맡은 알림 행 수(직원 알림 + 주민 회신 알림) */
+            /** @description 이번에 맡은 알림 행 수(직원 알림 + 민원인 회신 알림) */
             claimed: number;
             devices?: number;
             sent: number;
             /** @description 404·410 이라 지운 기기 수 */
             gone?: number;
+            /** @description 400·401·403 등 요청이 거절돼 실패 횟수를 올린 기기 수 */
             failed?: number;
+            /** @description 5xx·429·시간 초과 등 서비스 쪽 일시 장애라 횟수도 삭제도 없이 다음에 다시 보낼 기기 수 */
+            transient?: number;
         };
         MailDispatchResult: {
             /** @description 스위치(features.reply_email)와 메일 환경 변수가 모두 있을 때 true */

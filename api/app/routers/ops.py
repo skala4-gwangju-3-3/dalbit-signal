@@ -16,6 +16,7 @@ from app.core.ratelimit import blocked_mem_count
 from app.domain.reports import view
 
 router = APIRouter()
+HTTP_WINDOW_MIN = 15  # 최근 내부 호출(pg_net) 응답을 보는 구간(분). 헬스(health.py)와 같은 값을 쓴다
 
 # 소스별 '오래됨' 기준(분). 서울 인구 5분 주기라 10분, 통합 30분 주기라 45분, 센서는 파일 자료.
 STALE_MIN = {"ppltn": 10, "citydata": 45, "sdot": None, "kma": 240}
@@ -56,6 +57,17 @@ async def get_ops_status(request: Request, p: Principal = require_roles("ops")):
         areas = [r["id"] for r in await cur.fetchall()]
         cur = await conn.execute("select job, last_run_at, last_status from app.cron_status()")
         cron = [{"job": r["job"], "last_run_at": iso(r["last_run_at"]), "last_status": r["last_status"]} for r in await cur.fetchall()]
+        # 예약 호출의 HTTP 결과(R1R-06): 작업이 SQL 로는 succeeded 여도 호출이 401 이면 헬스는 stale 이다. 같은 값을 운영 화면용으로 더한다.
+        # 0108 적용 전 DB(app.cron_health 없음)에서는 이 키만 빠진다(savepoint 로 이 조회의 실패가 트랜잭션을 깨지 않게 한다).
+        cron_http: dict[str, Any] | None = None
+        await conn.execute("savepoint ops_cron_health")
+        try:
+            cur = await conn.execute("select http_total, http_ok, purge_failed from app.cron_health(%s)", (HTTP_WINDOW_MIN,))
+            h = await cur.fetchone() or {}
+            cron_http = {"window_min": HTTP_WINDOW_MIN, "total": int(h.get("http_total") or 0), "ok": int(h.get("http_ok") or 0), "purge_failed": bool(h.get("purge_failed"))}
+            await conn.execute("release savepoint ops_cron_health")
+        except Exception:  # noqa: BLE001  함수 없음 등
+            await conn.execute("rollback to savepoint ops_cron_health")
         cur = await conn.execute(
             "select count(*)::int as calls, coalesce(sum(cost_usd), 0)::float as cost,"
             " count(*) filter (where cache_hit)::int as hits, count(*) filter (where not ok)::int as fallback"
@@ -97,6 +109,8 @@ async def get_ops_status(request: Request, p: Principal = require_roles("ops")):
         "poll_scale": min(max(float((s.get("poll") or {}).get("scale", 1)), 1), 5),
         "server_time": iso(now),
     }
+    if cron_http is not None:
+        body["cron_http"] = cron_http
     return json_response(body, cache=PRIVATE_NO_STORE)
 
 

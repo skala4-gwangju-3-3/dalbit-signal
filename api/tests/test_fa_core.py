@@ -107,6 +107,8 @@ class _Db:
     def __init__(self) -> None:
         self.hits = 0
         self.refunds = 0
+        self.refund_keys: list[list[str]] = []
+        self.count: dict[str, int] = {}
 
     @asynccontextmanager
     async def tx(self):  # type: ignore[no-untyped-def]
@@ -116,17 +118,22 @@ class _Db:
             async def execute(self, sql: str, params: Any = ()) -> _Cur:
                 if "rl_hit" in sql:
                     db.hits += 1
-                    return _Cur({"allowed": True, "retry_after_s": 0})
+                    k, _w, lim = params
+                    db.count[k] = db.count.get(k, 0) + 1
+                    return _Cur({"allowed": db.count[k] <= lim, "retry_after_s": 30})
                 if "update app.rate_limits" in sql:
                     db.refunds += 1
+                    db.refund_keys.append(list(params[0]))
+                    for k in params[0]:
+                        db.count[k] = max(db.count.get(k, 0) - 1, 0)
                     return _Cur()
                 raise AssertionError(sql)
 
         yield Conn()
 
 
-def _login_with_upstream(monkeypatch: pytest.MonkeyPatch, status: int) -> tuple[_Db, ApiError]:
-    fake = _Db()
+def _login_with_upstream(monkeypatch: pytest.MonkeyPatch, status: int, fake: _Db | None = None) -> tuple[_Db, ApiError]:
+    fake = fake or _Db()
 
     class Resp:
         status_code = status
@@ -160,7 +167,18 @@ def _login_with_upstream(monkeypatch: pytest.MonkeyPatch, status: int) -> tuple[
 def test_upstream_5xx_429_is_refunded_and_503(monkeypatch, status):
     fake, err = _login_with_upstream(monkeypatch, status)
     assert err.status == 503, err.status
-    assert fake.refunds == 1  # 잠금 횟수에 세지 않는다
+    assert fake.refunds == 1  # 계정(이메일) 잠금 횟수에는 세지 않는다
+    assert [k.split(":")[:2] for k in fake.refund_keys[0]] == [["login", "em"]], fake.refund_keys  # IP 키는 돌려주지 않는다(R1R-08)
+
+
+def test_upstream_5xx_ip_limit_still_applies_so_logins_do_not_pass_through_forever(monkeypatch):
+    """상위가 계속 500 이어도 같은 IP 의 시도는 IP 한도(10분 50회)에 걸린다. 환불이 IP 키까지 하면 60번이어도 계속 상위로 넘어갔다."""
+    fake = _Db()
+    errs = [_login_with_upstream(monkeypatch, 500, fake)[1] for _ in range(60)]
+    assert [e.status for e in errs[:50]] == [503] * 50
+    assert [e.status for e in errs[50:]] == [429] * 10
+    em = next(k for k in fake.count if k.startswith("login:em:"))
+    assert fake.count[em] == 10  # 환불된 503 50번은 계정 잠금에 안 남고, IP 한도로 막힌 429 10번만 센다(A-17 유지)
 
 
 @pytest.mark.parametrize("status", [400, 401, 422])
