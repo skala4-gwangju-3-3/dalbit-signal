@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# 배포 스크립트(deploy_full·deploy_backend·deploy_staged)가 source 해서 쓰는 배포 전 확인. 직접 실행하지 않는다.
+#   deploy_guard <full|backend|staged> [덮을 파일...]
+# 확인(하나라도 어기면 명확한 메시지와 함께 비-0 으로 끝난다. 아무것도 올리기 전에):
+#   1) 깨끗한 트리: 올라가는 범위에 커밋 안 된 변경·새 파일이 없다
+#        full    = 작업 트리 전체(web·api 모두 작업 트리째 올린다)   backend = api/ 와 vercel.json (web 은 git HEAD)   staged = 확인 안 함(HEAD + 지정 파일만)
+#   2) HEAD 가 origin/main 과 같다. 다르면 사람이 확인한다: 터미널이면 y 를 묻고, 터미널이 아니면 중단한다(로컬 ref 기준이라 먼저 git fetch 해 둔다)
+#   3) 커밋 표식: vercel deploy 의 메타(-m dalbitCommit·dalbitDirty·dalbitOnMain·dalbitOverlay)와 실행 환경 변수 DALBIT_COMMIT_SHA 로 남긴다 → DEPLOY_ARGS
+#   4) DEPLOY_RUN_CI=1 이면 scripts/ci_local.sh(기본 단계)를 먼저 돌려 통과해야 한다
+# 우회·옵션(환경 변수):
+#   DEPLOY_ALLOW_DIRTY=1     커밋 안 된 변경이 있어도 올린다(표식에 dalbitDirty=1)
+#   DEPLOY_ALLOW_NON_MAIN=1  HEAD 가 origin/main 이 아니어도 묻지 않고 올린다(표식에 dalbitOnMain=0)
+#   DEPLOY_RUN_CI=1          배포 전에 ci_local.sh 를 돌린다
+#   DEPLOY_DRY_RUN=1         위 확인만 하고 올리지 않는다(종료 코드 0 이면 확인 통과)
+#   DEPLOY_MAIN_REF          기준 ref(기본 origin/main)
+deploy_guard() {
+  local mode="$1"; shift
+  local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "배포 중단: git 저장소가 아니다" >&2; exit 1; }
+  local head dirty=0 on_main=1 changes="" ref="${DEPLOY_MAIN_REF:-origin/main}" overlay=""
+  head="$(git rev-parse HEAD)"
+
+  case "$mode" in
+    full)    changes="$(git -C "$root" status --porcelain)";;
+    backend) changes="$(git -C "$root" status --porcelain -- api vercel.json)";;
+    staged)  overlay="$*"; [ -n "$overlay" ] && dirty=1;;
+    *) echo "deploy_guard: 알 수 없는 모드 $mode" >&2; exit 2;;
+  esac
+  if [ -n "$changes" ]; then
+    if [ "${DEPLOY_ALLOW_DIRTY:-}" = 1 ]; then
+      dirty=1; echo "경고: 커밋 안 된 변경이 있지만 DEPLOY_ALLOW_DIRTY=1 이라 올린다(표식 dalbitDirty=1)" >&2
+    else
+      echo "배포 중단: 커밋 안 된 변경·새 파일이 있다. 운영에 올라가는 코드가 어느 커밋인지 보장할 수 없다." >&2
+      echo "$changes" | head -20 >&2
+      echo "→ 커밋하거나 되돌린 뒤 다시 실행한다. 그래도 올리려면 DEPLOY_ALLOW_DIRTY=1 (표식에 dirty 로 남는다)." >&2
+      exit 1
+    fi
+  fi
+
+  local main_sha=""; main_sha="$(git rev-parse --verify -q "$ref" 2>/dev/null || true)"
+  if [ "$main_sha" != "$head" ]; then
+    on_main=0
+    if [ "${DEPLOY_ALLOW_NON_MAIN:-}" = 1 ]; then
+      echo "경고: HEAD(${head:0:12}) 가 $ref(${main_sha:0:12}) 와 다르지만 DEPLOY_ALLOW_NON_MAIN=1 이라 올린다" >&2
+    elif [ -t 0 ]; then
+      printf 'HEAD(%s) 가 %s(%s) 와 다르다. 그래도 운영에 올릴까? [y/N] ' "${head:0:12}" "$ref" "${main_sha:0:12}" >&2
+      local ans=""; read -r ans || true
+      [ "$ans" = y ] || [ "$ans" = Y ] || { echo "배포 중단: 사용자가 취소했다" >&2; exit 1; }
+    else
+      echo "배포 중단: HEAD(${head:0:12}) 가 $ref(${main_sha:-없음}) 와 같은 커밋이 아니다." >&2
+      echo "→ main 에 합친 뒤 실행하거나(먼저 git fetch), 확인하고 올리려면 DEPLOY_ALLOW_NON_MAIN=1." >&2
+      exit 1
+    fi
+  fi
+
+  if [ "${DEPLOY_RUN_CI:-}" = 1 ]; then
+    echo "== 배포 전 게이트(scripts/ci_local.sh)" >&2
+    bash "$root/scripts/ci_local.sh" || { echo "배포 중단: 게이트 실패" >&2; exit 1; }
+  fi
+
+  DEPLOY_SHA="$head"
+  DEPLOY_ARGS=(-m "dalbitCommit=$head" -m "dalbitDirty=$dirty" -m "dalbitOnMain=$on_main" -e "DALBIT_COMMIT_SHA=$head")
+  [ -n "$overlay" ] && DEPLOY_ARGS+=(-m "dalbitOverlay=${overlay// /,}")
+  if [ "${DEPLOY_DRY_RUN:-}" = 1 ]; then
+    echo "DRY-RUN: 확인 통과(${mode}, 커밋 ${head:0:12}, dirty=$dirty, on_main=$on_main). 올리지 않는다."
+    exit 0
+  fi
+  echo "배포 확인 통과: 커밋 ${head:0:12} (dirty=$dirty, on_main=$on_main)"
+}

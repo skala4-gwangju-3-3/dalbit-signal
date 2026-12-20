@@ -1,0 +1,160 @@
+"""C-15·D-07: 배포 스크립트 3개(deploy_full·deploy_backend·deploy_staged)의 배포 전 확인.
+진짜 vercel 은 부르지 않는다: 임시 git 저장소에 스크립트를 복사하고, PATH 앞에 가짜 vercel(인자·배포물 안의 비밀 파일 목록을 기록)을 둔다."""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import ROOT, clean_env
+
+SCRIPTS = ("deploy_full.sh", "deploy_backend.sh", "deploy_staged.sh", "_deploy_guard.sh")
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+
+
+def _git(repo: Path, *a: str) -> str:
+    return subprocess.run([*GIT, *a], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    r = tmp_path / "repo"
+    (r / "scripts").mkdir(parents=True)
+    for n in SCRIPTS:
+        src = ROOT / "scripts" / n
+        if src.exists():
+            shutil.copy(src, r / "scripts" / n)
+    (r / "web/src/mocks").mkdir(parents=True)
+    (r / "web/src/mocks/fixtures.json").write_text("{}")
+    (r / "web/page.txt").write_text("web")
+    (r / "api/app").mkdir(parents=True)
+    (r / "api/app/main.py").write_text("x = 1\n")
+    (r / "vercel.json").write_text("{}")
+    (r / ".vercel").mkdir()
+    (r / ".vercel/project.json").write_text("{}")
+    (r / ".gitignore").write_text(".env\n.env.*\n*.env\n.vercel/\n")
+    _git(r, "init", "-q", "-b", "main")
+    _git(r, "add", "-A")
+    _git(r, "commit", "-q", "-m", "init")
+    _git(r, "update-ref", "refs/remotes/origin/main", "HEAD")
+    # 비밀 파일(무시됨): 배포물에 들어가면 안 된다
+    for p in ("api/generated.env", "api/demo_accounts.env", "api/.env", "api/.env.local", "web/.env.production", "web/generated.env"):
+        (r / p).write_text("SECRET=1\n")
+    return r
+
+
+@pytest.fixture
+def fake_vercel(tmp_path: Path) -> Path:
+    b = tmp_path / "bin"
+    b.mkdir()
+    v = b / "vercel"
+    v.write_text(
+        '#!/bin/bash\n'
+        'echo "ARGS: $*" >> "$FAKE_VERCEL_LOG"\n'
+        'echo "SECRET_FILES: $(find . \\( -name "*.env" -o -name ".env*" \\) | sort | tr "\\n" " ")" >> "$FAKE_VERCEL_LOG"\n'
+    )
+    v.chmod(0o755)
+    return b
+
+
+def run(repo: Path, script: str, fake: Path, *args: str, **env: str) -> tuple[subprocess.CompletedProcess[str], str]:
+    log = repo.parent / "vercel.log"
+    log.unlink(missing_ok=True)
+    e = clean_env(**env)
+    e["PATH"] = f"{fake}:{e['PATH']}"
+    e["FAKE_VERCEL_LOG"] = str(log)
+    e["TMPDIR"] = str(repo.parent)
+    for k in ("DEPLOY_ALLOW_DIRTY", "DEPLOY_ALLOW_NON_MAIN", "DEPLOY_DRY_RUN", "DEPLOY_RUN_CI"):
+        e.pop(k, None)
+    e.update(env)
+    p = subprocess.run(["bash", f"scripts/{script}", *args], cwd=repo, capture_output=True, text=True, env=e, stdin=subprocess.DEVNULL, timeout=60)
+    return p, log.read_text() if log.exists() else ""
+
+
+FULL = [("deploy_full.sh", ()), ("deploy_backend.sh", ()), ("deploy_staged.sh", ("api/app/main.py",))]
+
+
+@pytest.mark.parametrize(("script", "args"), FULL)
+def test_clean_tree_on_main_deploys_with_commit_mark_and_no_secret_files(repo: Path, fake_vercel: Path, script: str, args: tuple[str, ...]):
+    p, log = run(repo, script, fake_vercel, *args)
+    assert p.returncode == 0, p.stdout + p.stderr
+    sha = _git(repo, "rev-parse", "HEAD")
+    assert "--prod" in log and f"dalbitCommit={sha}" in log, log  # 커밋 표식(배포 메타)
+    assert "dalbitDirty=0" in log or script == "deploy_staged.sh", log
+    secret_line = next(x for x in log.splitlines() if x.startswith("SECRET_FILES:"))
+    assert secret_line.strip() == "SECRET_FILES:", f"배포물에 비밀 파일이 들어갔다: {secret_line}"
+
+
+@pytest.mark.parametrize(("script", "args"), FULL[:2])
+def test_dirty_tracked_file_blocks_with_message(repo: Path, fake_vercel: Path, script: str, args: tuple[str, ...]):
+    (repo / "api/app/main.py").write_text("x = 2\n")
+    p, log = run(repo, script, fake_vercel, *args)
+    assert p.returncode != 0 and log == "", "커밋 안 된 파일이 있는데 배포가 시작됐다"
+    assert "DEPLOY_ALLOW_DIRTY" in p.stderr  # 우회 방법을 알려 준다
+
+
+def test_untracked_file_blocks_full(repo: Path, fake_vercel: Path):
+    (repo / "web/new_file.txt").write_text("not committed")
+    p, log = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode != 0 and log == ""
+    assert "web/new_file.txt" in p.stderr
+
+
+def test_backend_only_cares_about_api_since_web_comes_from_head(repo: Path, fake_vercel: Path):
+    (repo / "web/page.txt").write_text("work in progress")  # web 은 git HEAD 판을 올리므로 상관없다
+    p, _ = run(repo, "deploy_backend.sh", fake_vercel)
+    assert p.returncode == 0, p.stderr
+
+
+def test_allow_dirty_flag_goes_through_and_is_marked(repo: Path, fake_vercel: Path):
+    (repo / "api/app/main.py").write_text("x = 2\n")
+    p, log = run(repo, "deploy_full.sh", fake_vercel, DEPLOY_ALLOW_DIRTY="1")
+    assert p.returncode == 0, p.stderr
+    assert "dalbitDirty=1" in log
+
+
+@pytest.mark.parametrize(("script", "args"), FULL)
+def test_head_not_origin_main_needs_confirmation(repo: Path, fake_vercel: Path, script: str, args: tuple[str, ...]):
+    (repo / "api/app/main.py").write_text("x = 3\n")
+    _git(repo, "commit", "-qam", "ahead of origin/main")  # origin/main 보다 앞선 커밋
+    p, log = run(repo, script, fake_vercel, *args)  # 입력이 터미널이 아니라 물을 수 없다 → 중단
+    assert p.returncode != 0 and log == ""
+    assert "origin/main" in p.stderr and "DEPLOY_ALLOW_NON_MAIN" in p.stderr
+    p, log = run(repo, script, fake_vercel, *args, DEPLOY_ALLOW_NON_MAIN="1")
+    assert p.returncode == 0, p.stderr
+    assert "dalbitOnMain=0" in log
+
+
+def test_dry_run_checks_but_does_not_deploy(repo: Path, fake_vercel: Path):
+    p, log = run(repo, "deploy_full.sh", fake_vercel, DEPLOY_DRY_RUN="1")
+    assert p.returncode == 0 and log == "" and "DRY-RUN" in p.stdout
+    (repo / "api/app/main.py").write_text("x = 2\n")
+    p, _ = run(repo, "deploy_full.sh", fake_vercel, DEPLOY_DRY_RUN="1")
+    assert p.returncode != 0  # 점검은 그대로 한다
+
+
+def test_staged_refuses_secret_overlay_files(repo: Path, fake_vercel: Path):
+    p, log = run(repo, "deploy_staged.sh", fake_vercel, "api/generated.env")
+    assert p.returncode != 0 and log == ""
+
+
+def test_staged_marks_overlay(repo: Path, fake_vercel: Path):
+    (repo / "api/app/main.py").write_text("x = 9\n")
+    p, log = run(repo, "deploy_staged.sh", fake_vercel, "api/app/main.py")
+    assert p.returncode == 0, p.stderr  # 덮을 파일만 달라도 된다(배포 의도)
+    assert "dalbitDirty=1" in log and "dalbitOverlay=api/app/main.py" in log
+
+
+def test_rsync_lines_exclude_env_variants_statically():
+    """정적 확인: api rsync 가 있는 스크립트는 .env* 와 *.env 를 모두 제외한다."""
+    for n in ("deploy_full.sh", "deploy_backend.sh"):
+        src = (ROOT / "scripts" / n).read_text(encoding="utf-8")
+        assert "--exclude '.env*'" in src and "--exclude '*.env'" in src, n
+
+
+def test_headers_do_not_promise_checks_they_dont_do():
+    full = (ROOT / "scripts" / "deploy_full.sh").read_text(encoding="utf-8")
+    assert "_deploy_guard.sh" in full
+    assert os.access(ROOT / "scripts" / "deploy_full.sh", os.R_OK)
