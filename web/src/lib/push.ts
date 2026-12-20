@@ -1,4 +1,4 @@
-import { api, csrf, result } from "./api/client";
+import { api, csrf, Problem, result } from "./api/client";
 import { load, store } from "./time";
 
 export type Target = { code: string; token: string } | { user: string };
@@ -60,20 +60,21 @@ export async function enable(target: Target, publicKey: string) {
   await navigator.serviceWorker.register("/sw.js", { scope: "/" });
   const registration = await navigator.serviceWorker.ready;
   const existing = await registration.pushManager.getSubscription();
-  const sub =
-    existing ??
-    (await registration.pushManager.subscribe({
+  const create = () =>
+    registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: Uint8Array.from(
         atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")),
         (c) => c.charCodeAt(0),
       ),
-    }));
-  try {
-    const { keys } = sub.toJSON();
+    });
+  let sub = existing ?? (await create());
+  let created = !existing;
+  const send = async (s: PushSubscription) => {
+    const { keys } = s.toJSON();
     if (!keys?.auth || !keys.p256dh) throw Error("알림 키 없음");
     const body = {
-      endpoint: sub.endpoint,
+      endpoint: s.endpoint,
       keys: { auth: keys.auth, p256dh: keys.p256dh },
     };
     if ("code" in target) {
@@ -89,14 +90,29 @@ export async function enable(target: Target, publicKey: string) {
     } else {
       await result(api.POST(staffPath, { params: { header: csrf }, body }));
     }
+  };
+  try {
+    try {
+      await send(sub);
+    } catch (error) {
+      // 서버는 다른 활성 계정이 쓰는 endpoint를 가로채지 못하게 409로 거부한다(L36).
+      // 같은 endpoint를 다시 보내 봐야 계속 거부되므로, 이 기기의 구독을 새로 만들어(새 endpoint) 한 번만 다시 등록한다.
+      if (!(existing && "user" in target && error instanceof Problem && error.status === 409))
+        throw error;
+      await existing.unsubscribe();
+      sub = await create();
+      created = true;
+      await send(sub);
+    }
     // A single endpoint can receive several receipt replies, but only one staff account.
-    const keep = existing
+    // 구독을 새로 만들었다면 앞 endpoint의 등록은 모두 끊겼으므로 목록도 새로 시작한다.
+    const keep = !created
       ? targets().filter((id) => "code" in target || !id.startsWith("staff:"))
       : [];
     store(key, [...new Set([...keep, owner(target)])]);
     return true;
   } catch (error) {
-    if (!existing) await sub.unsubscribe();
+    if (created) await sub.unsubscribe();
     throw error;
   }
 }

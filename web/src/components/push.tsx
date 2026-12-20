@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
-import { api, csrf, result } from "@/lib/api/client";
+import { api, csrf, Problem, result } from "@/lib/api/client";
 import {
   enable,
   disable,
@@ -101,9 +101,12 @@ export default function Push({
         Notification.permission === "default"
       )
         tell("알림을 받으려면 권한을 허용해 주세요.");
-    } catch {
+    } catch (error) {
+      // 서버가 이유를 준 거절(다른 계정이 쓰는 기기 등)은 그 문구를 그대로 보여 준다.
       tell(
-        "알림을 설정하지 못했어요. 연결과 권한을 확인한 뒤 다시 시도해 주세요.",
+        error instanceof Problem && error.status === 409 && error.info?.message
+          ? error.info.message
+          : "알림을 설정하지 못했어요. 연결과 권한을 확인한 뒤 다시 시도해 주세요.",
       );
     } finally {
       refetch();
