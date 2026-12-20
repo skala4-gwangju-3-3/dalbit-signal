@@ -270,3 +270,31 @@ async def test_health_endpoint_cron_stale_when_http_all_401_then_ok():
             c.execute("delete from net._http_response where id >= 900001")
             c.execute("delete from cron.job_run_details where jobid = %s", (jid,))
             await db.close_pool()
+
+
+@needs_db
+@pytest.mark.asyncio
+async def test_health_endpoint_cron_before_0108_keeps_old_verdict():
+    """0108 적용 전 DB(app.cron_health 없음)에서도 health 가 200 이고 cron 판정이 기존대로(401 이 쌓여도 stale 로 바꾸지 않음)다.
+    함수 이름을 잠시 바꿔 0108 전 상태를 흉내 내고 끝에 되돌린다."""
+    with psycopg.connect(session_dsn(), autocommit=True) as c:
+        jid = c.execute("select jobid from cron.job where jobname = 'dalbit-collect'").fetchone()[0]  # type: ignore[index]
+        c.execute("delete from cron.job_run_details where jobid = %s", (jid,))
+        c.execute("insert into cron.job_run_details (jobid, runid, status, start_time, end_time) values (%s, (select coalesce(max(runid), 0) + 1 from cron.job_run_details), 'succeeded', now() - interval '1 minute', now())", (jid,))
+        c.execute("delete from net._http_response")
+        for i in range(5):
+            c.execute("insert into net._http_response (id, status_code) values (%s, 401)", (900201 + i,))
+        c.execute("alter function app.cron_health(integer) rename to cron_health_hidden_by_test")
+        try:
+            ratelimit._mem.clear()
+            await db.open_pool()
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as cl:
+                r = await cl.get("/api/health")
+                body = r.json()
+                assert r.status_code == 200 and body["checks"]["db"] == "ok"
+                assert body["checks"]["cron"] == "ok", "0108 전에는 기존 판정(예약 SQL 성공 + 10분 안)을 그대로 쓴다"
+        finally:
+            c.execute("alter function app.cron_health_hidden_by_test(integer) rename to cron_health")
+            c.execute("delete from net._http_response where id >= 900201")
+            c.execute("delete from cron.job_run_details where jobid = %s", (jid,))
+            await db.close_pool()

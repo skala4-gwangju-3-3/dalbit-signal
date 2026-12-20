@@ -316,6 +316,8 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
 
   /api/v1/auth/guest:
     post:
@@ -1138,6 +1140,8 @@ paths:
               schema: { $ref: '#/components/schemas/MetricsSummary' }
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '403':
           $ref: '#/components/responses/Forbidden'
 
@@ -1165,6 +1169,8 @@ paths:
               schema: { $ref: '#/components/schemas/PeriodReport' }
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '404':
           $ref: '#/components/responses/NotFound'
 
@@ -1514,6 +1520,11 @@ components:
           schema: { type: integer }
         RateLimit-Remaining:
           schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    UpstreamUnavailable:
+      description: 로그인 서버(인증)가 일시적으로 응답하지 못함(code=UPSTREAM_UNAVAILABLE). 잠금 횟수는 세지 않으니 잠시 뒤 다시 시도
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

@@ -2048,6 +2048,15 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
+        /** @description 로그인 서버(인증)가 일시적으로 응답하지 못함(code=UPSTREAM_UNAVAILABLE). 잠금 횟수는 세지 않으니 잠시 뒤 다시 시도 */
+        UpstreamUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description 서버 오류(code=INTERNAL). 화면은 글을 지우지 않고 '다시 시도' */
         ServerError: {
             headers: {
@@ -2364,6 +2373,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["UpstreamUnavailable"];
         };
     };
     guestLogin: {
@@ -3196,6 +3206,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getMonthlyReport: {
@@ -3220,6 +3231,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
         };
     };
