@@ -65,3 +65,13 @@ def test_import_does_not_raise_without_raw_dir(tmp_path):
     code = "import common, load_permits, load_sdot, load_places, compute_residential"
     p = subprocess.run([sys.executable, "-c", code], cwd=HERE, env=env, capture_output=True, text=True)
     assert p.returncode == 0, p.stderr
+
+
+def test_xlsx_default_path_is_read_at_call_time_not_import_time(tmp_path, monkeypatch):
+    # W1-02: 기본 인자가 import 때 묶이면, 원자료가 있는 PC 에서는 바꾼 경로가 아니라 진짜 파일을 읽는다
+    monkeypatch.delenv("DALBIT_RAW_DIR", raising=False)
+    gone = tmp_path / "없는폴더" / "x.xlsx"
+    monkeypatch.setattr(ls, "XLSX", gone)
+    with pytest.raises(SystemExit) as e:
+        ls.read_xlsx_sensors()
+    assert str(gone) in str(e.value)

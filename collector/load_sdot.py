@@ -127,7 +127,8 @@ def evaluate_sensor(
     }
 
 
-def read_xlsx_sensors(path: Path = XLSX) -> list[dict]:
+def read_xlsx_sensors(path: Path | None = None) -> list[dict]:
+    path = XLSX if path is None else path  # 기본값을 import 때 묶지 않는다(시험·DALBIT_RAW_DIR 이 바꾼 경로를 따른다)
     common.require_raw(path)
     import warnings
 
