@@ -24,8 +24,12 @@ def region() -> str:
 
 def version() -> str:
     # DALBIT_COMMIT_SHA: scripts/_deploy_guard.sh 가 `vercel deploy -e` 로 넘기는 커밋(CLI 배포는 VERCEL_GIT_COMMIT_SHA 가 비어 있다)
+    # 변경이 섞인 배포는 값 끝에 -dirty 가 붙어 온다(V1-04). 앞 12자리만 자르되 표식은 남긴다
     env = os.environ
-    return (env.get("DALBIT_COMMIT_SHA") or env.get("VERCEL_GIT_COMMIT_SHA") or env.get("VERCEL_DEPLOYMENT_ID") or "dev")[:12]
+    raw = env.get("DALBIT_COMMIT_SHA") or env.get("VERCEL_GIT_COMMIT_SHA") or env.get("VERCEL_DEPLOYMENT_ID") or "dev"
+    if raw.endswith("-dirty"):
+        return raw[: -len("-dirty")][:12] + "-dirty"
+    return raw[:12]
 
 
 def data_mode(setting: str | None = None) -> str:

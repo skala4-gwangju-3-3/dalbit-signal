@@ -11,6 +11,7 @@
 #   1c) .vercel/project.json(체크아웃 폴더마다 따로 있다)과 vercel 명령이 있다. DRY_RUN 도 확인한다
 #   2) HEAD 가 origin/main 과 같다. 다르면 사람이 확인한다: 터미널이면 y 를 묻고, 터미널이 아니면 중단한다(로컬 ref 기준이라 먼저 git fetch 해 둔다)
 #   3) 커밋 표식: vercel deploy 의 메타(-m dalbitCommit·dalbitDirty·dalbitOnMain·dalbitOverlay)와 실행 환경 변수 DALBIT_COMMIT_SHA 로 남긴다 → DEPLOY_ARGS
+#        변경이 섞인 배포(DEPLOY_ALLOW_DIRTY=1·deploy_staged 의 덮은 파일)는 DALBIT_COMMIT_SHA 끝에 -dirty 를 붙여 헬스 version(앞 12자리-dirty)에서 구분된다
 #   4) DEPLOY_RUN_CI=1 이면 scripts/ci_local.sh(기본 단계)를 먼저 돌려 통과해야 한다
 # 우회·옵션(환경 변수):
 #   DEPLOY_ALLOW_DIRTY=1     커밋 안 된 변경이 있어도 올린다(표식에 dalbitDirty=1)
@@ -85,7 +86,9 @@ deploy_guard() {
   fi
 
   DEPLOY_SHA="$head"
-  DEPLOY_ARGS=(-m "dalbitCommit=$head" -m "dalbitDirty=$dirty" -m "dalbitOnMain=$on_main" -e "DALBIT_COMMIT_SHA=$head")
+  # 헬스 version 에서도 변경이 섞인 배포를 알아보게 한다: 변경이 섞였으면 끝에 -dirty(깨끗하면 그대로. api 가 앞 12자리 + -dirty 로 보인다)
+  local mark="$head"; [ "$dirty" = 1 ] && mark="$head-dirty"
+  DEPLOY_ARGS=(-m "dalbitCommit=$head" -m "dalbitDirty=$dirty" -m "dalbitOnMain=$on_main" -e "DALBIT_COMMIT_SHA=$mark")
   [ -n "$overlay" ] && DEPLOY_ARGS+=(-m "dalbitOverlay=${overlay// /,}")
   if [ "${DEPLOY_DRY_RUN:-}" = 1 ]; then
     echo "DRY-RUN: 확인 통과(${mode}, 커밋 ${head:0:12}, dirty=$dirty, on_main=$on_main). 올리지 않는다."

@@ -84,6 +84,8 @@ def test_clean_tree_on_main_deploys_with_commit_mark_and_no_secret_files(repo: P
     assert p.returncode == 0, p.stdout + p.stderr
     sha = _git(repo, "rev-parse", "HEAD")
     assert "--prod" in log and f"dalbitCommit={sha}" in log, log  # 커밋 표식(배포 메타)
+    if script != "deploy_staged.sh":
+        assert f"DALBIT_COMMIT_SHA={sha}" in log and "-dirty" not in log, log  # 깨끗한 배포는 -dirty 가 없다
     assert "dalbitDirty=0" in log or script == "deploy_staged.sh", log
     secret_line = next(x for x in log.splitlines() if x.startswith("SECRET_FILES:"))
     assert secret_line.strip() == "SECRET_FILES:", f"배포물에 비밀 파일이 들어갔다: {secret_line}"
@@ -189,6 +191,8 @@ def test_allow_dirty_flag_goes_through_and_is_marked(repo: Path, fake_vercel: Pa
     p, log = run(repo, "deploy_full.sh", fake_vercel, DEPLOY_ALLOW_DIRTY="1")
     assert p.returncode == 0, p.stderr
     assert "dalbitDirty=1" in log
+    sha = _git(repo, "rev-parse", "HEAD")
+    assert f"DALBIT_COMMIT_SHA={sha}-dirty" in log, log  # V1-04: 헬스 version 에서도 구분된다
 
 
 @pytest.mark.parametrize(("script", "args"), FULL)
@@ -221,6 +225,8 @@ def test_staged_marks_overlay(repo: Path, fake_vercel: Path):
     p, log = run(repo, "deploy_staged.sh", fake_vercel, "api/app/main.py")
     assert p.returncode == 0, p.stderr  # 덮을 파일만 달라도 된다(배포 의도)
     assert "dalbitDirty=1" in log and "dalbitOverlay=api/app/main.py" in log
+    sha = _git(repo, "rev-parse", "HEAD")
+    assert f"DALBIT_COMMIT_SHA={sha}-dirty" in log, log  # V1-04
 
 
 def test_rsync_lines_exclude_env_variants_statically():
