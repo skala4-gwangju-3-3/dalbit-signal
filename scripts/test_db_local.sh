@@ -6,13 +6,25 @@
 #   seed   가짜 Auth(scripts/fake_gotrue.py)를 띄우고 시연 계정·근무표를 넣는다
 #   test   DATABASE_URL=127.0.0.1 로 pytest(운영 비밀은 모두 지운다, AI_MODE=mock)
 #   down   이 스크립트가 띄운 컨테이너·가짜 Auth 만 지운다
+#   statedir  상태 폴더(.env·auth.pid)의 경로를 출력한다(검사 포함)
 # 환경: NAME(컨테이너 이름, 기본 dalbit-test-db) PORT(기본 54329) IMAGE
 # 날씨·유동인구·상권 실경계가 필요한 시험은 새 DB 에 데이터가 없어 건너뛴다(적재했다면 DALBIT_HAS_DATA=1).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"; NAME="${NAME:-dalbit-test-db}"; PORT="${PORT:-54329}"; GPORT=$((PORT + 10000))
 IMAGE="${IMAGE:-public.ecr.aws/supabase/postgres:17.6.1.043}"
-STATE="${TMPDIR:-/tmp}/dalbit-test-$NAME"; mkdir -p "$STATE"
+# 상태 폴더(.env·auth.pid): 고정된 공용 경로 대신 사용자별 0700 폴더를 쓴다. 다른 사용자가 심볼릭 링크·폴더를 미리 심어
+# 덮어쓰기·auth.pid 기반 kill·환경변수 주입을 하지 못하게, 내 소유·링크 아님·0700 이 아니면 중단한다.
+[[ "$NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "NAME 은 영문·숫자·._- 만(첫 글자는 영문·숫자)" >&2; exit 2; }
+private_dir() {  # $1 = 만들거나 확인할 폴더
+  [ -L "$1" ] && { echo "상태 폴더가 심볼릭 링크라 중단: $1" >&2; exit 3; }
+  [ -d "$1" ] || mkdir -m 700 "$1" 2>/dev/null || true
+  if [ -L "$1" ] || [ ! -d "$1" ] || [ ! -O "$1" ] || [ "$(ls -ld "$1" | cut -c1-10)" != "drwx------" ]; then
+    echo "상태 폴더가 내 소유의 0700 폴더가 아니라 중단: $1" >&2; exit 3
+  fi
+}
+BASE="${TMPDIR:-/tmp}/dalbit-test-$(id -u)"; private_dir "$BASE"
+STATE="$BASE/$NAME"; private_dir "$STATE"
 export PGPASSWORD=pw
 PSQL=(psql -h 127.0.0.1 -p "$PORT" -U postgres -d postgres -X -q -v ON_ERROR_STOP=1)
 DBURL="postgresql://postgres:pw@127.0.0.1:$PORT/postgres"
@@ -62,7 +74,8 @@ down() {
   docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$STATE"; echo "정리함: $NAME"
 }
 case "$CMD" in
+  statedir) echo "$STATE";;
   up) up;; apply) apply;; seed) seed;; test) run_tests "$@";; down) down;;
   all) up; apply; seed; run_tests "$@";;
-  *) echo "사용: $0 up|apply|seed|test|down|all [pytest 인자]" >&2; exit 2;;
+  *) echo "사용: $0 up|apply|seed|test|down|all|statedir [pytest 인자]" >&2; exit 2;;
 esac
