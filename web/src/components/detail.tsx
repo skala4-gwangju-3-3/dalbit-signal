@@ -22,7 +22,7 @@ import {
   type S,
 } from "@/lib/labels";
 import { recommendedOwner } from "@/lib/handoff";
-import { forgetReplyDraft, rememberReplyDraft, restoreReplyDraft } from "@/lib/reply-draft";
+import { forgetReplyDraft, rememberReplyDraft, restoreReplyDraft, type ReplyDraft } from "@/lib/reply-draft";
 import { ReplyMailStatus } from "@/components/reply-email";
 import { dateClock, receivedAt, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
@@ -407,13 +407,27 @@ function Review({ r }: { r: S["ReportDetail"] }) {
   const { act, params, busy, error } = useAction(r.id);
   const [mode, set] = useState<keyof typeof reviewLabels | "">("");
   // 쓰던 회신 글은 민원별로 이 탭에 보관한다(src/lib/reply-draft.ts). 세션이 끊겨 로그인 화면에 다녀와도 이어 쓴다.
-  const [saved] = useState(() => (guest ? undefined : restoreReplyDraft(r.id)));
-  const [message, setMessage] = useState<string | undefined>(saved?.text);
-  const [ko, setKo] = useState<string | undefined>(saved?.text_ko);
-  const mine = useRef({ text: saved?.text ?? "", text_ko: saved?.text_ko ?? "" });
+  // 글은 계정(user_id)별로 보관한다. 다른 직원이 같은 탭에서 이어 로그인해도 앞 사람의 글을 보지 않는다(me가 오면 되살린다).
+  const me = useQuery<S["Me"]>({ queryKey: ["me"], enabled: false }).data;
+  const owner = guest ? undefined : me?.user_id;
+  const [saved, setSaved] = useState<ReplyDraft>();
+  const [message, setMessage] = useState<string | undefined>();
+  const [ko, setKo] = useState<string | undefined>();
+  const mine = useRef({ text: "", text_ko: "" });
+  const restored = useRef("");
+  useEffect(() => {
+    if (!owner || restored.current === `${owner}/${r.id}`) return;
+    restored.current = `${owner}/${r.id}`;
+    const draft = restoreReplyDraft(owner, r.id);
+    if (!draft || mine.current.text || mine.current.text_ko) return;
+    mine.current = draft;
+    setSaved(draft);
+    setMessage(draft.text);
+    setKo(draft.text_ko);
+  }, [owner, r.id]);
   function keep(next: Partial<{ text: string; text_ko: string }>) {
     mine.current = { ...mine.current, ...next };
-    if (!guest) rememberReplyDraft(r.id, mine.current);
+    if (owner) rememberReplyDraft(owner, r.id, mine.current);
   }
   const write = (v: string) => {
     setMessage(v);
@@ -772,7 +786,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                       () => {
                         write("");
                         translate("");
-                        forgetReplyDraft(r.id);
+                        if (owner) forgetReplyDraft(owner, r.id);
                         toast("회신을 보냈습니다");
                       },
                     );

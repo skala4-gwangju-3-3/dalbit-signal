@@ -1,5 +1,5 @@
 "use client";
-import { clearReplyDrafts } from "@/lib/reply-draft";
+import { clearReplyDrafts, keepReplyDraftsOf } from "@/lib/reply-draft";
 import { Select } from "./ui/select";
 import {
   keepPreviousData,
@@ -83,6 +83,11 @@ export function Staff({
   const view = me ? { role: me.role, guest } : hint;
   const navGuest = view?.guest === true;
   const [pushSeen, setPushSeen] = useState<boolean | null>(null);
+  // 이 탭에 남은 회신 초안은 지금 로그인한 직원 것만 둔다(다른 계정·둘러보기 세션으로 바뀌면 지운다).
+  const meId = me?.user_id;
+  useEffect(() => {
+    if (meId) keepReplyDraftsOf(guest ? undefined : meId);
+  }, [meId, guest]);
   const unauthorized = q.error instanceof Problem && q.error.status === 401;
   useEffect(() => {
     if (unauthorized) forgetNav();
