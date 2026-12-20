@@ -177,6 +177,7 @@ def read_permit_file(path: Path, transformer: Transformer, with_addr: bool = Fal
 
 
 def list_files() -> list[Path]:
+    common.require_raw(PERMIT_DIR)
     return sorted(p for p in PERMIT_DIR.glob("*.csv") if p.name.split("_", 1)[0] in FILES)
 
 

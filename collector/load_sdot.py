@@ -128,6 +128,7 @@ def evaluate_sensor(
 
 
 def read_xlsx_sensors(path: Path = XLSX) -> list[dict]:
+    common.require_raw(path)
     import warnings
 
     import openpyxl
@@ -162,6 +163,7 @@ def read_xlsx_sensors(path: Path = XLSX) -> list[dict]:
 
 
 def weekly_files() -> list[Path]:
+    common.require_raw(SDOT_DIR)
     return sorted(SDOT_DIR.glob("S_DOT_ENV_*.csv"))
 
 
