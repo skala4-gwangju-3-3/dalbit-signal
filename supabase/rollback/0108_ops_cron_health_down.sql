@@ -1,4 +1,6 @@
 -- 0108 되돌리기: call_internal 은 0005 판(우회 헤더 없음), cron_status 는 0006 판, push_pending 은 0093 판, purge_ephemeral 은 0107 판으로.
+-- 주의: 0109 가 적용돼 있으면 이 롤백이 purge_ephemeral 을 0107 판으로 덮어 idem 정리(idem_cleared)도 빠진다. 0108 만 되돌릴 때는 0109 롤백 → 이 파일 → (0109 를 유지하려면) 0109 다시 적용 순으로 한다.
+-- tg_touch 는 0003 판(건너뜀 스위치 없음)으로, 체험 삭제 실패 표시(app.settings 'purge_sandbox_failed')는 지운다.
 -- 새 함수·인덱스·정리 예약을 지운다. 이미 지워진 실행 기록·한도 행은 돌아오지 않는다. Vault 'dalbit_vercel_bypass' 는 건드리지 않는다.
 create or replace function app.call_internal(p_path text, p_body jsonb default '{}', p_timeout_ms integer default 25000)
 returns bigint language plpgsql security definer set search_path = app, pg_temp as $$
@@ -60,3 +62,11 @@ begin
   end if;
 end $$;
 drop function if exists app.purge_cron_history(integer);
+
+delete from app.settings where key = 'purge_sandbox_failed';
+create or replace function app.tg_touch() returns trigger
+language plpgsql as $$
+begin
+  new.updated_at := greatest(new.updated_at, now());
+  return new;
+end $$;

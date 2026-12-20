@@ -63,7 +63,7 @@ async def get_me(request: Request, p: Principal = require_roles(*STAFF)):
 
 
 async def _refund_login(keys: list[str]) -> None:
-    """성공·상위 서비스 오류로 끝난 시도는 미리 센 1회를 돌려준다(현재 창만, 0 아래로 안 내려간다)."""
+    """미리 센 1회를 돌려준다(현재 창만, 0 아래로 안 내려간다). 성공은 키 둘 다, 상위 서비스 오류는 계정(이메일) 키만 넘긴다(아래 login 참고)."""
     async with db.tx() as conn:
         await conn.execute(
             "update app.rate_limits set count = greatest(count - 1, 0) where key = any(%s) and window_s = %s "
@@ -98,11 +98,11 @@ async def login(body: LoginRequest, request: Request):
         async with httpx.AsyncClient(timeout=8) as c:
             resp = await c.post(f"{base}/auth/v1/token?grant_type=password", json={"email": body.email, "password": body.password}, headers={"apikey": apikey})
     except httpx.HTTPError:
-        await _refund_login(keys)
+        await _refund_login([k_em])  # 계정 잠금만 돌려준다. IP 한도는 남겨, 상위가 죽어 있어도 한 IP 의 시도가 끝없이 넘어가지 않게 한다
         raise ApiError(503, "UPSTREAM_UNAVAILABLE") from None
     if resp.status_code not in (200, 400, 401, 422):
-        # 인증 서버의 5xx·429 등은 비밀번호 틀림이 아니다: 잠금 횟수에 세지 않고 일시 오류로 안내한다
-        await _refund_login(keys)
+        # 인증 서버의 5xx·429 등은 비밀번호 틀림이 아니다: 계정 잠금 횟수에 세지 않고 일시 오류로 안내한다. IP 키는 돌려주지 않는다(R1R-08)
+        await _refund_login([k_em])
         raise ApiError(503, "UPSTREAM_UNAVAILABLE", "지금은 로그인 서버가 바빠요. 잠시 뒤에 다시 시도해 주세요.")
     tok = resp.json() if resp.status_code == 200 else None
     principal: Principal | None = None

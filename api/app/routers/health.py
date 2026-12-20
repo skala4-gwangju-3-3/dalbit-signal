@@ -5,10 +5,9 @@ from fastapi.responses import JSONResponse
 
 from app.core import config, db, ratelimit
 from app.core.http import iso
-from app.routers.ops import ai_mode
+from app.routers.ops import HTTP_WINDOW_MIN, ai_mode
 
 router = APIRouter()
-HTTP_WINDOW_MIN = 15  # 최근 내부 호출 응답을 보는 구간
 HTTP_MIN_SAMPLE = 3  # 응답이 이만큼 모였는데 2xx 가 하나도 없으면 호출이 막힌 것으로 본다(1~2건은 우연으로 본다)
 HEALTH_IP_PER_MIN = 120  # IP 당 분당 상한(감시·대시보드 한 곳이 쓰기엔 넉넉하고, 요청마다 DB 집계를 돌리는 반복 호출은 막는다)
 

@@ -141,6 +141,7 @@ def no_content(cache: str = NO_STORE) -> Response:
 # ---- 팀 기기 서명 쿠키(속도 제한 제외) ---------------------------------------
 TEAM_COOKIE = "dalbit_team"
 TEAM_MAX_AGE = 7 * 86400
+TEAM_EXP_MAX_DIGITS = 12  # 만료 시각(초)은 10자리. 넉넉히 12자리까지만 읽는다
 
 
 def sign_team_cookie(label: str = "team") -> str:
@@ -153,6 +154,8 @@ def team_cookie_ok(value: str | None) -> bool:
     if not value or "." not in value:
         return False
     exp_s, _, sig = value.partition(".")
-    if not (exp_s.isascii() and exp_s.isdigit()) or int(exp_s) < time.time():  # '²' 같은 글자는 isdigit 이 참인데 int() 는 ValueError
+    # '²' 같은 글자는 isdigit 이 참인데 int() 는 ValueError. 4,300자리가 넘는 숫자도 ValueError(파이썬 3.12 기본 상한)
+    # → 길이를 먼저 막는다(지금 시각은 10자리)
+    if len(exp_s) > TEAM_EXP_MAX_DIGITS or not (exp_s.isascii() and exp_s.isdigit()) or int(exp_s) < time.time():
         return False
     return sig.isascii() and hmac.compare_digest(hmac_hex("TEAM_DEVICE_SIGNING_SECRET", f"team.{exp_s}", 32).encode(), sig.encode())

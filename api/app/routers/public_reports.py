@@ -45,6 +45,7 @@ router = APIRouter()
 QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
 CODE_RE = re.compile(r"^(SS|KD|SD|GR|CD|KM|SO|SM|SR|CS|SB)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$")  # 0092: 기준 5곳 + 달빛야장 6곳(KM SO SM SR CS SB) 접두어(app.reports 제약과 같음)
 TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
+REPLAY_PER_MIN = 30  # 같은 키·같은 본문 재전송 전용 한도(IP 당 분당). 정상 재시도(몇 번)는 넉넉히 통과하고, 같은 요청을 퍼붓는 것만 끊는다(R1R-11)
 
 
 class CreateReportRequest(BaseModel):
@@ -189,6 +190,8 @@ async def create_report(
                     cur = await conn.execute("select idem_body_hash from app.reports where idempotency_key = %s", (idempotency_key,))
                     prior = await cur.fetchone()
                     limited = not (prior is not None and bytes(prior["idem_body_hash"] or b"") == body_hash)
+                    if not limited:  # 재전송 전용 느슨한 한도(IP 당 분당 30회). 새 접수 한도(DB)는 쓰지 않는다 → 정상 재시도는 막지 않고, 같은 요청 반복만 끊는다
+                        ratelimit.enforce_mem(request, "replay", REPLAY_PER_MIN, 60)
                 if limited:
                     ph = ",".join(["(%s,%s,%s)"] * len(limits))
                     params: list[Any] = [x for lim in limits for x in lim]
