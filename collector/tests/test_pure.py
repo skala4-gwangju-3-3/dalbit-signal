@@ -350,3 +350,21 @@ def test_parse_area_dongs_and_yajang_dongs():
 
 def test_permit_files_cover_nine_gu():
     assert len({gu for gu, _ in lp.FILES.values()}) == 9 and "중랑구" in lp.FILES
+
+
+# ---- R3R-12: 기본 원자료 경로에 내부 폴더 이름이 없다 ----
+def test_raw_dir_default_has_no_internal_folder_names(monkeypatch):
+    import importlib
+
+    import common
+
+    monkeypatch.delenv("DALBIT_RAW_DIR", raising=False)
+    try:
+        importlib.reload(common)
+        assert "작업기록" not in str(common.RAW) and "분석" not in str(common.RAW)
+        monkeypatch.setenv("DALBIT_RAW_DIR", "/tmp/raw-src")
+        importlib.reload(common)
+        assert common.RAW == Path("/tmp/raw-src")
+    finally:
+        monkeypatch.delenv("DALBIT_RAW_DIR", raising=False)
+        importlib.reload(common)
