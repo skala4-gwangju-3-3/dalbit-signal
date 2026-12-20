@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from app.core import appsettings, db
-from app.core.areas import AREA_ORDER, is_visible, known_visible, visible_ids
+from app.core.areas import AREA_ORDER, is_visible, known_visible, known_visible_strict, visible_ids
 from app.core.auth import Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
@@ -148,7 +148,10 @@ async def get_ops_brief(request: Request, area_id: str = "all", p: Principal = r
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "area_id", "reason": "invalid_value"}])
     if area_id != "all" and area_id not in (p.area_ids or []):
         raise ApiError(403, "FORBIDDEN", "맡은 상권이 아니에요.")
-    scope = [area_id] if area_id != "all" else await known_visible(p.area_ids)
+    if area_id != "all":
+        scope = [area_id]
+    else:  # 맡은 상권이 비면 운영만 전체, 자치구는 아무것도 안 본다(L02)
+        scope = await known_visible(p.area_ids) if p.role == "ops" else await known_visible_strict(p.area_ids)
     now = datetime.now(UTC)
     since = night_start(now)
     k = now.astimezone(KST)

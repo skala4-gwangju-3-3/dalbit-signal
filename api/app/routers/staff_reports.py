@@ -212,7 +212,7 @@ async def list_reports(
         where += " and r.zone_id = %s"
         wparams.append(zone)
     if since is not None:
-        where += " and r.updated_at > %s"
+        where += " and r.updated_at > %s::timestamptz - " + SINCE_OVERLAP  # A-09: 조회보다 먼저 시작해 늦게 커밋된 변경을 다음 조회가 다시 줍는다
         wparams.append(since)
     thr = await appsettings.get("zone_alert", {}) or {}
     win = int(thr.get("window_min", 10))
@@ -237,7 +237,7 @@ async def list_reports(
             cur = await conn.execute(
                 "select r.id from app.reports r where (r.archived_at is not null or r.status = 'hidden' or r.is_test"
                 ") and not r.is_sandbox"
-                " and r.updated_at > %s" + rs,
+                " and r.updated_at > %s::timestamptz - " + SINCE_OVERLAP + rs,
                 [since] + rp,
             )
             removed = [str(x["id"]) for x in await cur.fetchall()]
@@ -275,6 +275,8 @@ async def get_report(rid: RidPath, request: Request, p: Principal = require_role
 
 
 # ---- 상태 전이 ---------------------------------------------------------------
+# since 조회의 겹침 여유. updated_at 은 트랜잭션 시작 시각이라 server_time 보다 이른 값이 늦게 커밋될 수 있다(웹은 id 로 합쳐 중복은 무해).
+SINCE_OVERLAP = "interval '5 seconds'"
 LOCK_SQL = (
     "select id, area_id, status::text as status, store_ids, group_id, category::text as category, urgency::text as urgency, created_at, replied_at, "
     " is_demo_case, lang, text_masked, version from app.reports where id = %s and archived_at is null for update"
@@ -291,6 +293,14 @@ async def lock_report(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
     if not view.area_allowed(p, r["area_id"]):  # 맡은 상권 밖: 처리하지 못하고 존재도 알리지 않는다
         raise ApiError(404, "NOT_FOUND")
     return r  # type: ignore[no-any-return]
+
+
+async def _lock_group(conn: Any, rid: UUID) -> None:
+    """신고가 묶음에 속하면 묶음 전체(대표 포함)를 `order by id` 로 잠근다. 행을 잠그지 않고 묶음 id 만 먼저 읽는다."""
+    cur = await conn.execute("select group_id from app.reports where id = %s", (rid,))
+    row = await cur.fetchone()
+    root = (row or {}).get("group_id") or rid
+    await conn.execute("select id from app.reports where (id = %s or group_id = %s) and archived_at is null order by id for update", (root, root))
 
 
 async def add_event(conn: Any, rid: UUID, etype: str, p: Principal, detail: dict[str, Any] | None = None) -> int:
@@ -482,13 +492,15 @@ async def approve_reply(rid: RidPath, body: ReplyRequest, request: Request, p: P
     from app.domain.ai.templates import validate_reply
 
     async with db.tx() as conn:
+        # 잠금 순서(A-10): 묶음 전체를 id 순으로 한 번에 잠근 뒤 자기 행을 확인한다. 자기 행을 먼저 잠그면 같은 묶음의 두 건을 동시에 승인할 때 교착한다.
+        await _lock_group(conn, rid)
         r = await lock_report(conn, rid, p)
         issues = validate_reply(body.text, r["lang"])
         if not issues and body.text_ko:  # 시민에게 보이는 한국어 번역도 같은 검사를 통과해야 한다(L20)
             issues = validate_reply(body.text_ko, "ko")
         if issues:
             raise ApiError(422, "REPLY_REJECTED", _reply_message(issues[0]["reason"]), fields=issues)
-        if body.kind == "final" and r["status"] == "replied":
+        if r["status"] == "replied":  # 최종 회신 뒤에는 종류와 무관하게 막는다(A-11: 진행 안내가 최종 회신을 덮으면 시민 화면·메일이 어긋난다)
             raise conflict("이미 회신했어요.", done=True)
         if r["status"] == "hidden":
             raise conflict()

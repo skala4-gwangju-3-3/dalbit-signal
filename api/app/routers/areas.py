@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app.core import db, ratelimit
-from app.core.areas import AREA_ORDER, known_visible, yajang_on
+from app.core.areas import AREA_ORDER, known_visible, known_visible_strict, yajang_on
 from app.core.auth import Principal, require_roles
 from app.core.http import client_ip
 from app.domain.signal.pop import PopInfo
@@ -54,7 +54,8 @@ _POP_ON = (
 async def list_areas(request: Request, p: Principal = STAFF) -> JSONResponse:
     # 직원은 계정 단위로 센다. 같은 NAT 의 둘러보기가 IP 한도를 써서 직원을 막지 않게 한다(guest 는 id 를 새로 받아도 한도가 새로 시작하지 않게 IP).
     ratelimit.enforce_mem(request, "areas", AREAS_IP_PER_MIN, 60, ident=f"i:{client_ip(request)}" if p.read_only else f"u:{p.user_id}")
-    ids = await known_visible(p.area_ids)
+    # 운영만 맡은 상권이 비어도 전체. 그 밖은 비면 아무것도 안 준다(L02: duty/now 와 같은 뜻)
+    ids = await known_visible(p.area_ids) if p.role == "ops" else await known_visible_strict(p.area_ids)
     sql = _SQL.replace("/*POP*/", _POP_ON if await yajang_on() else _POP_OFF)
     async with db.tx() as conn:
         cur = await conn.execute(sql, {"ops": p.role == "ops" and not p.read_only, "ids": ids, "order": AREA_ORDER})

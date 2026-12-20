@@ -57,6 +57,9 @@ async def list_notifications(request: Request, since: datetime | None = None, p:
 @router.post("/api/v1/notifications/{nid}/read")
 async def read_notification(nid: int, request: Request, p: Principal = require_roles(*STAFF)):
     tsql, tp = _target(p)
+    if p.role in ("duty", "gu"):  # 목록과 같은 범위: 다른 상권 신고의 알림은 id 를 알아도 읽음 처리하지 못한다(L19)
+        tsql += " and (n.report_id is null or exists (select 1 from app.reports r where r.id = n.report_id and r.area_id = any(%s::text[])))"
+        tp = [*tp, list(p.area_ids or [])]
     async with db.tx() as conn:
         cur = await conn.execute(
             f"update app.notifications n set read_at = coalesce(read_at, now()) where n.id = %s and n.voided_at is null and {tsql} returning n.id",

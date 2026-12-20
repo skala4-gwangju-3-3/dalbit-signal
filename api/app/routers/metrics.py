@@ -83,7 +83,8 @@ async def compute_summary(conn: Any, frm: datetime, to: datetime, include_synthe
     cur = await conn.execute(
         "select count(*)::int as den, count(*) filter (where done_at is not null)::int as num from app.actions where target_date >= %s and target_date <= %s"
         + (f" and zone_id in (select id from app.zones where area_id = '{area}')" if area else ""),
-        ((frm.astimezone(UTC) + timedelta(hours=9)).date(), (to.astimezone(UTC) + timedelta(hours=9)).date()),
+        # 끝 시각은 배타라 '끝 날 다음 날 0시'가 오면 그 날의 할 일은 기간 밖이다 → 끝 직전 순간의 KST 날짜까지만
+        ((frm.astimezone(UTC) + timedelta(hours=9)).date(), (to.astimezone(UTC) - timedelta(microseconds=1) + timedelta(hours=9)).date()),
     )
     act = await cur.fetchone() or {"den": 0, "num": 0}
     assert a is not None
