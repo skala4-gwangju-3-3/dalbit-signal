@@ -38,11 +38,24 @@ STALE_SQL = (
     "(ai_classified_at is null and coalesce(summary_ko, '') = '' and ai_attempted_at < now() - interval '2 minutes' "
     "and (select count(*) from app.report_events e where e.report_id = reports.id and e.type = 'ai_failed') < " + str(STALE_RETRY_MAX) + ")"
 )
-PENDING_SQL = (
-    "select id from app.reports where (ai_attempted_at is null or " + STALE_SQL + ") and created_at < now() - interval '20 seconds' "
-    "and not is_sandbox and archived_at is null order by created_at limit %s"
+# 일시 실패(AI 쪽 사정)로 규칙 요약만 저장된 건을 2분 뒤 다시 집는다. 건당 최대 2번(해당 코드의 ai_failed 이벤트가 1~2개일 때). 판정(ai_flags)이 없는 건만.
+# 그대로 두면 pii 판정이 없어 가게·둘러보기에 영구 비공개가 된다(A-02). off·no_key·schema 같은 지속 원인은 다시 집지 않는다.
+TRANSIENT_CODES = ("timeout", "http_5xx", "http_429", "network", "pool_wait", "breaker", "budget", "cancelled", "internal")
+TRANSIENT_RETRY_MAX = 2
+_TRANSIENT_N = (
+    "(select count(*) from app.report_events e where e.report_id = reports.id and e.type = 'ai_failed' and e.detail->>'code' in ("
+    + ", ".join(f"'{c}'" for c in TRANSIENT_CODES) + "))"
 )
-# 직원이 이미 손댄(재배정) 신고·숨김·종결 신고는 늦게 끝난 AI 결과로 덮지 않는다
+TRANSIENT_SQL = (
+    "(ai_classified_at is null and ai_flags->'pii' is null and ai_source = 'rule' and ai_attempted_at < now() - interval '2 minutes' "
+    "and " + _TRANSIENT_N + " between 1 and " + str(TRANSIENT_RETRY_MAX) + ")"
+)
+RECLAIM_SQL = "(ai_attempted_at is null or " + STALE_SQL + " or " + TRANSIENT_SQL + ")"
+PENDING_SQL = (
+    "select id from app.reports where " + RECLAIM_SQL + " and created_at < now() - interval '20 seconds' "
+    "and status <> 'hidden' and not is_sandbox and archived_at is null order by created_at limit %s"
+)
+# 직원이 이미 손댄(재배정) 신고·숨김·종결 신고는 늦게 끝난 AI 결과로 덮지 않는다(분류·긴급도·담당 필드만. 판정 값은 PARTIAL_SQL 로 저장한다)
 LIVE_GUARD = (
     " and status in ('received','assigned') and not exists (select 1 from app.report_events e where e.report_id = reports.id and e.type = 'reassigned')"
 )
@@ -145,7 +158,11 @@ async def _jev_step(
             res = await classify.classify(mode, text, timeout)
         except AiCallError as e:
             err = e
-            calls.append(CallLog("classify", "jev", label, ok=False, error_code=e.code, latency_ms=int((time.perf_counter() - t0) * 1000)))
+            tin, cost, ms = jev.usage_of(e)  # 응답은 왔지만 검증에 걸린 유료 호출이면 usage 비용을 싣는다(A-19)
+            c = CallLog("classify", "jev", label, tokens_in=tin, cost_usd=cost if mode == "live" else 0.0, ok=False, error_code=e.code,
+                        latency_ms=ms if ms is not None else int((time.perf_counter() - t0) * 1000))
+            calls.append(c)
+            _ledger(c)
             if e.code in BREAKER_CODES or mode == "fail":
                 breaker.record_failure("jev")
             if i + 1 < attempts and e.code in RETRY_CODES:
@@ -290,15 +307,17 @@ async def refine_report(report_id: Any, trigger: str = "request") -> dict[str, A
     t0 = time.perf_counter()
     async with db.tx() as conn:
         # 처음 시도하거나, 이전 시도가 결과 없이 굳은 건(STALE_SQL)만 claim 한다. 굳은 건을 다시 잡을 때는 ai_failed(stale_claim)를 남겨 횟수를 센다.
-        cur = await conn.execute("select ai_attempted_at is not null as had from app.reports where id = %s for update", (report_id,))
+        cur = await conn.execute(
+            "select ai_attempted_at is not null as had, ai_classified_at is null and coalesce(summary_ko, '') = '' as stale from app.reports where id = %s for update", (report_id,)
+        )
         prev = await cur.fetchone()
         cur = await conn.execute(
-            "update app.reports set ai_attempted_at = now() where id = %s and (ai_attempted_at is null or " + STALE_SQL + ") "
+            "update app.reports set ai_attempted_at = now() where id = %s and " + RECLAIM_SQL + " "
             "returning id, text_masked, lang, category::text as category, urgency::text as urgency, zone_id, created_at, is_test, group_id",
             (report_id,),
         )
         row = await cur.fetchone()
-        if row is not None and prev is not None and prev["had"]:
+        if row is not None and prev is not None and prev["had"] and prev["stale"]:  # 규칙 요약이 있는 일시 실패 재시도(TRANSIENT_SQL)는 굳은 건이 아니라 세지 않는다
             await conn.execute(
                 "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_failed', 'system', %s)",
                 (row["id"], Jsonb({"code": "stale_claim", "reasons": []})),
@@ -370,12 +389,14 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
         "update app.reports set category = %s::app.category, urgency = %s::app.urgency, ai_source = %s::app.ai_source, ai_model = %s, "
         "ai_confidence = %s, ai_cat_p = %s, ai_urg_p = %s, ai_flags = %s, ai_classified_at = now(), ai_latency_ms = %s, "
         "needs_review = needs_review or %s, review_reasons = (select coalesce(array_agg(distinct x), '{}') from unnest(review_reasons || %s::text[]) x), "
-        "is_flagged = is_flagged or %s, flag_reason = coalesce(%s, flag_reason), summary_ko = %s, version = version + 1, updated_at = now()"
+        "is_flagged = is_flagged or %s, flag_reason = coalesce(%s, flag_reason), "
+        # 요약은 claim 때 읽은 글로 만들었다. 그 사이 수동 가림으로 글이 바뀌었으면 가림이 다시 만든 요약을 지킨다(A-05)
+        "summary_ko = case when text_masked = %s then %s else summary_ko end, version = version + 1, updated_at = now()"
     )
     params: list[Any] = [
         res.category, res.urgency, src, res.model, res.cat_p, res.cat_p, res.urg_p,
         Jsonb({"manipulation": res.manipulation_p, "abuse": res.abuse_p, "pii": res.pii_p, "spam": res.spam_p}),
-        elapsed, needs_review, reasons, flag is not None, flag, summary,
+        elapsed, needs_review, reasons, flag is not None, flag, row["text_masked"], summary,
     ]
     if changed_urg:
         sql += ", ack_due_at = (app.due_times(created_at, %s::app.urgency)).ack_due, action_due_at = (app.due_times(created_at, %s::app.urgency)).action_due, reply_due_at = (app.due_times(created_at, %s::app.urgency)).reply_due"
@@ -384,8 +405,8 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
     params.append(row["id"])
     async with db.tx() as conn:
         cur = await conn.execute(sql, params)
-        if cur.rowcount != 1:  # 그 사이 직원이 재배정·숨김·처리했다 → 결과는 버리고 비용·캐시만 남긴다
-            await _discard(conn, row, env, calls, puts, mode, src)
+        if cur.rowcount != 1:  # 그 사이 직원이 재배정·열람·숨김·처리했다 → 직원 필드(분류·긴급도·담당)는 그대로 두고, 판정 값만 저장한다(A-03)
+            await _discard(conn, row, env, calls, puts, mode, src, res=res, elapsed=elapsed, summary=summary)
             return {"status": "discarded", "ai_source": src, "latency_ms": elapsed}
         await conn.execute(
             "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_classified', 'system', %s)",
@@ -404,12 +425,27 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
 
 
 async def _discard(conn: Any, row: dict[str, Any], env: str, calls: list[CallLog], puts: list[tuple[bytes, str, str, str, dict[str, Any]]],
-                   mode: str, src: str | None) -> None:
-    """늦게 끝난 AI 결과를 버린다. 이미 쓴 호출의 비용·캐시는 남기고, 같은 건을 다시 집지 않게 분류 시각만 찍는다."""
-    await conn.execute("update app.reports set ai_classified_at = coalesce(ai_classified_at, now()) where id = %s", (row["id"],))
+                   mode: str, src: str | None, res: JevResult | None = None, elapsed: int | None = None, summary: str | None = None) -> None:
+    """늦게 끝난 AI 결과에서 직원이 건드린 필드를 지킨다. 이미 쓴 호출의 비용·캐시는 남기고, 같은 건을 다시 집지 않게 분류 시각을 찍는다.
+
+    res 가 있고 숨김 신고가 아니면 유형·긴급도·기한·검토 표시·담당은 두고 AI 판정(ai_flags·확률·모델)과 비어 있는 요약만 저장한다.
+    개인정보 판정을 버리면 가게·둘러보기에 그 민원이 영구 비공개가 된다(A-03)."""
+    kept = False
+    if res is not None:
+        cur = await conn.execute(
+            "update app.reports set ai_flags = %s, ai_model = %s, ai_confidence = %s, ai_cat_p = %s, ai_urg_p = %s, ai_latency_ms = %s, "
+            "ai_classified_at = coalesce(ai_classified_at, now()), "
+            "summary_ko = case when coalesce(summary_ko, '') = '' and text_masked = %s then %s else summary_ko end, version = version + 1, updated_at = now() "
+            "where id = %s and status <> 'hidden'",
+            (Jsonb({"manipulation": res.manipulation_p, "abuse": res.abuse_p, "pii": res.pii_p, "spam": res.spam_p}), res.model, res.cat_p, res.cat_p, res.urg_p,
+             elapsed, row["text_masked"], summary, row["id"]),
+        )
+        kept = cur.rowcount == 1
+    if not kept:
+        await conn.execute("update app.reports set ai_classified_at = coalesce(ai_classified_at, now()) where id = %s", (row["id"],))
     await conn.execute(
         "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_classified', 'system', %s)",
-        (row["id"], Jsonb({"source": src, "mode": mode, "discarded": True, "reason": "superseded"})),
+        (row["id"], Jsonb({"source": src, "mode": mode, "discarded": True, "reason": "superseded", "verdict_kept": kept})),
     )
     for k, purpose, model, pv, result in puts:
         await cache.put(conn, k, purpose, model, pv, result)
@@ -426,8 +462,8 @@ async def _save_fallback(
         cur = await conn.execute(
             "update app.reports set ai_source = 'rule', ai_latency_ms = %s, needs_review = true, "
             "review_reasons = (select coalesce(array_agg(distinct x), '{}') from unnest(review_reasons || %s::text[]) x), "
-            "summary_ko = %s, version = version + 1, updated_at = now() where id = %s" + LIVE_GUARD,
-            (elapsed, reasons, summaries[0], row["id"]),
+            "summary_ko = case when text_masked = %s then %s else summary_ko end, version = version + 1, updated_at = now() where id = %s" + LIVE_GUARD,
+            (elapsed, reasons, row["text_masked"], summaries[0], row["id"]),
         )
         if cur.rowcount != 1:  # 직원이 이미 손댔거나 숨긴 신고: 규칙 대체 저장도 덮지 않는다
             await _discard(conn, row, env, calls, puts or [], "fallback", None)
@@ -513,6 +549,8 @@ async def draft_reply(report_id: Any, actor_id: Any, kind: str = "final") -> dic
     out = await _draft_reply(report_id, actor_id, kind)
     if out.get("hidden"):
         raise ApiError(409, "CONFLICT_STATE", "숨긴 신고에는 초안을 만들 수 없어요.")
+    if out.get("changed"):
+        raise ApiError(409, "CONFLICT_STATE", "글이 가려져서 초안을 저장하지 않았어요. 다시 만들어 주세요.")
     return out
 
 
@@ -575,11 +613,14 @@ async def _draft_reply(report_id: Any, actor_id: Any, kind: str) -> dict[str, An
     async with db.tx() as conn:
         # 승인(approve_reply)과 같은 순서로 신고 행을 먼저 잠근다. 안 그러면 초안(replies 행 잠금 → 신고 KEY SHARE)과
         # 승인(신고 FOR UPDATE → replies 행)이 서로 기다려 교착(부하 시험에서 DeadlockDetected 500 재현).
-        cur = await conn.execute("select status::text as status from app.reports where id = %s for update", (report_id,))
+        cur = await conn.execute("select status::text as status, text_masked from app.reports where id = %s for update", (report_id,))
         cur_row = await cur.fetchone()
         if cur_row is None or cur_row["status"] == "hidden":  # 초안을 만드는 동안 숨겨졌다: 글을 남기지 않는다(이미 쓴 호출 비용만 기록)
             await _insert_calls(conn, env, report_id, calls)
             return {"hidden": True}  # 트랜잭션을 커밋해 비용만 남기고, 바깥 draft_reply 가 409 로 바꾼다
+        if source == "luna" and cur_row["text_masked"] != row["text_masked"]:  # 쓰는 동안 수동 가림이 들어왔다: 옛 글을 바탕으로 한 초안은 버린다(A-05)
+            await _insert_calls(conn, env, report_id, calls)
+            return {"changed": True}
         cur = await conn.execute(
             "select id from app.replies where report_id = %s and approved_text is null order by draft_created_at desc nulls last limit 1", (report_id,)
         )

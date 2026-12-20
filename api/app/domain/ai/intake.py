@@ -18,7 +18,7 @@ _INVISIBLE = re.compile(
 )
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 _WS = re.compile(r"\s+")
-_REPEAT = re.compile(rf"(.)\1{{{REPEAT_MAX},}}", re.DOTALL)
+_REPEAT = re.compile(rf"(\D)\1{{{REPEAT_MAX},}}", re.DOTALL)  # 숫자는 줄이지 않는다: 금액·호수·번호가 바뀐다(A-06)
 
 
 _COMPAT_JAMO = re.compile("([\u3131-\u318e]+)")  # ㅋㅎㅠ 같은 낱자는 NFKC가 결합 자모(ᄏ)로 바꿔 모양이 깨지므로 그대로 둔다
@@ -29,7 +29,7 @@ def _nfkc(text: str) -> str:
 
 
 def normalize(text: str) -> str:
-    """NFKC(한글 낱자 ㅋㅎㅠ는 제외) → 보이지 않는 글자 제거 → 공백 정리 → 같은 글자 3개 초과 반복 줄임 → 500자 → strip."""
+    """NFKC(한글 낱자 ㅋㅎㅠ는 제외) → 보이지 않는 글자 제거 → 공백 정리 → 같은 글자(숫자 제외) 3개 초과 반복 줄임 → 500자 → strip."""
     t = _nfkc(text or "")
     t = _INVISIBLE.sub("", t)
     t = _CONTROL.sub("", t)

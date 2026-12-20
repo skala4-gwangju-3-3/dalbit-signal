@@ -68,6 +68,25 @@ class AiCallError(Exception):
         self.status = status
 
 
+class PaidCallError(AiCallError):
+    """응답은 왔지만 검증에 걸린 Jev 호출. 토큰이 이미 나갔으므로 usage 를 실어 호출한 쪽이 비용을 기록하게 한다(L10·A-19)."""
+
+    def __init__(self, code: str, tokens_in: int = 0, latency_ms: int | None = None):
+        super().__init__(code)
+        self.tokens_in, self.latency_ms = tokens_in, latency_ms
+
+    @property
+    def cost_usd(self) -> float:
+        return cost_usd(self.tokens_in)
+
+
+def usage_of(e: BaseException) -> tuple[int, float, int | None]:
+    """실패 예외에서 (입력 토큰, 비용 USD, 지연 ms). 돈이 나가지 않은 실패(PaidCallError 아님)는 0."""
+    if isinstance(e, PaidCallError):
+        return e.tokens_in, e.cost_usd, e.latency_ms
+    return 0, 0.0, None
+
+
 @dataclass(frozen=True)
 class JevResult:
     category: str
@@ -141,6 +160,21 @@ def get_client() -> httpx.AsyncClient:
 
 
 def parse_response(raw: dict[str, Any], latency_ms: int, model: str) -> JevResult:
+    """검증에 걸리면 usage 의 토큰을 실은 PaidCallError('schema')를 올린다(usage 가 없으면 0)."""
+    try:
+        return _parse_response(raw, latency_ms, model)
+    except AiCallError as e:
+        raise PaidCallError(e.code, _usage_tokens(raw), latency_ms) from e
+
+
+def _usage_tokens(raw: Any) -> int:
+    try:
+        return max(0, int((raw.get("usage") or {}).get("input_tokens", 0) or 0))
+    except (ValueError, TypeError, AttributeError):
+        return 0
+
+
+def _parse_response(raw: dict[str, Any], latency_ms: int, model: str) -> JevResult:
     try:
         a = raw["answers"]
         cat, urg = a["category"], a["urgency"]
