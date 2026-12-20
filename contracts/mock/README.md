@@ -16,6 +16,8 @@
      - `empty`: 목록류는 `*_empty.json`이 있으면 그것
      - `ratelimit`: POST는 `error_429.json`(429, `Retry-After: 120`)
      - `unauth`: 직원 경로는 `error_401.json`(401)
+   - `cron_401`: `getOpsStatus` 전용. 예약 호출 6건 중 0건 성공(`cron_http`)과 `purge_failed`로 운영 화면의 경고 줄을 본다.
+   - `closed_send`: `createReport` 전용. 접수 중지 구역의 409(`error_409_closed.json`)로 접수 폼의 안내·번역 문구를 본다.
    - `mail`: 회신 메일 켜짐. 새 파일 없이 핸들러가 기본 응답을 고친다(공개 설정 `features.reply_email=true`, 이메일을 실은 접수는 `reply_mail=true`, 직원 상세 `reply_mail={sent:1,pending:0,failed:0}`). 기본 목은 그대로 꺼짐이다.
 4. 메모리 상태: 변경 API(`ackReport`, `resolveReport`, `undoReportAction`, `reassignReport`, `maskReportText`, `approveReply`, `escalateReport`, `hideReport`, `demoAgeReport`)는 메모리의 민원을 바꾸고 `report_detail.json` 모양으로 돌려준다. 이어지는 `listReports`·`getReport`·`getPublicReport`가 바뀐 상태를 보여 준다. 그래서 목만으로 접수 → 열람 → 조치 → 회신 → 내 민원 화면 회신 도착까지 한 번에 돈다.
    - `createReport` 뒤 `getPublicReport`는 `public_report_received.json`, `approveReply` 뒤에는 `public_report_replied.json` 모양.
