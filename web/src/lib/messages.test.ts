@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { translate } from "./messages";
+import { dict, translate } from "./messages";
 
 const langs = ["en", "zh", "ja"] as const;
 const hangul = /[가-힣]/;
@@ -48,4 +48,19 @@ test("B-11 같은 것을 한 낱말로: 중국어는 投诉만, 일본어는 相
   expect(zh).not.toMatch(/举报/);
   const ja = Object.values(translate("ja")).join("\n");
   expect(ja).not.toMatch(/通報|報告/);
+});
+
+test("R2R-10 번역 사전은 네 언어의 개수가 같다(순서로 짝을 맞춘다)", () => {
+  const n = dict.ko.length;
+  for (const l of langs) expect(dict[l].length, l).toBe(n);
+  expect(new Set(dict.ko).size, "ko 키 중복").toBe(n);
+  for (const l of langs) {
+    const w = translate(l);
+    // 짝이 어긋나면 번역이 없는 키가 한국어나 'm12' 같은 자리 표시로 남는다.
+    for (const k of dict.ko) expect(w[k], `${l}: ${k}`).not.toMatch(/^m\d+$/);
+  }
+});
+
+test("R2R-02 외국어 화면용 '처음 화면' 문구가 네 언어에 있다", () => {
+  for (const l of langs) expect(translate(l)["처음 화면"], l).toMatch(/^[^가-힣]+$/);
 });

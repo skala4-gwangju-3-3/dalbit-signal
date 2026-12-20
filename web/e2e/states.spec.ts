@@ -371,3 +371,22 @@ test("B-10 외국어를 고른 시민에게 오류·대기·접수 중지 안내
   await expect(p.locator(".safety")).toContainText("Emergency? Call");
   await expect(p.locator("main")).not.toContainText("위급하면");
 });
+
+test("R2R-02 영어를 고른 시민이 보는 오류 화면의 '처음 화면' 링크도 영어다", async ({ page: p }) => {
+  await p.addInitScript(() => localStorage.setItem("dalbit.language", JSON.stringify("en")));
+  await p.goto("/s/SS2-K7QM?t=tok&mock=error");
+  await expect(p.getByRole("alert")).toBeVisible();
+  await expect(p.getByRole("link", { name: /Home/ })).toBeVisible();
+  await expect(p.getByText("← 처음 화면")).toHaveCount(0);
+});
+
+test.describe("R2R-11 /about/data는 한국어 화면이라 오류 문구도 한국어다", () => {
+  test.use({ locale: "en-US" });
+  test("외국어 브라우저로 열어도 오류·대기 문구가 한국어다", async ({ page: p }) => {
+    await p.goto("/about/data?mock=error");
+    const alert = p.locator(".problem");
+    await expect(alert).toBeVisible();
+    await expect(alert).toContainText("서버에 잠시 문제가 있어요");
+    await expect(alert).not.toContainText("Try again");
+  });
+});

@@ -260,3 +260,30 @@ test("운영 200건 선택 응답 시간", async ({ page: p }) => {
   );
   expect(Math.max(0, ...events)).toBeLessThanOrEqual(200);
 });
+
+test("R2R-03 /m 탭을 바꾸는 동안에는 '최근 N건만' 안내가 뜨지 않는다", async ({ page: p }) => {
+  await p.goto("/m?mock=slow");
+  const tabs = p.locator(".tabs button");
+  await expect(tabs.first()).toBeVisible();
+  const count = async (i: number) => Number(((await tabs.nth(i).innerText()).match(/(\d[\d,]*)\s*$/) ?? [])[1]?.replace(/,/g, "") ?? NaN);
+  const counts = [] as number[];
+  for (let i = 0; i < (await tabs.count()); i++) counts.push(await count(i));
+  const small = counts.indexOf(Math.min(...counts));
+  const big = counts.indexOf(Math.max(...counts));
+  expect(counts[big]).toBeGreaterThan(counts[small]);
+  const busy = p.locator("[aria-busy]").first();
+  if ((await tabs.nth(small).getAttribute("aria-pressed")) !== "true") {
+    await tabs.nth(small).click();
+    await expect(tabs.nth(small)).toHaveAttribute("aria-pressed", "true");
+    await expect(busy).toHaveAttribute("aria-busy", "false", { timeout: 10000 });
+  }
+  await tabs.nth(big).click();
+  await expect(busy).toHaveAttribute("aria-busy", "true");
+  // 응답(3초)이 오기 전, 이전 탭의 목록이 남아 있는 동안이다.
+  await p.waitForTimeout(500);
+  await expect(busy).toHaveAttribute("aria-busy", "true");
+  // toHaveCount(0)은 안내가 사라질 때까지 기다려 통과하므로, 지금 이 순간의 개수를 바로 센다.
+  expect(await p.locator("small", { hasText: /건만 보여 드려요/ }).count()).toBe(0);
+  await expect(busy).toHaveAttribute("aria-busy", "false", { timeout: 10000 });
+  await expect(p.locator("small", { hasText: /건만 보여 드려요/ })).toHaveCount(0);
+});

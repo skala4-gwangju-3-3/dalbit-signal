@@ -62,3 +62,63 @@ test("B-13 닫은 창의 오류는 회신 글 칸 아래에 남지 않는다", a
   await expect(dialog).toHaveCount(0);
   await expect(p.locator(".problem")).toHaveCount(0);
 });
+
+test("R2R-01 외국어 민원: 초안 만들기 뒤 다시 열어도 새 초안 두 칸이 그대로 남는다", async ({ page: p }) => {
+  await p.goto("/m?mock=foreign");
+  const first = p.locator("article .record").filter({ hasText: "SS2-K7QM" });
+  await first.click();
+  await expect(p.getByLabel("회신 글")).toHaveValue("Hello, we are checking.");
+  // 지금 칸에 직접 쓴 글이 있어도 초안 만들기가 두 칸을 모두 새 글로 바꾼다.
+  await p.getByLabel("회신 글").fill("Old hand-written reply.");
+  await p.getByLabel("한국어 회신").fill("옛 한국어 회신입니다.");
+  await button(p, "초안 만들기").click();
+  await expect(p.getByLabel("회신 글")).not.toHaveValue("Old hand-written reply.");
+  await expect(button(p, "초안 만들기")).toBeEnabled();
+  const text = await p.getByLabel("회신 글").inputValue();
+  const ko = await p.getByLabel("한국어 회신").inputValue();
+  expect(ko).not.toBe("옛 한국어 회신입니다.");
+  await button(p, "목록으로").click();
+  await first.click();
+  await expect(p.getByLabel("회신 글")).toHaveValue(text);
+  await expect(p.getByLabel("한국어 회신")).toHaveValue(ko);
+});
+
+test("R2R-01 한국어 민원: 직접 쓴 글 위에 초안을 만든 뒤 다시 열어도 새 초안이 남는다", async ({ page: p }) => {
+  await openReady(p);
+  const box = p.getByLabel("회신 글");
+  await box.fill("직접 쓰던 회신입니다. 확인 중이에요.");
+  await button(p, "초안 만들기").click();
+  await expect(box).not.toHaveValue("직접 쓰던 회신입니다. 확인 중이에요.");
+  await expect(button(p, "초안 만들기")).toBeEnabled();
+  const text = await box.inputValue();
+  const url = p.url();
+  await p.goto("/login?next=" + encodeURIComponent(new URL(url).pathname + new URL(url).search));
+  await p.goto(url);
+  await expect(p.getByLabel("회신 글")).toHaveValue(text);
+});
+
+test("R2R-04 회신 오류는 다음에 연 창 안에 보이지 않는다", async ({ page: p }) => {
+  await openReady(p);
+  await p.getByLabel("회신 글").fill("직접 쓴 회신입니다. 확인 중이에요.");
+  await p.evaluate(() => localStorage.setItem("dalbit.mock", "error_send"));
+  await button(p, "회신 승인").click();
+  await p.getByRole("dialog").getByRole("button", { name: "회신 승인" }).click();
+  await expect(p.getByRole("dialog")).toHaveCount(0);
+  await expect(p.locator(".problem")).toHaveCount(1);
+  await button(p, "민원 숨기기").click();
+  await expect(p.getByRole("dialog")).toBeVisible();
+  await expect(p.getByRole("dialog").getByRole("alert")).toHaveCount(0);
+});
+
+test("R2R-04 요청 중에 닫은 창의 실패는 회신 글 칸 아래에 다시 나타나지 않는다", async ({ page: p }) => {
+  await p.goto("/m");
+  await p.locator("article .record").filter({ hasText: "SS2-K7QM" }).click();
+  await p.evaluate(() => localStorage.setItem("dalbit.mock", "slow_error"));
+  await button(p, "민원 숨기기").click();
+  const dialog = p.getByRole("dialog");
+  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  await p.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await p.waitForTimeout(2500);
+  await expect(p.locator(".problem")).toHaveCount(0);
+});

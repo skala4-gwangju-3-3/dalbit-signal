@@ -44,3 +44,33 @@ test("B-09 서버가 4xx·5xx를 줘도 실패로 기억한다", async () => {
   await publicConfig();
   expect(f).toHaveBeenCalledTimes(1);
 });
+
+test("B-09 시간 초과는 짧게(5초)만 쉬고, 확정 실패(302·4xx)는 30초 쉰다", async () => {
+  const f = vi.fn().mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+  vi.stubGlobal("fetch", f);
+  expect(await publicConfig()).toBeUndefined();
+  expect(await publicConfig()).toBeUndefined();
+  expect(f).toHaveBeenCalledTimes(1);
+  vi.advanceTimersByTime(6_000);
+  f.mockImplementation(async () => Response.json(ok));
+  expect(await publicConfig()).toEqual(ok);
+  expect(f).toHaveBeenCalledTimes(2);
+});
+
+test("B-09 시간 초과 뒤 5초가 지나기 전에는 다시 부르지 않는다", async () => {
+  const f = vi.fn().mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+  vi.stubGlobal("fetch", f);
+  await publicConfig();
+  vi.advanceTimersByTime(4_000);
+  await publicConfig();
+  expect(f).toHaveBeenCalledTimes(1);
+});
+
+test("B-09 302(redirect: error)는 6초 뒤에도 계속 쉰다", async () => {
+  const f = vi.fn().mockRejectedValue(new TypeError("redirect"));
+  vi.stubGlobal("fetch", f);
+  await publicConfig();
+  vi.advanceTimersByTime(6_000);
+  await publicConfig();
+  expect(f).toHaveBeenCalledTimes(1);
+});

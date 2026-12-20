@@ -116,7 +116,7 @@ export function ErrorState({
   if (useContext(GuestSession) && e?.status === 403) return <GuestNotice />;
   const info = e?.info;
   // 409는 서버가 이유를 준다(CONFLICT_STATE). 이미 끝난 일(ALREADY_DONE)이거나 문구가 없을 때만 고정 문구.
-  const msg =
+  const said =
     e?.status === 403
       ? t("이 화면을 볼 권한이 없습니다")
       : e?.status === 409
@@ -133,6 +133,15 @@ export function ErrorState({
           : e?.message
             ? t(e.message)
             : t("인터넷 연결을 확인해 주세요");
+  // 서버가 준 문구는 한국어다. 외국어 화면(번역 사전이 있는 경우)에서는 코드에 맞는 번역 문구나 일반 문구로 바꾼다.
+  const msg =
+    /[가-힣]/.test(said) && t("다시 시도") !== "다시 시도"
+      ? t(
+          info?.code === "VALIDATION_FAILED"
+            ? "입력한 값을 확인해 주세요"
+            : "요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요",
+        )
+      : said;
   return (
     <div role="alert" id={id} className="problem stack">
       <strong>{children ?? msg}</strong>

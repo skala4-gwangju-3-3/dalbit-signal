@@ -11,8 +11,6 @@ import { Public } from "@/components/public";
 import { Banner, Button, ErrorState, Wait, Card } from "@/components/ui";
 import { StepBar, Timeline } from "@/components/ui/data-parts";
 const poll = (p: S["PublicReportStatus"]) => receiptPoll(p);
-// 내 민원에서 나갈 길. 번역 사전(messages.ts)을 건드리지 않게 이 화면에만 둔다.
-const home = { ko: "처음 화면", en: "Home", zh: "首页", ja: "ホーム" } satisfies Record<S["Lang"], string>;
 export default function Status({
   code,
   token,
@@ -50,7 +48,7 @@ export default function Status({
   );
   return (
     <Public initial={initial}>
-      {(cfg) =>
+      {(cfg, w) =>
         q.error instanceof Problem && q.error.status === 404 ? (
           <DeadEnd heading error={q.error}>민원을 찾을 수 없습니다</DeadEnd>
         ) : !q.data ? (
@@ -58,7 +56,7 @@ export default function Status({
             <Wait q={q} />
             {/* 조회가 실패했을 때도 '다시 시도'만 남지 않게 돌아갈 길을 둔다. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            {q.error != null && <a className="foot" href="/">← 처음 화면</a>}
+            {q.error != null && <a className="foot" href="/">← {w("처음 화면")}</a>}
           </>
         ) : (
           <>
@@ -195,7 +193,7 @@ function Receipt({
       <Timeline items={p.timeline} t={t} at={at} />
       {/* / serves a standalone HTML document, not an App Router page. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a className="foot" href="/">← {home[language]}</a>
+      <a className="foot" href="/">← {t("처음 화면")}</a>
     </>
   );
 }

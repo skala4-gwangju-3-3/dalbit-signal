@@ -63,3 +63,26 @@ test("B-10 항목 사유(필드 오류)도 번역된다", () => {
   );
   expect(html(e, english())).not.toMatch(/[가-힣]/);
 });
+
+test("R2R-02 서버가 준 한국어 문구는 외국어 화면에서 번역 문구로 바뀐다", () => {
+  const t = english();
+  // 서버(api/app/core/errors.py)의 실제 기본 문구들.
+  const cases: [number, string, string][] = [
+    [409, "CONFLICT_STATE", "지금 상태에서는 할 수 없는 작업이에요."],
+    [409, "CONFLICT_STATE", "지금은 이 구역에서 민원을 받지 않아요."],
+    [422, "VALIDATION_FAILED", "입력을 확인해 주세요."],
+    [404, "NOT_FOUND", "찾을 수 없어요."],
+    [404, "INVALID_QR", "QR 코드가 올바르지 않아요. 다시 찍어 주세요."],
+    [400, "IDEMPOTENCY_MISMATCH", "같은 요청 키로 다른 내용을 보낼 수 없어요."],
+  ];
+  for (const [status, code, message] of cases) {
+    const out = html(new Problem(status, info(code, message)), t);
+    expect(out, `${status} ${code}`).not.toMatch(/[가-힣]/);
+    expect(out).toContain("<strong>");
+  }
+});
+
+test("R2R-02 한국어 화면에서는 서버 문구를 그대로 쓴다", () => {
+  expect(html(new Problem(422, info("VALIDATION_FAILED", "입력을 확인해 주세요.")))).toContain("입력을 확인해 주세요.");
+  expect(html(new Problem(409, info("CONFLICT_STATE", "지금은 쉬는 구역이에요.")))).toContain("지금은 쉬는 구역이에요.");
+});
