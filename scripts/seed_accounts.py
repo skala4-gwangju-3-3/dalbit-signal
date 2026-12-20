@@ -58,7 +58,9 @@ def main() -> int:
     url = env["SUPABASE_URL"].rstrip("/")
     svc = env["SUPABASE_SERVICE_ROLE_KEY"]
     hdr = {"apikey": svc, "Authorization": f"Bearer {svc}", "Content-Type": "application/json"}
-    dsn = (f"postgresql://postgres.{env['SUPABASE_PROJECT_REF']}:{quote(env['SUPABASE_DB_PASSWORD'], safe='')}@{env['SUPABASE_POOLER_HOST']}:5432/postgres?sslmode=require")
+    # 로컬 시험 DB(scripts/test_db_local.sh): DATABASE_URL 이 127.0.0.1 이면 그대로 쓴다
+    local = os.environ.get("DATABASE_URL", "")
+    dsn = local if "@127.0.0.1" in local or "@localhost" in local else (f"postgresql://postgres.{env['SUPABASE_PROJECT_REF']}:{quote(env['SUPABASE_DB_PASSWORD'], safe='')}@{env['SUPABASE_POOLER_HOST']}:5432/postgres?sslmode=require")
     out_file = SECRETS / "demo_accounts.env"
     saved: dict[str, str] = {}
     if out_file.exists():

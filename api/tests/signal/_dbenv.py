@@ -3,37 +3,15 @@ from __future__ import annotations
 
 import os
 from contextlib import asynccontextmanager
-from pathlib import Path
-from urllib.parse import quote
 
 import pytest
 
-# 비밀 파일(.env) 경로: DALBIT_SECRETS, 없으면 저장소 루트의 .env
-SECRETS = Path(os.environ.get("DALBIT_SECRETS") or Path(__file__).resolve().parents[3] / ".env")
-WANT = ("SUPABASE_POOLER_HOST", "SUPABASE_PROJECT_REF", "SUPABASE_DB_PASSWORD")
-
-
-def load_env() -> bool:
-    """필요한 이름만 올린다. 파일이 없거나 이름이 모자라면 False."""
-    vals: dict[str, str] = {k: os.environ[k] for k in WANT if os.environ.get(k)}
-    if len(vals) < len(WANT) and SECRETS.exists():
-        for line in SECRETS.read_text(encoding="utf-8").splitlines():
-            if "=" in line and not line.startswith("#"):
-                k, v = line.split("=", 1)
-                if k.strip() in WANT and k.strip() not in vals:
-                    vals[k.strip()] = v.strip()
-    for k, v in vals.items():
-        os.environ.setdefault(k, v)
-    return all(k in vals for k in WANT)
-
-
-HAVE_DB = load_env()
-needs_db = pytest.mark.skipif(not HAVE_DB, reason="DB 접속 정보(.env)가 없어 실제 DB 시험을 못 돌림")
+# DB 접속 판단은 tests/conftest.py 한 곳에서 한다: 로컬 DB(DATABASE_URL=127.0.0.1…)일 때만, 운영은 ALLOW_PROD_DB_TESTS=1 일 때만.
+from tests.conftest import HAVE_DB, needs_data, needs_db, session_dsn  # noqa: E402,F401
 
 
 def dsn(port: int) -> str:
-    host, ref, pw = os.environ["SUPABASE_POOLER_HOST"], os.environ["SUPABASE_PROJECT_REF"], quote(os.environ["SUPABASE_DB_PASSWORD"], safe="")
-    return f"postgresql://postgres.{ref}:{pw}@{host}:{port}/postgres?sslmode=require"
+    return session_dsn(port)
 
 
 @pytest.fixture

@@ -15,7 +15,7 @@ from uuid import uuid4
 
 import pytest
 import yaml
-from _dbenv import client_in_tx, needs_db, rollback_conn
+from _dbenv import client_in_tx, needs_data, needs_db, rollback_conn
 from _schema import assert_valid
 
 from app.core.areas import ALL_AREA_IDS, AREA_IDS, AreaId, _env_switch, known
@@ -68,6 +68,7 @@ _ON = _env_switch() is True  # 기능 스위치 켬 시험(YAJANG_AREAS=1)이면
 
 
 @needs_db
+@needs_data
 @pytest.mark.asyncio
 async def test_db_has_five_areas_twenty_zones_and_seed_stores():
     async with rollback_conn() as conn:
@@ -117,6 +118,7 @@ async def test_new_areas_have_no_virtual_reports():
 
 
 @needs_db
+@needs_data
 @pytest.mark.asyncio
 async def test_areas_list_five_in_order_with_four_zones_each(monkeypatch):
     async with client_in_tx(monkeypatch, staff("ops")) as (c, _):
