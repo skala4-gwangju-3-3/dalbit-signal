@@ -106,6 +106,11 @@ async def known_visible(ids: list[str] | None) -> list[str]:
     return known(ids, await visible_ids())
 
 
+async def known_visible_strict(ids: list[str] | None) -> list[str]:
+    """`known_visible` 과 같되 비거나 맞는 게 없으면 빈 목록(L02). ops 가 아닌 직원이 맡은 상권만 볼 때 쓴다."""
+    return known_strict(ids, await visible_ids())
+
+
 def is_area(area_id: str) -> bool:
     """기준 5곳인가(스위치와 무관). 새 6곳까지 보려면 `is_visible`."""
     return area_id in AREA_IDS

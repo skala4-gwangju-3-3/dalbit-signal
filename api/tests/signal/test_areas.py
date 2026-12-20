@@ -144,7 +144,10 @@ async def test_areas_list_follows_profile_scope(monkeypatch):
         assert [a["id"] for a in res.json()["areas"]] == ["kondae", "garosu"]  # 순서는 AREA_IDS
     async with client_in_tx(monkeypatch, staff("gu", [])) as (c, _):
         res = await c.get("/api/v1/areas")
-        assert [a["id"] for a in res.json()["areas"]] == list(ALL_AREA_IDS if _ON else AREA_IDS)  # 스위치 켬이면 11곳
+        assert res.json()["areas"] == []  # 맡은 상권이 비면 전체가 아니라 아무것도 안 준다(L02, A-13)
+    async with client_in_tx(monkeypatch, staff("ops", [])) as (c, _):
+        res = await c.get("/api/v1/areas")
+        assert [a["id"] for a in res.json()["areas"]] == list(ALL_AREA_IDS if _ON else AREA_IDS)  # 운영은 전체. 스위치 켬이면 11곳
 
 
 # ---------- 신호·예보 대 실제·가정 ----------

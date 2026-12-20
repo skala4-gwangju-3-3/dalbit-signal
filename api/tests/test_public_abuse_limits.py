@@ -53,6 +53,7 @@ async def _areas_codes(monkeypatch, who: list[tuple[object, bool]]) -> list[int]
 
     monkeypatch.setattr(auth, "authenticate", fake_auth)
     monkeypatch.setattr(areas, "known_visible", stop)
+    monkeypatch.setattr(areas, "known_visible_strict", stop)  # 당번은 맡은 상권만(L02)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
         return [(await c.get("/api/v1/areas")).status_code for _ in who]
 
