@@ -62,17 +62,38 @@ export function saveMyReport(
 export const statusHref = (r: Pick<MyReport, "code" | "token">) =>
   `/s/${encodeURIComponent(r.code)}?t=${encodeURIComponent(r.token)}`;
 
-const draftKey = (token: string) => "dalbit.draft." + token;
+const DRAFT_PREFIX = "dalbit.draft.";
+const draftKey = (token: string) => DRAFT_PREFIX + token;
+/** 저장소의 초안 키 전부(어느 QR의 것이든). */
+function draftKeys(): string[] {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith(DRAFT_PREFIX)) keys.push(k);
+  }
+  return keys;
+}
+/** 다시 열리지 않는 다른 QR의 만료된 초안도 읽을 때 함께 치운다. */
+function sweepDrafts(now: number) {
+  for (const k of draftKeys()) {
+    try {
+      const d = JSON.parse(localStorage.getItem(k) ?? "null");
+      if (!(d && now - d.at < DRAFT_TTL_MS)) localStorage.removeItem(k);
+    } catch {
+      localStorage.removeItem(k);
+    }
+  }
+}
 type Draft = { text: string; key: string };
 
 /** 쓰던 접수 초안. 24시간이 지났거나 시각이 없는 옛 값은 지운다. */
 export function readDraft(token: string, now = Date.now()): Draft {
   const none = { text: "", key: "" };
   try {
+    sweepDrafts(now);
     const d = JSON.parse(localStorage.getItem(draftKey(token)) ?? "null");
-    if (d && typeof d.text === "string" && now - d.at < DRAFT_TTL_MS)
+    if (d && typeof d.text === "string")
       return { text: d.text, key: String(d.key ?? "") };
-    localStorage.removeItem(draftKey(token));
   } catch {
     /* 깨진 값·막힌 저장소는 빈 초안 */
   }
@@ -99,6 +120,7 @@ export function clearDraft(token: string) {
 export function clearThisDevice(token: string) {
   clearDraft(token);
   try {
+    for (const k of draftKeys()) localStorage.removeItem(k);
     localStorage.removeItem(MY_REPORTS_KEY);
   } catch {
     /* 무시 */
