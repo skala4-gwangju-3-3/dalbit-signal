@@ -95,6 +95,13 @@ def known(ids: list[str] | None, universe: list[str] | tuple[str, ...] | None = 
     return picked or base
 
 
+def known_strict(ids: list[str] | None, universe: list[str] | tuple[str, ...] | None = None) -> list[str]:
+    """`known` 과 같되 비거나 맞는 게 없으면 빈 목록(전체로 되돌리지 않는다). 직원의 맡은 상권을 거를 때 쓴다."""
+    base = list(universe if universe is not None else AREA_IDS)
+    want = set(ids or ())
+    return [a for a in base if a in want]
+
+
 async def known_visible(ids: list[str] | None) -> list[str]:
     return known(ids, await visible_ids())
 
