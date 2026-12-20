@@ -7,6 +7,7 @@ import { type S, notice } from "@/lib/labels";
 import { areas } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
+import { withUnread } from "@/lib/page-title";
 import { Button, ErrorState, WriteButton } from "./ui";
 import { PushNotice } from "./staff";
 import { toast } from "@/lib/toast";
@@ -80,8 +81,7 @@ export function Alerts({
   }, []);
   useEffect(() => {
     if (!q.data) return;
-    document.title =
-      (q.data.unread ? `(${formatNumber(q.data.unread)}) ` : "") + "달빛신호등";
+    document.title = withUnread(document.title, q.data.unread);
     const newest = Math.max(
       0,
       ...q.data.items.filter((n) => n.kind === "new_report").map((n) => n.id),
