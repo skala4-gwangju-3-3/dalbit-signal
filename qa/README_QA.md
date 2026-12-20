@@ -21,7 +21,10 @@
 
 ## 다시 돌리기
 
-- 로컬: 서버를 `TRUST_PROXY_HEADERS=1`로 띄운다(`scripts/run_api_local.sh`). `qa/api_full`은 로컬 주소(127.0.0.1·localhost)에만 신고마다 다른 `X-Real-IP`를 보내 '같은 IP 10분 20대' 한도에 걸리지 않는다. k6(`loadtest/run_k6.sh`)도 VU마다 `X-Real-IP`를 보내며, 로컬 uvicorn에만 `TRUST_PROXY_HEADERS=1`을 준다.
+- 로컬 `qa/api_full`: 로컬 DB와 로컬 서버를 쓴다. `scripts/run_api_local.sh`만 쓰면 **운영 DB에 붙으니** `DALBIT_SECRETS=<test_db_local.sh statedir>/.env DATABASE_URL=postgresql://postgres:pw@127.0.0.1:<PORT>/postgres APP_ENV=local TRUST_PROXY_HEADERS=1`를 앞에 주고(DB 준비는 `docs/로컬_실행.md` 4-1절), 같은 값과 `BASE_URL=http://127.0.0.1:8000`으로 시험을 돌린다. 서버가 `TRUST_PROXY_HEADERS=1`이어야 도구가 로컬 주소(127.0.0.1·localhost)에만 신고마다 다르게 보내는 `X-Real-IP`가 읽혀 '같은 IP 10분 20대' 한도에 걸리지 않는다.
+- 로컬 서버로 돌렸을 때 `qa/api_full`은 72 통과·**13 실패**다(429는 없음, 원인은 아직 분류 전): `test_auth`·`test_common`·`test_staff_reports` 각 1건, `test_data`·`test_misc` 각 2건, `test_demo`·`test_internal` 각 3건. 로컬 환경(수집기·내부 호출 비밀·시연 데이터·운영 헤더 가정)이나 앱 동작 차이로 보이며, 수정 전 기준선과는 비교하지 않았다.
+- 보안 점검 `sec_check.py --ratelimit`(3-11)은 반대로 **`TRUST_PROXY_HEADERS` 없이** 띄운 서버에 돌린다. 켜져 있으면 '위조 헤더로 우회 안 됨' 항목이 `X-Real-IP`를 진짜 IP로 읽어 429가 아닌 401이 나와 실패한다.
+- k6(`loadtest/run_k6.sh`)는 위 서버를 쓰지 않는다. 스스로 로컬 uvicorn(8765)을 `TRUST_PROXY_HEADERS=1`로 띄워 VU마다 `X-Real-IP`를 보내고, 그 서버는 **운영 DB**에 붙는다(`ALLOW_PROD_DB_TESTS=1` 필요). 로컬 DB로는 돌리지 않는다.
 - 운영 주소: 기본으로 보호가 걸려 있어 302로 막힌다. 일부러 시험할 때만 `QA_TEAM_DEVICE=1`을 주면 ops 로그인 뒤 `/api/v1/demo/device`로 받은 팀 기기 쿠키를 재사용해 같은 IP 한도를 피한다(운영 한도는 바꾸지 않는다).
 
 ## 태그와 순서
