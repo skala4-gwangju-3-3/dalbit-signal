@@ -2,7 +2,7 @@
 # 로컬 DB 로 api 통합 시험을 돌린다(운영 DB·운영 Supabase 에 접속하지 않는다).
 # 준비물: docker, psql, uv.   사용: scripts/test_db_local.sh [up|apply|seed|test|down|all] [pytest 인자...]   (기본 all)
 #   up     postgis 가 든 Supabase postgres 이미지를 127.0.0.1:$PORT 에 띄운다
-#   apply  supabase/migrations/*.sql 을 이름순으로 적용(0102a 는 0102b 와 택일이라 건너뛰고, 0102b 의 '상권 실경계 덮음' 검사는 새 DB 라 끈다)
+#   apply  supabase/migrations/*.sql 을 이름순으로 그대로 적용(우회 없음. 0102a 는 alt/ 에 있어 대상이 아니고, 0102b 는 placeholder 경계면 덮음 검사를 건너뛴다)
 #   seed   가짜 Auth(scripts/fake_gotrue.py)를 띄우고 시연 계정·근무표를 넣는다
 #   test   DATABASE_URL=127.0.0.1 로 pytest(운영 비밀은 모두 지운다, AI_MODE=mock)
 #   down   이 스크립트가 띄운 컨테이너·가짜 Auth 만 지운다
@@ -31,8 +31,7 @@ up() {
 }
 apply() {
   for f in supabase/migrations/*.sql; do
-    b=$(basename "$f"); [ "$b" = "0102a_zones_v2_geom.sql" ] && { echo "SKIP $b"; continue; }
-    if [ "$b" = "0102b_zones_v2_geom_adj.sql" ]; then sed 's/if gap > 0.001 then/if false then/' "$f" > "$STATE/0102b.sql"; f="$STATE/0102b.sql"; fi
+    b=$(basename "$f")
     "${PSQL[@]}" -f "$f" >/dev/null && echo "OK   $b"
   done
 }
