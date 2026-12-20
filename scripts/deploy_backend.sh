@@ -13,7 +13,7 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/web" "$STAGE/.vercel"
 git archive HEAD web | tar -x -C "$STAGE"
-rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '.pytest_cache' --exclude '.ruff_cache' --exclude '.mypy_cache' --exclude 'tests' --exclude '.env*' --exclude '*.env' api "$STAGE/"
+rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '.pytest_cache' --exclude '.ruff_cache' --exclude '.mypy_cache' --exclude 'tests' --exclude '.env*' --exclude '*.env' --exclude '*.pem' --exclude '*.key' api "$STAGE/"
 cp vercel.json "$STAGE/vercel.json"
 cp .vercel/project.json "$STAGE/.vercel/project.json"
 cd "$STAGE"

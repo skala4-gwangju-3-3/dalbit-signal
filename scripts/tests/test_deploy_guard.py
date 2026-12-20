@@ -34,7 +34,7 @@ def repo(tmp_path: Path) -> Path:
     (r / "vercel.json").write_text("{}")
     (r / ".vercel").mkdir()
     (r / ".vercel/project.json").write_text("{}")
-    (r / ".gitignore").write_text(".env\n.env.*\n*.env\n.vercel/\n")
+    (r / ".gitignore").write_text(".env\n.env.*\n*.env\n*.pem\n*.key\n.vercel/\n")
     _git(r, "init", "-q", "-b", "main")
     _git(r, "add", "-A")
     _git(r, "commit", "-q", "-m", "init")
@@ -64,6 +64,8 @@ def run(repo: Path, script: str, fake: Path, *args: str, **env: str) -> tuple[su
     log.unlink(missing_ok=True)
     e = clean_env(**env)
     e["PATH"] = f"{fake}:{e['PATH']}"
+    if "PATH_ONLY" in env:  # vercel 이 없는 PATH 를 흉내낸다(시스템 기본 경로만)
+        e["PATH"] = env.pop("PATH_ONLY")
     e["FAKE_VERCEL_LOG"] = str(log)
     e["TMPDIR"] = str(repo.parent)
     for k in ("DEPLOY_ALLOW_DIRTY", "DEPLOY_ALLOW_NON_MAIN", "DEPLOY_DRY_RUN", "DEPLOY_RUN_CI"):
@@ -100,6 +102,80 @@ def test_untracked_file_blocks_full(repo: Path, fake_vercel: Path):
     p, log = run(repo, "deploy_full.sh", fake_vercel)
     assert p.returncode != 0 and log == ""
     assert "web/new_file.txt" in p.stderr
+
+
+# ---- R3R-03·R2R-06: '깨끗한 트리'는 Vercel 이 실제로 올리는 범위(web·api·vercel.json)에 맞춘다 ----
+def test_untracked_local_tool_folder_at_root_does_not_block_full(repo: Path, fake_vercel: Path):
+    (repo / ".omc").mkdir()
+    (repo / ".omc/state.json").write_text("{}")  # 올리지 않는 루트 폴더(리드 체크아웃의 .omc/ 같은 것)
+    (repo / "NOTES.txt").write_text("loose")
+    p, log = run(repo, "deploy_full.sh", fake_vercel, DEPLOY_DRY_RUN="1")
+    assert p.returncode == 0, p.stderr
+    p, log = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode == 0, p.stderr
+    assert "dalbitDirty=0" in log
+
+
+def test_untracked_file_inside_web_blocks_even_if_status_hides_untracked(repo: Path, fake_vercel: Path):
+    _git(repo, "config", "status.showUntrackedFiles", "no")
+    (repo / "web/new_file.txt").write_text("not committed")
+    p, log = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode != 0 and log == ""
+    assert "web/new_file.txt" in p.stderr
+
+
+@pytest.mark.parametrize("script", ["deploy_full.sh", "deploy_backend.sh"])
+def test_ignored_key_files_under_web_and_api_do_not_reach_the_bundle(repo: Path, fake_vercel: Path, script: str):
+    (repo / "api/server.pem").write_text("-----BEGIN-----")
+    (repo / "api/app/signing.key").write_text("k")
+    (repo / "web/tls.key").write_text("k")
+    p, log = run(repo, script, fake_vercel)
+    assert p.returncode == 0, p.stderr
+    line = next(x for x in log.splitlines() if x.startswith("SECRET_FILES:"))
+    assert line.strip() == "SECRET_FILES:", f"무시된 키 파일이 배포물에 들어갔다: {line}"
+    assert "server.pem" in p.stderr or "signing.key" in p.stderr, "올라갈 뻔한 무시 파일을 알려 주지 않았다"
+
+
+def test_tracked_key_file_under_api_blocks(repo: Path, fake_vercel: Path):
+    (repo / "api/old.pem").write_text("x")
+    _git(repo, "add", "-f", "api/old.pem")
+    _git(repo, "commit", "-qm", "oops")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    for script in ("deploy_full.sh", "deploy_backend.sh"):
+        p, log = run(repo, script, fake_vercel)
+        assert p.returncode != 0 and log == "", script
+        assert "api/old.pem" in p.stderr
+
+
+def test_dry_run_fails_without_vercel_project_link(repo: Path, fake_vercel: Path):
+    (repo / ".vercel/project.json").unlink()
+    for script in ("deploy_full.sh", "deploy_backend.sh", "deploy_staged.sh"):
+        args = ("api/app/main.py",) if script == "deploy_staged.sh" else ()
+        p, log = run(repo, script, fake_vercel, *args, DEPLOY_DRY_RUN="1")
+        assert p.returncode != 0 and log == "", script
+        assert "project.json" in p.stderr
+
+
+def test_dry_run_fails_without_vercel_command(repo: Path, tmp_path: Path):
+    p, _ = run(repo, "deploy_full.sh", tmp_path / "nobin", DEPLOY_DRY_RUN="1", PATH_ONLY="/usr/bin:/bin")
+    assert p.returncode != 0 and "vercel" in p.stderr
+
+
+def test_lead_flow_dry_run_then_deploy_in_integration_tree(repo: Path, fake_vercel: Path):
+    """리드 흐름: main 에 push 한 뒤 통합 트리(무시 대상 .vercel/project.json 복사됨, 루트에 .omc/)에서 DRY_RUN → 배포."""
+    (repo / ".omc").mkdir()
+    (repo / ".omc/state.json").write_text("{}")
+    p, log = run(repo, "deploy_full.sh", fake_vercel, DEPLOY_DRY_RUN="1")
+    assert p.returncode == 0 and log == "" and "DRY-RUN" in p.stdout, p.stderr
+    p, log = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode == 0, p.stderr
+    sha = _git(repo, "rev-parse", "HEAD")
+    assert f"dalbitCommit={sha}" in log and f"DALBIT_COMMIT_SHA={sha}" in log and "--prod" in log
+
+
+def test_gitignore_lists_local_tool_folders():
+    ig = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".omc/" in ig
 
 
 def test_backend_only_cares_about_api_since_web_comes_from_head(repo: Path, fake_vercel: Path):

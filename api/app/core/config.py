@@ -23,7 +23,9 @@ def region() -> str:
 
 
 def version() -> str:
-    return (os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("VERCEL_DEPLOYMENT_ID") or "dev")[:12]
+    # DALBIT_COMMIT_SHA: scripts/_deploy_guard.sh 가 `vercel deploy -e` 로 넘기는 커밋(CLI 배포는 VERCEL_GIT_COMMIT_SHA 가 비어 있다)
+    env = os.environ
+    return (env.get("DALBIT_COMMIT_SHA") or env.get("VERCEL_GIT_COMMIT_SHA") or env.get("VERCEL_DEPLOYMENT_ID") or "dev")[:12]
 
 
 def data_mode(setting: str | None = None) -> str:

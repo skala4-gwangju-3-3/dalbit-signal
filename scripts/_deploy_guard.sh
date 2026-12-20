@@ -3,7 +3,12 @@
 #   deploy_guard <full|backend|staged> [덮을 파일...]
 # 확인(하나라도 어기면 명확한 메시지와 함께 비-0 으로 끝난다. 아무것도 올리기 전에):
 #   1) 깨끗한 트리: 올라가는 범위에 커밋 안 된 변경·새 파일이 없다
-#        full    = 작업 트리 전체(web·api 모두 작업 트리째 올린다)   backend = api/ 와 vercel.json (web 은 git HEAD)   staged = 확인 안 함(HEAD + 지정 파일만)
+#        Vercel 이 실제로 받는 범위만 본다(배포물 = web·api·vercel.json·.vercel/project.json. 루트의 .omc/ 같은 로컬 도구 폴더는 올라가지 않으므로 막지 않는다).
+#        full    = web/ api/ vercel.json (작업 트리째 올린다)   backend = api/ 와 vercel.json (web 은 git HEAD)   staged = 확인 안 함(HEAD + 지정 파일만)
+#        git status 설정(status.showUntrackedFiles)과 상관없이 새 파일을 모두 본다
+#   1b) 키·비밀 파일: web·api 아래에 추적 중인 .env*(.env.example 제외)·*.env·*.pem·*.key 가 있으면 중단한다.
+#        .gitignore 로 무시된 같은 이름의 파일은 git status 에 안 보이지만 작업 트리째 올리는 rsync 에 실릴 수 있어서, 스크립트가 rsync 에서 빼고 여기서 알려 준다
+#   1c) .vercel/project.json(체크아웃 폴더마다 따로 있다)과 vercel 명령이 있다. DRY_RUN 도 확인한다
 #   2) HEAD 가 origin/main 과 같다. 다르면 사람이 확인한다: 터미널이면 y 를 묻고, 터미널이 아니면 중단한다(로컬 ref 기준이라 먼저 git fetch 해 둔다)
 #   3) 커밋 표식: vercel deploy 의 메타(-m dalbitCommit·dalbitDirty·dalbitOnMain·dalbitOverlay)와 실행 환경 변수 DALBIT_COMMIT_SHA 로 남긴다 → DEPLOY_ARGS
 #   4) DEPLOY_RUN_CI=1 이면 scripts/ci_local.sh(기본 단계)를 먼저 돌려 통과해야 한다
@@ -20,8 +25,8 @@ deploy_guard() {
   head="$(git rev-parse HEAD)"
 
   case "$mode" in
-    full)    changes="$(git -C "$root" status --porcelain)";;
-    backend) changes="$(git -C "$root" status --porcelain -- api vercel.json)";;
+    full)    changes="$(git -C "$root" status --porcelain --untracked-files=all -- web api vercel.json)";;
+    backend) changes="$(git -C "$root" status --porcelain --untracked-files=all -- api vercel.json)";;
     staged)  overlay="$*"; [ -n "$overlay" ] && dirty=1;;
     *) echo "deploy_guard: 알 수 없는 모드 $mode" >&2; exit 2;;
   esac
@@ -35,6 +40,28 @@ deploy_guard() {
       exit 1
     fi
   fi
+
+  # 키·비밀 파일: 추적 중이면 중단, 무시돼 있으면(올라갈 뻔한 것) 알린다. 기본 이름 판정은 파일 이름만 본다
+  local secretish='(^|/)(\.env[^/]*|[^/]*\.env|[^/]*\.pem|[^/]*\.key)$' tracked_secret="" ignored_secret=""
+  tracked_secret="$(git -C "$root" ls-files -- web api | grep -E "$secretish" | grep -vE '(^|/)\.env\.example$' || true)"
+  if [ -n "$tracked_secret" ]; then
+    echo "배포 중단: 키·비밀 파일이 git 에 추적돼 있다(올라갈 수 있다):" >&2
+    echo "$tracked_secret" | head -20 >&2
+    echo "→ git rm --cached 로 빼고 .gitignore 에 넣은 뒤 다시 실행한다. 이미 커밋된 값은 회전한다." >&2
+    exit 1
+  fi
+  if [ "$mode" != staged ]; then
+    local scope="web api"; [ "$mode" = backend ] && scope="api"
+    ignored_secret="$(git -C "$root" ls-files -o -i --exclude-standard -- $scope | grep -E "$secretish" || true)"
+    [ -n "$ignored_secret" ] && { echo "알림: 무시된 키·비밀 파일이 있다. 배포물에서 뺀다(rsync 제외):" >&2; echo "$ignored_secret" | head -20 >&2; }
+  fi
+
+  if [ ! -f "$root/.vercel/project.json" ]; then
+    echo "배포 중단: $root/.vercel/project.json 이 없다. 이 체크아웃은 Vercel 프로젝트에 연결돼 있지 않다(연결 파일은 체크아웃 폴더마다 따로다)." >&2
+    echo "→ 연결된 체크아웃에서 .vercel/project.json 을 복사하거나 vercel link 를 한다." >&2
+    exit 1
+  fi
+  command -v vercel >/dev/null 2>&1 || { echo "배포 중단: vercel 명령이 없다(PATH 확인)." >&2; exit 1; }
 
   local main_sha=""; main_sha="$(git rev-parse --verify -q "$ref" 2>/dev/null || true)"
   if [ "$main_sha" != "$head" ]; then

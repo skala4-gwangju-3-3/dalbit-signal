@@ -14,10 +14,10 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/.vercel"
 rsync -a \
   --exclude 'node_modules' --exclude '.next' --exclude 'test-results' --exclude 'playwright-report' \
-  --exclude 'tsconfig.tsbuildinfo' --exclude 'public/mockServiceWorker.js' --exclude '.env*' --exclude '*.env' \
+  --exclude 'tsconfig.tsbuildinfo' --exclude 'public/mockServiceWorker.js' --exclude '.env*' --exclude '*.env' --exclude '*.pem' --exclude '*.key' \
   web "$STAGE/"
 rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '.pytest_cache' --exclude '.ruff_cache' \
-  --exclude '.mypy_cache' --exclude 'tests' --exclude '.schemathesis' --exclude '.env*' --exclude '*.env' api "$STAGE/"
+  --exclude '.mypy_cache' --exclude 'tests' --exclude '.schemathesis' --exclude '.env*' --exclude '*.env' --exclude '*.pem' --exclude '*.key' api "$STAGE/"
 # 목 데이터가 운영 번들에 들어가지 않게 비운다(빌드 때 prebuild 도 같은 일을 한다)
 printf '{"routes":[],"responses":[],"files":{}}' > "$STAGE/web/src/mocks/fixtures.json"
 cp vercel.json "$STAGE/vercel.json"

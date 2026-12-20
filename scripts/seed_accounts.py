@@ -99,7 +99,12 @@ def main() -> int:
                 saved[k] = v
     client = httpx.Client(timeout=20)
     uids: dict[str, str] = {}
-    users = client.get(f"{url}/auth/v1/admin/users", params={"per_page": 1000}, headers=hdr).json().get("users", [])
+    changed = 0
+    listed = client.get(f"{url}/auth/v1/admin/users", params={"per_page": 1000}, headers=hdr)
+    if listed.status_code != 200:  # 키 오류·Auth 5xx 를 '계정 없음'으로 읽지 않는다
+        print(f"Auth 계정 목록 조회 실패 HTTP {listed.status_code} — 서비스 키·주소를 확인한다. 아무것도 바꾸지 않았다.")
+        return 1
+    users = listed.json().get("users", [])
     by_email = {u["email"]: u for u in users}
     def persist() -> None:  # 계정 하나가 바뀔 때마다 파일에 쓴다(중간 실패에도 새 비밀번호를 잃지 않는다)
         write_secret_file(out_file, "\n".join(f"{k}={v}" for k, v in saved.items()) + "\n")
@@ -132,6 +137,7 @@ def main() -> int:
             saved[f"DEMO_PASSWORD_{key}"] = pw
             persist()
             if conn is None:
+                changed += 1
                 print(f"[{key}] 비밀번호만 바꿈")
                 continue
             store_id = stores[store_idx] if store_idx is not None else None
@@ -150,6 +156,9 @@ def main() -> int:
             n = seed_roster(conn, uids)
             print(f"근무 칸 {n}개 넣음(겹치는 칸이 이미 있으면 건너뜀)")
             conn.commit()
+    if passwords_only and not changed:
+        print("--passwords-only: 바꾼 계정이 0개다. Auth 계정 이메일이 맞는지 확인한다(성공으로 끝내지 않는다).")
+        return 1
     print("비밀번호는 demo_accounts.env(권한 600)에만 있다.")
     return 0
 
