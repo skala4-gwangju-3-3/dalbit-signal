@@ -42,12 +42,16 @@ export function useAction(id: string) {
   const guest = useContext(GuestSession);
   const client = useQueryClient();
   const [busy, set] = useState(false);
-  const [error, fail] = useState<unknown>();
+  const [failure, fail] = useState<{ error: unknown; where: string } | null>();
   const lock = useRef(false);
+  // 창을 닫을 때마다 올린다. 닫기 전에 보낸 창의 요청이 뒤늦게 실패해도 그 오류를 새로 띄우지 않는다.
+  const closed = useRef(0);
   const params = { path: { id }, header: csrf };
-  async function act(job: () => Promise<S["ReportDetail"]>, done?: () => void) {
+  // where: 오류를 보여 줄 자리. "window"는 고치기·가리기 같은 창, 그 밖은 회신 칸이다.
+  async function act(job: () => Promise<S["ReportDetail"]>, done?: () => void, where = "reply") {
     if (guest || lock.current) return;
     lock.current = true;
+    const opened = closed.current;
     set(true);
     fail(null);
     try {
@@ -57,7 +61,7 @@ export function useAction(id: string) {
       done?.();
       await client.invalidateQueries({ queryKey: ["reports"] });
     } catch (e) {
-      fail(e);
+      if (where !== "window" || opened === closed.current) fail({ error: e, where });
       if (e instanceof Problem && e.status === 409) {
         // 서버가 이유를 준 409(CONFLICT_STATE)는 그 문구를, 이미 끝난 일(ALREADY_DONE)은 기존 문구를 쓴다.
         toast(e.info?.code !== "ALREADY_DONE" && e.info?.message ? e.info.message : "이미 처리된 민원입니다");
@@ -69,7 +73,19 @@ export function useAction(id: string) {
       lock.current = false;
     }
   }
-  return { act, params, busy, error, clear: () => fail(undefined) };
+  const error = failure?.error;
+  return {
+    act,
+    params,
+    busy,
+    error,
+    // 오류가 난 자리(창 또는 회신 칸). 창 오류는 창 안에서만, 회신 오류는 회신 칸에서만 그린다.
+    where: failure?.where,
+    clear: () => {
+      closed.current++;
+      fail(undefined);
+    },
+  };
 }
 function Undo({ r }: { r: S["ReportDetail"] }) {
   const { act, busy, error, params } = useAction(r.id);
@@ -405,7 +421,7 @@ const reviewLabels = {
 };
 function Review({ r }: { r: S["ReportDetail"] }) {
   const guest = !!useContext(GuestSession);
-  const { act, params, busy, error, clear } = useAction(r.id);
+  const { act, params, busy, error, where, clear } = useAction(r.id);
   const [mode, set] = useState<keyof typeof reviewLabels | "">("");
   // 쓰던 회신 글은 민원별로 이 탭에 보관한다(src/lib/reply-draft.ts). 세션이 끊겨 로그인 화면에 다녀와도 이어 쓴다.
   // 글은 계정(user_id)별로 보관한다. 다른 직원이 같은 탭에서 이어 로그인해도 앞 사람의 글을 보지 않는다(me가 오면 되살린다).
@@ -474,8 +490,10 @@ function Review({ r }: { r: S["ReportDetail"] }) {
       const d = await result(
         api.POST("/api/v1/reports/{id}/reply-draft", { params }),
       );
-      write(d.text);
-      translate(d.text_ko ?? "");
+      // 두 칸을 한 번에 보관한다. 하나씩 보관하면 둘째가 첫째의 새 글을 누르기 전 글로 덮는다.
+      setMessage(d.text);
+      setKo(d.text_ko ?? "");
+      keep({ text: d.text, text_ko: d.text_ko ?? "" });
       mark(d.source === "template");
     } catch (e) {
       fail(e);
@@ -505,6 +523,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             }),
           ),
         close,
+        "window",
       );
     }
     if (mode === "숨기기")
@@ -517,6 +536,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             }),
           ),
         close,
+        "window",
       );
     if (mode === "지자체 이관하기")
       void act(
@@ -528,6 +548,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             }),
           ),
         close,
+        "window",
       );
     if (mode === "고치기")
       void act(
@@ -545,6 +566,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             }),
           ),
         close,
+        "window",
       );
   }
   return (
@@ -683,7 +705,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                 ) : (
                   <Field label="이유" name="reason" maxLength={200} required />
                 )}
-                {error != null && <ErrorState error={error} />}
+                {error != null && where === "window" && <ErrorState error={error} />}
                 <Button
                   type="submit"
                   busy={busy}
@@ -738,7 +760,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                   readOnly={drafting}
                   onChange={(e) => write(e.target.value)}
                   issue={
-                    !mode && error != null ? (
+                    !mode && error != null && where !== "window" ? (
                       <ErrorState error={error} />
                     ) : undefined
                   }
@@ -792,8 +814,9 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                           }),
                         ),
                       () => {
-                        write("");
-                        translate("");
+                        setMessage("");
+                        setKo("");
+                        keep({ text: "", text_ko: "" });
                         if (owner) forgetReplyDraft(owner, r.id);
                         toast("회신을 보냈습니다");
                       },

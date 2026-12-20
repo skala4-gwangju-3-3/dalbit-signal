@@ -132,6 +132,11 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
       if (sc === "offline" || (sc === "offline_send" && post))
         return HttpResponse.error();
       if (sc === "error" || (sc === "error_send" && post)) return fail(500);
+      // ?mock=slow_error: 쓰기 요청이 1.5초 뒤 500으로 실패한다(요청 중에 창을 닫는 경우를 시험한다).
+      if (sc === "slow_error" && post) {
+        await delay(1500);
+        return fail(500);
+      }
       if (sc === "ratelimit" && post) return fail(429);
       if (sc === "unauth" && staff) return fail(401);
       if (
