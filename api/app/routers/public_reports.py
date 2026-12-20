@@ -25,6 +25,7 @@ from app.core.http import (
     client_ip,
     device_cookie,
     device_hash,
+    idem_hash,
     iso,
     json_response,
     key_hash,
@@ -134,10 +135,10 @@ async def create_report(
     if not text:
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "text", "reason": "empty"}])
     masked, _kinds = mask_pii_regex(text)
+    body_hash = idem_hash(body.qr_token, body.lang, masked)  # 가린 글 기준 + 서버 비밀 HMAC(D-04). 원문 해시는 남기지 않는다
     masked = masked[:500]
     emergency = detect_emergency(text)
     rule = rule_classify(masked)
-    body_hash = hashlib.sha256(f"{body.qr_token}|{body.lang}|{text}".encode()).digest()
     did = device_cookie(request)  # 서명이 틀린 쿠키는 없는 것으로 본다 → 아래에서 새 기기로 취급(newdev IP 한도)
     # 기기 쿠키가 없으면 여기서 만든다. 구역 조회(GET zones)는 CDN이 캐시하므로(public, s-maxage) 캐시 적중 응답에는
     # Set-Cookie가 없다 → 새 기기가 쿠키 없이 접수까지 오면 기기 한도가 빠진다(운영 실측). 첫 접수부터 센다.
@@ -182,7 +183,13 @@ async def create_report(
     for _attempt in range(3):
         try:
             async with db.tx() as conn:
+                # 이미 저장된 접수의 같은 키·같은 본문 재전송은 한도를 쓰지 않는다(A-18). 키와 본문이 모두 맞아야 하므로 새 접수의 한도는 약해지지 않는다.
+                limited = bool(limits)
                 if limits:
+                    cur = await conn.execute("select idem_body_hash from app.reports where idempotency_key = %s", (idempotency_key,))
+                    prior = await cur.fetchone()
+                    limited = not (prior is not None and bytes(prior["idem_body_hash"] or b"") == body_hash)
+                if limited:
                     ph = ",".join(["(%s,%s,%s)"] * len(limits))
                     params: list[Any] = [x for lim in limits for x in lim]
                     cur = await conn.execute(
