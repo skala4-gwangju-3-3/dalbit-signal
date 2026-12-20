@@ -234,6 +234,10 @@ dict.ko.push("이 화면을 볼 권한이 없습니다", "이미 처리된 민�
 dict.en.push("You do not have permission to view this screen", "This report has already been handled", "Please try again shortly (", " min later", ")", "Please check your internet connection", "The server has a temporary problem. Please try again shortly.", "We could not process the request. Please try again shortly.", "Try again", "Reference number", "Loading…", "Demo report", "Time shift");
 dict.zh.push("您没有查看此页面的权限", "该投诉已处理", "请稍后再试（", "分钟后", "）", "请检查网络连接", "服务器暂时出现问题，请稍后重试。", "未能处理请求，请稍后重试。", "重试", "咨询编号", "加载中…", "模拟投诉", "时间偏移");
 dict.ja.push("この画面を見る権限がありません", "この相談はすでに処理されています", "しばらくしてから再送してください（", "分後", "）", "インターネット接続を確認してください", "サーバーに一時的な問題があります。しばらくしてからもう一度お試しください。", "リクエストを処理できませんでした。しばらくしてからもう一度お試しください。", "再試行", "お問い合わせ番号", "読み込み中…", "デモ相談", "時間移動");
+dict.ko.push("회신이 온 뒤에 남길 수 있어요");
+dict.en.push("You can leave feedback after a reply arrives");
+dict.zh.push("收到回复后才能留下评价");
+dict.ja.push("返信が届いてから評価を残せます");
 dict.ko.push("처음 화면");
 dict.en.push("Home");
 dict.zh.push("首页");
