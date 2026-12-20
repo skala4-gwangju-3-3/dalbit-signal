@@ -37,3 +37,28 @@ test("QF-06 글은 민원마다 따로 보관되고, 다른 탭(새 세션)에�
   await other.goto("/m");
   expect(await other.evaluate(() => Object.keys(sessionStorage).filter((k) => k.includes("reply-draft")))).toEqual([]);
 });
+
+test("B-04 외국어 민원: 한국어 회신만 고쳐도 서버 초안의 회신 글이 남는다", async ({ page: p }) => {
+  await p.goto("/m?mock=foreign");
+  const first = p.locator("article .record").filter({ hasText: "SS2-K7QM" });
+  await first.click();
+  await expect(p.getByLabel("회신 글")).toHaveValue("Hello, we are checking.");
+  await p.getByLabel("한국어 회신").fill("고쳐 쓴 한국어 회신");
+  // 다른 민원을 보고 돌아오면 상세가 다시 마운트된다.
+  await button(p, "목록으로").click();
+  await first.click();
+  await expect(p.getByLabel("한국어 회신")).toHaveValue("고쳐 쓴 한국어 회신");
+  await expect(p.getByLabel("회신 글")).toHaveValue("Hello, we are checking.");
+});
+
+test("B-13 닫은 창의 오류는 회신 글 칸 아래에 남지 않는다", async ({ page: p }) => {
+  await p.goto("/m?mock=error_send");
+  await p.locator("article .record").filter({ hasText: "SS2-K7QM" }).click();
+  await button(p, "민원 숨기기").click();
+  const dialog = p.getByRole("dialog");
+  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await p.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(p.locator(".problem")).toHaveCount(0);
+});
