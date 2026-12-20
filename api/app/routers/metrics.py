@@ -109,6 +109,8 @@ async def get_metrics_summary(
     include_synthetic: bool = True, area: str | None = None, p: Principal = require_roles("duty", "ops", "gu"),
 ):
     now = datetime.now(UTC)
+    if (from_ is not None and from_.tzinfo is None) or (to is not None and to.tzinfo is None):  # 시간대 없는 값과 있는 값을 빼면 TypeError(500)
+        raise ApiError(422, "VALIDATION_FAILED", "시각에 시간대(+09:00 또는 Z)를 붙여 주세요.", fields=[{"field": "from" if from_ is not None and from_.tzinfo is None else "to", "reason": "invalid_value"}])
     to = to or now + timedelta(minutes=1)
     frm = from_ or (to - timedelta(days=15))
     if frm >= to or to - frm > timedelta(days=MAX_RANGE_DAYS):
