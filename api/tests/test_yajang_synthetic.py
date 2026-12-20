@@ -38,7 +38,7 @@ def test_base_120_rows_unchanged():
     assert _digest(synthetic.build_rows(NOW)) == BASE_GOLDEN
 
 
-def test_yajang_rows_cover_six_areas_with_6_to_10_each():
+def test_yajang_rows_cover_six_areas_with_20_to_22_each():
     rows = synthetic.build_yajang_rows(NOW)
     assert len(rows) == synthetic.YJ_COUNT == 127
     per = Counter(r["zone"] for r in rows)
@@ -149,25 +149,25 @@ async def _clean():  # noqa: ANN202
 
 @needs_local_db
 @pytest.mark.asyncio
-async def test_reset_switch_on_adds_47_and_is_idempotent(monkeypatch):
+async def test_reset_switch_on_adds_127_and_is_idempotent(monkeypatch):
     await _clean()
     try:
         async with _client(monkeypatch, "1") as c:
             r1 = await c.post("/api/v1/demo/reset")
             assert r1.status_code == 200, r1.text
-            assert r1.json()["synthetic_count"] == 167
-            assert await _counts() == {"base": 120, "yj": 47}
+            assert r1.json()["synthetic_count"] == 322
+            assert await _counts() == {"base": 195, "yj": 127}
             first = {r["public_code"] for r in await _q("select public_code from app.reports where is_synthetic")}
             for _ in range(3):  # 두 번 이상 연속 초기화해도 그대로(중복·번호 충돌 없음)
                 r = await c.post("/api/v1/demo/reset")
                 assert r.status_code == 200, r.text
-                assert r.json()["synthetic_count"] == 167
-            assert await _counts() == {"base": 120, "yj": 47}
+                assert r.json()["synthetic_count"] == 322
+            assert await _counts() == {"base": 195, "yj": 127}
             assert {r["public_code"] for r in await _q("select public_code from app.reports where is_synthetic and archived_at is null")} == first
             # 1기 6곳 모두 가상 신고·회신이 있고 합성 표시가 붙어 있다
             per = {r["area_id"]: r["n"] for r in await _q(
                 "select area_id, count(*)::int n from app.reports where is_synthetic and archived_at is null and area_id = any(%s) group by 1", list(YAJANG_IDS))}
-            assert set(per) == set(YAJANG_IDS) and all(6 <= n <= 10 for n in per.values())
+            assert set(per) == set(YAJANG_IDS) and all(20 <= n <= 22 for n in per.values())
             assert (await _q("select count(*)::int n from app.replies x join app.reports r on r.id = x.report_id where r.is_synthetic and r.area_id = any(%s)", list(YAJANG_IDS)))[0]["n"] > 0
             cfg = await c.get("/api/v1/public/config")
             assert "가상 민원 322건(합성데이터)" in cfg.json()["demo_banner"]
@@ -182,19 +182,19 @@ async def test_reset_switch_off_keeps_five_areas_only_and_archives_leftover(monk
     try:
         async with _client(monkeypatch, "0") as c:
             r = await c.post("/api/v1/demo/reset")
-            assert r.status_code == 200 and r.json()["synthetic_count"] == 120
-            assert await _counts() == {"base": 120}  # 꺼짐: 1기 가상 신고 0건
+            assert r.status_code == 200 and r.json()["synthetic_count"] == 195
+            assert await _counts() == {"base": 195}  # 꺼짐: 1기 가상 신고 0건
             assert "가상 민원 195건(합성데이터)" in (await c.get("/api/v1/public/config")).json()["demo_banner"]
         async with _client(monkeypatch, "1") as c:
-            assert (await c.post("/api/v1/demo/reset")).json()["synthetic_count"] == 167
-        async with _client(monkeypatch, "0") as c:  # 켰다 끄고 초기화 → 1기 것은 보관 처리, 기존 120건은 그대로
-            assert (await c.post("/api/v1/demo/reset")).json()["synthetic_count"] == 120
-            assert await _counts() == {"base": 120}
-        async with _client(monkeypatch, "1") as c:  # 다시 켜면 보관된 번호를 피해 새로 47건(번호 충돌 500 없음)
+            assert (await c.post("/api/v1/demo/reset")).json()["synthetic_count"] == 322
+        async with _client(monkeypatch, "0") as c:  # 켰다 끄고 초기화 → 1기 것은 보관 처리, 기존 195건은 그대로
+            assert (await c.post("/api/v1/demo/reset")).json()["synthetic_count"] == 195
+            assert await _counts() == {"base": 195}
+        async with _client(monkeypatch, "1") as c:  # 다시 켜면 보관된 번호를 피해 새로 127건(번호 충돌 500 없음)
             r = await c.post("/api/v1/demo/reset")
             assert r.status_code == 200, r.text
-            assert r.json()["synthetic_count"] == 167 and await _counts() == {"base": 120, "yj": 47}
+            assert r.json()["synthetic_count"] == 322 and await _counts() == {"base": 195, "yj": 127}
             codes = await _q("select public_code, count(*) over (partition by public_code) n from app.reports where is_synthetic")
-            assert all(x["n"] == 1 for x in codes) and len(codes) == 120 + 47 * 2
+            assert all(x["n"] == 1 for x in codes) and len(codes) == 195 + 127 * 2
     finally:
         await _clean()

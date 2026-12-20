@@ -469,10 +469,15 @@ def test_new_report_pushes_store_device_immediately(client, merchant, endpoints,
     st = _db("select n.push_state from app.notifications n join app.reports r on r.id = n.report_id join app.profiles p on p.store_id = n.target_store_id"
              " where r.public_code = %s and p.role = 'merchant' and p.store_id is not null limit 1", (code,))
     assert st and st[0][0] == "done"
-    # 같은 알림을 cron 이 다시 돌려도 한 번만(선점 후 done)
-    n0 = len(calls)
+    # 같은 알림을 cron 이 다시 돌려도 한 번만(선점 후 done).
+    # 순서 의존 수정: 이전에 돈 다른 시험이 남긴 '아직 안 보낸' 알림(같은 가게 앞)이 이 기기로 가는 것은 이 시험과 무관하다.
+    # 그래서 '보낸 요청 수'가 아니라 이 신고의 알림 행이 바뀌지 않았는지(이미 done, 보낸 시각 그대로)로 본다.
+    own = ("select n.id, n.push_state, n.pushed_at from app.notifications n join app.reports r on r.id = n.report_id where r.public_code = %s order by n.id")
+    before = _db(own, (code,))
+    assert before and all(row[1] is not None for row in before)  # 접수 직후 push_now 가 이 신고의 알림을 모두 처리했다
     out = client.portal.call(push.dispatch)
-    assert out["enabled"] is True and len([c for c in calls[n0:] if str(c.url) == ep]) == 0
+    assert out["enabled"] is True
+    assert _db(own, (code,)) == before  # 이 신고의 알림은 다시 잡히지 않는다(다른 시험이 남긴 알림만 처리될 수 있다)
 
 
 @needs_db
