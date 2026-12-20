@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 주민 화면 설정(기능 스위치·폴링·긴급 번호) */
+        /** 민원인 화면 설정(기능 스위치·폴링·긴급 번호) */
         get: operations["getPublicConfig"];
         put?: never;
         post?: never;
@@ -47,7 +47,7 @@ export interface paths {
         };
         /**
          * QR 토큰으로 구역 이름 받기
-         * @description 처음 부를 때 기기 쿠키 `dalbit_did`(HttpOnly, 1년)를 심는다.
+         * @description 처음 부를 때 기기 쿠키 `dalbit_did`(HttpOnly, 1년, 값은 `<id>.<서명>`)를 심는다. 서명이 맞지 않는 쿠키는 없는 것으로 본다.
          */
         get: operations["getPublicZone"];
         put?: never;
@@ -68,7 +68,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 신고 접수(AI를 기다리지 않는다)
+         * 민원 접수(AI를 기다리지 않는다)
          * @description 순서: 입력 검사 → (이미 저장된 접수와 같은 Idempotency-Key·같은 본문이면 새 접수 속도 제한을 거치지 않고 처음 응답 재전송.
          *     이 재전송에는 IP 당 분당 30회의 따로 느슨한 한도만 걸린다) → 새 접수 속도 제한 → 정규화·개인정보 가림·안전 낱말·규칙 분류
          *     → 저장·배정(한 트랜잭션) → 응답. 같은 키에 본문이 다르면 속도 제한을 먼저 거친 뒤 409. 원문은 어디에도 저장하지 않는다.
@@ -113,8 +113,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 내 신고 상태
-         * @description 토큰이 틀리거나 없는 번호면 똑같이 404. 신고 글은 돌려주지 않는다. 가게·직원 이름이 없다.
+         * 내 민원 상태
+         * @description 토큰이 틀리거나 없는 번호면 똑같이 404. 민원 글은 돌려주지 않는다. 가게·직원 이름이 없다.
          *     `If-None-Match`가 맞으면 304.
          */
         get: operations["getPublicReport"];
@@ -262,8 +262,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 신고 목록(역할 범위)
-         * @description 가게는 자기에게 배정된 건만, 당번·운영·자치구는 전체(자치구는 읽기만).
+         * 민원 목록(역할 범위)
+         * @description 상생지원단은 맡은 가게의 건만, 운영(지자체 포함)은 전체(지자체는 읽기만).
          *     `since`가 있으면 그 뒤에 바뀐 건만 `items`에 담고, 없어진(숨김·보관) 건은 `removed_ids`에 담는다.
          *     보관(archived)·체험(sandbox) 건은 빠진다. 남은 시간은 '지금 + 그 건의 demo_shift_min' 기준이다.
          */
@@ -283,7 +283,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 신고 상세 */
+        /** 민원 상세 */
         get: operations["getReport"];
         put?: never;
         post?: never;
@@ -302,7 +302,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 열람(가게·당번) */
+        /** 열람(상생지원단) */
         post: operations["ackReport"];
         delete?: never;
         options?: never;
@@ -319,7 +319,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 조치 완료(가게·당번) */
+        /** 조치 완료(상생지원단) */
         post: operations["resolveReport"];
         delete?: never;
         options?: never;
@@ -353,7 +353,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 유형·긴급도·가게·요약 고치기(당번) */
+        /** 유형·긴급도·가게·요약 고치기(상생지원단) */
         post: operations["reassignReport"];
         delete?: never;
         options?: never;
@@ -370,7 +370,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 남은 개인정보를 손으로 가리기(당번) */
+        /** 남은 개인정보를 손으로 가리기(상생지원단) */
         post: operations["maskReportText"];
         delete?: never;
         options?: never;
@@ -388,9 +388,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 회신 초안 만들기(당번)
+         * 회신 초안 만들기(상생지원단)
          * @description gpt-6-luna가 2.5초 안에 답하지 않거나 검사에 걸리면 유형×조치 기본 문안(`source=template`)을 돌려준다.
-         *     초안은 신고자에게 절대 나가지 않는다.
+         *     초안은 민원인에게 절대 나가지 않는다.
          */
         post: operations["createReplyDraft"];
         delete?: never;
@@ -409,9 +409,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 회신 승인하고 보내기(당번)
+         * 회신 승인하고 보내기(상생지원단)
          * @description 서버 검사(전화번호·주소·금액·보상 약속·링크)에 걸리면 422와 `fields`에 이유.
-         *     묶인 신고(같은 group_id)에는 같은 회신이 달린다.
+         *     묶인 민원(같은 group_id)에는 같은 회신이 달린다.
          */
         post: operations["approveReply"];
         delete?: never;
@@ -429,7 +429,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 자치구로 넘기기(당번, 수동) */
+        /** 지자체로 이관(상생지원단, 수동) */
         post: operations["escalateReport"];
         delete?: never;
         options?: never;
@@ -446,7 +446,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 숨기기(당번. 스팸·욕설·중복·시험) */
+        /** 숨기기(상생지원단. 스팸·욕설·중복·시험) */
         post: operations["hideReport"];
         delete?: never;
         options?: never;
@@ -514,7 +514,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 이 기기를 내 알림 받을 곳으로 등록(같은 endpoint면 주인·키를 갱신) */
+        /** 이 기기를 내 알림 받을 곳으로 등록(같은 사용자가 같은 endpoint를 다시 등록하면 키를 갱신, 다른 직원이 쓰는 endpoint는 409) */
         post: operations["addPushSubscription"];
         /** 이 기기 알림 끄기(로그아웃 전에도 부른다). 없으면 그대로 204 */
         delete: operations["removePushSubscription"];
@@ -549,9 +549,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 주민이 이 신고 한 건의 회신 알림을 받겠다고 등록(이름·전화 없음) */
+        /** 민원인이 이 민원 한 건의 회신 알림을 받겠다고 등록(이름·전화 없음) */
         post: operations["addReportPush"];
-        /** 이 신고의 회신 알림 끄기 */
+        /** 이 민원의 회신 알림 끄기 */
         delete: operations["removeReportPush"];
         options?: never;
         head?: never;
@@ -565,7 +565,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 상권별 지금 당번·다음 당번·앞으로 12시간 안 빈 시간 */
+        /** 상권별 지금 근무·다음 근무·앞으로 12시간 안 빈 시간 */
         get: operations["getDutyNow"];
         put?: never;
         post?: never;
@@ -582,7 +582,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 당번표(기간 안 근무 칸)와 고를 수 있는 당번 목록 */
+        /** 근무표(기간 안 근무 칸)와 고를 수 있는 상생지원단원 목록 */
         get: operations["getDutyRoster"];
         /** 한 상권의 [from, to) 안 근무 칸을 통째로 바꾼다(겹치면 422) */
         put: operations["putDutyRoster"];
@@ -600,7 +600,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 관리자 단톡방에 붙여 넣을 현황 요약(숫자만, 신고 글·개인정보 없음) */
+        /** 운영 담당자 단톡방에 붙여 넣을 현황 요약(숫자만, 민원 글·개인정보 없음) */
         get: operations["getOpsBrief"];
         put?: never;
         post?: never;
@@ -672,7 +672,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 오늘 할 일(가게) */
+        /** 오늘 할 일(가게별) */
         get: operations["listActions"];
         put?: never;
         post?: never;
@@ -776,7 +776,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 시연 신고 한 건의 시간 앞당기기(0이면 되돌리기) */
+        /** 시연 민원 한 건의 시간 앞당기기(0이면 되돌리기) */
         post: operations["demoAgeReport"];
         delete?: never;
         options?: never;
@@ -878,7 +878,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** AI 분류가 안 된 신고 챙기기(1분마다, 최대 20건) */
+        /** AI 분류가 안 된 민원 챙기기(1분마다, 최대 20건) */
         post: operations["internalClassifyPending"];
         delete?: never;
         options?: never;
@@ -941,7 +941,7 @@ export interface components {
         FieldReason: "required" | "too_long" | "too_short" | "empty" | "invalid_value" | "contains_phone" | "contains_address" | "contains_money" | "contains_promise" | "contains_link" | "contains_pii";
         /**
          * @description 앞 5곳은 기준 상권(이 순서가 화면 순서, 시연 기본은 seongsu-cafe). 뒤 6곳(yj-*)은 달빛야장 6곳(2026년 9월 선정)이며
-         *     기능 스위치 features.yajang(env YAJANG_AREAS)이 켜져 있을 때만 목록·신호·신고에 나온다. 꺼져 있으면 yj-* 는 422/404다.
+         *     기능 스위치 features.yajang(env YAJANG_AREAS)이 켜져 있을 때만 목록·신호·민원에 나온다. 꺼져 있으면 yj-* 는 422/404다.
          *     yj-kondae-mat=건대맛의거리(KM), yj-sadang-orak=사당오락(SO), yj-sadang1=사당1동먹자골목(SM), yj-serosu=세로수길(SR),
          *     yj-changdong-st=창동역상점가(CS), yj-sangbong=상봉먹자골목(SB).
          *     기준 상권 5곳: seongsu-cafe=성수카페거리(POI068), kondae=건대입구역(POI015),
@@ -968,7 +968,7 @@ export interface components {
         Urgency: "urgent" | "normal" | "low";
         /**
          * @description 화면 단계 이름(고정): 접수(received·assigned) → 열람(acked) → 조치(resolved) → 회신(replied).
-         *     옆길: escalated=자치구 인계, hidden=숨김
+         *     옆길: escalated=지자체 이관, hidden=숨김
          * @enum {string}
          */
         ReportStatus: "received" | "assigned" | "acked" | "resolved" | "replied" | "escalated" | "hidden";
@@ -982,7 +982,7 @@ export interface components {
         /** @enum {string} */
         Role: "merchant" | "duty" | "ops" | "gu";
         /**
-         * @description ai=Jev 판정, cache=같은 글 캐시, rule=규칙(AI 실패·한도·꺼짐), human=당번 수정
+         * @description ai=Jev 판정, cache=같은 글 캐시, rule=규칙(AI 실패·한도·꺼짐), human=상생지원단 수정
          * @enum {string}
          */
         AiSource: "ai" | "cache" | "rule" | "human";
@@ -1036,7 +1036,7 @@ export interface components {
             web_push: boolean;
             /** @description 리포트 문장 */
             report_narrative: boolean;
-            /** @description 신고 폼 봇 확인 */
+            /** @description 민원 폼 봇 확인 */
             turnstile: boolean;
             /** @description 가정 바꿔 보기 */
             what_if: boolean;
@@ -1117,13 +1117,13 @@ export interface components {
             zone_name: string;
             area_id: components["schemas"]["AreaId"];
             area_name: string;
-            /** @description false면 "지금은 신고를 받지 않습니다"(점검 중) */
+            /** @description false면 "지금은 민원을 받지 않습니다"(점검 중) */
             accepting: boolean;
             example_texts?: string[];
         };
         CreateReportRequest: {
             qr_token: string;
-            /** @description 서버가 앞뒤 공백 제거·보이지 않는 문자 제거 뒤 다시 1~500자를 검사한다 */
+            /** @description 서버가 앞뒤 공백 제거·보이지 않는 문자(제어문자·0폭 문자 등) 제거 뒤 다시 1~500자를 검사한다. 공백·보이지 않는 문자만 있으면 422(reason=empty)이므로 pattern 으로 '보이는 글자가 하나 이상'을 요구한다 */
             text: string;
             lang: components["schemas"]["Lang"];
             turnstile_token?: string | null;
@@ -1155,7 +1155,7 @@ export interface components {
         PublicReply: {
             text: string;
             lang: components["schemas"]["Lang"];
-            /** @description 신고 언어가 한국어가 아닐 때 함께 주는 한국어 */
+            /** @description 민원 언어가 한국어가 아닐 때 함께 주는 한국어 */
             text_ko?: string | null;
             /** Format: date-time */
             approved_at: string;
@@ -1182,7 +1182,7 @@ export interface components {
             /** @description 시연용 시간 이동 건이면 true(화면에 '시연용' 표시) */
             is_demo_case?: boolean;
             demo_shift_min?: number;
-            /** @description 0이면 폴링을 멈춘다(회신 완료·자치구 인계·숨김) */
+            /** @description 0이면 폴링을 멈춘다(회신 완료·지자체 이관·숨김) */
             poll_after_ms: number;
             /** Format: date-time */
             server_time: string;
@@ -1320,7 +1320,7 @@ export interface components {
             status: components["schemas"]["ReportStatus"];
             category: components["schemas"]["Category"];
             urgency: components["schemas"]["Urgency"];
-            /** @description is_flagged이고 역할이 merchant면 null(화면은 "당번이 확인 중입니다") */
+            /** @description is_flagged이고 역할이 merchant면 null(화면은 "상생지원단이 확인 중입니다") */
             summary_ko: string | null;
             ai_source: components["schemas"]["AiSource"];
             ai_confidence?: number | null;
@@ -1337,11 +1337,11 @@ export interface components {
             store_count: number;
             /** Format: uuid */
             group_id: string | null;
-            /** @description 같은 신고 n건 */
+            /** @description 같은 민원 n건 */
             group_size: number;
             is_demo_case: boolean;
             demo_shift_min: number;
-            /** @description is_demo_case이고 ops 역할일 때만(둘러보기 read_only 에는 항상 null). 신고자 화면 주소 */
+            /** @description is_demo_case이고 ops 역할일 때만(둘러보기 read_only 에는 항상 null). 민원인 화면 주소 */
             demo_status_path?: string | null;
             is_synthetic: boolean;
             lang: components["schemas"]["Lang"];
@@ -1405,7 +1405,7 @@ export interface components {
             stores: components["schemas"]["StoreRef"][];
             events: components["schemas"]["ReportEvent"][];
             replies: {
-                /** @description 당번·운영에게만. 가게·자치구에게는 null */
+                /** @description 상생지원단·운영에게만. 그 밖에는 null */
                 draft: components["schemas"]["ReplyDraft"] | null;
                 approved: components["schemas"]["PublicReply"][];
             };
@@ -1417,7 +1417,7 @@ export interface components {
              * @description 이 시각까지 '되돌리기' 단추를 보인다
              */
             undo_until?: string | null;
-            /** @description 민원인이 회신 메일을 신청한 민원에만 있다(주소는 내지 않는다). 가게에게는 내지 않는다 */
+            /** @description 민원인이 회신 메일을 신청한 민원에만 있다(주소는 내지 않는다). 가게 담당 계정에는 내지 않는다 */
             reply_mail?: {
                 /** @description 보낸 메일 수 */
                 sent: number;
@@ -1512,7 +1512,7 @@ export interface components {
                 p256dh: string;
                 auth: string;
             };
-            /** @description 주민 전용. 알림을 누르면 열 경로(/s/{code}?t=… 만 허용) */
+            /** @description 민원인 전용. 알림을 누르면 열 경로(/s/{code}?t=… 만 허용) */
             open_path?: string | null;
         };
         PushEndpointIn: {
@@ -1588,7 +1588,7 @@ export interface components {
         DutyNowArea: {
             area_id: components["schemas"]["AreaId"];
             area_name: string;
-            /** @description 앞뒤 7일 안에 근무 칸이 하나라도 있으면 true. false면 당번 전원에게 알림 */
+            /** @description 앞뒤 7일 안에 근무 칸이 하나라도 있으면 true. false면 상생지원단 전원에게 알림 */
             roster_used: boolean;
             current: components["schemas"]["RosterShift"] | null;
             next: components["schemas"]["RosterShift"] | null;
@@ -1603,7 +1603,7 @@ export interface components {
             server_time: string;
         };
         OpsBrief: {
-            /** @description 여러 줄 요약. 신고 글·이름·전화 없음 */
+            /** @description 여러 줄 요약. 민원 글·이름·전화 없음 */
             text: string;
             /** @description 운영 화면 주소 */
             url: string;
@@ -1682,8 +1682,11 @@ export interface components {
                 noise: components["schemas"]["SignalComponent"];
             };
             weather_multiplier: {
-                /** @enum {number} */
-                value: 0.3 | 0.5 | 0.8 | 1;
+                /**
+                 * @description 현재 규칙은 비·눈(강수확률 60% 이상 포함) 0.9
+                 * @enum {number}
+                 */
+                value: 0.3 | 0.5 | 0.8 | 0.9 | 1;
                 input: string;
             };
             /** @description 틀에 값을 넣어 만든 한 줄(AI 아님) */
@@ -1890,14 +1893,14 @@ export interface components {
         };
         DemoAgeRequest: {
             /**
-             * @description 0=되돌리기, 1200=+20시간(경고), 1441=+24시간 1분(자치구 인계)
+             * @description 0=되돌리기, 1200=+20시간(경고), 1441=+24시간 1분(지자체 이관)
              * @enum {integer}
              */
             minutes: 0 | 1200 | 1441;
         };
         DemoResetResult: {
             archived: number;
-            /** @description 시연 신고 3건(긴급 처리 중·보통 처리 중·회신 대기). 앞 두 건이 +20/+24시간 시간 이동 연습용 */
+            /** @description 시연 민원 3건(긴급 처리 중·보통 처리 중·회신 대기). 앞 두 건이 +20/+24시간 시간 이동 연습용 */
             demo_case_ids: string[];
             synthetic_count: number;
             rate_limits_cleared: number;
@@ -2338,6 +2341,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getDataSources: {
@@ -2402,7 +2406,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
-                     * @description 둘러볼 역할. merchant 는 시연 가게 A 의 신고만, duty 는 성수·건대, ops·gu 는 전 상권. 본문이 없으면 ops.
+                     * @description 둘러볼 역할. merchant 는 시연 가게 A 의 민원만(상생지원단 화면), duty 는 성수·건대, ops·gu 는 전 상권. 본문이 없으면 ops.
                      * @default ops
                      * @enum {string}
                      */
@@ -2476,7 +2480,7 @@ export interface operations {
                 zone?: string;
                 /** @description 앞 응답의 `server_time` */
                 since?: string;
-                /** @description 합성 과거 신고 포함(운영 지표 화면용). 기본 false */
+                /** @description 합성 과거 민원 포함(운영 지표 화면용). 기본 false */
                 include_synthetic?: boolean;
                 limit?: number;
             };
@@ -2955,6 +2959,8 @@ export interface operations {
                 content?: never;
             };
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["RateLimited"];
         };
     };
     getDutyNow: {
@@ -3092,6 +3098,7 @@ export interface operations {
                 date?: string;
                 run?: components["schemas"]["SignalRun"];
                 wi_congest?: components["schemas"]["CongestLevel"];
+                /** @description 받기만 하고 점수에는 반영하지 않는다(기온은 날씨 계수에 쓰지 않음). 가정값 표시용 */
                 wi_temp_c?: number;
                 wi_precip?: boolean;
             };
@@ -3246,8 +3253,8 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["ValidationFailed"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getOpsStatus: {
@@ -3360,7 +3367,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 체험 신고와 30분짜리 체험 토큰 */
+            /** @description 체험 민원과 30분짜리 체험 토큰 */
             201: {
                 headers: {
                     [name: string]: unknown;
