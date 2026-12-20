@@ -7,14 +7,8 @@ import { type S, level } from "@/lib/labels";
 import { areas, shortZone, zoneNo } from "@/lib/ops-labels";
 import { interval, clock } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
-import {
-  SignalLight,
-  Wait,
-  Button,
-  Drawer,
-  Table,
-  Badge,
-} from "@/components/ui";
+import { Wait, Button, Drawer, Table, Badge } from "@/components/ui";
+import { SignalLight } from "@/components/ui/data-parts";
 import { isActive } from "@/lib/reports";
 import { placeLabels } from "./pins";
 import { estimated, estimatedNote, simplify } from "./outline";

@@ -1,4 +1,5 @@
 "use client";
+import { clearReplyDrafts } from "@/lib/reply-draft";
 import { Select } from "./ui/select";
 import {
   keepPreviousData,
@@ -19,10 +20,9 @@ import { type S, category, status, urgency } from "@/lib/labels";
 import { areaGroups, areas, shortZone } from "@/lib/ops-labels";
 import { interval, receivedAt } from "@/lib/time";
 import { loadReports, nextStep, type ReportFilter } from "@/lib/reports";
-import {
-  Badge, Brand, Button, Countdown, Wait, EmptyState, ErrorState,
-  GuestBar, GuestSession, WriteButton,
-} from "./ui";
+import { Badge, Brand, Button, Wait, EmptyState, ErrorState, GuestSession, WriteButton } from "./ui";
+import { Countdown } from "./ui/data-parts";
+import { GuestBar } from "./ui/guest-bar";
 const Push = dynamic(() => import("./push"), { ssr: false });
 export const PushNotice = createContext("");
 
@@ -139,6 +139,7 @@ export function Staff({
         api.POST("/api/v1/auth/logout", { params: { header: csrf } }),
       );
       forgetNav();
+      clearReplyDrafts();
       location.replace(to);
     } catch {
       toast("로그아웃하지 못했습니다. 다시 시도해 주세요.");

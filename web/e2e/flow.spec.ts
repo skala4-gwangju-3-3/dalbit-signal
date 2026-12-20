@@ -151,8 +151,11 @@ test("E06 한 건만 시연 시간 이동", async ({ page: p }) => {
   await button(p, "+24시간").click();
   await expect(item).toContainText("지자체 이관");
   await button(p, "되돌리기").click();
+  // 되돌림이 반영되기 전에는 .shift 배지가 둘(가상 민원·지자체에 넘김)이라, 먼저 넘김 배지가 사라지길 기다린다.
+  await expect(item.getByText("지자체에 넘김")).toHaveCount(0);
   await expect(item.locator(".shift")).not.toContainText("시간 이동");
-  await expect(item).not.toContainText("지자체 이관");
+  // 상세 화면에는 "지자체 이관하기" 단추가 늘 있으므로, 상태 이름과 같은 글자만 센다.
+  await expect(item.getByText("지자체 이관", { exact: true })).toHaveCount(0);
   expect(await other.innerText()).toBe(before);
 });
 test("E07 신호 근거 일치", async ({ page: p }) => {

@@ -30,8 +30,9 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
     for (const [label, wide, narrow, text] of steps) {
       await page.clock.fastForward(interval - 200);
       await expect(current).toHaveAccessibleName(label);
-      await expect(tablet).toHaveAttribute("src", `/device/${wide}.webp`);
-      await expect(phone).toHaveAttribute("src", `/device/${narrow}.webp`);
+      // 그림 주소에는 파일 내용 해시(?v=)가 붙는다. 옛 그림이 캐시에 남지 않게 하려는 것이다.
+      await expect(tablet).toHaveAttribute("src", new RegExp(`^/device/${wide}\\.webp\\?v=[0-9a-f]{8}$`));
+      await expect(phone).toHaveAttribute("src", new RegExp(`^/device/${narrow}\\.webp\\?v=[0-9a-f]{8}$`));
       await expect(caption).toContainText(text);
       expect(await figure.boundingBox()).toEqual(bounds);
       await page.clock.fastForward(200);
@@ -72,7 +73,7 @@ test("홈 기기: 마우스·키보드·일시정지가 모두 풀리면 남은 
   await figure.locator(".devices").hover();
   await page.clock.fastForward(6000);
   await expect(current).toHaveText("민원 위험도");
-  await page.locator('a[href="/guest"]').focus();
+  await page.locator('.actions a[href="/guest"]').focus();
   await page.keyboard.press("Tab");
   await expect(current).toBeFocused();
   await page.mouse.move(0, 0);

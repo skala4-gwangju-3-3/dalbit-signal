@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Script from "next/script";
 import type { S } from "@/lib/labels";
 import { Skeleton } from "@/components/ui";
+import { kakaoOriginAllowed } from "@/lib/kakao-origins";
 
 const Zones = dynamic(() => import("./map"), {
   ssr: false,
@@ -62,9 +63,7 @@ export function canShowMap(me: S["Me"]) {
     me.features.map &&
     !!appKey &&
     typeof location !== "undefined" &&
-    ["http://localhost:3000", "https://dalbit-signal.vercel.app"].includes(
-      location.origin,
-    )
+    kakaoOriginAllowed(location.origin, process.env.NEXT_PUBLIC_KAKAO_ORIGINS)
   );
 }
 // Start the SDK after the staff shell paints, in parallel with its data.

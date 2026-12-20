@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useSearchParams } from "next/navigation";
 import { expect, test, vi } from "vitest";
-import { GuestBar, GuestSession } from "@/components/ui";
+import { GuestBar } from "@/components/ui/guest-bar";
+import { GuestSession } from "@/components/ui";
 import Guest from "./page";
 
 vi.mock("next/navigation", () => ({ useSearchParams: vi.fn(), usePathname: () => "/guest" }));
@@ -55,4 +56,10 @@ test("옛 링크 role=gu는 운영 둘러보기로 이어진다(카드 없이 �
   const html = render("role=gu");
   expect(html).toContain("열고 있어요…");
   expect(html).not.toContain("<button");
+});
+
+test("역할을 고르기 전 안내는 아직 없는 '위쪽 띠'를 가리키지 않는다", () => {
+  const text = render("").replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ");
+  expect(text).not.toMatch(/(?<!고르면 )위쪽 띠에서/);
+  expect(text).toContain("역할을 고르면 위쪽 띠에서");
 });

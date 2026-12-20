@@ -24,17 +24,8 @@ import { formatNumber, formatUnits } from "@/lib/number";
 import { Select } from "@/components/ui/select";
 import { WarmNight, warmNight } from "./warm-night";
 import { Staff, AreaSelect } from "@/components/staff";
-import {
-  Button,
-  Dialog,
-  Badge,
-  Tabs,
-  Card,
-  SignalLight,
-  Wait,
-  Table,
-  EmptyState,
-} from "@/components/ui";
+import { Button, Dialog, Badge, Tabs, Card, Wait, Table, EmptyState } from "@/components/ui";
+import { SignalLight } from "@/components/ui/data-parts";
 export default function Page() {
   return (
     <Staff allow={["merchant", "duty", "ops", "gu"]}>

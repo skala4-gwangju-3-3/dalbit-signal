@@ -31,11 +31,11 @@ test("상권, 구역, 이관 필터와 상세 복원 · 뒤로 가기로 닫기"
 test("신호 날짜 포커스, 탭·날짜·근거 복원과 가정 제출", async ({ page }) => {
   await page.goto("/ops/signal");
   await expect(page.locator(".basis h2")).toHaveAttribute(
-    "title", "12월 18일(금) 18시",
+    "title", "12월 18일(금) 21시",
   );
-  await expect(page.locator(".basis p .light")).toHaveText("초록 22.3점");
+  await expect(page.locator(".basis p .light")).toHaveText("노랑 44.6점");
   await expect(page.locator(".basis tbody tr").first().locator("td").first()).toHaveText("인구");
-  await expect(page.locator(".basis h2")).toHaveText("성수카페거리 1구역 · 18시", {
+  await expect(page.locator(".basis h2")).toHaveText("성수카페거리 1구역 · 21시", {
     useInnerText: true,
   });
   await page.getByRole("button", { name: "지금", exact: true }).click();

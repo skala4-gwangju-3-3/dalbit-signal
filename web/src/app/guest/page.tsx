@@ -57,8 +57,8 @@ export default function Guest() {
           <span>로그인 없이 보기 전용으로 열려요.</span>
         </p>
         <p className={styles.intro}>
-          <span>위쪽 띠에서 지금 화면 이름</span>{" "}
-          <span>(예: 상생지원단 화면 ▾)을 누르면</span>{" "}
+          <span>역할을 고르면 위쪽 띠에서 지금 화면 이름</span>{" "}
+          <span>(예: 상생지원단 화면 ▾)을 눌러</span>{" "}
           <span>다른 역할로 바꿀 수 있어요.</span>
         </p>
         <div className={styles.choices}>

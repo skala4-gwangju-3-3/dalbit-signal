@@ -1,7 +1,8 @@
 "use client";
 import { Select } from "./ui/select";
 import { useEffect, useState } from "react";
-import { lang, keys, type S } from "@/lib/labels";
+import { lang, keys } from "@/lib/lang";
+import type { S } from "@/lib/labels";
 import { load, store, dateTime } from "@/lib/time";
 export function useLanguage(enabled: boolean) {
   const [language, set] = useState<S["Lang"]>(() => {

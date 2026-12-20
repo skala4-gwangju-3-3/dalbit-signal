@@ -1,6 +1,5 @@
 "use client";
 import {
-  createContext,
   useContext,
   useEffect,
   useId,
@@ -9,74 +8,12 @@ import {
   type ReactNode,
   type ComponentProps,
 } from "react";
-import { QueryClientContext } from "@tanstack/react-query";
-import { guestRoles } from "@/app/guest/roles";
-import { useNavHint } from "@/components/nav-hint";
-import guestStyles from "@/app/guest/bar.module.css";
-import { type S, level, events, step, reason } from "@/lib/labels";
-import { clock, receivedAt, duration, remaining } from "@/lib/time";
+import { reason } from "@/lib/reason";
+import { duration } from "@/lib/time";
 import { Problem } from "@/lib/api/client";
 type Child = { children: ReactNode };
-export const GuestSession = createContext<{
-  busy: boolean;
-  logout: (to: "/" | "/login") => void;
-} | null>(null);
-
-export function GuestBar() {
-  const guest = useContext(GuestSession);
-  const hint = useNavHint();
-  // Staff owns the query and re-renders this bar when the session arrives.
-  const session = useContext(QueryClientContext)?.getQueryState<S["Me"]>(["me"]);
-  useEffect(() => {
-    if (guest && location.hash === "#guest-opening")
-      history.replaceState(history.state, "", location.pathname + location.search);
-  }, [guest]);
-  const pending = session?.status === "pending";
-  // 세션이 오기 전에도 직전 둘러보기 띠 자리를 먼저 잡아, 헤더가 아래로 밀리지 않게 한다(표시만).
-  const role = session?.data?.role ?? (pending && hint?.guest ? hint.role : undefined);
-  const bar = guest || (pending && hint?.guest);
-  const choice = guestRoles.find((item) => item.role === (role === "merchant" ? "duty" : role));
-  return (
-    <>
-      {bar && (
-        <aside className={`guest-bar noPrint ${guestStyles.bar}`} aria-label="둘러보기">
-          <strong className={guestStyles.tag}>데모 체험</strong>
-          {choice ? (
-            <button
-              type="button"
-              className={guestStyles.role}
-              aria-label="역할 바꾸기"
-              disabled={guest?.busy}
-              onClick={() => guest && window.location.replace("/guest")}
-            >
-              {choice.name} 화면 <span aria-hidden="true">▾</span>
-            </button>
-          ) : (
-            <span className={guestStyles.role} aria-hidden="true" />
-          )}
-          {choice && <span className={guestStyles.desc}>{choice.description}</span>}
-          <span className={guestStyles.note}>처리·회신은 직원만 할 수 있어요</span>
-          <button
-            type="button"
-            className={guestStyles.home}
-            disabled={guest?.busy}
-            onClick={() => guest?.logout("/")}
-          >
-            처음으로
-          </button>
-        </aside>
-      )}
-      {pending && (
-        <div id="guest-opening" className={`wrap ${guestStyles.opening}`}>
-          <p className="skeleton" role="status">
-            열고 있어요…
-          </p>
-        </div>
-      )}
-    </>
-  );
-}
-
+export { GuestSession } from "./guest-session";
+import { GuestSession } from "./guest-session";
 export function WriteButton(props: ComponentProps<typeof Button>) {
   return useContext(GuestSession) ? (
     <Button {...props} disabled aria-disabled="true" title="보기 전용" onClick={undefined} />
@@ -120,31 +57,6 @@ export function Hatch({ children, active }: Child & { active: boolean }) {
       )}
       {children}
     </div>
-  );
-}
-export function SignalLight({
-  value,
-  score,
-  range,
-  small = false,
-}: {
-  value: S["SignalLevel"];
-  score?: number;
-  range?: string;
-  small?: boolean;
-}) {
-  return (
-    <span className={"light " + value}>
-      <span aria-hidden="true">
-        {(small ? [value] : ["red", "yellow", "green"]).map((c) => (
-          <i key={c} className={c === value ? "lit" : ""} />
-        ))}
-      </span>
-      {level[value]}
-      {range && ` ${range}`}
-      {score != null && " "}
-      {score != null && <strong>{score.toFixed(1)}점</strong>}
-    </span>
   );
 }
 export function EmptyState({ children = "민원이 없습니다" }: Partial<Child>) {
@@ -411,60 +323,4 @@ export function Dialog({
 }
 export function Drawer(props: ComponentProps<typeof Dialog>) {
   return <Dialog {...props} drawer />;
-}
-export function Timeline({
-  now,
-  items,
-  t = (s) => s,
-}: {
-  t?: (s: string) => string;
-  now?: string;
-  items: (S["TimelineItem"] | S["ReportEvent"])[];
-}) {
-  return (
-    <ol className="timeline">
-      {items.map((e, i) => (
-        <li key={i}>
-          <time dateTime={e.at}>
-            {now ? receivedAt(e.at, now) : clock(e.at)}
-          </time>
-          {t(events["type" in e ? e.type : e.kind])}
-        </li>
-      ))}
-    </ol>
-  );
-}
-export function StepBar({
-  report,
-  t = (s) => s,
-}: {
-  t?: (s: string) => string;
-  report: S["PublicReportStatus"];
-}) {
-  return (
-    <ol className="steps">
-      {report.steps.map((s) => (
-        <li
-          key={s.key}
-          data-done={!!s.done_at}
-          aria-current={report.step === s.key ? "step" : undefined}
-        >
-          <b>{t(step[s.key])}</b>
-          <small>{s.done_at ? clock(s.done_at) : t("대기")}</small>
-        </li>
-      ))}
-    </ol>
-  );
-}
-export function Countdown({ deadline: d }: { deadline: S["Deadline"] }) {
-  return (
-    <span
-      className={
-        "countdown " +
-        (d.state === "overdue" ? "red" : d.state === "warn" ? "yellow" : "")
-      }
-    >
-      {d.state === "done" ? "완료" : remaining(d.remaining_s)}
-    </span>
-  );
 }
