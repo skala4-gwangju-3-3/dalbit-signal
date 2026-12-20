@@ -3,7 +3,7 @@
 #   사용: scripts/check_migrations_fresh.sh [컨테이너이름] [--keep]
 #   - 로컬 도커 Postgres 컨테이너만 쓴다(포트 공개 없음, docker exec 로 접근). 운영 DB·비밀·네트워크 접속 없음.
 #   - 끝나면(성공·실패 모두) 이 스크립트가 만든 컨테이너를 지운다. --keep 이면 남긴다.
-#   - 확인: ① 모든 마이그레이션 성공 ② 같은 파일을 한 번 더 적용해도 성공(0102b·0103·0105 멱등)
+#   - 확인: ① 모든 마이그레이션 성공 ② 같은 파일을 한 번 더 적용해도 성공(0102b·0103·0105·0108 멱등)
 #           ③ supabase/tests/post_apply_check.sql 실행 + 핵심 수치 ④ settings.signal.weather.precip = 0.9
 #           ⑤ 롤백: supabase/rollback/*_down.sql 을 번호 내림차순으로 모두 적용 → 짝이 되는 migrations 파일을 번호순으로 다시 적용 → post_apply_check 한 번 더
 #              (파일 목록으로 자동 처리하므로 새 마이그레이션·롤백을 추가하면 이 시험이 알아서 포함한다. 끄려면 ROLLBACK_CHECK=0)
@@ -34,10 +34,11 @@ echo "--- 같은 파일 다시 적용(멱등) ---"
 for b in 0102b_zones_v2_geom_adj.sql 0103_weather_multiplier_09.sql; do
   psqlc -v ON_ERROR_STOP=1 -f - < "supabase/migrations/$b" >/dev/null 2>&1 && echo "OK   again $b" || { echo "FAIL again $b"; fail=1; }
 done
-for f in supabase/migrations/0105_*.sql; do
+for f in supabase/migrations/0105_*.sql supabase/migrations/0108_*.sql; do
   [ -e "$f" ] || continue
   psqlc -v ON_ERROR_STOP=1 -f - < "$f" >/dev/null 2>&1 && echo "OK   again $(basename "$f")" || { echo "FAIL again $(basename "$f")"; fail=1; }
 done
+[ "$(psqlc -At -c "select count(*) from cron.job where jobname = 'dalbit-cron-purge' and active")" = 1 ] && echo "OK   예약 dalbit-cron-purge(실행 기록 정리)" || { echo "FAIL: dalbit-cron-purge 예약 없음(0108)"; fail=1; }
 if [ "${ROLLBACK_CHECK:-1}" = 1 ]; then
   echo "--- 롤백 SQL 적용(번호 내림차순) → 다시 적용 ---"
   downs=$(ls supabase/rollback/*_down.sql 2>/dev/null | sort -r)

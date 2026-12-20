@@ -93,7 +93,7 @@ def test_payload_texts_and_no_private_fields():
 
 
 def test_classify_status():
-    assert [push.classify(s) for s in (201, 200, 404, 410, 413, 429, 500, None)] == ["ok", "ok", "gone", "gone", "fail", "fail", "fail", "fail"]
+    assert [push.classify(s) for s in (201, 200, 404, 410, 413, 429, 500, None)] == ["ok", "ok", "gone", "gone", "fail", "transient", "transient", "transient"]  # 5xx·429·시간 초과는 구독을 건드리지 않는 일시 장애(A-07)
 
 
 def test_brief_text_limits():
@@ -421,12 +421,15 @@ def test_staff_subscribe_ssrf_test_push_and_cleanup_rules(client, duty, merchant
     assert mine and mine[-1].headers["content-encoding"] == "aes128gcm" and mine[-1].headers["authorization"].startswith("vapid t=")
     assert f"k={push.keys()[0]}" in mine[-1].headers["authorization"]  # type: ignore[index]
     assert len(mine[-1].content) > 86 + 16
-    # 500 → 실패 횟수 +1(시험 알림 한도가 10분 10번이라 부르는 횟수를 줄인다: 3에서 시작)
+    # 500 은 푸시 서비스의 일시 장애라 실패 횟수도 삭제도 없다(A-07). 403 은 요청이 거절된 것이라 횟수 +1(부르는 횟수를 줄이려 3에서 시작)
     status["code"] = 500
     _db("update app.push_subscriptions set fail_count = 3 where endpoint = %s", (ep,))
     duty.post("/api/v1/push/test")
+    assert _db("select fail_count from app.push_subscriptions where endpoint = %s", (ep,)) == [(3,)]
+    status["code"] = 403
+    duty.post("/api/v1/push/test")
     assert _db("select fail_count from app.push_subscriptions where endpoint = %s", (ep,)) == [(4,)]
-    # 410·404 → 바로 삭제, 500 다섯 번째 → 삭제(한 번 부를 때 세 기기)
+    # 410·404 → 바로 삭제, 403 다섯 번째 → 삭제(한 번 부를 때 세 기기)
     ep2, ep3 = _fake_endpoint(), _fake_endpoint()
     endpoints.extend([ep2, ep3])
     assert duty.post("/api/v1/push/subscriptions", json={"endpoint": ep2, "keys": _sub_keys()}).status_code == 204

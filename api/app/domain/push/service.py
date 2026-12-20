@@ -182,11 +182,17 @@ def _authorization(endpoint: str, k: tuple[str, str, str]) -> str:
 
 
 def classify(status: int | None) -> str:
-    """푸시 서비스 응답 → ok | gone(구독 삭제) | fail(실패 횟수 +1)."""
+    """푸시 서비스 응답 → ok | gone(구독 삭제) | transient(일시 장애: 횟수도 삭제도 없음) | fail(실패 횟수 +1, MAX_FAILS 면 삭제).
+
+    구독을 지우는 것은 서비스가 '없다'고 한 404·410(gone)과, 요청 자체가 계속 거절되는 400·401·403 등(fail 5번)뿐이다.
+    5xx·429·시간 초과·연결 실패는 서비스 쪽 흔들림이라 구독을 건드리지 않는다(A-07).
+    """
     if status is not None and 200 <= status < 300:
         return "ok"
     if status in (404, 410):
         return "gone"
+    if status is None or status == 429 or status >= 500:
+        return "transient"
     return "fail"
 
 
@@ -207,7 +213,7 @@ async def _send_one(client: httpx.AsyncClient, sem: asyncio.Semaphore, k: tuple[
             r = await asyncio.wait_for(client.post(dev["endpoint"], content=body, headers=headers), timeout=timeout_s)
             return classify(r.status_code)
         except (TimeoutError, httpx.HTTPError):
-            return "fail"
+            return "transient"
         except (httpx.InvalidURL, ValueError):  # httpx 가 거부하는 저장 주소·헤더: 한 건 때문에 같은 묶음 전체가 멈추지 않게, 못 쓰는 구독으로 치운다(M6)
             return "gone"
 
@@ -237,9 +243,13 @@ async def send_messages(msgs: list[dict[str, Any]], k: tuple[str, str, str], dea
     out: dict[int, str] = {}
     for m, r in zip(todo, res, strict=True):
         sid = int(m["sid"])
-        # 한 기기에 여러 통이면 하나라도 성공이면 성공, gone 이 있으면 gone
+        # 한 기기에 여러 통이면 하나라도 성공이면 성공, gone 이 있으면 gone, 그 밖엔 fail > transient
         prev = out.get(sid)
-        out[sid] = r if prev is None else ("gone" if "gone" in (prev, r) else ("ok" if "ok" in (prev, r) else "fail"))
+        if prev is None:
+            out[sid] = r
+        else:
+            both = (prev, r)
+            out[sid] = next(x for x in ("gone", "ok", "fail", "transient") if x in both)
     return out
 
 
@@ -247,6 +257,7 @@ async def apply_results(conn: Any, results: dict[int, str]) -> dict[str, int]:
     ok = [s for s, r in results.items() if r == "ok"]
     gone = [s for s, r in results.items() if r == "gone"]
     fail = [s for s, r in results.items() if r == "fail"]
+    transient = [s for s, r in results.items() if r == "transient"]  # 서비스 쪽 일시 장애: 아무것도 바꾸지 않는다(A-07)
     if ok:
         await conn.execute("update app.push_subscriptions set last_ok_at = now(), fail_count = 0 where id = any(%s)", (ok,))
     if gone:
@@ -254,7 +265,7 @@ async def apply_results(conn: Any, results: dict[int, str]) -> dict[str, int]:
     if fail:
         await conn.execute("update app.push_subscriptions set fail_count = fail_count + 1 where id = any(%s)", (fail,))
         await conn.execute("delete from app.push_subscriptions where id = any(%s) and fail_count >= %s", (fail, MAX_FAILS))
-    return {"ok": len(ok), "gone": len(gone), "fail": len(fail)}
+    return {"ok": len(ok), "gone": len(gone), "fail": len(fail), "transient": len(transient)}
 
 
 CLAIM_N = """
@@ -298,6 +309,12 @@ select rp.id, rp.kind, r.public_code, s.id as sid, s.endpoint, s.p256dh, s.auth,
 async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: float | None = None, limit: int = 200) -> dict[str, Any]:
     """보낼 알림을 선점(push_state='sending', skip locked → 즉시 발송과 cron 이 겹쳐도 한 번만)하고 보낸 뒤 done·skipped 로 닫는다."""
     if not await enabled():
+        if report_ids is None and ((await appsettings.get("push", {}) or {}).get("enabled") is True):
+            # 스위치는 켜져 있는데 키가 없다 → DB 의 push_pending() 은 계속 참이라 cron 이 20초마다 빈 호출을 한다(D-11).
+            # 30분 창의 미발송을 건너뜀으로 닫아 호출을 멈춘다. 스위치가 꺼져 있으면 DB 가 이미 호출하지 않으므로 아무것도 바꾸지 않는다.
+            async with db.tx() as conn:
+                await conn.execute("update app.notifications set push_state = 'skipped' where push_state is null")
+                await conn.execute("update app.resident_pushes set push_state = 'skipped' where push_state is null")
         return {"enabled": False, "claimed": 0, "sent": 0}
     k = keys()
     assert k is not None
@@ -353,7 +370,7 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
             "update app.resident_pushes set push_state = case when id = any(%s) then 'done' else 'skipped' end, pushed_at = now() where id = any(%s)",
             (list(tried_r), pids),
         )
-    return {"enabled": True, "claimed": len(nids) + len(pids), "devices": len(results), "sent": stats["ok"], "gone": stats["gone"], "failed": stats["fail"]}
+    return {"enabled": True, "claimed": len(nids) + len(pids), "devices": len(results), "sent": stats["ok"], "gone": stats["gone"], "failed": stats["fail"], "transient": stats["transient"]}
 
 
 async def push_now(report_ids: Iterable[UUID | str]) -> None:
