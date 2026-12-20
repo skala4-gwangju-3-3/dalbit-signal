@@ -63,10 +63,17 @@ class _FakeHttp:
     def __call__(self, *a, **k):
         return self
 
+    list_status = 200
+    only: tuple[str, ...] | None = None  # 지정하면 Auth 에 이 계정만 있다(없는 계정 흉내)
+
     def get(self, url, **k):
         class R:
+            status_code = self.list_status
+
             def json(s):
-                return {"users": [{"id": f"id-{key}", "email": f"{key}@{self.m.DOMAIN}"} for key, *_ in self.m.ACCOUNTS]}
+                if self.list_status != 200:
+                    return {"msg": "invalid api key"}
+                return {"users": [{"id": f"id-{key}", "email": f"{key}@{self.m.DOMAIN}"} for key, *_ in self.m.ACCOUNTS if self.only is None or key in self.only]}
 
         return R()
 
@@ -140,6 +147,29 @@ def test_passwords_only_does_not_touch_profiles_roster_or_changes(tmp_path, monk
     assert conn.sql == [], f"--passwords-only 가 DB 를 건드렸다: {conn.sql[:3]}"
     saved = dict(x.split("=", 1) for x in (tmp_path / "demo_accounts.env").read_text().splitlines())
     assert all(saved.get(f"DEMO_PASSWORD_{k}") for k, *_ in m.ACCOUNTS)
+
+
+def test_passwords_only_fails_when_user_list_is_not_200(tmp_path, monkeypatch, capsys):
+    """R3R-08: 서비스 키가 틀려 목록이 401 이면 8계정이 '건너뜀'으로 끝나지 않고 비-0 으로 끝난다."""
+    monkeypatch.setattr("sys.argv", ["seed_accounts.py", "--passwords-only"])
+    m, conn = _setup(tmp_path, monkeypatch, None)
+    http = _FakeHttp(m)
+    http.list_status = 401
+    m.httpx.Client = http
+    assert m.main() != 0
+    assert http.puts == 0
+    assert not (tmp_path / "demo_accounts.env").exists()
+
+
+def test_passwords_only_fails_when_no_account_was_changed(tmp_path, monkeypatch):
+    """R3R-08: 목록은 200 인데 우리 계정이 하나도 없어 0건 교체면 비-0."""
+    monkeypatch.setattr("sys.argv", ["seed_accounts.py", "--passwords-only"])
+    m, conn = _setup(tmp_path, monkeypatch, None)
+    http = _FakeHttp(m)
+    http.only = ()
+    m.httpx.Client = http
+    assert m.main() != 0
+    assert http.puts == 0
 
 
 def test_rotate_rerun_adds_no_roster_changes_row_when_nothing_was_added():
