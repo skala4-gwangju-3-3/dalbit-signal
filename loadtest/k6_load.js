@@ -58,12 +58,12 @@ function uuid() {
 
 export function setup() {
   const sessions = {};
-  const ip = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.1`; // 로그인 IP 한도(10분 5회) 재실행 충돌 방지용(로컬 전용)
+  const ip = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.1`; // 로그인 IP 한도 재실행 충돌 방지용(로컬 전용). 서버가 읽는 헤더는 X-Real-IP 뿐이다
   for (const role of ["merchant1", "merchant2", "merchant3", "duty", "ops"]) {
     const r = http.post(
       `${BASE}/api/v1/auth/login`,
       JSON.stringify({ email: __ENV[`DEMO_EMAIL_${role}`], password: __ENV[`DEMO_PASSWORD_${role}`] }),
-      { headers: { "Content-Type": "application/json", "X-Forwarded-For": ip, ...CSRF }, tags: { kind: "login" } },
+      { headers: { "Content-Type": "application/json", "X-Real-IP": ip, ...CSRF }, tags: { kind: "login" } },
     );
     if (r.status !== 200) throw new Error(`login ${role} ${r.status}`);
     sessions[role] = r.cookies.dalbit_session[0].value;
@@ -74,12 +74,16 @@ export function setup() {
 export function resident() {
   const t0 = Date.now();
   const qr = QRS[exec.vu.idInTest % QRS.length];
-  const z = http.get(`${BASE}/api/v1/public/zones/${qr}`, { tags: { kind: "read", name: "zone" } });
+  // 시민 한 명 = IP 하나. 150명이 모두 127.0.0.1 이면 같은 IP 10분 20대 한도(새 기기 쿠키 발급·쿠키 없는 접수)에 걸린다.
+  // 로컬 uvicorn 을 TRUST_PROXY_HEADERS=1 로 띄운 run_k6.sh 에서만 읽힌다(운영은 Vercel 이 이 헤더를 덮어쓴다 → 운영 한도는 그대로).
+  const ip = `10.${exec.vu.idInTest % 250}.${exec.vu.iterationInInstance % 250}.1`;
+  const RIP = { "X-Real-IP": ip };
+  const z = http.get(`${BASE}/api/v1/public/zones/${qr}`, { headers: RIP, tags: { kind: "read", name: "zone" } });
   check(z, { "zone 200": (r) => r.status === 200 });
   sleep(1 + Math.random() * 2);
   const key = uuid();
   const body = JSON.stringify({ qr_token: qr, text: TEXTS[exec.vu.idInTest % TEXTS.length] + ` #${exec.vu.idInTest}`, lang: "ko" });
-  const params = { headers: { "Content-Type": "application/json", "Idempotency-Key": key, ...CSRF }, tags: { kind: "write", name: "create" } };
+  const params = { headers: { "Content-Type": "application/json", "Idempotency-Key": key, ...RIP, ...CSRF }, tags: { kind: "write", name: "create" } };
   const c = http.post(`${BASE}/api/v1/public/reports`, body, params);
   check(c, { "create 201": (r) => r.status === 201 });
   if (c.status !== 201) return sleep(Math.max(0, DUR_S - (Date.now() - t0) / 1000 - 15));
@@ -89,12 +93,12 @@ export function resident() {
     check(d, { "dup same code": (r) => r.status === 200 && r.json("public_code") === c.json("public_code") });
   }
   const { public_code: code, status_token: tok } = c.json();
-  http.post(`${BASE}/api/v1/public/reports/${code}/classify?t=${tok}`, null, { headers: CSRF, tags: { kind: "write", name: "classify" } });
+  http.post(`${BASE}/api/v1/public/reports/${code}/classify?t=${tok}`, null, { headers: { ...RIP, ...CSRF }, tags: { kind: "write", name: "classify" } });
   let etag = null;
   const until = t0 + (DUR_S - exec.vu.idInTest * (60 / VUS)) * 1000 - 12000;
   while (Date.now() < until) {
     sleep(3);
-    const h = etag ? { "If-None-Match": etag } : {};
+    const h = etag ? { ...RIP, "If-None-Match": etag } : { ...RIP };
     const s = http.get(`${BASE}/api/v1/public/reports/${code}?t=${tok}`, { headers: h, tags: { kind: "read", name: "status" }, responseCallback: http.expectedStatuses(200, 304) });
     check(s, { "status 200/304": (r) => r.status === 200 || r.status === 304 });
     if (s.headers.Etag) etag = s.headers.Etag;

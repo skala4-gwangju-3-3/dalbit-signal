@@ -229,10 +229,18 @@ def conn(monkeypatch) -> Iterator[psycopg.Connection]:
     monkeypatch.setenv("MAIL_SMTP_PASSWORD", "app-password")
     with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c:
         started = c.execute("select now() as t").fetchone()["t"]
+        # 하루 발송 상한(300)은 mail_outbox 의 지난 하루 done·sending 행 수로 센다. 같은 DB 에서 시험을 반복하면 행이 쌓여 상한에 닿으므로,
+        # 이 시험이 쓸 방(300통)을 지금 쌓인 수 위에 얹는다. 상한을 직접 다루는 시험은 자기 안에서 다시 정한다.
+        used = c.execute(
+            "select count(*) as n from app.mail_outbox where (state = 'done' and sent_at > now() - interval '1 day') "
+            "or (state = 'sending' and claimed_at > now() - interval '1 day')"
+        ).fetchone()["n"]
+        monkeypatch.setattr(mail, "DAILY_SEND_CAP", used + 300)
         c.execute("delete from app.rate_limits where key like 'mail%%' or key like 'newdev%%'")  # 시험은 모두 같은 IP(testclient)라 IP 메일 한도가 쌓인다
         _features(c, True)
         yield c
         _features(c, False)
+        c.execute("update app.mail_outbox set state = 'skipped' where state = 'sending' and claimed_at >= %s", (started,))  # 되돌리지 않은 '보내는 중' 행이 하루 상한에 남지 않게
         c.execute("delete from app.report_contacts where consent_at >= %s", (started,))
         c.execute("update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where created_at >= %s", (started,))
         c.execute("delete from app.rate_limits where key like 'mail%%' or key like 'newdev%%'")

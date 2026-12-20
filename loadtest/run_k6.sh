@@ -24,7 +24,8 @@ PSQL=(psql "host=$SUPABASE_POOLER_HOST port=5432 dbname=postgres user=postgres.$
 START_TS="$("${PSQL[@]}" -c "select now()")"
 QRS="$("${PSQL[@]}" -c "select string_agg(qr_token, ',' order by id) from (select id, qr_token from app.zones where accepting order by id limit 4) z")"
 
-export APP_ENV=local AI_MODE=mock AI_ENV=ci
+# TRUST_PROXY_HEADERS=1: 이 로컬 uvicorn(127.0.0.1)만 X-Real-IP 를 믿는다. k6 가 시민(VU)마다 다른 IP 를 보내 같은 IP 10분 20대 한도에 걸리지 않게 한다.
+export APP_ENV=local AI_MODE=mock AI_ENV=ci TRUST_PROXY_HEADERS=1
 ( cd "$ROOT/api" && exec uv run uvicorn app.main:app --host 127.0.0.1 --port 8765 --workers 4 --log-level warning ) > "$OUT/k6_${LABEL}_uvicorn.log" 2>&1 &
 UV=$!
 trap 'kill $UV 2>/dev/null || true; wait $UV 2>/dev/null || true' EXIT
@@ -55,3 +56,5 @@ echo "k6 rc=$RC" | tee -a "$OUT/k6_${LABEL}_db.txt"
 # 결과 폴더에 세션 값이 남지 않았는지 확인한다(값은 찍지 않는다). 결과 파일은 .gitignore 로 추적되지 않는다
 bash "$ROOT/scripts/scan_secrets_in_results.sh" "$OUT" || echo "경고: 결과 파일에 세션 값이 있다 — 커밋하지 않는다" >&2
 tail -60 "$OUT/k6_${LABEL}_out.txt"
+# k6 임계값을 못 넘기면(RC≠0) 이 스크립트도 실패로 끝낸다(예전에는 항상 0)
+exit "$RC"

@@ -26,9 +26,14 @@ def _load(path: Path) -> None:
 
 for _f in (SECRETS_ENV, SECRETS / "generated.env", SECRETS / "demo_accounts.env"):
     _load(_f)
-os.environ.setdefault("APP_ENV", "test")
-os.environ.setdefault("AI_MODE", "mock")
-os.environ.setdefault("AI_ENV", "ci")
+if os.environ.get("ALLOW_PROD_DB_TESTS") == "1":  # 운영 DB 시험(qa/README_QA.md)은 파일·셸 값을 그대로 쓰되 기본만 채운다
+    os.environ.setdefault("APP_ENV", "test")
+    os.environ.setdefault("AI_MODE", "mock")
+    os.environ.setdefault("AI_ENV", "ci")
+else:  # 그 밖에는 비밀 파일(.env)에 운영 값(APP_ENV=prod·AI_MODE=live)이 있어도 시험은 항상 시험·mock 으로 돈다(setdefault 는 파일 값이 이긴다)
+    os.environ["APP_ENV"] = "test"
+    os.environ["AI_MODE"] = "mock"
+    os.environ["AI_ENV"] = "ci"
 # 웹 푸시: 시험용 VAPID 키를 새로 만들어 쓰고(운영 키를 쓰지 않는다), 실제 푸시 서비스로는 보내지 않는다(PUSH_DRY_RUN).
 from app.domain.push.webpush import generate_vapid_keys  # noqa: E402
 
@@ -137,3 +142,30 @@ def created_reports() -> Iterator[list[str]]:
                 (codes,),
             )
             conn.execute("update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where public_code = any(%s)", (codes,))
+
+
+# 시험은 모두 같은 IP(testclient)로 접수한다 → 접수·메일·새 기기의 IP 카운터(app.rate_limits)가 시험과 실행 사이에 쌓인다.
+# 같은 DB 에서 10분 안에 다시 돌리면(또는 앞 시험이 많이 접수했으면) 접수가 429 로 막혀 메일·접수 시험이 실패했다.
+# 로컬 DB 시험은 매 시험 앞에 이 카운터만 지운다(기기 키 dev:·devday: 는 기기마다 달라 쌓이지 않으므로 두지 않는다).
+# 하루 발송 상한(DAILY_SEND_CAP)은 mail_outbox 행 수로 센다 → 메일 시험의 conn 픽스처가 따로 상한을 올린다(test_reply_mail.py).
+_SHARED_COUNTER_KEYS = ("ip:%", "newdev%", "mail%")  # newdev% 는 newdevc:(쿠키 발급 한도)도 포함한다
+_counter_conn: psycopg.Connection | None = None
+
+
+def reset_shared_counters() -> None:
+    """로컬 DB 일 때만. 운영 DB 시험(ALLOW_PROD_DB_TESTS=1)에서는 아무것도 지우지 않는다."""
+    global _counter_conn
+    url = local_dsn()
+    if url is None:
+        return
+    if _counter_conn is None or _counter_conn.closed:
+        _counter_conn = psycopg.connect(url, autocommit=True)
+    try:
+        _counter_conn.execute("delete from app.rate_limits where key like any(%s)", (list(_SHARED_COUNTER_KEYS),))
+    except psycopg.errors.UndefinedTable:
+        pass  # 마이그레이션 전(DB 가 비어 있음)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_shared_counters() -> None:
+    reset_shared_counters()
