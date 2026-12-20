@@ -4,6 +4,7 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
 import exec from "k6/execution";
+import { sanitizeSummary } from "./summary_scrub.mjs";
 
 const BASE = __ENV.BASE || "http://127.0.0.1:8000";
 const QRS = (__ENV.QRS || "").split(",").filter(Boolean);
@@ -135,4 +136,14 @@ export function staff(data) {
     }
     sleep(period);
   }
+}
+
+// 요약은 setup() 반환값(직원 세션)을 뺀 것만 SUMMARY_OUT 에 쓴다. --summary-export 는 쓰지 않는다(원본이 그대로 나간다).
+export function handleSummary(data) {
+  const clean = sanitizeSummary(data);
+  const out = {};
+  if (__ENV.SUMMARY_OUT) out[__ENV.SUMMARY_OUT] = JSON.stringify(clean, null, 1);
+  const d = (clean.metrics && clean.metrics.http_req_duration && clean.metrics.http_req_duration.values) || {};
+  out.stdout = `http_req_duration p95=${d["p(95)"]} avg=${d.avg}\n`;
+  return out;
 }

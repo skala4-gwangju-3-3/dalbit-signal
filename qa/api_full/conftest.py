@@ -24,6 +24,8 @@ from psycopg.rows import dict_row
 
 ROOT = Path(__file__).resolve().parents[2]  # dalbit-app
 sys.path.insert(0, str(ROOT / "api"))
+sys.path.insert(0, str(ROOT / "scripts"))
+import prod_guard  # noqa: E402  (운영 DB 가드: scripts/prod_guard.py)
 from tests.contract import validate_response, validate_schema
 
 SECRETS_ENV = Path(os.environ.get("DALBIT_SECRETS") or ROOT / ".env")
@@ -49,7 +51,14 @@ for _f in (SECRETS_ENV, SECRETS / "generated.env", SECRETS / "demo_accounts.env"
     _load(_f)
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    """셸에 원격(운영) DB 접속 정보가 있으면 ALLOW_PROD_DB_TESTS=1 없이는 시작하지 않는다(DB 대조·정리가 postgres 권한으로 운영 DB 를 건드린다)."""
+    if msg := prod_guard.refusal():
+        pytest.exit(f"중단: {msg}", returncode=2)
+
+
 def dsn() -> str:
+    prod_guard.require()
     return (
         f"postgresql://postgres.{os.environ['SUPABASE_PROJECT_REF']}:{quote(os.environ['SUPABASE_DB_PASSWORD'], safe='')}"
         f"@{os.environ['SUPABASE_POOLER_HOST']}:5432/postgres?sslmode=require"

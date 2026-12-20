@@ -27,8 +27,10 @@ HERE = Path(__file__).resolve().parent
 API = HERE.parents[1] / "api"
 sys.path.insert(0, str(API))
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[1] / "scripts"))
 
 import dataset_v1 as D  # noqa: E402
+import prod_guard  # noqa: E402  (운영 DB 가드: scripts/prod_guard.py)
 
 from app.adapters import jev, openai  # noqa: E402
 from app.adapters.jev import AiCallError, JevResult  # noqa: E402
@@ -75,6 +77,9 @@ def items() -> list[dict[str, Any]]:
 
 # ---------------------------------------------------------------- 비용 확인
 def db_total() -> float | None:
+    if prod_guard.refusal() is not None:  # 운영 DB 는 ALLOW_PROD_DB_TESTS=1 일 때만 읽는다(없으면 live 는 거부, --ledger-only 로 장부만)
+        print(f"DB 합계를 읽지 않음: {prod_guard.refusal()}")
+        return None
     try:
         import psycopg
         ref, host, pw = os.environ["SUPABASE_PROJECT_REF"], os.environ["SUPABASE_POOLER_HOST"], os.environ["SUPABASE_DB_PASSWORD"]
