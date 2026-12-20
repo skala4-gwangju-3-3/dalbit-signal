@@ -12,7 +12,7 @@ from app.core import appsettings, db
 from app.core.areas import visible_ids, yajang_on
 from app.core.errors import ApiError
 from app.core.http import PUBLIC_SHORT, device_cookie, iso, json_response, sign_did
-from app.core.ratelimit import enforce_mem
+from app.core.ratelimit import enforce_mem, newdev_allow
 from app.domain.demo import synthetic
 from app.domain.mail import service as mail
 
@@ -69,12 +69,17 @@ async def get_public_zone(qr_token: str, request: Request):
             (qr_token, shown),
         )
         row = await cur.fetchone()
+        # 새 기기 쿠키를 무제한으로 내주면 '쿠키를 받은 기기'로 접수해 쿠키 없는 접수의 IP 한도(newdev)를 피할 수 있다.
+        # 쿠키 없는 접수와 같은 카운터에 세고, 한도를 넘으면 쿠키를 주지 않는다(그 기기의 접수는 쿠키 없는 접수로 한도에 걸린다).
+        issue = row is not None and not device_cookie(request) and await newdev_allow(conn, request)
     if row is None:
         raise ApiError(404, "INVALID_QR")
     row["example_texts"] = EXAMPLES
     if device_cookie(request):
         return json_response(row, cache=PUBLIC_SHORT)
     resp = JSONResponse(row, headers={"Cache-Control": "private, no-store"})
+    if not issue:
+        return resp
     secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
     resp.set_cookie("dalbit_did", sign_did(secrets.token_urlsafe(18)), max_age=365 * 86400, httponly=True, secure=secure, samesite="lax", path="/")
     return resp

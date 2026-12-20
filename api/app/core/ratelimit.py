@@ -9,6 +9,8 @@ from app.core import appsettings
 from app.core.errors import ApiError
 from app.core.http import TEAM_COOKIE, client_ip, device_cookie, key_hash, team_cookie_ok
 
+NEW_DEVICE_IP_10M = 20  # 새 기기(쿠키 없는 접수 + 새로 내준 기기 쿠키): 같은 IP 10분 20대(정상 사용자는 첫 접수 뒤 쿠키를 보낸다)
+
 _mem: dict[str, list[float]] = {}  # key -> [window_start, count]
 _blocked_mem = {"count": 0}
 
@@ -33,14 +35,17 @@ def mem_hit(key: str, limit: int, window_s: int) -> tuple[bool, int]:
     return True, 0
 
 
-def enforce_mem(request: Request, scope: str, limit: int, window_s: int, per: str = "ip", fallback: str | None = None) -> None:
-    """per='device': 기기 쿠키로 센다. 쿠키가 없으면 fallback(예: 접수번호)으로 센다.
+def enforce_mem(
+    request: Request, scope: str, limit: int, window_s: int, per: str = "ip", fallback: str | None = None, ident: str | None = None
+) -> None:
+    """ident 를 주면 그 값으로 센다(예: 직원 계정 'u:<id>'). per='device': 기기 쿠키로 센다. 쿠키가 없으면 fallback(예: 접수번호)으로 센다.
     행사장 와이파이는 모두 한 IP라 이 경로에는 IP 한도를 두지 않는다."""
-    did = device_cookie(request)
-    if per == "device":
-        ident = f"d:{did}" if did else f"f:{fallback or client_ip(request)}"
-    else:
-        ident = f"i:{client_ip(request)}"
+    if ident is None:
+        did = device_cookie(request)
+        if per == "device":
+            ident = f"d:{did}" if did else f"f:{fallback or client_ip(request)}"
+        else:
+            ident = f"i:{client_ip(request)}"
     ok, retry = mem_hit(f"{scope}:{ident}", limit, window_s)
     if not ok:
         _blocked_mem["count"] += 1
@@ -90,3 +95,15 @@ async def report_limits(request: Request, did: str | None = None) -> tuple[list[
         h = key_hash(did)
         lims += [(f"dev:{h}", 600, int(cfg["device_10m"])), (f"devday:{h}", 86400, int(cfg["device_day"]))]
     return lims, profile
+
+
+def newdev_key(request: Request) -> str:
+    """새 기기 IP 카운터 키. 쿠키 없는 접수와 새 기기 쿠키 발급이 같은 키를 쓴다(어느 쪽으로 새 기기를 만들어도 한 번씩 센다)."""
+    return f"newdev:{key_hash(client_ip(request))}"
+
+
+async def newdev_allow(conn, request: Request) -> bool:
+    """새 기기 쿠키를 내줘도 되는지(같은 IP 10분 NEW_DEVICE_IP_10M 대 이내). 넘으면 False 이고 호출한 쪽은 쿠키를 주지 않는다."""
+    cur = await conn.execute("select allowed from app.rl_hit(%s, 600, %s)", (newdev_key(request), NEW_DEVICE_IP_10M))
+    r = await cur.fetchone()
+    return r is None or bool(r["allowed"])

@@ -17,7 +17,7 @@ import psycopg
 from fastapi import APIRouter, Header, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core import appsettings, db
+from app.core import appsettings, db, ratelimit
 from app.core.areas import visible_ids
 from app.core.errors import ApiError
 from app.core.http import (
@@ -44,7 +44,6 @@ router = APIRouter()
 QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
 CODE_RE = re.compile(r"^(SS|KD|SD|GR|CD|KM|SO|SM|SR|CS|SB)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$")  # 0092: 기준 5곳 + 달빛야장 6곳(KM SO SM SR CS SB) 접두어(app.reports 제약과 같음)
 TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
-NEW_DEVICE_IP_10M = 20  # 쿠키 없는 접수: 같은 IP 10분 20건(정상 사용자는 첫 접수 뒤 쿠키를 보낸다)
 
 
 class CreateReportRequest(BaseModel):
@@ -148,7 +147,7 @@ async def create_report(
     limits, _profile = await report_limits(request, did)
     if new_did and limits:
         # 쿠키 없이 보내면 요청마다 '새 기기'라 기기 한도가 비어 버린다(S-04). 쿠키 없는 요청만 따로 IP 기준으로 더 좁게 센다.
-        limits.append((f"newdev:{key_hash(client_ip(request))}", 600, NEW_DEVICE_IP_10M))
+        limits.append((ratelimit.newdev_key(request), 600, ratelimit.NEW_DEVICE_IP_10M))
     # 회신 메일(스위치가 꺼져 있으면 보낸 이메일을 버린다 → 예전 흐름 그대로). 주소는 별도 표에만 저장한다.
     email: str | None = None
     if body.reply_email and body.reply_email.strip() and await mail.enabled():
