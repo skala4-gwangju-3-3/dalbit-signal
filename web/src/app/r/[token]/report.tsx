@@ -5,8 +5,8 @@ import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import { type S } from "@/lib/labels";
 import { tooLong } from "@/lib/reason";
-import { load, store, draft } from "@/lib/time";
-import { readMyReports, saveMyReport } from "@/lib/my-reports";
+import { draft } from "@/lib/time";
+import { clearDraft, clearThisDevice, readDraft, readMyReports, saveDraft, saveMyReport } from "@/lib/my-reports";
 import { useLanguage } from "@/components/language";
 import { Public } from "@/components/public";
 import { Button, ErrorState, Wait, TextArea } from "@/components/ui";
@@ -75,9 +75,8 @@ function Form({
   zone: S["PublicZone"];
   cfg: S["PublicConfig"];
 }) {
-  const key = "dalbit.draft." + token;
-  const [value, set] = useState(() => load(key, { text: "", key: "" }));
-  const [my] = useState(() => readMyReports());
+  const [value, set] = useState(() => readDraft(token));
+  const [my, setMy] = useState(() => readMyReports());
   const [receipt, done] = useState<S["CreateReportResponse"]>();
   const [error, fail] = useState<unknown>();
   const [busy, sending] = useState(false);
@@ -115,7 +114,7 @@ function Form({
         }),
       );
       done(r);
-      store(key);
+      clearDraft(token);
       saveMyReport({
         code: r.public_code,
         token: r.status_token,
@@ -171,7 +170,7 @@ function Form({
           onChange={(e) => {
             const next = draft(e.target.value, value);
             set(next);
-            store(key, next);
+            saveDraft(token, next);
             fail(null);
           }}
           hint={
@@ -212,6 +211,19 @@ function Form({
           <a href="/about/data">{t("자세히 보기")}</a>
         </small>
       </form>
+      {(value.text || my.length > 0) && (
+        <button
+          type="button"
+          className="foot"
+          onClick={() => {
+            clearThisDevice(token);
+            set({ text: "", key: "" });
+            setMy([]);
+          }}
+        >
+          {t("이 기기에서 지우기")}
+        </button>
+      )}
       <a className="foot" href="/about/data">
         {t("데이터 출처·개인정보 안내")}
       </a>

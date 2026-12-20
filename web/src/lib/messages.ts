@@ -225,6 +225,10 @@ dict.ko.push("지금은 이 구역에서 민원을 받지 않습니다", "처음
 dict.en.push("This area is not accepting reports right now", "Back to the start page");
 dict.zh.push("目前此区域暂不受理举报", "返回首页");
 dict.ja.push("現在このエリアでは通報を受け付けていません", "最初の画面へ");
+dict.ko.push("이 기기에서 지우기");
+dict.en.push("Clear from this device");
+dict.zh.push("从此设备清除");
+dict.ja.push("この端末から削除");
 export function translate(locale: string) {
   const messages = Object.fromEntries(dict[locale].map((v, i) => ["m" + i, v]));
   const t = createTranslator({ locale, messages });
