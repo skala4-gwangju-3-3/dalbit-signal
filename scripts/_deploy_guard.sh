@@ -6,7 +6,8 @@
 #        Vercel 이 실제로 받는 범위만 본다(배포물 = web·api·vercel.json·.vercel/project.json. 루트의 .omc/ 같은 로컬 도구 폴더는 올라가지 않으므로 막지 않는다).
 #        full    = web/ api/ vercel.json (작업 트리째 올린다)   backend = api/ 와 vercel.json (web 은 git HEAD)   staged = 확인 안 함(HEAD + 지정 파일만)
 #        git status 설정(status.showUntrackedFiles)과 상관없이 새 파일을 모두 본다
-#   1b) 키·비밀 파일: web·api 아래에 추적 중인 .env*(.env.example 제외)·*.env·*.pem·*.key 가 있으면 중단한다.
+#   1b) 키·비밀 파일: web·api 아래에 추적 중인 .env*(.env.example 제외)·*.env·*.pem·*.key·credentials*.json·*service-account*.json·id_rsa*·*.p12 가 있으면 중단한다.
+#        node_modules·.venv 등 의존성·rsync 제외 폴더는 훑지 않는다. 배포 스크립트는 rsync 뒤에 deploy_report_ignored 로 '무시됐지만 올라가는 파일'을 요약한다(이름 규칙 밖의 *.log 같은 것)
 #        .gitignore 로 무시된 같은 이름의 파일은 git status 에 안 보이지만 작업 트리째 올리는 rsync 에 실릴 수 있어서, 스크립트가 rsync 에서 빼고 여기서 알려 준다
 #   1c) .vercel/project.json(체크아웃 폴더마다 따로 있다)과 vercel 명령이 있다. DRY_RUN 도 확인한다
 #   2) HEAD 가 origin/main 과 같다. 다르면 사람이 확인한다: 터미널이면 y 를 묻고, 터미널이 아니면 중단한다(로컬 ref 기준이라 먼저 git fetch 해 둔다)
@@ -43,7 +44,7 @@ deploy_guard() {
   fi
 
   # 키·비밀 파일: 추적 중이면 중단, 무시돼 있으면(올라갈 뻔한 것) 알린다. 기본 이름 판정은 파일 이름만 본다
-  local secretish='(^|/)(\.env[^/]*|[^/]*\.env|[^/]*\.pem|[^/]*\.key)$' tracked_secret="" ignored_secret=""
+  local secretish='(^|/)(\.env[^/]*|[^/]*\.env|[^/]*\.pem|[^/]*\.key|credentials[^/]*\.json|[^/]*service-account[^/]*\.json|id_rsa[^/]*|[^/]*\.p12)$' tracked_secret="" ignored_secret=""
   tracked_secret="$(git -C "$root" ls-files -- web api | grep -E "$secretish" | grep -vE '(^|/)\.env\.example$' || true)"
   if [ -n "$tracked_secret" ]; then
     echo "배포 중단: 키·비밀 파일이 git 에 추적돼 있다(올라갈 수 있다):" >&2
@@ -53,7 +54,9 @@ deploy_guard() {
   fi
   if [ "$mode" != staged ]; then
     local scope="web api"; [ "$mode" = backend ] && scope="api"
-    ignored_secret="$(git -C "$root" ls-files -o -i --exclude-standard -- $scope | grep -E "$secretish" || true)"
+    # 의존성 폴더(node_modules·.venv)와 rsync 가 어차피 빼는 폴더는 알림에서 뺀다(certifi 의 cacert.pem 같은 파일이 20줄을 채워 진짜 키 파일이 묻힌다)
+    local skipdirs='(^|/)(node_modules|\.venv|\.next|test-results|playwright-report|__pycache__|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.schemathesis|tests)/'
+    ignored_secret="$(git -C "$root" ls-files -o -i --exclude-standard -- $scope | grep -vE "$skipdirs" | grep -E "$secretish" || true)"
     [ -n "$ignored_secret" ] && { echo "알림: 무시된 키·비밀 파일이 있다. 배포물에서 뺀다(rsync 제외):" >&2; echo "$ignored_secret" | head -20 >&2; }
   fi
 
@@ -95,4 +98,17 @@ deploy_guard() {
     exit 0
   fi
   echo "배포 확인 통과: 커밋 ${head:0:12} (dirty=$dirty, on_main=$on_main)"
+}
+
+# rsync 가 모은 배포물($1)에 들어간 '무시된(.gitignore) 파일'을 요약한다. 이름 규칙(secretish)으로 걸러지지 않은 것(*.log 등)도 여기서 보인다. 알림일 뿐 종료 코드는 0
+deploy_report_ignored() {
+  local stage="$1" root list n
+  root="$(git rev-parse --show-toplevel)"
+  list="$(cd "$stage" && find web api -type f 2>/dev/null | sort | git -C "$root" check-ignore --stdin 2>/dev/null || true)"
+  [ -n "$list" ] || return 0
+  n="$(printf '%s\n' "$list" | wc -l | tr -d ' ')"
+  echo "알림: .gitignore 로 무시된 파일 ${n}개가 배포물에 들어간다(rsync). 필요 없으면 지우고 다시 배포한다:" >&2
+  printf '%s\n' "$list" | head -20 >&2
+  [ "$n" -gt 20 ] && echo "  … 외 $((n - 20))개" >&2
+  return 0
 }

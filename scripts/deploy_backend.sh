@@ -13,8 +13,9 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/web" "$STAGE/.vercel"
 git archive HEAD web | tar -x -C "$STAGE"
-rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '.pytest_cache' --exclude '.ruff_cache' --exclude '.mypy_cache' --exclude 'tests' --exclude '.env*' --exclude '*.env' --exclude '*.pem' --exclude '*.key' api "$STAGE/"
+rsync -a --exclude '.venv' --exclude '__pycache__' --exclude '.pytest_cache' --exclude '.ruff_cache' --exclude '.mypy_cache' --exclude 'tests' --exclude '.schemathesis' --exclude '.env*' --exclude '*.env' --exclude '*.pem' --exclude '*.key' --exclude 'credentials*.json' --exclude '*service-account*.json' --exclude 'id_rsa*' --exclude '*.p12' api "$STAGE/"
 cp vercel.json "$STAGE/vercel.json"
 cp .vercel/project.json "$STAGE/.vercel/project.json"
+deploy_report_ignored "$STAGE"
 cd "$STAGE"
 vercel deploy --prod --yes "${DEPLOY_ARGS[@]}" 2>&1 | tail -15
