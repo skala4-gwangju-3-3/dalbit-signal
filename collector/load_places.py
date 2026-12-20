@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 import common
 from shp import polygon_wkt, read_zip_shapefile
