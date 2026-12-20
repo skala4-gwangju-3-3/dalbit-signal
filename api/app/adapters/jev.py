@@ -166,11 +166,13 @@ async def classify(report_text: str, timeout_s: float) -> JevResult:
     model = jev_model()
     t0 = time.perf_counter()
     try:
-        async with asyncio.timeout(timeout_s):
+        async with asyncio.timeout(timeout_s + 0.25):  # httpx 의 풀 대기 시간 초과가 먼저 나도록 약간 여유
             r = await get_client().post(
                 jev_url(), json=build_payload(report_text, model),
                 headers={"Authorization": f"Bearer {key}"}, timeout=timeout_s,
             )
+    except httpx.PoolTimeout as e:  # 우리 쪽 연결 풀 대기: provider 장애가 아니다(차단기에 세지 않는다)
+        raise AiCallError("pool_wait") from e
     except (TimeoutError, httpx.TimeoutException) as e:
         raise AiCallError("timeout") from e
     except httpx.HTTPError as e:

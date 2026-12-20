@@ -39,7 +39,7 @@ def normalize(text: str) -> str:
 
 
 # ---------------------------------------------------------------- 개인정보 가림
-_SEP = r"[\s\-.·_/]"
+_SEP = r"[\s\-\u2010-\u2015\u2212.·ㆍ•∙_/()~]"  # 공백·하이픈(전각·en/em 대시 포함)·점·가운뎃점·괄호 등 번호 사이에 끼우는 글자
 _D = r"(?<!\d)"
 _ND = r"(?!\d)"
 
@@ -60,16 +60,16 @@ def _rrn_ok(m: re.Match[str]) -> bool:
 _RRN = re.compile(_D + r"\d{2}[01]\d[0-3]\d" + _SEP + r"{0,3}[1-8]\d{6}" + _ND)
 
 # 휴대전화 010-1234-5678 / 010 1234 5678 / 010.1234.5678 / 01012345678 / 011-123-4567
-_MOBILE = re.compile(_D + r"01[016-9]" + _SEP + r"{0,2}\d{3,4}" + _SEP + r"{0,2}\d{4}" + _ND)
+_MOBILE = re.compile(_D + r"01[016-9]" + _SEP + r"{0,3}\d{3,4}" + _SEP + r"{0,3}\d{4}" + _ND)
 # 한 글자씩 쪼갠 번호: 0 1 0 - 1 2 3 4 - 5 6 7 8
 _MOBILE_SPLIT = re.compile(_D + r"0" + _SEP + r"{0,3}1" + _SEP + r"{0,3}[016-9](?:" + _SEP + r"{0,3}\d){7,8}" + _ND)
 # 지역번호 02-123-4567, 031 123 4567, (02)1234-5678, 070, 1588-1234
 _LAND = re.compile(
-    r"(?<![\d])\(?0(?:2|[3-6][1-5]|70|80|50\d?)\)?" + _SEP + r"{0,2}\d{3,4}" + _SEP + r"{0,2}\d{4}" + _ND
+    r"(?<![\d])\(?0(?:2|[3-6][1-5]|70|80|50\d?)\)?" + _SEP + r"{0,3}\d{3,4}" + _SEP + r"{0,3}\d{4}" + _ND
 )
 _SERVICE = re.compile(_D + r"1[5-9]\d{2}" + _SEP + r"?\d{4}" + _ND)
 # 국가번호 +82 10-1234-5678
-_INTL = re.compile(r"\+\s?82" + _SEP + r"?\(?0?\)?\s?\d{1,2}" + _SEP + r"{0,2}\d{3,4}" + _SEP + r"{0,2}\d{4}" + _ND)
+_INTL = re.compile(r"\+\s?82" + _SEP + r"?\(?0?\)?\s?\d{1,2}" + _SEP + r"{0,3}\d{3,4}" + _SEP + r"{0,3}\d{4}" + _ND)
 _KO_DIGITS = "공영일이삼사오육륙칠팔구"
 _PHONE_KO = re.compile(rf"[공영]\s?일\s?[공영일이삼사오육륙칠팔구](?:\s?[{_KO_DIGITS}]){{7,9}}")
 
@@ -109,7 +109,9 @@ def mask_pii_regex(text: str) -> tuple[str, list[str]]:
             kinds.append(kind)
         return _LABELS[kind]
 
-    t = text or ""
+    # 정규화 먼저: NFKC(전각 숫자·기호)와 다른 문자 체계의 숫자(아랍-인도 등)를 ASCII 로 편다. 호출하는 쪽이 normalize() 를 빼먹어도 가려지게.
+    t = _nfkc(text or "")
+    t = re.sub(r"\d", lambda m: str(unicodedata.digit(m.group(), 0)), t)
     t = _EMAIL.sub(lambda m: put("email"), t)
     t = _RRN.sub(lambda m: put("rrn") if _rrn_ok(m) else m.group(0), t)
     t = _INTL.sub(lambda m: put("phone"), t)

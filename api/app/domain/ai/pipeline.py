@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -22,14 +23,14 @@ from app.core import appsettings, db
 from app.core.errors import ApiError
 from app.domain.ai import breaker, budget, cache, classify, ledger
 from app.domain.ai import mode as ai_mode
-from app.domain.ai.intake import detect_emergency, make_summary_ko
-from app.domain.ai.templates import contains_marker, default_reply, validate_reply
+from app.domain.ai.intake import detect_emergency, make_summary_ko, mask_pii_regex
+from app.domain.ai.templates import _PHONE_LOOSE, contains_marker, default_reply, validate_reply
 
 log = logging.getLogger("dalbit.ai")
 
 FOREIGN_FALLBACK_SUMMARY = "외국어 민원(번역 없음)"
 RETRY_CODES = ("http_429", "http_5xx")
-BREAKER_CODES = ("timeout", "http_429", "http_5xx", "network", "schema", "http_4xx")
+BREAKER_CODES = breaker.COUNTED_CODES  # provider 5xx·시간 초과만(시민 글로 만들 수 있는 스키마·검증·4xx·429 와 풀 대기는 세지 않는다)
 URG_RANK = {"low": 0, "normal": 1, "urgent": 2}
 # 접수 직후 요청이 취소·종료돼 claim만 찍힌 채 굳은 건(요약·분류 시각 없음)을 2분 뒤 다시 집는다. 건당 최대 2번(ai_failed 이벤트 수로 센다).
 STALE_RETRY_MAX = 2
@@ -40,6 +41,10 @@ STALE_SQL = (
 PENDING_SQL = (
     "select id from app.reports where (ai_attempted_at is null or " + STALE_SQL + ") and created_at < now() - interval '20 seconds' "
     "and not is_sandbox and archived_at is null order by created_at limit %s"
+)
+# 직원이 이미 손댄(재배정) 신고·숨김·종결 신고는 늦게 끝난 AI 결과로 덮지 않는다
+LIVE_GUARD = (
+    " and status in ('received','assigned') and not exists (select 1 from app.report_events e where e.report_id = reports.id and e.type = 'reassigned')"
 )
 DEFAULT_REVIEW = {"category_p_min": 0.8, "urgency_p_min": 0.7, "flag_p_min": 0.5}
 
@@ -99,7 +104,7 @@ async def _insert_calls(conn: Any, env: str, report_id: Any, calls: list[CallLog
 
 
 def _ledger(c: CallLog) -> None:
-    if c.provider and c.cost_usd > 0 and c.ok and not c.cache_hit:
+    if c.provider and c.cost_usd > 0 and not c.cache_hit:  # 검증에 걸렸어도 돈이 나간 호출은 장부에 남긴다(ok 여부와 무관)
         ledger.append(c.model, c.tokens_in, c.tokens_out, c.cost_usd)
 
 
@@ -157,6 +162,33 @@ async def _jev_step(
     return None, None, err.code if err else "unknown"
 
 
+def _paid_failure(purpose: str, model: str, e: AiCallError, t0: float) -> CallLog:
+    """실패한 호출의 기록. 응답이 왔다가 검증에 걸린 유료 호출이면 usage 비용을 싣는다."""
+    tin, tout, cost, ms = openai.usage_of(e)
+    return CallLog(purpose, "openai", model, tokens_in=tin, tokens_out=tout, cost_usd=cost, ok=False, error_code=e.code,
+                   latency_ms=ms if ms is not None else int((time.perf_counter() - t0) * 1000))
+
+
+_URL_RE = re.compile(r"https?://|www\.|[a-z0-9-]+\.(?:com|net|org|kr|io|co|me|xyz|info|biz|app|dev)\b", re.IGNORECASE)
+_BRACKET_RE = re.compile(r"[<>]|\[(?!전화번호|주민번호|이메일|차량번호|계좌번호)[^\]]*\]")
+
+
+def check_summary(text: str) -> str | None:
+    """외국어 요약(직원 화면에 그대로 보인다)의 출력 검사. 문제가 있으면 사유 코드, 없으면 None."""
+    t = text or ""
+    if not t.strip() or len(t) > 120:
+        return "length"
+    if _BRACKET_RE.search(t):
+        return "markup"
+    if _URL_RE.search(t):
+        return "url"
+    if mask_pii_regex(t)[1] or _PHONE_LOOSE.search(t):
+        return "pii"
+    if contains_marker(t):
+        return "marker"
+    return None
+
+
 # ---------------------------------------------------------------- 외국어 요약 단계
 async def _summary_step(
     row: dict[str, Any], mode: str, env: str, cfg: dict[str, Any], calls: list[CallLog], puts: list[tuple[bytes, str, str, str, dict[str, Any]]]
@@ -184,16 +216,23 @@ async def _summary_step(
         try:
             out = await classify.summarize_foreign(mode, text, lang, float(cfg.get("luna_summary_timeout_s", 3.0)))
         except AiCallError as e:
-            calls.append(CallLog("summary", "openai", model, ok=False, error_code=e.code, latency_ms=int((time.perf_counter() - t0) * 1000)))
+            c = _paid_failure("summary", model, e, t0)
+            calls.append(c)
+            _ledger(c)
             if e.code in BREAKER_CODES:
                 breaker.record_failure("luna")
-            if e.code in ("no_key", "http_4xx"):
+            if e.code in ("no_key", "http_4xx", "schema"):
                 return None
             continue
         breaker.record_success("luna")
-        c = CallLog("summary", "openai", out.model, tokens_in=out.tokens_in, tokens_out=out.tokens_out, cost_usd=out.cost_usd, latency_ms=out.latency_ms)
+        why = check_summary(out.summary_ko)
+        c = CallLog("summary", "openai", out.model, tokens_in=out.tokens_in, tokens_out=out.tokens_out, cost_usd=out.cost_usd, latency_ms=out.latency_ms,
+                    ok=why is None, error_code=None if why is None else "validator")
         calls.append(c)
         _ledger(c)
+        if why is not None:
+            log.warning("foreign summary rejected: %s", why)  # 요약 글은 로그에 남기지 않는다
+            return None
         puts.append((key, "summary", model, pv, {"summary_ko": out.summary_ko}))
         return out.summary_ko
     return None
@@ -341,10 +380,13 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
     if changed_urg:
         sql += ", ack_due_at = (app.due_times(created_at, %s::app.urgency)).ack_due, action_due_at = (app.due_times(created_at, %s::app.urgency)).action_due, reply_due_at = (app.due_times(created_at, %s::app.urgency)).reply_due"
         params += [res.urgency] * 3
-    sql += " where id = %s"
+    sql += " where id = %s" + LIVE_GUARD
     params.append(row["id"])
     async with db.tx() as conn:
-        await conn.execute(sql, params)
+        cur = await conn.execute(sql, params)
+        if cur.rowcount != 1:  # 그 사이 직원이 재배정·숨김·처리했다 → 결과는 버리고 비용·캐시만 남긴다
+            await _discard(conn, row, env, calls, puts, mode, src)
+            return {"status": "discarded", "ai_source": src, "latency_ms": elapsed}
         await conn.execute(
             "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_classified', 'system', %s)",
             (row["id"], Jsonb({
@@ -361,6 +403,19 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
     return {"status": "ok", "ai_source": src, "latency_ms": elapsed}
 
 
+async def _discard(conn: Any, row: dict[str, Any], env: str, calls: list[CallLog], puts: list[tuple[bytes, str, str, str, dict[str, Any]]],
+                   mode: str, src: str | None) -> None:
+    """늦게 끝난 AI 결과를 버린다. 이미 쓴 호출의 비용·캐시는 남기고, 같은 건을 다시 집지 않게 분류 시각만 찍는다."""
+    await conn.execute("update app.reports set ai_classified_at = coalesce(ai_classified_at, now()) where id = %s", (row["id"],))
+    await conn.execute(
+        "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_classified', 'system', %s)",
+        (row["id"], Jsonb({"source": src, "mode": mode, "discarded": True, "reason": "superseded"})),
+    )
+    for k, purpose, model, pv, result in puts:
+        await cache.put(conn, k, purpose, model, pv, result)
+    await _insert_calls(conn, env, row["id"], calls)
+
+
 async def _save_fallback(
     row: dict[str, Any], env: str, code: str, calls: list[CallLog], summaries: list[str], t0: float,
     reasons: list[str] | None = None, puts: list[tuple[bytes, str, str, str, dict[str, Any]]] | None = None,
@@ -368,12 +423,15 @@ async def _save_fallback(
     reasons = reasons or ["ai_unavailable"] + (["foreign_language"] if row["lang"] != "ko" else [])
     elapsed = int((time.perf_counter() - t0) * 1000)
     async with db.tx() as conn:
-        await conn.execute(
+        cur = await conn.execute(
             "update app.reports set ai_source = 'rule', ai_latency_ms = %s, needs_review = true, "
             "review_reasons = (select coalesce(array_agg(distinct x), '{}') from unnest(review_reasons || %s::text[]) x), "
-            "summary_ko = %s, version = version + 1, updated_at = now() where id = %s",
+            "summary_ko = %s, version = version + 1, updated_at = now() where id = %s" + LIVE_GUARD,
             (elapsed, reasons, summaries[0], row["id"]),
         )
+        if cur.rowcount != 1:  # 직원이 이미 손댔거나 숨긴 신고: 규칙 대체 저장도 덮지 않는다
+            await _discard(conn, row, env, calls, puts or [], "fallback", None)
+            return
         await conn.execute(
             "insert into app.report_events (report_id, type, actor_role, detail) values (%s, 'ai_failed', 'system', %s)",
             (row["id"], Jsonb({"code": code, "latency_ms": elapsed, "reasons": reasons})),
@@ -431,7 +489,9 @@ async def _recheck_suspicious(ids: list[Any]) -> None:
         try:
             out = await openai.recheck(r["text_masked"], 3.0)
         except AiCallError as e:
-            calls.append(CallLog("recheck", "openai", openai.writer_model(), ok=False, error_code=e.code, latency_ms=int((time.perf_counter() - t0) * 1000)))
+            fc = _paid_failure("recheck", openai.writer_model(), e, t0)
+            calls.append(fc)
+            _ledger(fc)
             if e.code in BREAKER_CODES:
                 breaker.record_failure("luna")
             async with db.tx() as conn:
@@ -450,6 +510,13 @@ async def _recheck_suspicious(ids: list[Any]) -> None:
 
 # ---------------------------------------------------------------- draft_reply
 async def draft_reply(report_id: Any, actor_id: Any, kind: str = "final") -> dict[str, Any]:
+    out = await _draft_reply(report_id, actor_id, kind)
+    if out.get("hidden"):
+        raise ApiError(409, "CONFLICT_STATE", "숨긴 신고에는 초안을 만들 수 없어요.")
+    return out
+
+
+async def _draft_reply(report_id: Any, actor_id: Any, kind: str) -> dict[str, Any]:
     if kind not in ("final", "progress"):
         raise ValueError("kind")
     t0 = time.perf_counter()
@@ -480,7 +547,9 @@ async def draft_reply(report_id: Any, actor_id: Any, kind: str = "final") -> dic
             try:
                 res = await openai.draft_reply(row["text_masked"], cat, action, lang, kind, float(cfg.get("luna_timeout_s", 2.5)))
             except AiCallError as e:
-                calls.append(CallLog("draft", "openai", model, ok=False, error_code=e.code, latency_ms=int((time.perf_counter() - t0) * 1000)))
+                fc = _paid_failure("draft", model, e, t0)
+                calls.append(fc)
+                _ledger(fc)
                 if e.code in BREAKER_CODES:
                     breaker.record_failure("luna")
                 raise
@@ -506,7 +575,11 @@ async def draft_reply(report_id: Any, actor_id: Any, kind: str = "final") -> dic
     async with db.tx() as conn:
         # 승인(approve_reply)과 같은 순서로 신고 행을 먼저 잠근다. 안 그러면 초안(replies 행 잠금 → 신고 KEY SHARE)과
         # 승인(신고 FOR UPDATE → replies 행)이 서로 기다려 교착(부하 시험에서 DeadlockDetected 500 재현).
-        await conn.execute("select 1 from app.reports where id = %s for update", (report_id,))
+        cur = await conn.execute("select status::text as status from app.reports where id = %s for update", (report_id,))
+        cur_row = await cur.fetchone()
+        if cur_row is None or cur_row["status"] == "hidden":  # 초안을 만드는 동안 숨겨졌다: 글을 남기지 않는다(이미 쓴 호출 비용만 기록)
+            await _insert_calls(conn, env, report_id, calls)
+            return {"hidden": True}  # 트랜잭션을 커밋해 비용만 남기고, 바깥 draft_reply 가 409 로 바꾼다
         cur = await conn.execute(
             "select id from app.replies where report_id = %s and approved_text is null order by draft_created_at desc nulls last limit 1", (report_id,)
         )

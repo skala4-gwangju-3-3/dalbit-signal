@@ -1,18 +1,20 @@
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from app.core import config, db
+from app.core import config, db, ratelimit
 from app.core.http import iso
 from app.routers.ops import ai_mode
 
 router = APIRouter()
+HEALTH_IP_PER_MIN = 120  # IP 당 분당 상한(감시·대시보드 한 곳이 쓰기엔 넉넉하고, 요청마다 DB 집계를 돌리는 반복 호출은 막는다)
 
 
 @router.get("/api/health")
-async def health() -> JSONResponse:
+async def health(request: Request) -> JSONResponse:
     """상태 확인(세부 값 숨김). DB 한 번에 수집기·예약 작업 상태까지 본다."""
+    ratelimit.enforce_mem(request, "health", HEALTH_IP_PER_MIN, 60)
     now = datetime.now(UTC)
     db_ok = True
     collector = "stale"

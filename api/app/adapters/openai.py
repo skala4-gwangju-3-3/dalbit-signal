@@ -8,7 +8,9 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import time
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -96,6 +98,29 @@ NARRATIVE_SCHEMA = {
 }
 
 
+class PaidCallError(AiCallError):
+    """돈이 이미 나간 호출의 실패(응답은 왔지만 스키마·길이 검사에 걸렸다). usage 를 실어 호출한 쪽이 비용을 기록하게 한다."""
+
+    def __init__(self, code: str, tokens_in: int = 0, tokens_out: int = 0, latency_ms: int | None = None):
+        super().__init__(code)
+        self.tokens_in, self.tokens_out, self.latency_ms = tokens_in, tokens_out, latency_ms
+
+    @property
+    def cost_usd(self) -> float:
+        return cost_usd(self.tokens_in, self.tokens_out)
+
+
+def usage_of(e: BaseException) -> tuple[int, int, float, int | None]:
+    """실패 예외에서 (입력 토큰, 출력 토큰, 비용 USD, 지연 ms). 돈이 나가지 않은 실패(PaidCallError 아님)는 0."""
+    if isinstance(e, PaidCallError):
+        return e.tokens_in, e.tokens_out, e.cost_usd, e.latency_ms
+    return 0, 0, 0.0, None
+
+
+def _bad(res: WriterResult, code: str = "schema") -> PaidCallError:
+    return PaidCallError(code, res.tokens_in, res.tokens_out, res.latency_ms)
+
+
 @dataclass(frozen=True)
 class WriterResult:
     data: dict[str, Any]
@@ -117,8 +142,16 @@ def cost_usd(tokens_in: int, tokens_out: int) -> float:
     return tokens_in * PRICE_IN + tokens_out * PRICE_OUT
 
 
+_DELIM = re.compile(r"<(\s*/?\s*report\b[^>]*)>", re.IGNORECASE)
+
+
+def fence(report: str) -> str:
+    """글 안의 <report>·</report> 표지를 무력화한다(‹ › 로 바꿔 구분자를 닫지 못하게). 전각 꺾쇠(＜＞)도 NFKC 로 먼저 편다."""
+    return _DELIM.sub(lambda m: "‹" + m.group(1) + "›", unicodedata.normalize("NFKC", report))
+
+
 def build_body(instructions: str, report: str, extra: str, schema_name: str, schema: dict[str, Any], max_tokens: int, model: str) -> dict[str, Any]:  # noqa: E501
-    user = (extra + "\n" if extra else "") + f"<report>\n{report}\n</report>"
+    user = (extra + "\n" if extra else "") + f"<report>\n{fence(report)}\n</report>"
     return {
         "model": model, "reasoning": {"effort": "none"}, "max_output_tokens": max_tokens, "instructions": instructions,
         "input": [{"role": "user", "content": user}],
@@ -134,8 +167,10 @@ async def _call(body: dict[str, Any], timeout_s: float) -> WriterResult:
     url = (base.rstrip("/") + "/responses") if base else OPENAI_URL
     t0 = time.perf_counter()
     try:
-        async with asyncio.timeout(timeout_s):
+        async with asyncio.timeout(timeout_s + 0.25):  # httpx 의 풀 대기 시간 초과(timeout_s)가 먼저 나도록 약간 여유를 둔다
             r = await get_client().post(url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=timeout_s)
+    except httpx.PoolTimeout as e:  # 우리 쪽 연결 풀을 기다리다 난 것: provider 장애가 아니다 → 차단기에 세지 않는다
+        raise AiCallError("pool_wait") from e
     except (TimeoutError, httpx.TimeoutException) as e:
         raise AiCallError("timeout") from e
     except httpx.HTTPError as e:
@@ -147,6 +182,7 @@ async def _call(body: dict[str, Any], timeout_s: float) -> WriterResult:
         raise AiCallError("http_5xx", r.status_code)
     if r.status_code >= 400:
         raise AiCallError("http_4xx", r.status_code)
+    usage: dict[str, Any] = {}
     try:
         raw = r.json()
         usage = raw.get("usage") or {}
@@ -158,7 +194,12 @@ async def _call(body: dict[str, Any], timeout_s: float) -> WriterResult:
         if not isinstance(data, dict):
             raise ValueError
     except (ValueError, TypeError, AttributeError) as e:
-        raise AiCallError("schema") from e
+        # 응답은 왔으므로 usage 가 있으면 비용은 나간 것이다 → 실어서 올린다
+        try:
+            tin, tout = int(usage.get("input_tokens", 0) or 0), int(usage.get("output_tokens", 0) or 0)
+        except (ValueError, TypeError, AttributeError):
+            tin = tout = 0
+        raise PaidCallError("schema", tin, tout, ms) from e
     return WriterResult(data, int(usage.get("input_tokens", 0) or 0), int(usage.get("output_tokens", 0) or 0), ms, body["model"])
 
 
@@ -171,7 +212,7 @@ async def draft_reply(masked_text: str, category: str, action: str | None, lang:
     res = await _call(build_body(DRAFT_RULES, masked_text, extra, "reply_draft", DRAFT_SCHEMA, 600, writer_model()), timeout_s)
     d = res.data
     if not isinstance(d.get("text"), str) or not isinstance(d.get("text_ko"), str) or set(d) != {"text", "text_ko"}:
-        raise AiCallError("schema")
+        raise _bad(res)
     return res
 
 
@@ -183,7 +224,7 @@ async def summarize_ko(masked_text: str, lang: str, timeout_s: float) -> WriterR
     )
     s = res.data.get("summary_ko")
     if not isinstance(s, str) or not s.strip() or len(s) > 120:
-        raise AiCallError("schema")
+        raise _bad(res)
     return res
 
 
@@ -192,7 +233,7 @@ async def recheck(masked_text: str, timeout_s: float) -> WriterResult:
     res = await _call(build_body(RECHECK_RULES, masked_text, "", "report_recheck", RECHECK_SCHEMA, 400, writer_model()), timeout_s)
     d = res.data
     if d.get("verdict") not in RECHECK_SCHEMA["properties"]["verdict"]["enum"] or not isinstance(d.get("confidence"), int | float):  # type: ignore[index]
-        raise AiCallError("schema")
+        raise _bad(res)
     return res
 
 
@@ -201,5 +242,5 @@ async def narrate_period(table_json: str, timeout_s: float) -> WriterResult:
     res = await _call(build_body(NARRATIVE_RULES, table_json, "", "period_narrative", NARRATIVE_SCHEMA, 600, writer_model()), timeout_s)
     s = res.data.get("narrative")
     if set(res.data) != {"narrative"} or not isinstance(s, str) or not s.strip():
-        raise AiCallError("schema")
+        raise _bad(res)
     return res

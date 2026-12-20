@@ -184,9 +184,13 @@ def smtp_server(monkeypatch) -> Iterator[socketserver.TCPServer]:
     srv.server_close()
 
 
+def _plain_conf(srv):
+    """평문 가짜 서버용 설정 튜플. smtp_conf() 는 465·587 만 받으므로(L32) 시험에서는 직접 만든다."""
+    return ("127.0.0.1", srv.server_address[1], SENDER, "app-password", SENDER)
+
+
 def test_smtp_send_through_fake_server(smtp_server):
-    conf = mail.smtp_conf()
-    assert conf is not None
+    conf = _plain_conf(smtp_server)
     msgs = [mail.build(_row("final", "ko", "가게에 안내했고 소리를 줄였어요."), SENDER), mail.build(_row("received", "en"), SENDER)]
     assert mail._smtp_send(msgs, conf, None) == [None, None]
     assert len(smtp_server.box) == 2 and len(smtp_server.auth) == 1  # 한 연결·한 번 로그인으로 두 통
@@ -198,12 +202,10 @@ def test_smtp_send_through_fake_server(smtp_server):
 
 
 def test_smtp_send_reports_errors_without_raising(smtp_server, monkeypatch):
-    conf = mail.smtp_conf()
-    assert conf is not None
+    conf = _plain_conf(smtp_server)
     smtp_server.accept_auth = False
     assert mail._smtp_send([mail.build(_row("received"), SENDER)], conf, None) == ["SMTPAuthenticationError"]
-    monkeypatch.setenv("MAIL_SMTP_PORT", "1")  # 아무도 안 듣는 포트
-    assert mail._smtp_send([mail.build(_row("received"), SENDER)] * 2, mail.smtp_conf(), None) == ["ConnectionRefusedError"] * 2
+    assert mail._smtp_send([mail.build(_row("received"), SENDER)] * 2, ("127.0.0.1", 1, SENDER, "app-password", SENDER), None) == ["ConnectionRefusedError"] * 2
     assert smtp_server.box == []
 
 
@@ -536,3 +538,83 @@ async def test_retry_then_fail_and_auto_escalation_and_purge(conn, sent):
             assert await mail.detail_state(ac, rid) is None
     finally:
         await db.close_pool()
+
+
+# ---- 감사 트리아지 (a): 메일 한도·포트 -----------------------------------------
+def test_smtp_plain_port_refused(monkeypatch):
+    """L32: 465·587 이 아닌 포트는 TLS 없이 로그인·발송하게 되므로 설정 오류(None)로 거부한다."""
+    monkeypatch.setenv("MAIL_SMTP_USER", SENDER)
+    monkeypatch.setenv("MAIL_SMTP_PASSWORD", "app-password")
+    for bad in ("25", "2525", "110", "80", "0", "-1"):
+        monkeypatch.setenv("MAIL_SMTP_PORT", bad)
+        assert mail.smtp_conf() is None, bad
+    for good in (465, 587):
+        monkeypatch.setenv("MAIL_SMTP_PORT", str(good))
+        conf = mail.smtp_conf()
+        assert conf is not None and conf[1] == good
+
+
+def _pending_reports(conn: psycopg.Connection, monkeypatch, request, n: int) -> list:
+    """보내지 않고 대기에만 두는 민원 n건(하루 상한 0 으로 접수)."""
+    monkeypatch.setattr(mail, "DAILY_SEND_CAP", 0)
+    codes = [_post(_qr(conn), f"[QA시험] 메일 상한 {i}", reply_email=ADDR, reply_email_consent=True).json()["public_code"] for i in range(n)]
+    rids = [_rid(conn, c) for c in codes]
+    request.addfinalizer(lambda: conn.execute("update app.mail_outbox set state = 'skipped' where report_id = any(%s) and state is null", (rids,)))
+    return rids
+
+
+def _inflight_or_done(conn: psycopg.Connection) -> int:
+    return conn.execute(
+        "select count(*) as n from app.mail_outbox where (state = 'done' and sent_at > now() - interval '1 day') "
+        "or (state = 'sending' and claimed_at > now() - interval '1 day')"
+    ).fetchone()["n"]
+
+
+@local_db
+@pytest.mark.asyncio
+async def test_mail_cap_counts_inflight(conn, sent, monkeypatch, request):
+    """M5(a): 하루 상한은 보낸 것(done)뿐 아니라 보내는 중(sending)도 센다."""
+    rids = _pending_reports(conn, monkeypatch, request, 3)
+    conn.execute("update app.mail_outbox set state = 'sending', claimed_at = now(), attempts = 1 where report_id = %s", (rids[0],))
+    monkeypatch.setattr(mail, "DAILY_SEND_CAP", _inflight_or_done(conn) + 1)  # 방이 한 통만 남았다
+    await db.open_pool()
+    try:
+        res = await mail.dispatch(rids)
+    finally:
+        await db.close_pool()
+    assert res["claimed"] == 1 and len(sent) == 1, res
+
+
+@local_db
+@pytest.mark.asyncio
+async def test_mail_cap_holds_under_concurrent_dispatch(conn, sent, monkeypatch, request):
+    """M5(a): 두 발송이 동시에 와도 상한을 넘겨 선점하지 않는다(계산과 선점이 한 트랜잭션·잠금 안)."""
+    import asyncio
+
+    rids = _pending_reports(conn, monkeypatch, request, 6)
+    monkeypatch.setattr(mail, "DAILY_SEND_CAP", _inflight_or_done(conn) + 2)
+    await db.open_pool()
+    try:
+        a, b = await asyncio.gather(mail.dispatch(rids, limit=6), mail.dispatch(rids, limit=6))
+    finally:
+        await db.close_pool()
+    assert a["claimed"] + b["claimed"] == 2 and len(sent) == 2, (a, b)
+
+
+@local_db
+@pytest.mark.asyncio
+async def test_staff_reply_before_received_mail(conn, sent, monkeypatch, request):
+    """M5(a): 방이 모자라면 '접수됨'(received)보다 직원 회신·진행 안내·이관 메일을 먼저 보낸다."""
+    rids = _pending_reports(conn, monkeypatch, request, 2)
+    # 접수 확인(received)은 이미 id 가 작다. 더 늦게 생긴 직원 회신 메일(progress)을 같은 묶음에 넣는다.
+    conn.execute("insert into app.mail_outbox (report_id, kind) values (%s, 'progress')", (rids[1],))
+    monkeypatch.setattr(mail, "DAILY_SEND_CAP", _inflight_or_done(conn) + 1)
+    await db.open_pool()
+    try:
+        res = await mail.dispatch(rids, limit=10)
+    finally:
+        await db.close_pool()
+    assert res["claimed"] == 1
+    states = {(r["kind"], r["report_id"] == rids[1]): r["state"] for r in conn.execute(
+        "select kind, report_id, state from app.mail_outbox where report_id = any(%s)", (rids,)).fetchall()}
+    assert states[("progress", True)] is not None and states[("received", False)] is None and states[("received", True)] is None
