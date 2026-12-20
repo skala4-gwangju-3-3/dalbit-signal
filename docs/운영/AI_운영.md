@@ -2,9 +2,9 @@
 
 ## 흐름
 접수(AI 없음: 정규화 → 정규식 가림 → 안전 낱말 → 규칙 분류) → `POST …/classify`가 `pipeline.refine_report`를 부른다.
-`refine_report`: 원자적 claim(`ai_attempted_at`, 한 건에 한 번) → 캐시(7일) → 비용 상한 → 회로 차단기 → Jev 1회(1.5초) → 응답 검사 → 사람 확인 조건 → 저장·기한 재계산·묶기·알림.
+`refine_report`: 원자적 claim(`ai_attempted_at`, 한 건에 한 번) → 캐시(7일) → 비용 상한 → 회로 차단기 → Jev 1.5초(접수 직후 요청은 1회, 1분 작업은 429·5xx일 때 1회 더) → 응답 검사 → 사람 확인 조건 → 저장·기한 재계산·묶기·알림.
 외국어는 같은 작업에서 luna 한국어 요약(3초, 1회 재시도). 회신 초안은 `pipeline.draft_reply`(luna 2.5초 → 검사기 → 실패하면 기본 문안).
-1분 작업 `classify_pending`: 20초 지난 미시도 건과, 시도했지만 요약·분류가 없이 2분 넘게 굳은 건(건당 최대 2번 다시, `ai_failed` 이벤트 수로 센다) 최대 20건, 동시 4개, 429·5xx는 2초 뒤 1회 재시도. live에서 manipulation·spam ≥ 0.5인 건은 luna로 다시 보고 판정 코드만 `report_events`에 남긴다(분류는 안 바꿈).
+1분 작업 `classify_pending`: 20초 지난 미시도 건, 시도했지만 요약·분류가 없이 2분 넘게 굳은 건(건당 최대 2번, `ai_failed` 이벤트 수로 센다), AI 쪽 일시 실패(`timeout`·`http_5xx`·`http_429`·`network`·`pool_wait`·`breaker`·`budget`·`cancelled`·`internal`)로 규칙 요약만 저장되고 판정(`ai_flags`)이 없는 건(2분 뒤부터 건당 최대 2번, 해당 코드의 `ai_failed` 이벤트 수로 센다)을 합쳐 최대 20건, 동시 4개, 429·5xx는 2초 뒤 1회 재시도. `off`·`no_key`·스키마 검증 실패처럼 계속되는 원인은 다시 집지 않는다. live에서 manipulation·spam ≥ 0.5인 건은 luna로 다시 보고 판정 코드만 `report_events`에 남긴다(분류는 안 바꿈).
 AI에는 DB의 `text_masked`만 나간다. `ai_calls`·`report_events`·로그에는 본문이 없다.
 
 ## 모드·환경 (환경 변수)
@@ -27,14 +27,14 @@ AI에는 DB의 `text_masked`만 나간다. `ai_calls`·`report_events`·로그�
 - 평가: `cd api && uv run python ../qa/ai/eval.py --mode recorded`(0원) / `--mode live --budget 0.05 --load-env`(장부+DB 누적이 $4.5 넘으면 거부).
 
 ## 늦게 끝난 결과·입력 방어
-- 처리 중에 직원이 재배정(`reassigned` 이벤트)·숨김·종결한 신고는 AI 결과(분류·요약·묶기·규칙 대체 저장)로 덮지 않는다. 결과는 버리고 `ai_classified` 이벤트(`discarded: true`)만 남기며, 이미 쓴 호출 비용·캐시는 기록한다. 숨긴 신고의 회신 초안은 409.
+- 처리 중에 직원이 재배정(`reassigned` 이벤트)·숨김·종결한 신고는 AI 결과(분류·요약·묶기·규칙 대체 저장)로 덮지 않는다. 유형·긴급도·기한·검토 표시·담당은 직원 값을 지킨다. 다만 늦게 도착한 AI 판정(`ai_flags`·확률·모델)과 비어 있던 요약은 저장한다(개인정보 판정이 없으면 가게·둘러보기에 그 민원이 계속 가려지기 때문이다). 숨긴 신고는 결과를 모두 버린다. 어느 쪽이든 `ai_classified` 이벤트(`discarded: true`, `verdict_kept`)를 남기고 이미 쓴 호출 비용·캐시는 기록한다. 숨긴 신고의 회신 초안은 409.
 - 시민 글의 `<report>`·`</report>` 표지는 `‹ ›`로 바꿔 구분자를 닫지 못하게 한다. 외국어 요약 결과는 120자·마크업·URL·전화·표식 낱말 검사를 통과해야 저장·캐시한다.
 - 전화번호 가림은 NFKC·다른 문자 체계 숫자를 먼저 편 뒤, 공백·점·가운뎃점·괄호·대시 변형을 허용한다.
 
 ## 장애 때 (운영 화면 `ai.mode`로 확인)
 | 증상 | 일어나는 일 | 할 일 |
 |---|---|---|
-| Jev 시간 초과·5xx·429 | 그 민원은 규칙 분류 유지 + `ai_unavailable`(상생지원단 확인), `ai_failed` 이벤트 | 보통 둔다. 60초 안 5회 연속이면 60초 동안 AI 건너뜀(자동 복구). 차단기는 provider 5xx·시간 초과만 센다. 스키마·검증 실패·4xx·429와 로컬 연결 풀 대기(`pool_wait`)는 세지 않는다 |
+| Jev 시간 초과·5xx·429 | 그 민원은 일단 규칙 분류 + `ai_unavailable`(상생지원단 확인), `ai_failed` 이벤트. 2분 뒤부터 건당 최대 2번 `classify_pending`이 다시 분류한다 | 보통 둔다(두 번 다 실패하면 규칙 분류로 남는다). 60초 안 5회 연속이면 60초 동안 AI 건너뜀(자동 복구). 차단기는 provider 5xx·시간 초과만 센다. 스키마·검증 실패·4xx·429와 로컬 연결 풀 대기(`pool_wait`)는 세지 않는다 |
 | 계속 실패 | 모든 민원이 규칙 분류 + 상생지원단 확인 | 설정에서 `ai.mode`를 `off`로(또는 `AI_MODE=off`), 원인 해결 뒤 `live` |
 | 비용 상한 | 호출 없이 규칙·기본 문안 | 운영자 승인 없이 상한을 올리지 않는다 |
 | luna 초안 늦음·검사 실패 | 기본 문안(`source=template`) | 정상 동작. 2.5초 넘는 비율이 높으면 기본 문안을 그냥 쓴다 |
