@@ -513,6 +513,19 @@ async def _record(env: str, model: str, ok: bool, code: str | None, tin: int = 0
         log.exception("narrative ai_calls insert failed")
 
 
+HOURLY_AI_MAX = 20  # 최근 1시간에 문장을 만들려고 provider 를 부른 횟수 상한(날짜 키를 바꿔 가며 유료 호출을 끌어내는 것을 막는다)
+
+
+async def _recent_ai_calls() -> int:
+    """최근 1시간 안 리포트 문장용 provider 호출 수(캐시·예산/차단기 거절 행은 제외 — budget.COUNTED_CALLS_SQL)."""
+    async with db.tx() as conn:
+        cur = await conn.execute(
+            "select count(*)::int as n from app.ai_calls where purpose = 'narrative' and created_at > now() - interval '1 hour' and " + budget.COUNTED_CALLS_SQL
+        )
+        row = await cur.fetchone()
+    return int(row["n"]) if row else 0
+
+
 async def _ask_luna(table: dict[str, Any], env: str) -> Narrative:
     model = openai.writer_model()
     if breaker.is_open("luna"):
@@ -527,9 +540,12 @@ async def _ask_luna(table: dict[str, Any], env: str) -> Narrative:
             res = await openai.narrate_period(table_json(table), TIMEOUT_S)
     except (AiCallError, TimeoutError) as e:
         code = e.code if isinstance(e, AiCallError) else "timeout"
-        if code in ("timeout", "http_429", "http_5xx", "network", "schema", "http_4xx"):
+        if code in breaker.COUNTED_CODES:  # provider 5xx·시간 초과만(L30)
             breaker.record_failure("luna")
-        await _record(env, model, False, code, ms=int((time.perf_counter() - t0) * 1000))
+        tin, tout, cost, _ms = openai.usage_of(e)  # 응답은 왔지만 검증에 걸린 유료 호출이면 비용을 남긴다(L10)
+        if cost > 0:
+            ledger.append(model, tin, tout, cost)
+        await _record(env, model, False, code, tin, tout, cost, ms=int((time.perf_counter() - t0) * 1000))
         return Narrative(None, False, "none", code)
     breaker.record_success("luna")
     if res.cost_usd > 0:
@@ -646,6 +662,12 @@ async def _make_live(table: dict[str, Any], h: str, pkey: bytes, model: str, env
             return out
         if age < min_age:  # 15분 안: 숫자가 바뀌었어도 다시 부르지 않는다
             return _reuse_or_template(old_text, table, "fresh")
+    try:
+        if await _recent_ai_calls() >= HOURLY_AI_MAX:  # 새 호출이 필요한 시점에만 센다(캐시 적중은 영향 없음)
+            return _reuse_or_template(old_text, table, "rate_limited")
+    except Exception:  # noqa: BLE001  (세지 못하면 돈이 새지 않게 AI를 부르지 않는다)
+        log.exception("narrative rate check failed")
+        return _from_template(table, "cache_error")
     try:
         claimed = await _store_claim(pkey, model, min_age)
     except Exception:  # noqa: BLE001

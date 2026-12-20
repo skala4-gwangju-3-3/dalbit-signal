@@ -536,6 +536,12 @@ class _Spy:
         monkeypatch.setattr(openai, "narrate_period", fake_narrate)
         monkeypatch.setattr(nr.budget, "ok_low_priority", fake_ok)
         monkeypatch.setattr(nr, "_record", fake_record)
+        self.recent = 0
+
+        async def fake_recent() -> int:
+            return self.recent
+
+        monkeypatch.setattr(nr, "_recent_ai_calls", fake_recent)
 
 
 @pytest.mark.asyncio
@@ -849,3 +855,57 @@ async def test_store_sql_claim_get_put_on_real_db():
         async with db.tx() as conn:
             await conn.execute("delete from app.ai_cache where key = %s", (key,))
         await db.close_pool()
+
+
+# ---------------------------------------------------------------- 감사 트리아지 (a): L10 · L30 · L33 · L15
+@pytest.mark.asyncio
+async def test_invalid_reply_still_recorded_with_cost_narrative(monkeypatch):
+    """L10: 검증에 실패한 유료 응답(스키마)도 usage 비용을 ai_calls 에 남긴다."""
+    spy = _Spy(monkeypatch, exc=openai.PaidCallError("schema", 800, 120))
+    out = await nr.make(_metrics(), FROM, TO)
+    assert out.source == "template" and spy.rows[0][2:4] == (False, "schema")
+    assert spy.rows[0][4:7] == (800, 120, round(openai.cost_usd(800, 120), 8)) and spy.rows[0][6] > 0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("code", ["schema", "http_4xx", "http_429", "network", "pool_wait", "no_key"])
+async def test_narrative_content_failures_do_not_open_breaker(monkeypatch, code):
+    """L30: 문장 만들기의 내용·4xx 실패는 공용 'luna' 차단기를 열지 않는다."""
+    _Spy(monkeypatch, exc=AiCallError(code))
+    for i in range(8):
+        await nr.make(_metrics(), date(2026, 11, 1 + i), date(2026, 11, 2 + i), force=True)
+    assert not breaker.is_open("luna")
+
+
+@pytest.mark.asyncio
+async def test_narrative_5xx_opens_breaker(monkeypatch):
+    _Spy(monkeypatch, exc=AiCallError("http_5xx", 503))
+    for i in range(6):
+        await nr.make(_metrics(), date(2026, 11, 1 + i), date(2026, 11, 2 + i), force=True)
+    assert breaker.is_open("luna")
+
+
+@pytest.mark.asyncio
+async def test_narrative_regen_rate_limited(monkeypatch):
+    """L33: 날짜 키를 바꿔 가며 유료 호출을 끌어내지 못하게, 최근 1시간 안 문장 호출 수에 상한을 둔다."""
+    spy = _Spy(monkeypatch)
+    spy.recent = nr.HOURLY_AI_MAX
+    out = await nr.make(_metrics(), date(2026, 11, 3), date(2026, 11, 9))
+    assert out.source == "template" and out.checked is True and out.reason == "rate_limited" and spy.calls == []
+    spy.recent = nr.HOURLY_AI_MAX - 1
+    out = await nr.make(_metrics(), date(2026, 11, 4), date(2026, 11, 10))
+    assert out.source == "ai" and len(spy.calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_metrics_range_capped(monkeypatch):
+    """L15: 지표 기간은 최대 31일(넘으면 422). 31일은 된다."""
+    async with _client(monkeypatch, feature_on=True) as c:
+        ok = await c.get("/api/v1/metrics/summary", params={"from": "2026-12-01T00:00:00Z", "to": "2027-01-01T00:00:00Z"})
+        long = await c.get("/api/v1/metrics/summary", params={"from": "2026-11-01T00:00:00Z", "to": "2027-01-01T00:00:00Z"})
+        r_ok = await c.get("/api/v1/metrics/report", params={"from": "2026-12-01", "to": "2026-12-31"})
+        r_long = await c.get("/api/v1/metrics/report", params={"from": "2026-12-01", "to": "2027-01-31"})
+        r_year = await c.get("/api/v1/metrics/report", params={"from": "2020-01-01", "to": "2026-12-31"})
+    assert ok.status_code == 200 and r_ok.status_code == 200
+    assert long.status_code == 422 and r_long.status_code == 422 and r_year.status_code == 422
+    assert long.json()["code"] == "VALIDATION_FAILED"

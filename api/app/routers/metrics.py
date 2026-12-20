@@ -24,6 +24,8 @@ BASE_WHERE = (
     " and r.created_at >= %s and r.created_at < %s and (%s or not r.is_synthetic)"
 )
 
+MAX_RANGE_DAYS = 31  # 한 번에 집계하는 기간 상한(넘으면 422): 아주 긴 기간 요청이 DB 집계·새 기간마다 AI 문장을 끌어내지 못하게
+
 HOTSPOT_DAYS = 7
 HOTSPOT_MIN = 3
 HOTSPOT_SQL = (
@@ -109,7 +111,7 @@ async def get_metrics_summary(
     now = datetime.now(UTC)
     to = to or now + timedelta(minutes=1)
     frm = from_ or (to - timedelta(days=15))
-    if frm >= to:
+    if frm >= to or to - frm > timedelta(days=MAX_RANGE_DAYS):
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "from", "reason": "invalid_value"}])
     if area is not None:
         if not _AREA_RE.fullmatch(area) or not await is_visible(area):
@@ -126,7 +128,7 @@ async def get_monthly_report(request: Request, from_: date = Query(alias="from")
     feats = await appsettings.get("features", {}) or {}
     if not feats.get("report_narrative"):
         raise ApiError(404, "NOT_FOUND", "기간 리포트 문장은 꺼져 있어요.")
-    if from_ > to:
+    if from_ > to or (to - from_).days + 1 > MAX_RANGE_DAYS:
         raise ApiError(422, "VALIDATION_FAILED", fields=[{"field": "from", "reason": "invalid_value"}])
     kst = timedelta(hours=9)
     frm = datetime.combine(from_, datetime.min.time(), tzinfo=UTC) - kst
