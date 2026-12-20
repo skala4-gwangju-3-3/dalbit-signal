@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import secrets
 import uuid
 
 import pytest
@@ -25,7 +26,11 @@ async def _set_demo(enabled: bool) -> None:
 
 
 async def _insert(text: str, demo_on: bool) -> str:
-    code = "SS2-T" + uuid.uuid4().hex[:3].upper()
+    # 3자리 16진수(4096가지)는 지난 시험이 남긴 행과 겹쳐 가끔 UniqueViolation 이 났다 → 허용 문자 32개로 넓히고, 이미 있으면 다시 뽑는다
+    while True:
+        code = "SS2-T" + "".join(secrets.choice("0123456789ABCDEFGHJKMNPQRSTVWXYZ") for _ in range(3))
+        if not await _q("select 1 from app.reports where public_code = %s", code):
+            break
     await _set_demo(demo_on)
     try:
         await _q(CODE_SQL, code, text)
