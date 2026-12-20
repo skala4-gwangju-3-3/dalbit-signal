@@ -30,6 +30,7 @@ router = APIRouter()
 QR_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
 CODE_RE = re.compile(r"^(SS|KD|SD|GR|CD|KM|SO|SM|SR|CS|SB)[1-9]-[0-9A-HJKMNP-TV-Z]{4}$")  # 0092: 기준 5곳 + 달빛야장 6곳(KM SO SM SR CS SB) 접두어(app.reports 제약과 같음)
 TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
+NEW_DEVICE_IP_10M = 20  # 쿠키 없는 접수: 같은 IP 10분 20건(정상 사용자는 첫 접수 뒤 쿠키를 보낸다)
 
 
 class CreateReportRequest(BaseModel):
@@ -124,6 +125,9 @@ async def create_report(
     did = did or new_did
     dh = device_hash(did) if did else None
     limits, _profile = await report_limits(request, did)
+    if new_did and limits:
+        # 쿠키 없이 보내면 요청마다 '새 기기'라 기기 한도가 비어 버린다(S-04). 쿠키 없는 요청만 따로 IP 기준으로 더 좁게 센다.
+        limits.append((f"newdev:{key_hash(client_ip(request))}", 600, NEW_DEVICE_IP_10M))
     # 회신 메일(스위치가 꺼져 있으면 보낸 이메일을 버린다 → 예전 흐름 그대로). 주소는 별도 표에만 저장한다.
     email: str | None = None
     if body.reply_email and body.reply_email.strip() and await mail.enabled():
@@ -262,10 +266,14 @@ async def classify_report(public_code: str, request: Request, t: str | None = No
     enforce_mem(request, "classify", 600, 600)
     _check_code_token(public_code, t)
     async with db.tx() as conn:
-        cur = await conn.execute("select id from app.reports where public_code = %s and archived_at is null", (public_code,))
+        cur = await conn.execute("select id, ai_attempted_at from app.reports where public_code = %s and archived_at is null", (public_code,))
         row = await cur.fetchone()
     if row is None:
         raise ApiError(404, "NOT_FOUND")
+    if row["ai_attempted_at"] is not None:
+        return no_content()  # 건당 AI 1회(S-09): 이미 시도했으면 AI·예산을 건드리지 않는다. 굳은 건은 classify_pending 이 다시 집는다
+    # 아직 안 한 건도 같은 접수번호로 반복 호출하지 못하게 DB로 센다(인스턴스 메모리 한도는 함수 인스턴스마다 따로라 믿을 수 없다)
+    await enforce_db(request, "classify", 5, 600, per="device", fallback=public_code)
     try:
         from app.domain.ai import pipeline
 

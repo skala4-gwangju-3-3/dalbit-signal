@@ -227,13 +227,13 @@ def conn(monkeypatch) -> Iterator[psycopg.Connection]:
     monkeypatch.setenv("MAIL_SMTP_PASSWORD", "app-password")
     with psycopg.connect(DSN, autocommit=True, row_factory=dict_row) as c:
         started = c.execute("select now() as t").fetchone()["t"]
-        c.execute("delete from app.rate_limits where key like 'mail%%'")  # 시험은 모두 같은 IP(testclient)라 IP 메일 한도가 쌓인다
+        c.execute("delete from app.rate_limits where key like 'mail%%' or key like 'newdev%%'")  # 시험은 모두 같은 IP(testclient)라 IP 메일 한도가 쌓인다
         _features(c, True)
         yield c
         _features(c, False)
         c.execute("delete from app.report_contacts where consent_at >= %s", (started,))
         c.execute("update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where created_at >= %s", (started,))
-        c.execute("delete from app.rate_limits where key like 'mail%%'")
+        c.execute("delete from app.rate_limits where key like 'mail%%' or key like 'newdev%%'")
 
 
 @pytest.fixture
