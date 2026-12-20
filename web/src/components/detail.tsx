@@ -22,6 +22,7 @@ import {
   type S,
 } from "@/lib/labels";
 import { recommendedOwner } from "@/lib/handoff";
+import { lateFailureToast } from "@/lib/late-failure";
 import { forgetReplyDraft, rememberReplyDraft, restoreReplyDraft, type ReplyDraft } from "@/lib/reply-draft";
 import { ReplyMailStatus } from "@/components/reply-email";
 import { dateClock, receivedAt, interval } from "@/lib/time";
@@ -66,7 +67,7 @@ export function useAction(id: string) {
       if (!late) fail({ error: e, where });
       // 창을 닫은 뒤에 난 실패는 다음에 연 창이나 회신 칸에 그리지 않고, 어느 작업이 왜 실패했는지 토스트로만 알린다(409는 아래 토스트가 맡는다).
       else if (!(e instanceof Problem && e.status === 409))
-        toast(`${what || "저장"}: 저장하지 못했어요. ${e instanceof Error ? e.message : "잠시 뒤 다시 시도해 주세요"}`);
+        toast(lateFailureToast(what, e));
       if (e instanceof Problem && e.status === 409) {
         // 서버가 이유를 준 409(CONFLICT_STATE)는 그 문구를, 이미 끝난 일(ALREADY_DONE)은 기존 문구를 쓴다.
         toast(e.info?.code !== "ALREADY_DONE" && e.info?.message ? e.info.message : "이미 처리된 민원입니다");
