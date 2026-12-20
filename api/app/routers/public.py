@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from app.core import appsettings, db
 from app.core.areas import visible_ids, yajang_on
 from app.core.errors import ApiError
-from app.core.http import PUBLIC_SHORT, iso, json_response
+from app.core.http import PUBLIC_SHORT, device_cookie, iso, json_response, sign_did
 from app.core.ratelimit import enforce_mem
 from app.domain.demo import synthetic
 from app.domain.mail import service as mail
@@ -72,11 +72,11 @@ async def get_public_zone(qr_token: str, request: Request):
     if row is None:
         raise ApiError(404, "INVALID_QR")
     row["example_texts"] = EXAMPLES
-    if request.cookies.get("dalbit_did"):
+    if device_cookie(request):
         return json_response(row, cache=PUBLIC_SHORT)
     resp = JSONResponse(row, headers={"Cache-Control": "private, no-store"})
     secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
-    resp.set_cookie("dalbit_did", secrets.token_urlsafe(18), max_age=365 * 86400, httponly=True, secure=secure, samesite="lax", path="/")
+    resp.set_cookie("dalbit_did", sign_did(secrets.token_urlsafe(18)), max_age=365 * 86400, httponly=True, secure=secure, samesite="lax", path="/")
     return resp
 
 

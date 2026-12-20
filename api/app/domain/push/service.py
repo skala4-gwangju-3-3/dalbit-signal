@@ -31,6 +31,7 @@ IMMEDIATE_BUDGET_S = 4.0  # 요청 안 즉시 발송 상한(넘으면 cron 이 �
 MAX_FAILS = 5
 CONCURRENCY = 16
 STALE_MIN = 30  # 만든 지 30분 넘은 미발송 알림은 건너뜀
+RECLAIM_MIN = 10  # 선점(sending)한 지 10분 넘도록 끝나지 않은 행은 죽은 발송으로 보고 다시 집는다(P2). 선점 시각은 pushed_at(열 추가 없음)
 
 ALLOWED_HOSTS = frozenset({"fcm.googleapis.com", "updates.push.services.mozilla.com"})
 ALLOWED_SUFFIXES = (".push.apple.com", ".push.services.mozilla.com", ".notify.windows.com")
@@ -207,6 +208,8 @@ async def _send_one(client: httpx.AsyncClient, sem: asyncio.Semaphore, k: tuple[
             return classify(r.status_code)
         except (TimeoutError, httpx.HTTPError):
             return "fail"
+        except (httpx.InvalidURL, ValueError):  # httpx 가 거부하는 저장 주소·헤더: 한 건 때문에 같은 묶음 전체가 멈추지 않게, 못 쓰는 구독으로 치운다(M6)
+            return "gone"
 
 
 def _client() -> httpx.AsyncClient:
@@ -256,17 +259,19 @@ async def apply_results(conn: Any, results: dict[int, str]) -> dict[str, int]:
 
 CLAIM_N = """
 with c as (select id from app.notifications
-            where push_state is null and voided_at is null and created_at > now() - make_interval(mins => %(stale)s)
+            where (push_state is null or (push_state = 'sending' and coalesce(pushed_at, created_at) < now() - make_interval(mins => %(reclaim)s)))
+              and voided_at is null and created_at > now() - make_interval(mins => %(stale)s)
               and (%(rids)s::uuid[] is null or report_id = any(%(rids)s::uuid[]))
             order by id limit %(lim)s for update skip locked)
-update app.notifications n set push_state = 'sending' from c where n.id = c.id returning n.id
+update app.notifications n set push_state = 'sending', pushed_at = now() from c where n.id = c.id returning n.id
 """
 CLAIM_R = """
 with c as (select id from app.resident_pushes
-            where push_state is null and created_at > now() - make_interval(mins => %(stale)s)
+            where (push_state is null or (push_state = 'sending' and coalesce(pushed_at, created_at) < now() - make_interval(mins => %(reclaim)s)))
+              and created_at > now() - make_interval(mins => %(stale)s)
               and (%(rids)s::uuid[] is null or report_id = any(%(rids)s::uuid[]))
             order by id limit %(lim)s for update skip locked)
-update app.resident_pushes x set push_state = 'sending' from c where x.id = c.id returning x.id
+update app.resident_pushes x set push_state = 'sending', pushed_at = now() from c where x.id = c.id returning x.id
 """
 STAFF_SQL = """
 select n.id, n.kind, n.report_id, n.count, n.starts_at, n.ends_at, n.dedupe_key,
@@ -298,14 +303,18 @@ async def dispatch(report_ids: Iterable[UUID | str] | None = None, *, budget_s: 
     assert k is not None
     deadline = time.monotonic() + budget_s if budget_s else None
     rids = [str(x) for x in report_ids] if report_ids is not None else None
-    params = {"stale": STALE_MIN, "rids": rids, "lim": limit}
+    params = {"stale": STALE_MIN, "reclaim": RECLAIM_MIN, "rids": rids, "lim": limit}
     async with db.tx() as conn:
         if rids is None:  # cron 때만: 오래된 미발송은 건너뜀
             await conn.execute(
-                "update app.notifications set push_state = 'skipped' where push_state is null and created_at <= now() - make_interval(mins => %s)", (STALE_MIN,)
+                "update app.notifications set push_state = 'skipped' where created_at <= now() - make_interval(mins => %s)"
+                " and (push_state is null or (push_state = 'sending' and coalesce(pushed_at, created_at) < now() - make_interval(mins => %s)))",
+                (STALE_MIN, RECLAIM_MIN),
             )
             await conn.execute(
-                "update app.resident_pushes set push_state = 'skipped' where push_state is null and created_at <= now() - make_interval(mins => %s)", (STALE_MIN,)
+                "update app.resident_pushes set push_state = 'skipped' where created_at <= now() - make_interval(mins => %s)"
+                " and (push_state is null or (push_state = 'sending' and coalesce(pushed_at, created_at) < now() - make_interval(mins => %s)))",
+                (STALE_MIN, RECLAIM_MIN),
             )
         nids = [int(r["id"]) for r in await (await conn.execute(CLAIM_N, params)).fetchall()]
         pids = [int(r["id"]) for r in await (await conn.execute(CLAIM_R, params)).fetchall()]

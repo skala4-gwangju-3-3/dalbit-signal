@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import secrets
 import uuid
@@ -405,10 +406,10 @@ def test_staff_subscribe_ssrf_test_push_and_cleanup_rules(client, duty, merchant
     endpoints.append(ep)
     r = duty.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": _sub_keys()})
     assert r.status_code == 204
-    # 같은 기기로 가게 계정이 로그인하면 주인이 바뀐다(한 endpoint 한 주인)
-    assert merchant.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": _sub_keys()}).status_code == 204
+    # 다른 직원이 이미 쓰는 endpoint 는 가로챌 수 없다(L36). 기기를 넘기려면 이전 계정이 로그아웃·해제(구독 삭제)해야 한다.
+    assert merchant.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": _sub_keys()}).status_code == 409
     owner = _db("select p.role::text from app.push_subscriptions s join app.profiles p on p.user_id = s.user_id where s.endpoint = %s", (ep,))
-    assert owner == [("merchant",)]
+    assert owner == [("duty",)]
     assert duty.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": _sub_keys()}).status_code == 204
 
     # 시험 알림: 성공 → 보낸 요청이 aes128gcm·VAPID 모양
@@ -653,3 +654,98 @@ def test_test_payload_opens_role_home():
     assert test_payload("gu")["url"] == "/ops"
     assert test_payload("duty")["url"] == "/m"
     assert test_payload("merchant")["url"] == "/m"
+
+
+# ---- 2차 보완 core: L36(endpoint 가로채기)·P2(sending 에 굳은 행) ---------------------------
+@needs_db
+def test_push_endpoint_takeover_rejected(duty, merchant, endpoints):
+    ep = _fake_endpoint()
+    endpoints.append(ep)
+    assert duty.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": _sub_keys()}).status_code == 204
+    k2 = _sub_keys()
+    r = merchant.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": k2})
+    assert r.status_code == 409
+    validate_response("addPushSubscription", 409, r.json())
+    row = _db("select p.role::text, s.p256dh from app.push_subscriptions s join app.profiles p on p.user_id = s.user_id where s.endpoint = %s", (ep,))
+    assert row[0][0] == "duty" and row[0][1] != k2["p256dh"]  # 주인도 키도 그대로
+    # 로그아웃으로 이전 계정이 구독을 지운 뒤에는 다른 계정이 등록할 수 있다
+    assert _delete(duty, "/api/v1/push/subscriptions", {"endpoint": ep}).status_code == 204
+    assert merchant.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": k2}).status_code == 204
+    assert _db("select p.role::text from app.push_subscriptions s join app.profiles p on p.user_id = s.user_id where s.endpoint = %s", (ep,)) == [("merchant",)]
+
+
+@needs_db
+def test_same_user_resubscribe_ok(duty, endpoints):
+    ep = _fake_endpoint()
+    endpoints.append(ep)
+    assert duty.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": _sub_keys()}).status_code == 204
+    k2 = _sub_keys()
+    assert duty.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": k2}).status_code == 204
+    assert _db("select p256dh from app.push_subscriptions where endpoint = %s", (ep,)) == [(k2["p256dh"],)]
+
+
+@needs_db
+def test_push_endpoint_of_deactivated_owner_can_be_taken(duty, merchant, endpoints):
+    ep = _fake_endpoint()
+    endpoints.append(ep)
+    assert duty.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": _sub_keys()}).status_code == 204
+    uid = _db("select user_id::text from app.push_subscriptions where endpoint = %s", (ep,))[0][0]
+    _db("update app.profiles set active = false where user_id = %s", (uid,))
+    try:
+        assert merchant.post("/api/v1/push/subscriptions", json={"endpoint": ep, "keys": _sub_keys()}).status_code == 204
+    finally:
+        _db("update app.profiles set active = true where user_id = %s", (uid,))
+
+
+@needs_db
+def test_stuck_sending_rows_reclaimed(conn):
+    """선점 뒤 프로세스가 죽어 'sending' 에 굳은 행은 10분 뒤 다시 집힌다. 방금 선점한 행은 그대로 둔다(중복 발송 방지)."""
+    rid = _report(conn, "KD-2", datetime.now(KST), is_test=True)
+    ids = {}
+    for tag, at, kind in (("fresh", "now() - interval '1 minute'", "ack_overdue"), ("stuck", "now() - interval '15 minutes'", "action_overdue"), ("legacy", "null", "escalated")):  # legacy: 선점 시각이 없는 예전 굳은 행
+        nid = _notif(conn, rid, kind, "duty")
+        conn.execute(f"update app.notifications set push_state = 'sending', pushed_at = {at}, created_at = now() - interval '12 minutes' where id = %s", (nid,))
+        ids[tag] = nid
+    got = {int(r[0]) for r in conn.execute(push.CLAIM_N, {"stale": push.STALE_MIN, "reclaim": push.RECLAIM_MIN, "rids": [rid], "lim": 50}).fetchall()}
+    assert ids["stuck"] in got and ids["legacy"] in got and ids["fresh"] not in got
+    # 집은 행은 선점 시각이 새로 찍혀 바로 다시 집히지 않는다
+    again = {int(r[0]) for r in conn.execute(push.CLAIM_N, {"stale": push.STALE_MIN, "reclaim": push.RECLAIM_MIN, "rids": [rid], "lim": 50}).fetchall()}
+    assert not (again & got)
+
+
+@needs_db
+def test_stuck_resident_sending_rows_reclaimed(conn):
+    rid = _report(conn, "KD-2", datetime.now(KST), is_test=True)
+    conn.execute("insert into app.resident_pushes (report_id, kind, push_state, pushed_at) values (%s, 'final', 'sending', now() - interval '15 minutes')", (rid,))
+    conn.execute("insert into app.resident_pushes (report_id, kind, push_state, pushed_at) values (%s, 'progress', 'sending', now())", (rid,))
+    got = conn.execute(push.CLAIM_R, {"stale": push.STALE_MIN, "reclaim": push.RECLAIM_MIN, "rids": [rid], "lim": 50}).fetchall()
+    kinds = {r[0] for r in conn.execute("select kind from app.resident_pushes where id = any(%s)", ([int(r[0]) for r in got],)).fetchall()}
+    assert kinds == {"final"}
+
+
+# ---- M6 ---------------------------------------------------------------------------
+def test_bad_endpoint_does_not_abort_batch(monkeypatch):
+    good, bad = _fake_endpoint(), _fake_endpoint()
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if str(req.url) == bad:
+            raise httpx.InvalidURL("rejected by httpx")
+        return httpx.Response(201)
+
+    monkeypatch.setattr(push, "TRANSPORT", httpx.MockTransport(handler))
+    pl = {"title": "t", "body": "b", "tag": "x", "url": "/"}
+    msgs = [{"sid": i, "endpoint": ep, **_sub_keys(), "payload": pl, "urgency": "normal", "ttl": 60} for i, ep in ((1, good), (2, bad))]
+    out = asyncio.run(push.send_messages(msgs, push.keys() or ("a", "b", "c")))
+    assert out == {1: "ok", 2: "gone"}
+
+
+def test_value_error_from_client_is_gone(monkeypatch):
+    ep = _fake_endpoint()
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        raise ValueError("bad header")
+
+    monkeypatch.setattr(push, "TRANSPORT", httpx.MockTransport(handler))
+    pl = {"title": "t", "body": "b", "tag": "x", "url": "/"}
+    out = asyncio.run(push.send_messages([{"sid": 1, "endpoint": ep, **_sub_keys(), "payload": pl, "urgency": "normal", "ttl": 60}], push.keys() or ("a", "b", "c")))
+    assert out == {1: "gone"}

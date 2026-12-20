@@ -98,7 +98,7 @@ paths:
       operationId: getPublicZone
       x-roles: [public]
       summary: QR 토큰으로 구역 이름 받기
-      description: 처음 부를 때 기기 쿠키 `dalbit_did`(HttpOnly, 1년)를 심는다.
+      description: 처음 부를 때 기기 쿠키 `dalbit_did`(HttpOnly, 1년, 값은 `<id>.<서명>`)를 심는다. 서명이 맞지 않는 쿠키는 없는 것으로 본다.
       security: []
       parameters:
         - $ref: '#/components/parameters/QrToken'
@@ -756,7 +756,7 @@ paths:
       tags: [staff]
       operationId: addPushSubscription
       x-roles: [merchant, duty, ops, gu]
-      summary: 이 기기를 내 알림 받을 곳으로 등록(같은 endpoint면 주인·키를 갱신)
+      summary: 이 기기를 내 알림 받을 곳으로 등록(같은 사용자가 같은 endpoint를 다시 등록하면 키를 갱신, 다른 직원이 쓰는 endpoint는 409)
       parameters:
         - $ref: '#/components/parameters/CsrfHeader'
       requestBody:

@@ -101,11 +101,18 @@ def unseal_session(value: str) -> dict[str, Any] | None:
 
 
 # ---- JWT ------------------------------------------------------------------
+JWKS_LIFESPAN_S = 3600  # 받은 키 집합을 이만큼 쓴다. 지나면 다시 받아 폐기된 키가 빠진다
+JWKS_MIN_INTERVAL_S = 30  # 모르는 kid 때문에 JWKS 를 다시 받는 일은 kid 와 상관없이 클라이언트 하나에서 이 간격보다 잦지 않다
+
+
 def _jwks() -> jwt.PyJWKClient:
+    """cache_keys=False: 키별 캐시(lru)는 만료가 없어 JWKS 에서 빠진(폐기된) 서명 키를 인스턴스가 사는 동안 계속 믿는다(L04).
+    집합 캐시(1시간)만 쓰면 갱신 때 폐기된 kid 가 사라져 거절된다. 모르는 kid 의 강제 재요청은 PyJWT(2.15.1 고정)의
+    cooldown_duration 이 전역 30초 간격으로 묶는다(L05). 부정 캐시(_bad_kids)는 같은 kid 반복만 막는다."""
     global _jwk_client
     if _jwk_client is None:
         url = os.environ["SUPABASE_URL"].rstrip("/") + "/auth/v1/.well-known/jwks.json"
-        _jwk_client = jwt.PyJWKClient(url, cache_keys=True, lifespan=3600, timeout=5)
+        _jwk_client = jwt.PyJWKClient(url, cache_keys=False, lifespan=JWKS_LIFESPAN_S, timeout=5, cooldown_duration=JWKS_MIN_INTERVAL_S)
     return _jwk_client
 
 

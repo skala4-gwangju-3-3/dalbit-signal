@@ -20,7 +20,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core import appsettings, db
 from app.core.areas import visible_ids
 from app.core.errors import ApiError
-from app.core.http import CROCKFORD, client_ip, device_hash, iso, json_response, key_hash, no_content, status_token, token_ok
+from app.core.http import (
+    CROCKFORD,
+    client_ip,
+    device_cookie,
+    device_hash,
+    iso,
+    json_response,
+    key_hash,
+    no_content,
+    sign_did,
+    status_token,
+    token_ok,
+)
 from app.core.ratelimit import enforce_db, enforce_mem, report_limits, rl_headers
 from app.domain.ai.intake import detect_emergency, mask_pii_regex, normalize, rule_classify
 from app.domain.mail import service as mail
@@ -127,7 +139,7 @@ async def create_report(
     emergency = detect_emergency(text)
     rule = rule_classify(masked)
     body_hash = hashlib.sha256(f"{body.qr_token}|{body.lang}|{text}".encode()).digest()
-    did = request.cookies.get("dalbit_did")
+    did = device_cookie(request)  # 서명이 틀린 쿠키는 없는 것으로 본다 → 아래에서 새 기기로 취급(newdev IP 한도)
     # 기기 쿠키가 없으면 여기서 만든다. 구역 조회(GET zones)는 CDN이 캐시하므로(public, s-maxage) 캐시 적중 응답에는
     # Set-Cookie가 없다 → 새 기기가 쿠키 없이 접수까지 오면 기기 한도가 빠진다(운영 실측). 첫 접수부터 센다.
     new_did = None if did else secrets.token_urlsafe(18)
@@ -148,7 +160,7 @@ async def create_report(
     # 메일 한도(팀 기기는 없음): 같은 이메일 하루 5건, 같은 IP 한 시간 60건. 주소·IP 대신 해시로 센다.
     # 넘으면 민원은 그대로 받고 메일만 보내지 않는다(남이 그 주소로 먼저 채워도 진짜 민원이 막히지 않게).
     mail_limits = (
-        [(f"mail:{key_hash(email.lower())}", 86400, mail.EMAIL_DAILY_LIMIT), (f"mailip:{key_hash(client_ip(request))}", 3600, mail.EMAIL_IP_HOURLY_LIMIT)]
+        [(f"mail:{key_hash(_mail_cap_addr(email))}", 86400, mail.EMAIL_DAILY_LIMIT), (f"mailip:{key_hash(client_ip(request))}", 3600, mail.EMAIL_IP_HOURLY_LIMIT)]
         if email and limits else []
     )
 
@@ -256,11 +268,20 @@ async def create_report(
     return _with_did(json_response(_create_body(row["public_code"], row["created_at"], row["reply_due_at"], row["emergency_notice"], bool(email)), 201), request, new_did)
 
 
+def _mail_cap_addr(email: str) -> str:
+    """메일 한도 키용 정규화 주소(L16): 소문자, `+태그` 제거, gmail 은 점도 제거(googlemail.com 은 gmail.com)."""
+    local, _, domain = email.strip().lower().rpartition("@")
+    local = local.split("+", 1)[0]
+    if domain in ("gmail.com", "googlemail.com"):
+        domain, local = "gmail.com", local.replace(".", "")
+    return f"{local}@{domain}"
+
+
 def _with_did(resp: Response, request: Request, new_did: str | None) -> Response:
     """쿠키가 없던 기기에 기기 쿠키를 심는다(구역 조회와 같은 속성)."""
     if new_did:
         secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
-        resp.set_cookie("dalbit_did", new_did, max_age=365 * 86400, httponly=True, secure=secure, samesite="lax", path="/")
+        resp.set_cookie("dalbit_did", sign_did(new_did), max_age=365 * 86400, httponly=True, secure=secure, samesite="lax", path="/")
     return resp
 
 

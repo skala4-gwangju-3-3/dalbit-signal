@@ -60,13 +60,19 @@ async def add_push_subscription(body: PushSubscriptionIn, request: Request, p: P
     _rate(p, "pushsub", 30, 600)
     _check_sub(body)
     async with db.tx() as conn:
-        # 같은 endpoint 면 주인·키를 바꾼다(한 휴대폰으로 로그인을 바꾼 경우). 직원 기기는 10대까지(오래된 것부터 지움).
-        await conn.execute(
+        # 같은 endpoint 를 같은 사용자가 다시 등록하면 키만 갱신한다. 다른 직원이 이미 쓰는 endpoint 는 가로챌 수 없다(L36):
+        # 기존 주인이 활성 계정이면 갱신하지 않고 409. 기기를 넘기려면 이전 계정이 로그아웃·알림 끄기로 구독을 먼저 지운다.
+        # 직원 기기는 10대까지(오래된 것부터 지움).
+        cur = await conn.execute(
             "insert into app.push_subscriptions (endpoint, p256dh, auth, user_id) values (%s, %s, %s, %s) "
             "on conflict (endpoint) where user_id is not null do update set p256dh = excluded.p256dh, auth = excluded.auth, "
-            " user_id = excluded.user_id, fail_count = 0, created_at = now()",
+            " user_id = excluded.user_id, fail_count = 0, created_at = now() "
+            " where app.push_subscriptions.user_id = excluded.user_id "
+            "    or not exists (select 1 from app.profiles pr where pr.user_id = app.push_subscriptions.user_id and pr.active)",
             (body.endpoint, body.keys.p256dh, body.keys.auth, p.user_id),
         )
+        if cur.rowcount == 0:
+            raise ApiError(409, "CONFLICT_STATE", "이 기기는 다른 계정에서 알림을 받고 있어요. 그 계정에서 알림을 끄거나 로그아웃한 뒤 다시 켜 주세요.")
         await conn.execute(
             "delete from app.push_subscriptions where user_id = %s and id not in "
             " (select id from app.push_subscriptions where user_id = %s order by created_at desc, id desc limit %s)",

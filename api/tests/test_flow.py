@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.http import sign_did
 from app.domain.demo import synthetic
 from app.main import app
 from tests.conftest import needs_db, prod_reset, session_dsn
@@ -323,7 +324,7 @@ def test_demo_endpoints_hidden_from_non_ops(duty, merchant, client):
 def test_report_rate_limit_429_with_retry_after(client, created_reports):
     """같은 기기(쿠키)로 10분에 한도를 넘기면 429 + Retry-After. 팀 기기는 제외."""
     did = "rl-test-" + uuid.uuid4().hex
-    client.cookies.set("dalbit_did", did)
+    client.cookies.set("dalbit_did", sign_did(did))
     try:
         limit = None
         with psycopg.connect(session_dsn()) as conn:
@@ -395,7 +396,7 @@ def test_feedback_limit_is_db_backed_and_progress_is_not_final(client, duty, cre
     validate_response("getPublicReport", 200, s)
     assert s["reply"]["kind"] == "progress" and s["step"] == "received" and s["steps"][3]["done_at"] is None and s["feedback_allowed"] is False
     did = "fb-test-" + uuid.uuid4().hex
-    client.cookies.set("dalbit_did", did)
+    client.cookies.set("dalbit_did", sign_did(did))
     left = 600 - time.time() % 600  # app.rl_hit 은 고정 10분 창(:00·:10·…) → 11번이 창 경계를 넘으면 수가 0부터 다시 센다
     if left < 20:
         time.sleep(left + 1)

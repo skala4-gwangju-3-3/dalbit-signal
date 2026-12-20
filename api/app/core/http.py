@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
 import time
 from datetime import UTC, date, datetime
 from typing import Any
@@ -45,12 +46,22 @@ def client_ip(request: Request) -> str:
 _DEV_FALLBACK_ENVS = {"local", "test", "ci", "loadtest"}
 
 
+def _on_vercel() -> bool:
+    return any(os.environ.get(k) for k in ("VERCEL", "VERCEL_ENV"))
+
+
 def _secret(name: str) -> bytes:
-    """HMAC 비밀. 비어 있으면 로컬·시험에서만 공개 상수로 대신하고, 그 밖(prod·preview)에서는 막는다(실패는 닫힌다)."""
+    """HMAC 비밀. 비어 있으면 로컬·시험에서만 공개 상수로 대신하고, 그 밖(prod·preview)에서는 막는다(실패는 닫힌다).
+
+    APP_ENV 가 비어 있어도 Vercel 안(VERCEL·VERCEL_ENV)이면 로컬로 보지 않고 막는다(M1). 로컬 개발(APP_ENV·VERCEL 모두 없음)은 그대로다."""
     v = os.environ.get(name)
     if v:
         return v.encode()
-    if os.environ.get("APP_ENV", "local") in _DEV_FALLBACK_ENVS:
+    app_env = os.environ.get("APP_ENV")
+    if app_env is None:  # 아예 없음: 로컬 개발이면 공개 상수, Vercel 안이면 막는다
+        if not _on_vercel():
+            return ("dev-" + name).encode()
+    elif app_env in _DEV_FALLBACK_ENVS:
         return ("dev-" + name).encode()
     raise RuntimeError(f"{name} 가 비어 있다")
 
@@ -61,6 +72,26 @@ def hmac_hex(secret_name: str, value: str, n: int = 32) -> str:
 
 def device_hash(did: str) -> bytes:
     return hmac.new(_secret("DEVICE_HASH_SECRET"), did.encode(), hashlib.sha256).digest()
+
+
+_DID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+DID_COOKIE = "dalbit_did"
+
+
+def sign_did(did: str) -> str:
+    """기기 쿠키 값 '<id>.<서명 16자>'. 서명은 서버 비밀로 만든 HMAC(L07)."""
+    return f"{did}.{hmac_hex('DEVICE_HASH_SECRET', 'did-cookie:' + did, 16)}"
+
+
+def device_cookie(request: Request) -> str | None:
+    """요청의 기기 쿠키에서 서명이 맞는 기기 id 만 돌려준다. 없거나 서명이 틀리면(위조·예전 서명 없는 값) None = 쿠키 없음으로 본다."""
+    raw = request.cookies.get(DID_COOKIE)
+    if not raw or len(raw) > 100:
+        return None
+    did, _, sig = raw.rpartition(".")
+    if not _DID_RE.fullmatch(did) or not hmac.compare_digest(sign_did(did).rpartition(".")[2], sig):
+        return None
+    return did
 
 
 def key_hash(value: str) -> str:
