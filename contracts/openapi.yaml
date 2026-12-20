@@ -264,6 +264,8 @@ paths:
               schema: { $ref: '#/components/schemas/PublicSignal' }
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
 
   /api/v1/public/data-sources:
     get:
@@ -863,6 +865,10 @@ paths:
           description: OK
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 
   /api/v1/duty/now:
     get:
@@ -1753,7 +1759,8 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-          description: 서버가 앞뒤 공백 제거·보이지 않는 문자 제거 뒤 다시 1~500자를 검사한다
+          pattern: '[^\x00-\x20\x7f-\x9f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]'
+          description: 서버가 앞뒤 공백 제거·보이지 않는 문자(제어문자·0폭 문자 등) 제거 뒤 다시 1~500자를 검사한다. 공백·보이지 않는 문자만 있으면 422(reason=empty)이므로 pattern 으로 '보이는 글자가 하나 이상'을 요구한다
         lang: { $ref: '#/components/schemas/Lang' }
         turnstile_token:
           type: [string, 'null']
