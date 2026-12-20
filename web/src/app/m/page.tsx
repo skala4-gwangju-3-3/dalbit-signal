@@ -240,6 +240,12 @@ function Inbox({ me }: { me: S["Me"] }) {
               )}
             />
           )}
+          {!shop && counts && q.data && counts[filter] > q.data.items.length && (
+            <small>
+              전체 {formatNumber(counts[filter])}건 중 최근{" "}
+              {formatNumber(q.data.items.length)}건만 보여 드려요.
+            </small>
+          )}
           {(!q.data || q.error) && <Wait q={q} />}
           {q.data &&
             (shop ? (

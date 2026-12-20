@@ -164,7 +164,8 @@ test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
     await ready(p, "/m?mock=" + sc, sc === "empty" ? ".empty" : "article .record");
     if (sc === "many") {
       await expect(p.getByText(/처리할 것 1,001/)).toBeVisible();
-      expect(await p.locator("article").count()).toBeLessThan(200);
+      // 실제 API는 limit 상한 200건까지만 준다(mock도 같다).
+      expect(await p.locator("article").count()).toBeLessThanOrEqual(200);
     }
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
       390,
@@ -174,6 +175,30 @@ test("긴 글과 가게 이름, 999+건, 빈 자료", async ({ page: p }) => {
   await p.locator("textarea").fill("야간 통행".repeat(100));
   await p.getByText("보내기", { exact: true }).click();
   await expect(p.locator(".ticket")).toBeVisible();
+});
+test("목록이 200건에서 잘리면 화면이 그렇다고 알린다", async ({ page: p }) => {
+  await p.setViewportSize({ width: 1440, height: 789 });
+  await ready(p, "/ops?mock=capped", "article .record");
+  await expect(p.getByText(/전체 322건이라 최근 200건만/)).toBeVisible();
+  await expect(p.getByRole("heading", { name: /최근 200건 기준/ })).toBeVisible();
+  await ready(p, "/m?mock=capped", "article .record");
+  await expect(p.getByText(/처리할 것 322/)).toBeVisible();
+  await expect(p.getByText(/전체 322건 중 최근 200건만/)).toBeVisible();
+  // 잘리지 않은 목록에는 안내가 없다.
+  await ready(p, "/ops?mock=large", "article .record");
+  await expect(p.getByText(/건만 불러왔어요/)).toHaveCount(0);
+});
+test("직원 화면마다 문서 제목이 다르다", async ({ page: p }) => {
+  for (const [path, name] of [
+    ["/ops", "운영 현황"],
+    ["/ops/duty", "근무표"],
+    ["/ops/system", "시스템 상태"],
+    ["/m", "민원 처리"],
+  ]) {
+    await p.goto(path);
+    await expect(p.locator("main")).toBeVisible();
+    await expect(p).toHaveTitle(new RegExp(`${name} · 달빛신호등$`));
+  }
 });
 test("상생지원단 목록 200건에서도 탭 높이 유지", async ({ page: p }) => {
   await ready(p, "/m?mock=large", ".tabs button");

@@ -315,12 +315,16 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
             (!q.get("status") || q.get("status") === i.status) &&
             (!tab || tab === "all" || bucket(i) === tab),
         );
-        if (sc === "many" || sc === "large")
-          items = Array.from({ length: sc === "many" ? 1001 : 200 }, (_, i) =>
+        // 실제 API처럼 limit(최대 200)에서 자르고, counts는 자르기 전 전체 수를 준다.
+        const total =
+          sc === "many" ? 1001 : sc === "capped" ? 322 : sc === "large" ? 200 : 0;
+        if (total)
+          items = Array.from({ length: total }, (_, i) =>
             i === 0
               ? rows[0]
               : { ...rows[0], id: String(i), public_code: "SS2-" + i },
           );
+        items = items.slice(0, Math.min(Number(q.get("limit") ?? 200), 200));
         if (sc === "long" && items.length) items[0].summary_ko = "긴민원내용".repeat(100);
         list.items = items;
         list.counts = {
@@ -331,13 +335,24 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
           all: rows.length,
         };
         rows.forEach((i) => list.counts[bucket(i)]++);
-        if (sc === "many") list.counts.open = items.length;
+        if (total) list.counts.all = total;
+        if (sc === "many" || sc === "capped") list.counts.open = total;
         if (q.has("since"))
           list.removed_ids = rows
             .filter((i) => !items.includes(i))
             .map((i) => i.id);
         return json(list);
       }
+      // ?mock=foreign: 외국어 민원에 서버 초안(회신 글·한국어 회신)이 있는 상태
+      if (sc === "foreign" && r && !r.replies.draft)
+        r.replies.draft = {
+          text: "Hello, we are checking.",
+          lang: "en",
+          text_ko: "안녕하세요, 확인 중입니다.",
+          source: "template",
+          created_at: r.created_at,
+        };
+      if (sc === "foreign" && r) r.lang = "en";
       if (id === "getReport") return r ? json(r) : fail(404);
       if (id === "demoReset") store(stateKey);
       if (id === "createReplyDraft" && r) {

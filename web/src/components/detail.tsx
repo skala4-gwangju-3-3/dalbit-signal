@@ -68,7 +68,7 @@ export function useAction(id: string) {
       lock.current = false;
     }
   }
-  return { act, params, busy, error };
+  return { act, params, busy, error, clear: () => fail(undefined) };
 }
 function Undo({ r }: { r: S["ReportDetail"] }) {
   const { act, busy, error, params } = useAction(r.id);
@@ -404,7 +404,7 @@ const reviewLabels = {
 };
 function Review({ r }: { r: S["ReportDetail"] }) {
   const guest = !!useContext(GuestSession);
-  const { act, params, busy, error } = useAction(r.id);
+  const { act, params, busy, error, clear } = useAction(r.id);
   const [mode, set] = useState<keyof typeof reviewLabels | "">("");
   // 쓰던 회신 글은 민원별로 이 탭에 보관한다(src/lib/reply-draft.ts). 세션이 끊겨 로그인 화면에 다녀와도 이어 쓴다.
   // 글은 계정(user_id)별로 보관한다. 다른 직원이 같은 탭에서 이어 로그인해도 앞 사람의 글을 보지 않는다(me가 오면 되살린다).
@@ -426,7 +426,8 @@ function Review({ r }: { r: S["ReportDetail"] }) {
     setKo(draft.text_ko);
   }, [owner, r.id]);
   function keep(next: Partial<{ text: string; text_ko: string }>) {
-    mine.current = { ...mine.current, ...next };
+    // 지금 화면에 보이는 두 칸 위에 합친다. 손대지 않은 칸을 ""로 덮지 않는다(서버 초안 값 포함).
+    mine.current = { text, text_ko, ...next };
     if (owner) rememberReplyDraft(owner, r.id, mine.current);
   }
   const write = (v: string) => {
@@ -570,7 +571,13 @@ function Review({ r }: { r: S["ReportDetail"] }) {
             )}
           </div>
           {!guest && mode && (
-            <Dialog title={reviewLabels[mode]} close={() => set("")}>
+            <Dialog
+              title={reviewLabels[mode]}
+              close={() => {
+                set("");
+                clear();
+              }}
+            >
               <form className="stack" onSubmit={submit}>
                 {mode === "고치기" && (
                   <>

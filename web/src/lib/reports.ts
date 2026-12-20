@@ -6,6 +6,14 @@ const isOpen = (status: S["ReportStatus"]) =>
 export const isActive = (status: S["ReportStatus"]) =>
   isOpen(status) || status === "resolved";
 
+// 서버 목록은 최신 200건까지만 준다. counts.all이 받은 건수보다 크면 화면의 건수는 일부 기준이다.
+export const reportLimit = limit;
+export function truncation(list: S["ReportList"] | undefined) {
+  return list && list.counts.all > list.items.length
+    ? { shown: list.items.length, total: list.counts.all }
+    : null;
+}
+
 export function nextStep(status: S["ReportStatus"]) {
   if (status === "acked") return "action";
   if (status === "resolved") return "reply";

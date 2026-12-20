@@ -12,13 +12,18 @@ export type ShareCounts = {
   escalated: number;
   replied: number;
   synthetic: boolean;
+  // 서버 전체가 화면에 받은 건수보다 많을 때(최신 200건 제한)
+  truncated?: { shown: number; total: number } | null;
 };
 // 서버 요약의 "18:00부터 민원 N건…" 줄을 화면 목록과 같은 집계로 바꾼다.
 export function withScreenCounts(text: string, c?: ShareCounts) {
   if (!c) return text;
   const line =
     `민원 전체 ${c.all}건 · 처리할 것 ${c.pending}(긴급 ${c.urgent}) · 지자체 이관 ${c.escalated} · 회신 완료 ${c.replied}` +
-    (c.synthetic ? " · 가상 민원 포함" : "");
+    (c.synthetic ? " · 가상 민원 포함" : "") +
+    (c.truncated
+      ? ` · 최근 ${c.truncated.shown}건 기준(서버 전체 ${c.truncated.total}건)`
+      : "");
   const lines = text.split("\n");
   const i = lines.findIndex((l) => /부터 (?:신고|민원) \d+건/.test(l));
   if (i < 0) lines.splice(1, 0, line);

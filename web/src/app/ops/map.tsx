@@ -119,6 +119,7 @@ export default function Panel(props: PanelProps & { area?: S["Area"] }) {
 function AllAreas({
   all,
   rows,
+  partial,
   me,
   state,
   chooseArea,
@@ -187,7 +188,7 @@ function AllAreas({
         <Table
           head={[
             { label: "상권", width: "31%" },
-            { label: "처리할 민원", align: "end" },
+            { label: partial ? "처리할 민원(최근)" : "처리할 민원", align: "end" },
             "신호",
             { label: "주변 음식점\u200b(공공자료)", align: "end" },
           ]}
@@ -227,6 +228,7 @@ function Zones({
   area: a,
   me,
   rows,
+  partial,
   zone,
   filter,
   state: sdkState,
@@ -521,8 +523,8 @@ function Zones({
       )}
       {rows && rows.length > 0 && !rows.some((r) => isActive(r.status)) && (
         <small className="map-note">
-          지금 처리할 민원은 0건이에요. 이 상권 민원 {formatNumber(rows.length)}
-          건은 모두 회신했거나 지자체로 넘겼어요.
+          지금 처리할 민원은 0건이에요{partial ? " (최근 민원 기준)" : ""}. 이 상권
+          민원 {formatNumber(rows.length)}건은 모두 회신했거나 지자체로 넘겼어요.
         </small>
       )}
       <div className="zones">
