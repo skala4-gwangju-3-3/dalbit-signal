@@ -13,3 +13,7 @@ union all select 'ext_'||extname, extversion from pg_extension where extname in 
 order by 1;
 select a.id, a.poi_code, a.citydata_area_nm, round(extensions.st_x(a.center)::numeric,6) as lon, round(extensions.st_y(a.center)::numeric,6) as lat, a.geom_source from app.areas a order by a.id;
 select jobname, schedule, active from cron.job order by jobname;
+-- 0102b·0103·0105 적용 확인(읽기 전용). 기대: zones_v2b_backup 20(0102b 적용) 또는 0(0102a/미적용), weather_multiplier_check 에 0.9, precip 0.9(운영자가 바꾼 값이면 그 값)
+select 'zones_before_0102b' as check, case when to_regclass('app.zones_before_0102b') is null then 'none' else (select count(*)::text from app.zones_before_0102b) end as value
+union all select 'weather_multiplier_check', pg_get_constraintdef(oid) from pg_constraint where conrelid = 'app.signals'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%weather_multiplier%'
+union all select 'settings_signal_weather_precip', value #>> '{weather,precip}' from app.settings where key = 'signal';
