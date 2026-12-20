@@ -6,7 +6,7 @@ import { MetaList } from "@/components/meta-list";
 import { formatTime, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
 import { type S } from "@/lib/labels";
-import { systems, areas, yajangSources, isYajang } from "@/lib/ops-labels";
+import { systems, areas, yajangSources, isYajang, cronSummary } from "@/lib/ops-labels";
 import { Staff } from "@/components/staff";
 import { Badge, Button, Card, Dialog, Table, Wait } from "@/components/ui";
 export default function Page() {
@@ -63,6 +63,7 @@ function System({ ms, areaIds }: { ms: number; areaIds: readonly S["AreaId"][] }
     refetchInterval: refresh,
   });
   const d = q.data;
+  const cron = cronSummary(d?.cron_http);
   const time = (iso?: string | null) =>
     iso ? formatTime(iso, "relative", health.data?.server_time) : "—";
   return (
@@ -173,6 +174,22 @@ function System({ ms, areaIds }: { ms: number; areaIds: readonly S["AreaId"][] }
             </Card>
             <Card>
               <h2>예약 작업</h2>
+              {cron && (
+                <p
+                  data-testid="cron-http"
+                  className={cron.warn ? "cron-http warn" : "cron-http"}
+                  role={cron.warn ? "alert" : undefined}
+                >
+                  {cron.text}
+                  {cron.warn && " — 호출이 모두 실패하고 있어요"}
+                  {cron.purge && (
+                    <>
+                      <br />
+                      체험 데이터 정리 실패 표시가 남아 있음
+                    </>
+                  )}
+                </p>
+              )}
               <Table
                 head={[{ label: "작업", width: "36%" }, "마지막 실행", "결과"]}
                 rows={d.cron.map((x) => [
