@@ -19,8 +19,12 @@ def mem_hit(key: str, limit: int, window_s: int) -> tuple[bool, int]:
     ws = now - (now % window_s)
     rec = _mem.get(key)
     if rec is None or rec[0] != ws:
-        if len(_mem) > 20000:  # 메모리 보호
-            _mem.clear()
+        if len(_mem) > 20000:  # 메모리 보호: 지난 창 기록만 지운다(전부 지우면 한도가 한꺼번에 풀린다)
+            for k in [k for k, v in _mem.items() if v[0] + window_s <= now]:
+                del _mem[k]
+            if len(_mem) > 20000:  # 그래도 가득이면 가장 오래된 절반
+                for k in sorted(_mem, key=lambda k: _mem[k][0])[: len(_mem) // 2]:
+                    del _mem[k]
         rec = [ws, 0]
         _mem[key] = rec
     rec[1] += 1

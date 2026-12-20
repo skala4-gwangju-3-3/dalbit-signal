@@ -4,9 +4,11 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg_pool import PoolTimeout
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger("dalbit")
@@ -102,6 +104,11 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception):  # noqa: ANN202
-        # 본문·토큰은 남기지 않는다: 예외 종류와 요청 ID만.
-        log.error("unhandled %s rid=%s path=%s", type(exc).__name__, getattr(request.state, "request_id", ""), request.url.path)
+        # 본문·토큰·SQL 은 남기지 않는다: 예외 종류·SQLSTATE·요청 ID·경로만.
+        sqlstate = getattr(exc, "sqlstate", None) or "-"
+        rid = getattr(request.state, "request_id", "")
+        log.error("unhandled %s sqlstate=%s rid=%s path=%s", type(exc).__name__, sqlstate, rid, request.url.path)
+        # 풀 대기 초과·연결 끊김·교착(40P01)·직렬화 실패(40001)는 잠시 뒤 다시 하면 되는 오류
+        if isinstance(exc, (PoolTimeout, psycopg.OperationalError)):
+            return error_response(request, ApiError(503, "UPSTREAM_UNAVAILABLE", retry_after_s=2))
         return error_response(request, ApiError(500, "INTERNAL"))

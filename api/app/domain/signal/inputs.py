@@ -40,6 +40,7 @@ select area_id,
   from app.city_snapshots
  where area_id = any(%(areas)s) and kind = 'ppltn'
    and extract(hour from data_time at time zone 'Asia/Seoul')::int = any(%(hours)s)
+   and source <> 'replay'  -- 재생(리허설) 자료는 '평소 값'에 섞지 않는다
  group by 1, 2, 3, 4
 """
 
