@@ -7,7 +7,7 @@ from typing import Any
 
 from app.core.auth import Principal
 from app.core.http import iso, status_token
-from app.domain.reports.redact import HIDDEN_SUMMARY, pii_flagged, summary_for
+from app.domain.reports.redact import HIDDEN_SUMMARY, pii_cleared, summary_for
 
 OPEN = ("received", "assigned", "acked")
 
@@ -52,8 +52,8 @@ def core(r: dict[str, Any], p: Principal, pii_min: float = 0.5) -> dict[str, Any
         "status": r["status"],
         "category": r["category"],
         "urgency": r["urgency"],
-        # 둘러보기는 로그인 없이 열린다 → 개인정보 의심 건은 요약도 숨긴다(직원 로그인에는 그대로)
-        "summary_ko": HIDDEN_SUMMARY if p.read_only and r["summary_ko"] is not None and pii_flagged(r, pii_min) else summary_for(p.role, r["summary_ko"], r, pii_min),
+        # 둘러보기는 로그인 없이 열린다 → 개인정보 낮음 판정이 없는 건은 요약도 숨긴다(직원 로그인에는 그대로)
+        "summary_ko": HIDDEN_SUMMARY if p.read_only and r["summary_ko"] is not None and not pii_cleared(r, pii_min) else summary_for(p.role, r["summary_ko"], r, pii_min),
         "ai_source": r["ai_source"],
         "ai_confidence": float(r["ai_confidence"]) if r["ai_confidence"] is not None else None,
         "needs_review": r["needs_review"],
@@ -79,10 +79,21 @@ def core(r: dict[str, Any], p: Principal, pii_min: float = 0.5) -> dict[str, Any
 
 
 def scope_sql(p: Principal) -> tuple[str, list[Any]]:
-    """역할 범위: 가게는 자기 가게가 배정된 건만. 나머지는 전체."""
+    """역할 범위: 가게는 자기 가게가 배정된 건만, 당번·자치구는 profiles.area_ids 의 상권 건만(비면 아무것도 안 보인다), 운영(ops)은 전체."""
     if p.role == "merchant":
         return " and r.store_ids @> array[%s]::uuid[]", [p.store_id]
-    return "", []
+    if p.role == "ops":
+        return "", []
+    return " and r.area_id = any(%s::text[])", [list(p.area_ids or [])]
+
+
+def area_allowed(p: Principal, area_id: str | None) -> bool:
+    """scope_sql 과 같은 규칙을 신고 한 건(상세·처리)에 적용한다. 가게는 store_ids 로 따로 검사한다."""
+    if p.role == "ops":
+        return True
+    if p.role == "merchant":
+        return True
+    return area_id is not None and area_id in (p.area_ids or [])
 
 
 # 시험 신고(is_test)는 서버 표식으로만 가른다. 글 머리말([QA시험])은 시민이 공개 접수로 흉내 낼 수 있어 쓰지 않는다(QB-03/AI-3).
@@ -172,11 +183,13 @@ def event_row(e: dict[str, Any]) -> dict[str, Any]:
 
 
 def can_see_text(p: Principal, ai_row: dict[str, Any], pii_min: float) -> bool:
-    """가게와 둘러보기(로그인 없이 누구나 여는 보기 전용)에는 개인정보 의심 글을 숨긴다(당번이 손으로 가린 뒤에 열린다)."""
+    """가게와 둘러보기(로그인 없이 누구나 여는 보기 전용)에는 AI가 '개인정보 낮음'이라고 판정한 글만 보인다.
+
+    판정이 없거나(대기·AI 꺼짐·실패) 임계 이상이면 숨긴다(안전 기본값, fail-closed). 합성 데이터는 실제 개인정보가 없어 그대로 둔다.
+    직원 화면(당번·운영·자치구)은 원문을 본다(당번이 손으로 가리는 일을 하려면 봐야 한다)."""
     if p.role != "merchant" and not p.read_only:
         return True
-    pii = (ai_row.get("ai_flags") or {}).get("pii")
-    return not (pii is not None and float(pii) >= pii_min)
+    return pii_cleared(ai_row, pii_min)
 
 
 def now_utc() -> datetime:

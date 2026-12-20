@@ -26,6 +26,8 @@ from app.core.errors import ApiError
 
 COOKIE_NAME = "dalbit_session"
 COOKIE_MAX_AGE = 12 * 3600
+SESSION_ABS_MAX_S = 24 * 3600  # 로그인한 뒤 갱신(refresh)을 아무리 해도 이 시간이 지나면 다시 로그인한다
+GUEST_REQ_LIMIT = 1200  # 둘러보기: 같은 IP 에서 1분 요청 수(손님 id 는 매번 새로 받을 수 있어 id 기준 한도는 무의미)
 CSRF_VALUE = "dalbit-web"
 
 _jwk_client: jwt.PyJWKClient | None = None
@@ -52,8 +54,9 @@ def _fernet() -> Fernet:
     return Fernet(base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest()))
 
 
-def seal_session(access_token: str, refresh_token: str | None) -> str:
-    payload = json.dumps({"at": access_token, "rt": refresh_token}).encode()
+def seal_session(access_token: str, refresh_token: str | None, started: int | None = None) -> str:
+    """started: 처음 로그인한 시각(초). 토큰을 갱신해 다시 봉인해도 그대로 넘겨 절대 만료를 지킨다."""
+    payload = json.dumps({"at": access_token, "rt": refresh_token, "t0": int(started if started is not None else time.time())}).encode()
     return _fernet().encrypt(payload).decode()
 
 
@@ -114,7 +117,7 @@ JWT_LEEWAY_S = 30
 
 def _verify_sync(token: str) -> dict[str, Any]:
     key = _jwks().get_signing_key_from_jwt(token)
-    return jwt.decode(
+    claims: dict[str, Any] = jwt.decode(
         token,
         key.key,
         algorithms=["ES256", "RS256"],
@@ -122,12 +125,36 @@ def _verify_sync(token: str) -> dict[str, Any]:
         options={"require": ["exp", "sub"]},
         leeway=JWT_LEEWAY_S,
     )
+    # 발급자: Supabase 토큰은 늘 iss=<SUPABASE_URL>/auth/v1 을 싣는다. iss 가 있는데 다르면 거절(없는 토큰은 로컬 가짜 Auth 용으로 통과).
+    base = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    if base and "iss" in claims and claims["iss"] != f"{base}/auth/v1":
+        raise jwt.InvalidIssuerError("Invalid issuer")
+    return claims
+
+
+_bad_kids: dict[str, float] = {}  # 모르는 kid → 다시 물어봐도 되는 시각(monotonic). 같은 가짜 kid 로 JWKS 를 계속 받으러 가지 않게
+BAD_KID_TTL_S = 300.0
 
 
 async def verify_jwt(token: str) -> dict[str, Any] | None:
+    kid = None
+    try:
+        kid = jwt.get_unverified_header(token).get("kid")
+    except jwt.PyJWTError:
+        return None
+    if kid and _bad_kids.get(str(kid), 0.0) > time.monotonic():
+        return None
     try:
         return await asyncio.to_thread(_verify_sync, token)
     except jwt.ExpiredSignatureError:
+        return None
+    except jwt.PyJWKClientConnectionError:  # JWKS 를 못 받았다(일시 장애): 부정 캐시에 넣지 않는다
+        return None
+    except jwt.PyJWKClientError:  # 모르는 kid
+        if kid:
+            if len(_bad_kids) > 1000:
+                _bad_kids.clear()
+            _bad_kids[str(kid)] = time.monotonic() + BAD_KID_TTL_S
         return None
     except (jwt.PyJWTError, httpx.HTTPError, KeyError):
         return None
@@ -146,6 +173,22 @@ async def _refresh(rt: str) -> dict[str, Any] | None:
     except httpx.HTTPError:
         return None
     return None
+
+
+async def upstream_logout(access_token: str) -> bool:
+    """Supabase 에 이 세션의 리프레시 토큰을 폐기하게 한다.
+
+    scope=local: 이 기기 세션만(같은 계정을 쓰는 다른 기기는 유지). 실패해도 로그아웃은 계속한다."""
+    base = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    key = os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("SUPABASE_ANON_KEY", "")
+    if not base or not key or not access_token:
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=5) as c:
+            r = await c.post(f"{base}/auth/v1/logout?scope=local", headers={"apikey": key, "Authorization": f"Bearer {access_token}"})
+        return r.status_code in (200, 204)
+    except httpx.HTTPError:
+        return False
 
 
 async def load_profile(user_id: str) -> dict[str, Any] | None:
@@ -178,6 +221,7 @@ async def authenticate(request: Request) -> Principal:
     token: str | None = None
     via = "bearer"
     refresh: str | None = None
+    started: int | None = None
     authz = request.headers.get("authorization", "")
     if authz.lower().startswith("bearer "):
         token = authz[7:].strip()
@@ -194,6 +238,9 @@ async def authenticate(request: Request) -> Principal:
                 return _guest_auth(request, str(sess["guest"]), str(sess.get("role") or "ops"), sess.get("store"))
             if sess:
                 token, refresh, via = sess.get("at"), sess.get("rt"), "cookie"
+                started = int(sess["t0"]) if isinstance(sess.get("t0"), int) else None
+                if started is not None and time.time() - started > SESSION_ABS_MAX_S:
+                    raise ApiError(401, "UNAUTHENTICATED")  # 절대 만료: 갱신으로 계속 늘릴 수 없다
     if not token:
         raise ApiError(401, "UNAUTHENTICATED")
     claims = await verify_jwt(token)
@@ -202,7 +249,7 @@ async def authenticate(request: Request) -> Principal:
         if fresh and fresh.get("access_token"):
             claims = await verify_jwt(fresh["access_token"])
             if claims is not None:
-                request.state.new_session = seal_session(fresh["access_token"], fresh.get("refresh_token") or refresh)
+                request.state.new_session = seal_session(fresh["access_token"], fresh.get("refresh_token") or refresh, started)
     if claims is None:
         raise ApiError(401, "UNAUTHENTICATED")
     if via == "cookie" and request.method not in ("GET", "HEAD", "OPTIONS"):
@@ -231,6 +278,12 @@ def _guest_auth(request: Request, guest_id: str, role: str = "ops", store_id: st
         p = guest_principal(guest_id, role, store_id)
     except ValueError:
         raise ApiError(401, "UNAUTHENTICATED") from None
+    from app.core.http import client_ip, key_hash  # 순환 import 피함
+    from app.core.ratelimit import mem_hit, rl_headers
+
+    ok, retry = mem_hit(f"guest:req:{key_hash(client_ip(request))}", GUEST_REQ_LIMIT, 60)  # 손님 id 가 아니라 IP 로 센다
+    if not ok:
+        raise ApiError(429, "RATE_LIMITED", retry_after_s=retry, headers=rl_headers(GUEST_REQ_LIMIT))
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         if not hmac.compare_digest(request.headers.get("x-requested-with", ""), CSRF_VALUE):
             raise ApiError(403, "FORBIDDEN", "요청 출처를 확인할 수 없어요.")

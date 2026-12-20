@@ -18,14 +18,28 @@ PRIVATE_NO_STORE = "private, no-store"
 NO_STORE = "no-store"
 
 
+def _trust_forwarded() -> bool:
+    """Vercel 안(환경 변수 VERCEL)이거나 TRUST_PROXY_HEADERS=1 일 때만 전달 헤더를 믿는다."""
+    on_vercel = any(os.environ.get(k) for k in ("VERCEL", "VERCEL_ENV", "VERCEL_REGION"))
+    return on_vercel or os.environ.get("TRUST_PROXY_HEADERS", "").strip().lower() in ("1", "true", "yes", "on")
+
+
 def client_ip(request: Request) -> str:
-    xff = request.headers.get("x-forwarded-for", "")
-    if xff:
-        return xff.split(",")[0].strip()
-    real = request.headers.get("x-real-ip")
-    if real:
-        return real.strip()
-    return request.client.host if request.client else "0.0.0.0"
+    """속도 제한 키로 쓰는 클라이언트 IP.
+
+    Vercel 은 들어오는 X-Forwarded-For 를 덮어써서(외부 값을 넘기지 않는다) 위조를 막고,
+    x-vercel-forwarded-for·x-real-ip 도 같은 값을 준다(https://vercel.com/docs/headers/request-headers).
+    그래서 Vercel 안에서는 x-vercel-forwarded-for → x-real-ip 순으로 읽는다.
+    X-Forwarded-For 맨 앞 값은 클라이언트가 정할 수 있어 쓰지 않는다.
+    그 밖의 환경(로컬·다른 호스팅)은 헤더를 무시하고 소켓 주소를 쓴다.
+    """
+    if _trust_forwarded():
+        for name in ("x-vercel-forwarded-for", "x-real-ip"):
+            v = request.headers.get(name, "").split(",")[0].strip()
+            if v:
+                return v
+    client = getattr(request, "client", None)
+    return client.host if client else "0.0.0.0"
 
 
 _DEV_FALLBACK_ENVS = {"local", "test", "ci", "loadtest"}

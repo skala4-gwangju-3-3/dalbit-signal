@@ -43,10 +43,18 @@ def pii_flagged(ai_row: dict[str, Any] | None, pii_min: float) -> bool:
     return pii is not None and float(pii) >= pii_min
 
 
+def pii_cleared(ai_row: dict[str, Any] | None, pii_min: float) -> bool:
+    """AI가 '개인정보 낮음'(임계 미만)이라고 판정했거나 합성 데이터일 때만 True. 판정이 없으면 False(안전 기본값)."""
+    if (ai_row or {}).get("is_synthetic"):
+        return not pii_flagged(ai_row, pii_min)
+    pii = ((ai_row or {}).get("ai_flags") or {}).get("pii")
+    return pii is not None and float(pii) < pii_min
+
+
 def summary_for(role: str, summary: str | None, ai_row: dict[str, Any] | None, pii_min: float) -> str | None:
-    """가게에는 개인정보 의심 건이면 요약을 통째로 숨기고, 아니면 패턴을 가려서 준다."""
+    """가게에는 개인정보 낮음 판정이 없거나 의심 건이면 요약을 통째로 숨기고, 낮음 판정이면 패턴을 가려서 준다."""
     if summary is None or role != "merchant":
         return summary
-    if pii_flagged(ai_row, pii_min):
+    if not pii_cleared(ai_row, pii_min):
         return HIDDEN_SUMMARY
     return redact_text(summary)

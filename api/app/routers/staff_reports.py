@@ -127,6 +127,8 @@ async def load_detail(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
         raise ApiError(404, "NOT_FOUND")
     if p.role == "merchant" and p.store_id not in (r["store_ids"] or []):
         raise ApiError(403, "FORBIDDEN", "이 민원을 볼 권한이 없어요.")
+    if not view.area_allowed(p, r["area_id"]):  # 맡은 상권 밖: 있는지도 알려 주지 않는다
+        raise ApiError(404, "NOT_FOUND")
     stores = [{**s, "id": str(s["id"])} for s in r["stores_j"]]
     ev_rows = r["events_j"]
     events = [
@@ -255,7 +257,7 @@ async def get_report(rid: RidPath, request: Request, p: Principal = require_role
 
 # ---- 상태 전이 ---------------------------------------------------------------
 LOCK_SQL = (
-    "select id, status::text as status, store_ids, group_id, category::text as category, urgency::text as urgency, created_at, replied_at, "
+    "select id, area_id, status::text as status, store_ids, group_id, category::text as category, urgency::text as urgency, created_at, replied_at, "
     " is_demo_case, lang, text_masked, version from app.reports where id = %s and archived_at is null for update"
 )
 
@@ -267,6 +269,8 @@ async def lock_report(conn: Any, rid: UUID, p: Principal) -> dict[str, Any]:
         raise ApiError(404, "NOT_FOUND")
     if p.role == "merchant" and p.store_id not in (r["store_ids"] or []):
         raise ApiError(403, "FORBIDDEN", "이 민원을 처리할 권한이 없어요.")
+    if not view.area_allowed(p, r["area_id"]):  # 맡은 상권 밖: 처리하지 못하고 존재도 알리지 않는다
+        raise ApiError(404, "NOT_FOUND")
     return r  # type: ignore[no-any-return]
 
 
@@ -422,9 +426,9 @@ async def mask_text(rid: RidPath, body: MaskRequest, request: Request, p: Princi
 async def create_reply_draft(rid: RidPath, request: Request, p: Principal = require_roles(*DUTY_OPS)):
     await enforce_db(request, "draft", 10, 60, ident=f"u:{p.user_id}")  # 유료 AI를 부르는 POST → DB 한도
     async with db.tx() as conn:
-        cur = await conn.execute("select status::text as status from app.reports where id = %s and archived_at is null", (rid,))
+        cur = await conn.execute("select status::text as status, area_id from app.reports where id = %s and archived_at is null", (rid,))
         r = await cur.fetchone()
-    if r is None:
+    if r is None or not view.area_allowed(p, r["area_id"]):
         raise ApiError(404, "NOT_FOUND")
     from app.domain.ai import pipeline
 
