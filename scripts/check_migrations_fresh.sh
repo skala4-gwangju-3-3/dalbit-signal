@@ -3,7 +3,7 @@
 #   사용: scripts/check_migrations_fresh.sh [컨테이너이름] [--keep]
 #   - 로컬 도커 Postgres 컨테이너만 쓴다(포트 공개 없음, docker exec 로 접근). 운영 DB·비밀·네트워크 접속 없음.
 #   - 끝나면(성공·실패 모두) 이 스크립트가 만든 컨테이너를 지운다. --keep 이면 남긴다.
-#   - 확인: ① 모든 마이그레이션 성공 ② 같은 파일을 한 번 더 적용해도 성공(0102b·0103·0105·0108 멱등)
+#   - 확인: ① 모든 마이그레이션 성공 ② 같은 파일을 한 번 더 적용해도 성공(0102b·0103·0105·0108·0109 멱등)
 #           ③ supabase/tests/post_apply_check.sql 실행 + 핵심 수치 ④ settings.signal.weather.precip = 0.9
 #           ⑤ 롤백: supabase/rollback/*_down.sql 을 번호 내림차순으로 모두 적용 → 짝이 되는 migrations 파일을 번호순으로 다시 적용 → post_apply_check 한 번 더
 #              (파일 목록으로 자동 처리하므로 새 마이그레이션·롤백을 추가하면 이 시험이 알아서 포함한다. 끄려면 ROLLBACK_CHECK=0)
@@ -34,7 +34,7 @@ echo "--- 같은 파일 다시 적용(멱등) ---"
 for b in 0102b_zones_v2_geom_adj.sql 0103_weather_multiplier_09.sql; do
   psqlc -v ON_ERROR_STOP=1 -f - < "supabase/migrations/$b" >/dev/null 2>&1 && echo "OK   again $b" || { echo "FAIL again $b"; fail=1; }
 done
-for f in supabase/migrations/0105_*.sql supabase/migrations/0108_*.sql; do
+for f in supabase/migrations/0105_*.sql supabase/migrations/0108_*.sql supabase/migrations/0109_*.sql; do
   [ -e "$f" ] || continue
   psqlc -v ON_ERROR_STOP=1 -f - < "$f" >/dev/null 2>&1 && echo "OK   again $(basename "$f")" || { echo "FAIL again $(basename "$f")"; fail=1; }
 done
@@ -63,6 +63,8 @@ if [ "${ROLLBACK_CHECK:-1}" = 1 ]; then
     out=$(psqlc -v ON_ERROR_STOP=1 -f - < "$u" 2>&1) && echo "OK   re-up $(basename "$u")" || { echo "FAIL re-up $(basename "$u")"; echo "$out" | grep -i error | head -3; fail=1; }
   done
 fi
+# 0108(ops)·0109(core)가 같은 함수를 정의했다: 마지막 판(0109)이 두 쪽의 변경을 모두 가져야 한다(롤백 뒤 재적용 포함)
+[ "$(psqlc -At -c "select (d like '%idem_cleared%' and d like '%25 hours%' and d like '%exception when others%') from (select pg_get_functiondef('app.purge_ephemeral()'::regprocedure) d) x")" = t ] && echo "OK   purge_ephemeral 이 0108·0109 변경을 모두 가짐" || { echo "FAIL: purge_ephemeral 이 0108·0109 변경을 모두 갖지 않음"; fail=1; }
 echo "--- post_apply_check ---"
 psqlc -v ON_ERROR_STOP=1 -f - < supabase/tests/post_apply_check.sql > "$POSTAPPLY" 2>&1 || { echo "FAIL post_apply_check"; fail=1; }
 grep -E "^ *(areas|zones|stores|cron_jobs|tables_without_rls|anon_auth_policies) " "$POSTAPPLY"
