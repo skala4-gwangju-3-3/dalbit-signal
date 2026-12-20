@@ -43,17 +43,24 @@ export function DeadEnd({
   error,
   children,
   retry,
+  heading,
 }: {
   error: unknown;
   children: string;
   retry?: () => void;
+  // 이 안내가 화면의 유일한 본문이면(/s/<코드> 못 찾음) 페이지 제목(h1)으로 만든다.
+  heading?: boolean;
 }) {
   const w = words[useSyncExternalStore(never, currentLanguage, () => "ko" as L)];
   const id = error instanceof Problem ? error.info?.request_id : undefined;
   return (
     <div className="stack">
       <div role="alert" className="problem stack">
-        <strong>{w.known[children] ?? children}</strong>
+        {heading ? (
+          <h1>{w.known[children] ?? children}</h1>
+        ) : (
+          <strong>{w.known[children] ?? children}</strong>
+        )}
         {retry && <Button onClick={retry}>{w.retry}</Button>}
       </div>
       {/* / serves a standalone HTML document, not an App Router page. */}

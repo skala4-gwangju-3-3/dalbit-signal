@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { useResource } from "@/lib/resource";
 import { api, result, Problem } from "@/lib/api/client";
 import { type S } from "@/lib/labels";
+import { tooLong } from "@/lib/reason";
 import { load, store, draft } from "@/lib/time";
 import { readMyReports, saveMyReport } from "@/lib/my-reports";
 import { useLanguage } from "@/components/language";
@@ -90,12 +91,12 @@ function Form({
   const invalid = !value.text.trim()
     ? "내용을 써 주세요"
     : Array.from(value.text).length > cfg.text_max
-      ? "500자 안으로 써 주세요"
+      ? "too_long"
       : "";
   async function send() {
     if (lock.current) return;
     if (invalid) {
-      fail(t(invalid));
+      fail(invalid === "too_long" ? tooLong(t, cfg.text_max) : t(invalid));
       return;
     }
     const mailIssue = emailIssue(mail.email, mail.consent);

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { chunkRecoverScript } from "@/lib/chunk-recover";
 
 import { headers } from "next/headers";
 import Providers from "@/components/providers";
@@ -25,27 +26,7 @@ export default async function RootLayout({
           <script
             nonce={nonce}
             dangerouslySetInnerHTML={{
-              __html: `
-          (() => {
-            function recover() {
-              if (!navigator.onLine) return;
-              try {
-                const key = 'dalbit.chunk-reload';
-                if (sessionStorage.getItem(key)) return;
-                sessionStorage.setItem(key, '1');
-                location.reload();
-              } catch { /* Never loop if storage is unavailable. */ }
-            }
-            addEventListener('error', e => {
-              const node = e.target;
-              if (node instanceof HTMLScriptElement && node.src.startsWith(location.origin + '/_next/static/chunks/')) recover();
-              else if (e.error?.name === 'ChunkLoadError') recover();
-            }, true);
-            addEventListener('unhandledrejection', e => {
-              if (e.reason?.name === 'ChunkLoadError' || String(e.reason?.message).includes('Failed to load chunk /_next/static/')) recover();
-            });
-          })();
-        `,
+              __html: chunkRecoverScript,
             }}
           />
         )}

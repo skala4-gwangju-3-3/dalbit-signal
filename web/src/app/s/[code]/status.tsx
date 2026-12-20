@@ -47,7 +47,7 @@ export default function Status({
     <Public initial={initial}>
       {(cfg) =>
         q.error instanceof Problem && q.error.status === 404 ? (
-          <DeadEnd error={q.error}>민원을 찾을 수 없습니다</DeadEnd>
+          <DeadEnd heading error={q.error}>민원을 찾을 수 없습니다</DeadEnd>
         ) : !q.data ? (
           <>
             <Wait q={q} />

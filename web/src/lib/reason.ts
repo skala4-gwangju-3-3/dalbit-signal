@@ -11,3 +11,9 @@ export const reason = {
   contains_link: "링크가 들어 있습니다",
   contains_pii: "개인정보가 들어 있습니다",
 };
+
+// 글자 수 한도 안내. 한도(500)는 서버 설정(cfg.text_max)이라 문구의 500을 설정값으로 바꿔 쓴다.
+// 번역 사전(messages.ts)의 모든 언어 문구가 500을 담고 있어 같은 방식으로 바뀐다.
+export function tooLong(t: (key: string) => string, max: number) {
+  return t("500자 안으로 써 주세요").replace("500", String(max));
+}

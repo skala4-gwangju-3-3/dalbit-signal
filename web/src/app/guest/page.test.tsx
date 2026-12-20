@@ -57,3 +57,9 @@ test("옛 링크 role=gu는 운영 둘러보기로 이어진다(카드 없이 �
   expect(html).toContain("열고 있어요…");
   expect(html).not.toContain("<button");
 });
+
+test("역할을 고르기 전 안내는 아직 없는 '위쪽 띠'를 가리키지 않는다", () => {
+  const text = render("").replace(/<[^>]+>/g, "").replace(/\u00a0/g, " ");
+  expect(text).not.toMatch(/(?<!고르면 )위쪽 띠에서/);
+  expect(text).toContain("역할을 고르면 위쪽 띠에서");
+});
