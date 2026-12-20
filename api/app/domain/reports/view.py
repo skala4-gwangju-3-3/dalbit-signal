@@ -7,7 +7,7 @@ from typing import Any
 
 from app.core.auth import Principal
 from app.core.http import iso, status_token
-from app.domain.reports.redact import HIDDEN_SUMMARY, pii_cleared, summary_for
+from app.domain.reports.redact import pii_cleared, summary_for
 
 OPEN = ("received", "assigned", "acked")
 
@@ -52,8 +52,8 @@ def core(r: dict[str, Any], p: Principal, pii_min: float = 0.5) -> dict[str, Any
         "status": r["status"],
         "category": r["category"],
         "urgency": r["urgency"],
-        # 둘러보기는 로그인 없이 열린다 → 개인정보 낮음 판정이 없는 건은 요약도 숨긴다(직원 로그인에는 그대로)
-        "summary_ko": HIDDEN_SUMMARY if p.read_only and r["summary_ko"] is not None and not pii_cleared(r, pii_min) else summary_for(p.role, r["summary_ko"], r, pii_min),
+        # 가게와 둘러보기(로그인 없이 열린다)에는 개인정보 낮음 판정이 있고 AI가 표시(is_flagged)하지 않은 건만, 주소를 가려서 준다(직원 로그인에는 그대로)
+        "summary_ko": summary_for(p.role, r["summary_ko"], r, pii_min, read_only=p.read_only),
         "ai_source": r["ai_source"],
         "ai_confidence": float(r["ai_confidence"]) if r["ai_confidence"] is not None else None,
         "needs_review": r["needs_review"],
@@ -183,12 +183,14 @@ def event_row(e: dict[str, Any]) -> dict[str, Any]:
 
 
 def can_see_text(p: Principal, ai_row: dict[str, Any], pii_min: float) -> bool:
-    """가게와 둘러보기(로그인 없이 누구나 여는 보기 전용)에는 AI가 '개인정보 낮음'이라고 판정한 글만 보인다.
+    """가게와 둘러보기(로그인 없이 누구나 여는 보기 전용)에는 AI가 '개인정보 낮음'이라고 판정하고 남용·스팸으로 표시하지 않은 글만 보인다.
 
     판정이 없거나(대기·AI 꺼짐·실패) 임계 이상이면 숨긴다(안전 기본값, fail-closed). 합성 데이터는 실제 개인정보가 없어 그대로 둔다.
     직원 화면(당번·운영·자치구)은 원문을 본다(당번이 손으로 가리는 일을 하려면 봐야 한다)."""
     if p.role != "merchant" and not p.read_only:
         return True
+    if ai_row.get("is_flagged"):  # 남용·조작·스팸으로 표시된 글은 가게·둘러보기에 내지 않는다(L12)
+        return False
     return pii_cleared(ai_row, pii_min)
 
 

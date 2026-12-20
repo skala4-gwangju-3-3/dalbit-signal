@@ -13,7 +13,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core import db
-from app.core.areas import AREA_ORDER, AreaId, ensure_visible, known
+from app.core.areas import AREA_ORDER, AreaId, ensure_visible, known, known_strict
 from app.core.auth import STAFF, Principal, require_roles
 from app.core.errors import ApiError
 from app.core.http import PRIVATE_NO_STORE, iso, json_response
@@ -93,7 +93,8 @@ async def get_duty_now(request: Request, p: Principal = require_roles(*STAFF)):
     _rate(p)
     now = datetime.now(UTC)
     async with db.tx() as conn:
-        items = await duty_now_items(conn, known(p.area_ids), p.user_id, now)
+        area_ids = known(p.area_ids) if p.role == "ops" else known_strict(p.area_ids)  # 맡은 상권이 없으면 전체가 아니라 아무것도 안 준다(L02)
+        items = await duty_now_items(conn, area_ids, p.user_id, now) if area_ids else []
     return json_response({"items": items, "server_time": iso(now)}, cache=PRIVATE_NO_STORE)
 
 
