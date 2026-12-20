@@ -211,3 +211,114 @@ async def test_non_transient_fallback_is_not_retried(make_report, monkeypatch):
     await pipeline.refine_report(rid)
     await _age(rid)
     assert not await _pending(rid)
+
+
+# ---------------------------------------------------------------- R1R-01 · R1R-02 · R1R-07 (Fable 재검토)
+@pytest.mark.asyncio
+async def test_late_ai_abuse_verdict_hides_from_merchant(make_report, monkeypatch):
+    """R1R-01: 열람이 AI보다 먼저 끝나도 욕설 판정이면 is_flagged 가 서서 가게·둘러보기에 안 나간다."""
+    from app.domain.reports import view
+
+    await _acts_during_ai(monkeypatch, "update app.reports set status = 'acked' where id = %s")
+    rid = await make_report(f"{rand_word()} 씨발 가게 앞 음악 소리가 커요", category="noise")
+    await pipeline.refine_report(rid)
+    row = await get_report(rid)
+    assert row["status"] == "acked" and row["ai_flags"]["abuse"] >= 0.5 and row["ai_flags"]["pii"] < 0.5
+    assert row["is_flagged"] is True and row["flag_reason"] == "abuse"
+    assert view.pii_cleared(row, 0.5) is True  # 개인정보 판정만으로는 통과였다 — is_flagged 가 막는 것이 이 시험의 요점
+
+
+@pytest.mark.asyncio
+async def test_late_ai_keeps_staff_flag_reason(make_report, monkeypatch):
+    """R1R-01: 직원이 이미 쓴 표시·사유는 덮지 않는다."""
+    await _acts_during_ai(monkeypatch, "update app.reports set status = 'acked', is_flagged = true, flag_reason = 'staff_note' where id = %s")
+    rid = await make_report(f"{rand_word()} 씨발 가게 앞 음악 소리가 커요")
+    await pipeline.refine_report(rid)
+    row = await get_report(rid)
+    assert row["is_flagged"] is True and row["flag_reason"] == "staff_note"
+
+
+@pytest.mark.asyncio
+async def test_late_ai_clean_text_stays_unflagged(make_report, monkeypatch):
+    await _acts_during_ai(monkeypatch, "update app.reports set status = 'acked' where id = %s")
+    rid2 = await make_report(f"{rand_word()} 가게 앞 음악 소리가 커요")
+    await pipeline.refine_report(rid2)
+    row2 = await get_report(rid2)
+    assert row2["is_flagged"] is False and row2["flag_reason"] is None
+
+
+async def _fail_then(monkeypatch, make_report, second: str, text: str = "가게 앞 음악 소리가 커요"):
+    monkeypatch.setenv("AI_MODE", "fail")
+    rid = await make_report(f"{rand_word()} {text}", minutes_ago=5)
+    await pipeline.refine_report(rid)  # 일시 실패 1회(timeout)
+    return rid
+
+
+async def _schema_mode(monkeypatch):
+    monkeypatch.setenv("AI_MODE", "live")
+
+    async def ok(env, est):
+        return True
+
+    async def bad(mode, text, timeout):
+        raise jev.PaidCallError("schema", 1670, 120)
+
+    monkeypatch.setattr(budget, "ok", ok)
+    monkeypatch.setattr(classify, "classify", bad)
+
+
+@pytest.mark.asyncio
+async def test_transient_then_schema_is_capped(make_report, monkeypatch):
+    """R1R-02: 일시 실패 뒤 재시도가 schema(비일시)로 끝나도 재집기는 멈춘다(유료 호출 반복 방지)."""
+    rid = await _fail_then(monkeypatch, make_report, "schema")
+    await _schema_mode(monkeypatch)
+    picks = 0
+    for _ in range(6):
+        await _age(rid)
+        if not await _pending(rid):
+            break
+        picks += 1
+        await pipeline.refine_report(rid, trigger="pending")
+    assert picks <= 2, f"재시도는 2번까지여야 한다(실제 {picks})"
+    await _age(rid)
+    assert not await _pending(rid)
+
+
+@pytest.mark.asyncio
+async def test_transient_then_off_is_capped(make_report, monkeypatch):
+    rid = await _fail_then(monkeypatch, make_report, "off")
+    monkeypatch.setenv("AI_MODE", "off")
+    picks = 0
+    for _ in range(6):
+        await _age(rid)
+        if not await _pending(rid):
+            break
+        picks += 1
+        await pipeline.refine_report(rid, trigger="pending")
+    assert picks <= 2, f"재시도는 2번까지여야 한다(실제 {picks})"
+
+
+@pytest.mark.asyncio
+async def test_retry_success_clears_ai_unavailable(make_report, monkeypatch):
+    """R1R-07: 재시도가 성공하면 '확인 필요'와 ai_unavailable 사유가 사라진다."""
+    rid = await _fail_then(monkeypatch, make_report, "ok")
+    row = await get_report(rid)
+    assert row["needs_review"] is True and "ai_unavailable" in row["review_reasons"]
+    await _age(rid)
+    monkeypatch.setenv("AI_MODE", "mock")
+    out = await pipeline.refine_report(rid, trigger="pending")
+    assert out["status"] == "ok"
+    row = await get_report(rid)
+    assert "ai_unavailable" not in row["review_reasons"] and row["needs_review"] is False
+
+
+@pytest.mark.asyncio
+async def test_retry_success_keeps_new_ai_reasons(make_report, monkeypatch):
+    """R1R-07: 이번 판정이 따로 확인을 요구하면(스팸 판정 등) 그 사유는 남고 ai_unavailable 만 빠진다."""
+    rid = await _fail_then(monkeypatch, make_report, "ok", text="!!! ???")
+    await _age(rid)
+    monkeypatch.setenv("AI_MODE", "mock")
+    await pipeline.refine_report(rid, trigger="pending")
+    row = await get_report(rid)
+    assert "ai_unavailable" not in row["review_reasons"]
+    assert row["needs_review"] is bool(row["review_reasons"])

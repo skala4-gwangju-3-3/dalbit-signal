@@ -46,9 +46,11 @@ _TRANSIENT_N = (
     "(select count(*) from app.report_events e where e.report_id = reports.id and e.type = 'ai_failed' and e.detail->>'code' in ("
     + ", ".join(f"'{c}'" for c in TRANSIENT_CODES) + "))"
 )
+# 상한은 재시도가 어떤 코드로 끝나든 지킨다: 일시 코드 1건 이상이면서 ai_failed 전체(어떤 코드든)가 2건 이하일 때만(R1R-02)
+_FAILED_N = "(select count(*) from app.report_events e where e.report_id = reports.id and e.type = 'ai_failed')"
 TRANSIENT_SQL = (
     "(ai_classified_at is null and ai_flags->'pii' is null and ai_source = 'rule' and ai_attempted_at < now() - interval '2 minutes' "
-    "and " + _TRANSIENT_N + " between 1 and " + str(TRANSIENT_RETRY_MAX) + ")"
+    "and " + _TRANSIENT_N + " between 1 and " + str(TRANSIENT_RETRY_MAX) + " and " + _FAILED_N + " <= " + str(TRANSIENT_RETRY_MAX) + ")"
 )
 RECLAIM_SQL = "(ai_attempted_at is null or " + STALE_SQL + " or " + TRANSIENT_SQL + ")"
 PENDING_SQL = (
@@ -388,7 +390,10 @@ async def _refine_claimed(row: dict[str, Any], trigger: str, t0: float) -> dict[
     sql = (
         "update app.reports set category = %s::app.category, urgency = %s::app.urgency, ai_source = %s::app.ai_source, ai_model = %s, "
         "ai_confidence = %s, ai_cat_p = %s, ai_urg_p = %s, ai_flags = %s, ai_classified_at = now(), ai_latency_ms = %s, "
-        "needs_review = needs_review or %s, review_reasons = (select coalesce(array_agg(distinct x), '{}') from unnest(review_reasons || %s::text[]) x), "
+        # 대체 저장이 남긴 AI 쪽 사유(ai_unavailable·그때 붙인 foreign_language)는 성공하면 지운다. 이번 판정 사유만 다시 넣고,
+        # 그 사유가 없고 지울 사유뿐이었다면 확인 필요도 내린다(직원은 needs_review 를 false 로만 바꾸므로 직원 값은 영향 없음).
+        "needs_review = %s or (needs_review and not (review_reasons @> array['ai_unavailable']::text[] and cardinality(array_remove(array_remove(review_reasons, 'ai_unavailable'), 'foreign_language')) = 0)), "
+        "review_reasons = (select coalesce(array_agg(distinct x), '{}') from unnest((case when review_reasons @> array['ai_unavailable']::text[] then array_remove(array_remove(review_reasons, 'ai_unavailable'), 'foreign_language') else review_reasons end) || %s::text[]) x), "
         "is_flagged = is_flagged or %s, flag_reason = coalesce(%s, flag_reason), "
         # 요약은 claim 때 읽은 글로 만들었다. 그 사이 수동 가림으로 글이 바뀌었으면 가림이 다시 만든 요약을 지킨다(A-05)
         "summary_ko = case when text_masked = %s then %s else summary_ko end, version = version + 1, updated_at = now()"
@@ -432,13 +437,16 @@ async def _discard(conn: Any, row: dict[str, Any], env: str, calls: list[CallLog
     개인정보 판정을 버리면 가게·둘러보기에 그 민원이 영구 비공개가 된다(A-03)."""
     kept = False
     if res is not None:
+        flag = decide_flag(res, await appsettings.get("ai_review", {}) or {})
         cur = await conn.execute(
             "update app.reports set ai_flags = %s, ai_model = %s, ai_confidence = %s, ai_cat_p = %s, ai_urg_p = %s, ai_latency_ms = %s, "
             "ai_classified_at = coalesce(ai_classified_at, now()), "
+            # 욕설·조작·스팸 판정은 가게·둘러보기 노출을 막아야 하므로 표시만 올린다. 직원이 쓴 표시·사유는 지키고, 읽은 글이 가림으로 바뀌었으면 그 판정은 쓰지 않는다(R1R-01)
+            "is_flagged = is_flagged or (%s and text_masked = %s), flag_reason = coalesce(flag_reason, case when text_masked = %s then %s end), "
             "summary_ko = case when coalesce(summary_ko, '') = '' and text_masked = %s then %s else summary_ko end, version = version + 1, updated_at = now() "
             "where id = %s and status <> 'hidden'",
             (Jsonb({"manipulation": res.manipulation_p, "abuse": res.abuse_p, "pii": res.pii_p, "spam": res.spam_p}), res.model, res.cat_p, res.cat_p, res.urg_p,
-             elapsed, row["text_masked"], summary, row["id"]),
+             elapsed, flag is not None, row["text_masked"], row["text_masked"], flag, row["text_masked"], summary, row["id"]),
         )
         kept = cur.rowcount == 1
     if not kept:
