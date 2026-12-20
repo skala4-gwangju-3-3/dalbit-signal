@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { toast, Toaster } from "sonner";
 import * as U from "@/components/ui";
+import * as D from "@/components/ui/data-parts";
 import type { S } from "@/lib/labels";
 import { Problem } from "@/lib/api/client";
 export default function Demo() {
@@ -35,7 +36,7 @@ export default function Demo() {
         <U.Button busy>저장</U.Button>
         <U.Badge>접수</U.Badge>
         <U.Hatch active>
-          <U.SignalLight value="yellow" score={53} />
+          <D.SignalLight value="yellow" score={53} />
         </U.Hatch>
       </U.Card>
       <U.Table head={["이름", "건수"]} rows={[["민원", 1]]} />
@@ -50,9 +51,9 @@ export default function Demo() {
           내용
         </U.Drawer>
       )}
-      <U.StepBar report={report} />
-      <U.Timeline items={[{ at: now, kind: "received" }]} />
-      <U.Countdown
+      <D.StepBar report={report} />
+      <D.Timeline items={[{ at: now, kind: "received" }]} />
+      <D.Countdown
         deadline={{
           state: "warn",
           due_at: now,

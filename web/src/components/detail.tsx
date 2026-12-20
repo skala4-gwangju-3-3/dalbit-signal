@@ -25,20 +25,8 @@ import { recommendedOwner } from "@/lib/handoff";
 import { ReplyMailStatus } from "@/components/reply-email";
 import { dateClock, receivedAt, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
-import {
-  GuestMessage,
-  GuestSession,
-  WriteButton,
-  Badge,
-  Card,
-  Dialog,
-  Countdown,
-  ErrorState,
-  Timeline,
-  Wait,
-  Field,
-  TextArea,
-} from "./ui";
+import { GuestMessage, GuestSession, WriteButton, Badge, Card, Dialog, ErrorState, Wait, Field, TextArea } from "./ui";
+import { Countdown, Timeline } from "./ui/data-parts";
 import { Labels, ReportLocation } from "./staff";
 import { updateView } from "@/lib/view";
 function Button(props: ComponentProps<typeof WriteButton>) {

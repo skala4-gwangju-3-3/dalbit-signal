@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useSearchParams } from "next/navigation";
 import { expect, test, vi } from "vitest";
-import { GuestBar, GuestSession } from "@/components/ui";
+import { GuestBar } from "@/components/ui/guest-bar";
+import { GuestSession } from "@/components/ui";
 import Guest from "./page";
 
 vi.mock("next/navigation", () => ({ useSearchParams: vi.fn(), usePathname: () => "/guest" }));

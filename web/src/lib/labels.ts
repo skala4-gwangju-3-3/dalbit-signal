@@ -86,19 +86,6 @@ export const notice = {
   handover: "넘겨받은 미처리",
   duty_gap: "상생지원단 빈 시간",
 };
-export const reason = {
-  required: "필수 항목입니다",
-  too_long: "500자 안으로 써 주세요",
-  too_short: "조금 더 길게 써 주세요",
-  empty: "내용을 써 주세요",
-  invalid_value: "입력한 값을 확인해 주세요",
-  contains_phone: "전화번호가 들어 있습니다",
-  contains_address: "주소가 들어 있습니다",
-  contains_money: "금액이 들어 있습니다",
-  contains_promise: "보상 약속이 들어 있습니다",
-  contains_link: "링크가 들어 있습니다",
-  contains_pii: "개인정보가 들어 있습니다",
-};
 export const events = {
   ...status,
   assigned: "가게 배정",
@@ -118,6 +105,6 @@ export const events = {
   demo_reverted: "시간 되돌림",
   feedback: "평가 도착",
 };
-export const lang = { ko: "한국어", en: "English", zh: "中文", ja: "日本語" };
-export const keys = <T extends object>(o: T) =>
-  Object.keys(o) as Array<keyof T>;
+// 민원인 화면이 labels 전체를 첫 로드에 싣지 않도록 작은 모듈로 나눴다. 기존 import는 그대로 쓸 수 있게 다시 내보낸다.
+export { reason } from "./reason";
+export { lang, keys } from "./lang";

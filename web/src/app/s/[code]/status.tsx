@@ -8,15 +8,8 @@ import { useLanguage } from "@/components/language";
 import { duration, remaining } from "@/lib/time";
 import { receiptPoll } from "@/lib/receipt-poll";
 import { Public } from "@/components/public";
-import {
-  Banner,
-  Button,
-  ErrorState,
-  Wait,
-  StepBar,
-  Timeline,
-  Card,
-} from "@/components/ui";
+import { Banner, Button, ErrorState, Wait, Card } from "@/components/ui";
+import { StepBar, Timeline } from "@/components/ui/data-parts";
 const poll = (p: S["PublicReportStatus"]) => receiptPoll(p);
 // 내 민원에서 나갈 길. 번역 사전(messages.ts)을 건드리지 않게 이 화면에만 둔다.
 const home = { ko: "처음 화면", en: "Home", zh: "首页", ja: "ホーム" } satisfies Record<S["Lang"], string>;
