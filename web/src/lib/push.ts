@@ -104,7 +104,8 @@ export async function enable(target: Target, publicKey: string) {
 export async function disable(target: Target, logout = false) {
   const sub = await subscription();
   const saved = targets();
-  if (!sub || (saved.length && !saved.includes(owner(target)))) return;
+  // 로그아웃은 소유자 목록과 무관하게 이 기기의 endpoint를 서버에서 지운다.
+  if (!sub || (!(logout && "user" in target) && saved.length && !saved.includes(owner(target)))) return;
   const remaining = saved.filter((id) => id !== owner(target));
   const body = { endpoint: sub.endpoint };
   try {
