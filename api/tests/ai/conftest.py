@@ -20,6 +20,13 @@ _DB_NAMES = ("SUPABASE_PROJECT_REF", "SUPABASE_DB_PASSWORD", "SUPABASE_POOLER_HO
 
 
 def _db_url() -> str | None:
+    # 로컬 DB(DATABASE_URL=127.0.0.1…, scripts/test_db_local.sh)이면 그대로, 운영은 ALLOW_PROD_DB_TESTS=1 일 때만(tests/conftest.py)
+    from tests.conftest import ALLOW_PROD_DB_TESTS, local_dsn
+
+    if (u := local_dsn()) is not None:
+        return u
+    if not ALLOW_PROD_DB_TESTS:
+        return None
     vals = {k: os.environ.get(k) for k in _DB_NAMES}
     if not all(vals.values()) and ENV_FILE.exists():
         for ln in ENV_FILE.read_text(encoding="utf-8").splitlines():

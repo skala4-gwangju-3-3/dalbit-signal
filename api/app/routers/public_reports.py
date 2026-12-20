@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
+import os
 import re
 import secrets
 from datetime import UTC, datetime
@@ -59,11 +61,11 @@ dt as (select * from app.due_times(now(), %(urg)s::app.urgency)),
 ins as (
   insert into app.reports (public_code, zone_id, area_id, lang, text_masked, category, urgency, rule_category, rule_urgency,
                            ai_source, status, store_ids, emergency_notice, ack_due_at, action_due_at, reply_due_at,
-                           device_hash, idempotency_key, idem_body_hash)
+                           device_hash, idempotency_key, idem_body_hash, is_test)
   select z.code_prefix || z.zone_no::text || '-' || %(suffix)s, z.id, z.area_id, %(lang)s, %(text)s,
          %(cat)s::app.category, %(urg)s::app.urgency, %(cat)s::app.category, %(urg)s::app.urgency, 'rule',
          (case when cardinality(st.ids) > 0 then 'assigned' else 'received' end)::app.report_status,
-         st.ids, %(emerg)s, dt.ack_due, dt.action_due, dt.reply_due, %(dh)s, %(idem)s, %(bh)s
+         st.ids, %(emerg)s, dt.ack_due, dt.action_due, dt.reply_due, %(dh)s, %(idem)s, %(bh)s, %(is_test)s
     from z, st, dt where z.accepting
   returning id, public_code, created_at, reply_due_at, store_ids, emergency_notice),
 ev as (
@@ -80,6 +82,13 @@ nt as (
   on conflict do nothing returning 1)
 select ins.*, (select count(*) from ev) as n_events from ins
 """
+
+
+def _qa_test_call(request: Request, masked: str) -> bool:
+    """시험 신고 표식(is_test)은 X-Internal-Secret 이 맞는 호출이 글 머리말 [QA시험]을 달았을 때만 켠다. 글 머리말만으로는 켜지지 않는다(시민이 푸시·목록을 막는 데 못 쓰게)."""
+    expected = os.environ.get("INTERNAL_CRON_SECRET", "")
+    got = request.headers.get("x-internal-secret", "")
+    return bool(expected and got and masked.startswith("[QA시험]") and hmac.compare_digest(got.encode(), expected.encode()))
 
 
 def _suffix() -> str:
@@ -200,7 +209,7 @@ async def create_report(
                         INSERT_SQL,
                         {
                             "qr": body.qr_token, "urg": rule.urgency, "cat": rule.category, "lang": body.lang, "text": masked,
-                            "shown": shown, "emerg": emergency, "dh": dh, "idem": idempotency_key, "bh": body_hash, "suffix": _suffix(),
+                            "shown": shown, "emerg": emergency, "dh": dh, "idem": idempotency_key, "bh": body_hash, "suffix": _suffix(), "is_test": _qa_test_call(request, masked),
                         },
                     )
                     row = await cur.fetchone()

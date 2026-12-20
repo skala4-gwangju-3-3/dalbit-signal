@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 import pytest
-from _dbenv import client_in_tx, needs_db, principal
+from _dbenv import client_in_tx, needs_data, needs_db, principal
 from _schema import assert_valid
 
 from app.core.areas import _env_switch
@@ -24,6 +24,7 @@ async def _freeze_sample(conn, day=DAY):  # noqa: ANN001, ANN202
 
 
 @needs_db
+@needs_data
 @pytest.mark.asyncio
 async def test_public_signal_schema_headers_and_404(monkeypatch):
     async with client_in_tx(monkeypatch) as (c, _):
@@ -73,6 +74,7 @@ async def test_board_live_computed_schema(monkeypatch):
 
 
 @needs_db
+@needs_data
 @pytest.mark.asyncio
 async def test_what_if_marks_assumed_and_stores_nothing(monkeypatch):
     async with client_in_tx(monkeypatch, principal("ops")) as (c, conn):

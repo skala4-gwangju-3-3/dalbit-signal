@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import psycopg
 import pytest
@@ -39,8 +39,62 @@ os.environ["WEB_PUSH_SUBJECT"] = "https://dalbit-signal.vercel.app/test"
 os.environ["PUSH_DRY_RUN"] = "1"
 os.environ["MAIL_DRY_RUN"] = "1"  # 회신 메일: 시험이 실제 주소로 보내지 않게(가짜 SMTP 시험만 이 값을 잠깐 끈다)
 
-HAVE_DB = bool(os.environ.get("SUPABASE_POOLER_HOST") and os.environ.get("SUPABASE_DB_PASSWORD"))
-needs_db = pytest.mark.skipif(not HAVE_DB, reason="비밀 파일(.env)이 없어 실제 Supabase 통합 시험을 건너뜀(CI 대체: 단위 시험만)")
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
+def _host(url: str) -> str:
+    """접속 주소(URL 또는 호스트 이름)에서 호스트만."""
+    return (urlsplit(url if "://" in url else f"//{url}").hostname or "").lower()
+
+
+def _is_local(url: str) -> bool:
+    return _host(url) in LOCAL_HOSTS
+
+
+def local_dsn() -> str | None:
+    """명시적인 로컬 DB 주소. DATABASE_URL 이 localhost/127.0.0.1 일 때만(scripts/test_db_local.sh 가 이것을 정해 준다)."""
+    url = os.environ.get("DATABASE_URL", "")
+    return url if url and _is_local(url) else None
+
+
+def _remote_env() -> bool:
+    """셸에 원격(운영 Supabase) 접속 정보가 있는가 — DATABASE_URL 이 원격이거나, SUPABASE_* 조각이 있다."""
+    url = os.environ.get("DATABASE_URL", "")
+    if url:
+        return not _is_local(url)
+    return bool(os.environ.get("SUPABASE_POOLER_HOST") and os.environ.get("SUPABASE_DB_PASSWORD") and not _is_local(os.environ["SUPABASE_POOLER_HOST"]))
+
+
+# 운영 DB 시험은 이 플래그가 있을 때만(셸에 SUPABASE_* 가 남아 있어도 기본은 건너뛴다). qa/README_QA.md
+ALLOW_PROD_DB_TESTS = os.environ.get("ALLOW_PROD_DB_TESTS") == "1"
+HAVE_DB = bool(local_dsn()) or (ALLOW_PROD_DB_TESTS and bool(os.environ.get("SUPABASE_POOLER_HOST") and os.environ.get("SUPABASE_DB_PASSWORD")))
+if local_dsn():
+    os.environ.setdefault("YJ_LOCAL_DB", local_dsn())  # type: ignore[arg-type]  # 야장·초기화 시험(로컬 전용)이 같은 DB 를 쓴다
+# 안전 장치: 운영 접속 정보가 환경에 있어도 시험이 운영으로 새지 않게 한다.
+#  - 로컬 DB(DATABASE_URL=127.0.0.1…) 시험인데 Supabase Auth 주소가 로컬이 아니면 Auth 접속 정보를 지운다(운영 Auth 로 로그인 시도 방지).
+#  - 로컬 주소도 없고 ALLOW_PROD_DB_TESTS=1 도 없으면 DB 접속 정보를 지운다(앱이 우연히 운영 DB 에 붙는 것 방지).
+_AUTH = ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEY")
+_DBENV = ("DATABASE_URL", "SUPABASE_DB_PASSWORD", "SUPABASE_POOLER_HOST", "SUPABASE_PROJECT_REF")
+if local_dsn():
+    if not _is_local(os.environ.get("SUPABASE_URL", "http://127.0.0.1")):
+        for _n in _AUTH:
+            os.environ.pop(_n, None)
+elif not ALLOW_PROD_DB_TESTS:
+    for _n in _DBENV:
+        os.environ.pop(_n, None)
+needs_db = pytest.mark.skipif(
+    not HAVE_DB,
+    reason=(
+        "로컬 DB 주소(DATABASE_URL=postgresql://…@127.0.0.1:…)가 없어 DB 통합 시험을 건너뜀 — scripts/test_db_local.sh 참고. "
+        "운영 DB 로 돌리려면 ALLOW_PROD_DB_TESTS=1 (qa/README_QA.md)"
+    ),
+)
+# 데이터(날씨·유동인구·상권 실경계)가 있어야 하는 시험: 새 로컬 DB 에는 없다. 로컬이면 이유를 밝히고 건너뛴다. 운영 DB·적재한 DB 는 DALBIT_HAS_DATA=1 로 켠다.
+HAS_DATA = os.environ.get("DALBIT_HAS_DATA") == "1" or (HAVE_DB and not local_dsn())
+needs_data = pytest.mark.skipif(
+    not HAS_DATA,
+    reason="수집 데이터(날씨·유동인구)·상권 실경계가 필요한 시험 — 새 로컬 DB 에는 없어 건너뜀(적재했다면 DALBIT_HAS_DATA=1)",
+)
 
 
 def targets_prod_db() -> bool:
@@ -48,7 +102,7 @@ def targets_prod_db() -> bool:
     if not HAVE_DB and not os.environ.get("DATABASE_URL"):
         return False
     url = os.environ.get("DATABASE_URL") or os.environ.get("SUPABASE_POOLER_HOST", "")
-    return not any(h in url for h in ("localhost", "127.0.0.1", "[::1]"))
+    return not _is_local(url)
 
 
 ALLOW_PROD_RESET = os.environ.get("ALLOW_PROD_RESET") == "1"
@@ -59,10 +113,15 @@ prod_reset = pytest.mark.skipif(
 )
 
 
-def session_dsn() -> str:
+def session_dsn(port: int = 5432) -> str:
+    """DB 시험이 직접 여는 연결 주소. 로컬이면 DATABASE_URL 그대로, 운영(ALLOW_PROD_DB_TESTS=1)이면 Supabase 풀러."""
+    if (url := local_dsn()) is not None:
+        return url
+    if not ALLOW_PROD_DB_TESTS:
+        raise RuntimeError("운영 DB 접속은 ALLOW_PROD_DB_TESTS=1 일 때만 — 로컬 DB 는 DATABASE_URL 로 지정(scripts/test_db_local.sh)")
     return (
         f"postgresql://postgres.{os.environ['SUPABASE_PROJECT_REF']}:{quote(os.environ['SUPABASE_DB_PASSWORD'], safe='')}"
-        f"@{os.environ['SUPABASE_POOLER_HOST']}:5432/postgres?sslmode=require"
+        f"@{os.environ['SUPABASE_POOLER_HOST']}:{port}/postgres?sslmode=require"
     )
 
 
