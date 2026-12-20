@@ -37,7 +37,7 @@ const previews = [
     wideAlt: "상생지원단이 열어 본 소음 민원 상세 화면",
     phone: "duty",
     alt: "상생지원단의 회신 글과 회신 승인 버튼",
-    caption: "로그인·전화번호 없이 ‘내 민원’ 주소로 회신을 볼 수 있고, 메일을 적으면 메일로도 받아요.",
+    caption: "직원 계정·전화번호 없이 ‘내 민원’ 주소로 회신을 볼 수 있고, 메일을 적으면 메일로도 받아요.",
   },
 ];
 
@@ -106,7 +106,7 @@ export function GET() {
       <div class="copy">
         <h1 id="headline">오늘 밤 야장,<br> 어느 골목을 살필까요?</h1>
         <p class="lead"><span>오후 3시, 서울 야장 주변의 불편 위험을 예보해요.</span><br> <span>골목 QR로 소음·쓰레기 민원을 보내면 상생지원단이</span><br> <span>가게와 함께 조치하고 회신해요.</span></p>
-        <p class="note">회원가입·로그인 없이 바로 둘러보기</p>
+        <p class="note">회원가입·직원 계정 없이 바로 둘러보기</p>
         <p class="note-sub" id="note-sub">상생지원단·운영 화면을 골라 봐요 (보기 전용)</p>
         <div class="actions">
           <div>
@@ -169,7 +169,7 @@ export function GET() {
     <p>시연용 가상 민원은 실제 가게로 전송되지 않아요.</p>
   </footer>
   <script src="/howto.js?v=0620" defer></script>
-  <script src="/guide.js?v=0619" defer></script>
+  <script src="/guide.js?v=1220" defer></script>
 </body>
 </html>`,
     { headers: { "Content-Type": "text/html; charset=utf-8" } },

@@ -206,7 +206,7 @@ function Print() {
               ["벽 부착용", `${zones.length}장`],
               ["탁상용", `${desks.length}장`],
               [
-                "연결 확인",
+                "QR 판독 확인",
                 <span key="checked" aria-live="polite">
                   {zones.length}곳 중 {count}곳
                 </span>,

@@ -280,7 +280,7 @@ export default function Board() {
           <summary>실시간 데이터 상권 5곳</summary>
           <p className={styles.note}>
             서울시가 실시간 인구를 공개하는 121곳에는 달빛야장 1기 상권이 없어 인근 상권의 자료를 씁니다.{" "}
-            가까운 관측 장소가 없는 상봉은 평소 패턴만 보여 줍니다. 성수카페거리는 본선 시연 상권입니다.
+            가까운 관측 장소가 없는 상봉은 평소 패턴만 보여 줍니다. 성수카페거리는 본선 시연 때 쓴 상권이었어요.
           </p>
           <SignalTable rows={base} title="실시간 데이터 상권 5곳" hours={hours} now={now} />
         </details>
