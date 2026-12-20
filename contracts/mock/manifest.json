@@ -46,6 +46,13 @@
     },
     {
       "operationId": "createReport",
+      "status": 409,
+      "file": "error_409_closed.json",
+      "schema": "Error",
+      "scenario": "closed_send"
+    },
+    {
+      "operationId": "createReport",
       "status": 422,
       "file": "error_422_text.json",
       "schema": "Error",
@@ -274,6 +281,13 @@
       "file": "ops_status.json",
       "schema": "OpsStatus",
       "scenario": "default"
+    },
+    {
+      "operationId": "getOpsStatus",
+      "status": 200,
+      "file": "ops_status_cron401.json",
+      "schema": "OpsStatus",
+      "scenario": "cron_401"
     },
     {
       "operationId": "demoReset",

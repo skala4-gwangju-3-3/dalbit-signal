@@ -9,7 +9,7 @@ import { draft } from "@/lib/time";
 import { clearDraft, clearThisDevice, readDraft, readMyReports, saveDraft, saveMyReport } from "@/lib/my-reports";
 import { useLanguage } from "@/components/language";
 import { Public } from "@/components/public";
-import { Button, ErrorState, Wait, TextArea } from "@/components/ui";
+import { Button, ErrorState, Wait, TextArea, isClosedZone } from "@/components/ui";
 import { ReplyEmailField, type ReplyEmail } from "@/components/reply-email";
 import { emailIssue, replyEmailBody } from "@/lib/reply-email";
 import { notice as safetyNotice, safety, wordsNotice } from "./safety";
@@ -187,13 +187,16 @@ function Form({
         {cfg.features.reply_email && (
           <ReplyEmailField value={mail} onChange={setMail} t={t} busy={busy} />
         )}
-        <Button
-          type="submit"
-          className="primary big"
-          busy={busy && t("접수 중")}
-        >
-          {t(error ? "다시 보내기" : "보내기")}
-        </Button>
+        {/* 접수가 중지된 구역은 다시 보내도 계속 409라서 보내기 단추를 거두고, 위의 112·119 안내를 따르게 한다. */}
+        {!isClosedZone(error) && (
+          <Button
+            type="submit"
+            className="primary big"
+            busy={busy && t("접수 중")}
+          >
+            {t(error ? "다시 보내기" : "보내기")}
+          </Button>
+        )}
         <small className="privacy-note">
           {t(cfg.features.reply_email ? "이름·전화번호는 받지 않아요. 이메일은 적은 분만 받아 회신을 보내는 데만 쓰고, 최종 회신 7일 뒤 지웁니다. 전화번호 등을 가린 글만 저장하고, 접수·회신을 위해 AI(분류·번역에 OpenAI 등, 해외 서버일 수 있음)에 보냅니다. 이메일은 AI에 보내지 않습니다. 민원 글 보관 기간은 아직 정하지 않았습니다." : "이름·연락처는 받지 않아요. 전화번호 등을 가린 글만 저장하고, 접수·회신을 위해 AI(분류·번역에 OpenAI 등, 해외 서버일 수 있음)에 보냅니다. 민원 글 보관 기간은 아직 정하지 않았습니다.")}{" "}
           <a href="/about/data">{t("자세히 보기")}</a>

@@ -71,6 +71,7 @@ export const systems: Record<string, string> = {
   normal: "일반",
   "dalbit-forecast-15": "15시 예보",
   "dalbit-purge": "지난 시험 자료 정리",
+  "dalbit-cron-purge": "예약 실행 기록 정리",
   "dalbit-signal-live": "실시간 신호 계산",
   "dalbit-deadlines": "기한 점검",
   "dalbit-push": "알림 발송",
@@ -143,3 +144,12 @@ export const isPastHour = (hours: number[], now: number | undefined, hour: numbe
   if (at >= 0) return hours.indexOf(hour) < at;
   return now < 6 && hours.includes(hour);
 };
+// 예약 호출(pg_cron → API)의 HTTP 결과 요약. 작업이 SQL로는 성공이어도 호출이 401이면 ok=0이다. 키가 없으면(0108 전 DB) null.
+export function cronSummary(c?: { window_min: number; total: number; ok: number; purge_failed: boolean }) {
+  if (!c) return null;
+  return {
+    text: `최근 ${c.window_min}분 내부 호출 ${c.total}건 중 성공 ${c.ok}건`,
+    warn: c.ok === 0 && c.total >= 3,
+    purge: c.purge_failed,
+  };
+}

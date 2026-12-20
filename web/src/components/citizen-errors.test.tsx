@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Problem } from "../lib/api/client";
 import { translate } from "../lib/messages";
-import { ErrorState } from "./ui";
+import { ErrorState, isClosedZone } from "./ui";
 import { Words } from "./ui/words";
 
 const info = (code: string, message: string, extra: object = {}) =>
@@ -85,4 +85,32 @@ test("R2R-02 서버가 준 한국어 문구는 외국어 화면에서 번역 문
 test("R2R-02 한국어 화면에서는 서버 문구를 그대로 쓴다", () => {
   expect(html(new Problem(422, info("VALIDATION_FAILED", "입력을 확인해 주세요.")))).toContain("입력을 확인해 주세요.");
   expect(html(new Problem(409, info("CONFLICT_STATE", "지금은 쉬는 구역이에요.")))).toContain("지금은 쉬는 구역이에요.");
+});
+
+// V2-04: 서버(public_reports.py)의 실제 409 문구. 같은 CONFLICT_STATE 코드라 문구로 구분한다.
+const closedZone = "지금은 민원을 받지 않는 구역이에요.";
+const needReply = "회신이 온 뒤에 남길 수 있어요.";
+test("V2-04 접수 중지 409는 외국어 화면에서 '이 구역은 받지 않는다'는 번역 문구로 나온다", () => {
+  for (const l of ["en", "zh", "ja"]) {
+    const w = translate(l);
+    const out = html(new Problem(409, info("CONFLICT_STATE", closedZone)), (s) => w[s] ?? s);
+    expect(out, l).toContain(w["지금은 이 구역에서 민원을 받지 않습니다"]);
+    expect(out, l).not.toMatch(/[가-힣]/);
+  }
+  expect(html(new Problem(409, info("CONFLICT_STATE", closedZone)), english())).not.toMatch(/try again/i);
+});
+test("V2-04 만족도 409(회신 전)도 번역 문구로 나온다", () => {
+  for (const l of ["en", "zh", "ja"]) {
+    const w = translate(l);
+    const out = html(new Problem(409, info("CONFLICT_STATE", needReply)), (s) => w[s] ?? s);
+    expect(out, l).toContain(w["회신이 온 뒤에 남길 수 있어요"]);
+    expect(out, l).not.toMatch(/[가-힣]/);
+  }
+  expect(html(new Problem(409, info("CONFLICT_STATE", needReply)), english())).not.toMatch(/try again/i);
+});
+test("V2-04 isClosedZone: 접수 중지 409만 true", () => {
+  expect(isClosedZone(new Problem(409, info("CONFLICT_STATE", closedZone)))).toBe(true);
+  expect(isClosedZone(new Problem(409, info("CONFLICT_STATE", needReply)))).toBe(false);
+  expect(isClosedZone(new Problem(500, info("INTERNAL", closedZone)))).toBe(false);
+  expect(isClosedZone("x")).toBe(false);
 });

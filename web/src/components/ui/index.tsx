@@ -100,6 +100,9 @@ function GuestNotice() {
     </div>
   ) : null;
 }
+// 접수 중지 구역에 보낸 409(public_reports.py: CONFLICT_STATE, "지금은 민원을 받지 않는 구역이에요."). 다시 보내도 계속 409다.
+export const isClosedZone = (e: unknown) =>
+  e instanceof Problem && e.status === 409 && e.info?.code === "CONFLICT_STATE" && /민원을 받지 않/.test(e.info.message ?? "");
 export function ErrorState({
   error,
   retry,
@@ -139,7 +142,11 @@ export function ErrorState({
       ? t(
           info?.code === "VALIDATION_FAILED"
             ? "입력한 값을 확인해 주세요"
-            : "요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요",
+            : isClosedZone(e)
+              ? "지금은 이 구역에서 민원을 받지 않습니다"
+              : e?.status === 409 && /회신이 온 뒤/.test(said)
+                ? "회신이 온 뒤에 남길 수 있어요"
+                : "요청을 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요",
         )
       : said;
   return (

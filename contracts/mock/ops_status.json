@@ -35,6 +35,11 @@
       "job": "dalbit-collect",
       "last_run_at": "2026-12-18T21:35:00+09:00",
       "last_status": "succeeded"
+    },
+    {
+      "job": "dalbit-cron-purge",
+      "last_run_at": "2026-12-18T21:30:00+09:00",
+      "last_status": "succeeded"
     }
   ],
   "ai": {
@@ -51,5 +56,11 @@
   },
   "demo_mode": true,
   "poll_scale": 1,
-  "server_time": "2026-12-18T21:40:00+09:00"
+  "server_time": "2026-12-18T21:40:00+09:00",
+  "cron_http": {
+    "window_min": 15,
+    "total": 6,
+    "ok": 6,
+    "purge_failed": false
+  }
 }

@@ -2098,3 +2098,6 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 
 /* 접수 화면 맨 아래 '자세히 보기' 링크: 글줄 높이(16px)만큼만 눌려 엄지로 누르기 어려웠다. 눌리는 높이를 24px 이상으로 한다. */
 .privacy-note a {display:inline-block;min-height:24px;line-height:24px;}
+
+.cron-http {margin:0 0 8px;font-size:14px;}
+.cron-http.warn {color:var(--red);font-weight:600;}

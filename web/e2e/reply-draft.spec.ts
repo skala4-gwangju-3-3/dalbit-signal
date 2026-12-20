@@ -122,3 +122,17 @@ test("R2R-04 요청 중에 닫은 창의 실패는 회신 글 칸 아래에 다�
   await p.waitForTimeout(2500);
   await expect(p.locator(".problem")).toHaveCount(0);
 });
+
+test("V2-03 요청 중에 닫은 창의 실패는 토스트로 알리고, 회신 글 칸에는 안 나온다", async ({ page: p }) => {
+  await p.goto("/m");
+  await p.locator("article .record").filter({ hasText: "SS2-K7QM" }).click();
+  await p.evaluate(() => localStorage.setItem("dalbit.mock", "slow_error"));
+  await button(p, "민원 숨기기").click();
+  const dialog = p.getByRole("dialog");
+  await dialog.getByRole("button", { name: "저장", exact: true }).click();
+  await p.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(p.getByText(/숨기기: 저장하지 못했어요/)).toBeVisible({ timeout: 5000 });
+  await expect(p.getByText(/서버에 잠시 문제가 있어요/).first()).toBeVisible();
+  await expect(p.locator(".problem")).toHaveCount(0);
+});

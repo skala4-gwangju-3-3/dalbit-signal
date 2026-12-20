@@ -48,7 +48,8 @@ export function useAction(id: string) {
   const closed = useRef(0);
   const params = { path: { id }, header: csrf };
   // where: 오류를 보여 줄 자리. "window"는 고치기·가리기 같은 창, 그 밖은 회신 칸이다.
-  async function act(job: () => Promise<S["ReportDetail"]>, done?: () => void, where = "reply") {
+  // what: 창에서 한 작업 이름. 창을 닫은 뒤에 실패하면 토스트에 이 이름을 넣는다.
+  async function act(job: () => Promise<S["ReportDetail"]>, done?: () => void, where = "reply", what = "") {
     if (guest || lock.current) return;
     lock.current = true;
     const opened = closed.current;
@@ -61,7 +62,11 @@ export function useAction(id: string) {
       done?.();
       await client.invalidateQueries({ queryKey: ["reports"] });
     } catch (e) {
-      if (where !== "window" || opened === closed.current) fail({ error: e, where });
+      const late = where === "window" && opened !== closed.current;
+      if (!late) fail({ error: e, where });
+      // 창을 닫은 뒤에 난 실패는 다음에 연 창이나 회신 칸에 그리지 않고, 어느 작업이 왜 실패했는지 토스트로만 알린다(409는 아래 토스트가 맡는다).
+      else if (!(e instanceof Problem && e.status === 409))
+        toast(`${what || "저장"}: 저장하지 못했어요. ${e instanceof Error ? e.message : "잠시 뒤 다시 시도해 주세요"}`);
       if (e instanceof Problem && e.status === 409) {
         // 서버가 이유를 준 409(CONFLICT_STATE)는 그 문구를, 이미 끝난 일(ALREADY_DONE)은 기존 문구를 쓴다.
         toast(e.info?.code !== "ALREADY_DONE" && e.info?.message ? e.info.message : "이미 처리된 민원입니다");
@@ -524,6 +529,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
           ),
         close,
         "window",
+        "가리기",
       );
     }
     if (mode === "숨기기")
@@ -537,6 +543,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
           ),
         close,
         "window",
+        "숨기기",
       );
     if (mode === "지자체 이관하기")
       void act(
@@ -549,6 +556,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
           ),
         close,
         "window",
+        "지자체 이관",
       );
     if (mode === "고치기")
       void act(
@@ -567,6 +575,7 @@ function Review({ r }: { r: S["ReportDetail"] }) {
           ),
         close,
         "window",
+        "고치기",
       );
   }
   return (
