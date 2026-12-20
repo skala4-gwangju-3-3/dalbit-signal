@@ -2,7 +2,7 @@
 
 [← README](../README.md)
 
-같은 목록이 서비스의 [데이터 출처·개인정보 안내](https://dalbit-signal.vercel.app/about/data) 화면에도 있습니다.
+같은 목록이 서비스의 [데이터 출처·개인정보 안내](https://dalbit-signal.vercel.app/about/data) 화면에도 있습니다(시연 사이트는 지금 Vercel 로그인이 있어야 열립니다).
 
 ## 서울 열린데이터와 공공 자료
 

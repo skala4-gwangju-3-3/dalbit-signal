@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 달빛신호등 schema.sql  (rc1, 2026-12-16)
 -- 대상: Supabase PostgreSQL 17 + PostGIS 3 (서울 ap-northeast-2)
--- 구현 위치: dalbit-app/supabase/migrations/ 로 아래 구획(§)마다 파일을 나눈다.
+-- 구현 위치: supabase/migrations/ 로 아래 구획(§)마다 파일을 나눈다.
 --   0001_extensions_roles.sql  §0~§1
 --   0002_types_tables.sql      §2~§5
 --   0003_functions_triggers.sql §6~§7
@@ -1411,7 +1411,7 @@ reset lock_timeout;
 --   * poi_code·citydata_area_nm 은 null(서울시 실시간 장소가 아니다). kind='달빛야장'.
 
 -- 1. 상권 6곳. (id, 이름, 접두어, 주거 비율 행정동, pop_mode, pop_source_area_id, 경계 WKT)
---    경계 = 본선준비/데이터/달빛야장/boundaries.geojson (D0, 2026-12-18). 좌표는 소수 6자리(약 0.1m)로 줄였다.
+--    경계 = 팀 내부 자료(저장소 미포함) boundaries.geojson (D0, 2026-12-18). 좌표는 소수 6자리(약 0.1m)로 줄였다.
 --    사당1동·창동역은 OA-15560 상권 도형, 나머지 4곳은 팀이 만든 추정 경계(공식 야장 지정 구역이 아니다).
 --    판정(실측표.md): 5곳 borrowed(121장소 경계와 겹침·300m 이내), 상봉만 pattern(가장 가까운 POI102까지 1.7km). 상봉 행정동 = 상봉2동 11260590.
 --    center = 경계 안의 한 점(st_pointonsurface).
@@ -1461,7 +1461,7 @@ insert into app.area_coefficients (area_id, residential_ratio, basis)
 select id, null, '{"status":"미계산"}'::jsonb from app.areas where id like 'yj-%'
 on conflict (area_id) do nothing;
 
--- 5. 평소 패턴(pop_mode='pattern' 상권 = 상봉 먹자골목만). 출처 D2 본선준비/데이터/달빛야장/pop_pattern.csv, 상봉2동(11260590) 기준 168행(7요일 × 24시).
+-- 5. 평소 패턴(pop_mode='pattern' 상권 = 상봉 먹자골목만). 출처 D2 팀 내부 자료(저장소 미포함) pop_pattern.csv, 상봉2동(11260590) 기준 168행(7요일 × 24시).
 --    단계는 그 동 밤 18~02시 사분위 문턱으로 붙인 것이라 0~5시·낮 칸의 단계는 같은 문턱을 그대로 쓴 값이다. 신호 계산에는 넣지 않고 pop_note 상대 수준 문장에만 쓴다.
 insert into app.area_pop_pattern (area_id, dow, hour, level, people_avg, source, period) values
   ('yj-sangbong', 0, 0, '여유', 24167, '서울 생활인구(OA-23016) 행정동별 11260590', '2026-11-01~2026-11-30'),
