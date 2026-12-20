@@ -7,7 +7,7 @@ from fastapi import Request
 
 from app.core import appsettings
 from app.core.errors import ApiError
-from app.core.http import TEAM_COOKIE, client_ip, key_hash, team_cookie_ok
+from app.core.http import TEAM_COOKIE, client_ip, device_cookie, key_hash, team_cookie_ok
 
 _mem: dict[str, list[float]] = {}  # key -> [window_start, count]
 _blocked_mem = {"count": 0}
@@ -36,7 +36,7 @@ def mem_hit(key: str, limit: int, window_s: int) -> tuple[bool, int]:
 def enforce_mem(request: Request, scope: str, limit: int, window_s: int, per: str = "ip", fallback: str | None = None) -> None:
     """per='device': 기기 쿠키로 센다. 쿠키가 없으면 fallback(예: 접수번호)으로 센다.
     행사장 와이파이는 모두 한 IP라 이 경로에는 IP 한도를 두지 않는다."""
-    did = request.cookies.get("dalbit_did")
+    did = device_cookie(request)
     if per == "device":
         ident = f"d:{did}" if did else f"f:{fallback or client_ip(request)}"
     else:
@@ -64,7 +64,7 @@ async def enforce_db(
     from app.core import db  # 순환 import 피함
 
     if ident is None:
-        did = request.cookies.get("dalbit_did")
+        did = device_cookie(request)
         ident = (f"d:{did}" if did else f"f:{fallback or client_ip(request)}") if per == "device" else f"i:{client_ip(request)}"
     async with db.tx() as conn:
         key = f"{scope}:{key_hash(ident)}"
@@ -85,7 +85,7 @@ async def report_limits(request: Request, did: str | None = None) -> tuple[list[
         return [], profile
     ip = key_hash(client_ip(request))
     lims = [(f"ip:{ip}", 600, int(cfg["ip_10m"]))]
-    did = did or request.cookies.get("dalbit_did")
+    did = did or device_cookie(request)
     if did:
         h = key_hash(did)
         lims += [(f"dev:{h}", 600, int(cfg["device_10m"])), (f"devday:{h}", 86400, int(cfg["device_day"]))]
