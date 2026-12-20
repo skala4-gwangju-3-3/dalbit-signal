@@ -100,15 +100,16 @@ deploy_guard() {
   echo "배포 확인 통과: 커밋 ${head:0:12} (dirty=$dirty, on_main=$on_main)"
 }
 
-# rsync 가 모은 배포물($1)에 들어간 '무시된(.gitignore) 파일'을 요약한다. 이름 규칙(secretish)으로 걸러지지 않은 것(*.log 등)도 여기서 보인다. 알림일 뿐 종료 코드는 0
+# rsync 가 모은 배포물($1)에 들어간 '무시된(.gitignore) 파일'을 요약한다(배포가 직접 만드는 web/src/mocks/fixtures.json·postinstall 이 만드는 web/public/fonts/ 는 뺀다). 이름 규칙(secretish)으로 걸러지지 않은 것(*.log 등)도 여기서 보인다. 알림일 뿐 종료 코드는 0
 deploy_report_ignored() {
   local stage="$1" root list n
   root="$(git rev-parse --show-toplevel)"
-  list="$(cd "$stage" && find web api -type f 2>/dev/null | sort | git -C "$root" check-ignore --stdin 2>/dev/null || true)"
+  list="$(cd "$stage" && find web api -type f 2>/dev/null | sort | git -C "$root" check-ignore --stdin 2>/dev/null \
+    | awk '$0 != "web/src/mocks/fixtures.json" && index($0, "web/public/fonts/") != 1' || true)"
   [ -n "$list" ] || return 0
   n="$(printf '%s\n' "$list" | wc -l | tr -d ' ')"
   echo "알림: .gitignore 로 무시된 파일 ${n}개가 배포물에 들어간다(rsync). 필요 없으면 지우고 다시 배포한다:" >&2
-  printf '%s\n' "$list" | head -20 >&2
+  printf '%s\n' "$list" | awk 'NR <= 20' >&2  # head -20 은 목록이 파이프 버퍼보다 크면 pipefail 로 배포를 멈춘다
   [ "$n" -gt 20 ] && echo "  … 외 $((n - 20))개" >&2
   return 0
 }

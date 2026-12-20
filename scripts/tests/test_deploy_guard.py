@@ -325,3 +325,50 @@ def test_staged_refuses_credential_overlay_files(repo: Path, fake_vercel: Path):
         (repo / n).write_text("x")
         p, log = run(repo, "deploy_staged.sh", fake_vercel, n)
         assert p.returncode != 0 and log == "", n
+
+
+# ---- W1-01: 배포가 직접 만드는 생성물은 요약에 안 나오고, 목록이 커도 배포가 멈추지 않는다 ----
+def _real_web_gitignore(repo: Path) -> None:
+    """실제 web/.gitignore 의 세 줄(fonts·mockServiceWorker·fixtures)을 가짜 저장소에 두고, fixtures.json 은 추적하지 않는다."""
+    (repo / "web/.gitignore").write_text("public/fonts/\npublic/mockServiceWorker.js\nsrc/mocks/fixtures.json\n")
+    (repo / "web/public/fonts").mkdir(parents=True)
+    (repo / "web/public/fonts/a.woff2").write_text("f")
+    _git(repo, "rm", "-q", "--cached", "web/src/mocks/fixtures.json")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "ignore generated")
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
+def test_real_web_gitignore_lines_match_the_fake_repo():
+    lines = (ROOT / "web/.gitignore").read_text().splitlines()
+    for need in ("public/fonts/", "public/mockServiceWorker.js", "src/mocks/fixtures.json"):
+        assert need in lines
+
+
+def test_generated_fonts_and_fixtures_do_not_trigger_the_ignored_notice(repo: Path, fake_vercel: Path):
+    _real_web_gitignore(repo)
+    p, _ = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode == 0, p.stderr
+    assert "배포물에 들어간다" not in p.stderr and "fixtures.json" not in p.stderr and "woff2" not in p.stderr, p.stderr  # (비밀 파일 알림은 따로 있다)
+
+
+def test_only_the_real_extra_ignored_file_is_listed(repo: Path, fake_vercel: Path):
+    _real_web_gitignore(repo)
+    (repo / "web/src/x.log").write_text("log")
+    p, _ = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode == 0, p.stderr
+    tail = p.stderr.split("배포물에 들어간다", 1)[1].splitlines()[1:]
+    assert tail == ["web/src/x.log"], p.stderr
+    assert "무시된 파일 1개" in p.stderr
+
+
+def test_hundreds_of_ignored_files_do_not_stop_the_deploy(repo: Path, fake_vercel: Path):
+    _real_web_gitignore(repo)
+    d = repo / "web/src/logs"
+    d.mkdir()
+    for i in range(2500):  # 목록이 파이프 버퍼(64KB)보다 커져도 SIGPIPE 로 멈추면 안 된다
+        (d / f"{'long-name-' * 6}{i:05d}.log").write_text("x")
+    p, log = run(repo, "deploy_full.sh", fake_vercel)
+    assert p.returncode == 0, p.stderr[-400:]
+    assert "--prod" in log, "배포가 시작되지 않았다"
+    assert "2500개" in p.stderr and "외 2480개" in p.stderr, p.stderr[-300:]
