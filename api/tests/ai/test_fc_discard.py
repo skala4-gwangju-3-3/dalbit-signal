@@ -5,8 +5,8 @@ import asyncio
 from types import SimpleNamespace
 from typing import Any
 
-from app.domain.ai import pipeline
 from app.adapters.jev import JevResult
+from app.domain.ai import pipeline
 
 
 class _Conn:
