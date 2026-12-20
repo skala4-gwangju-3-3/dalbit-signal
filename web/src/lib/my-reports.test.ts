@@ -9,9 +9,13 @@ const storage = {
 };
 vi.stubGlobal("localStorage", storage);
 import {
+  clearThisDevice,
+  DRAFT_TTL_MS,
   MY_REPORTS_KEY,
   MY_REPORTS_TTL_MS,
+  readDraft,
   readMyReports,
+  saveDraft,
   saveMyReport,
   statusHref,
 } from "./my-reports";
@@ -32,6 +36,34 @@ describe("my-reports", () => {
     saveMyReport(item(1), 1000);
     saveMyReport(item(1), 2000);
     expect(readMyReports(3000)).toHaveLength(1);
+  });
+  it("expires stale entries: 토큰은 7일", () => {
+    expect(MY_REPORTS_TTL_MS).toBe(7 * DAY);
+    saveMyReport(item(1), 0);
+    expect(readMyReports(7 * DAY - 1)).toHaveLength(1);
+    expect(readMyReports(7 * DAY + 1)).toHaveLength(0);
+    // 만료된 토큰은 읽기만 해도 저장소에서 지운다
+    expect(localStorage.getItem(MY_REPORTS_KEY)).toBeNull();
+  });
+  it("drops draft after 24h", () => {
+    expect(DRAFT_TTL_MS).toBe(DAY);
+    saveDraft("tk", { text: "가게 앞 소음", key: "k1" }, 0);
+    expect(readDraft("tk", DAY - 1)).toMatchObject({ text: "가게 앞 소음", key: "k1" });
+    expect(readDraft("tk", DAY + 1)).toEqual({ text: "", key: "" });
+    expect(localStorage.getItem("dalbit.draft.tk")).toBeNull();
+  });
+  it("옛 형식(시각 없음) 초안은 버린다", () => {
+    localStorage.setItem("dalbit.draft.tk", JSON.stringify({ text: "x", key: "k" }));
+    expect(readDraft("tk")).toEqual({ text: "", key: "" });
+  });
+  it("이 기기에서 지우기는 초안과 내 민원을 모두 지운다", () => {
+    saveDraft("tk", { text: "a", key: "k" });
+    saveDraft("other", { text: "b", key: "k" });
+    saveMyReport(item(1));
+    clearThisDevice("tk");
+    expect(readDraft("tk").text).toBe("");
+    expect(readMyReports()).toEqual([]);
+    expect(readDraft("other").text).toBe("b");
   });
   it("30일이 지나면 버린다", () => {
     const t = 10 * DAY;

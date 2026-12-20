@@ -24,3 +24,17 @@ for (const width of [375, 390, 1440]) {
     await expect(p).toHaveURL(/\/$/);
   });
 }
+
+test("me_failure_does_not_replace_staff_session", async ({ page: p }) => {
+  // 직원 여부를 확인하지 못했다(네트워크 오류): 확인 없이 세션을 바꾸면 안 된다.
+  await p.route("**/api/v1/me", (r) => r.abort("failed"));
+  await p.goto("/guest?role=ops");
+  await expect(
+    p.getByRole("heading", { name: "직원 계정으로 로그인돼 있을 수 있어요" }),
+  ).toBeVisible();
+  await p.waitForTimeout(1000);
+  await expect(p.locator(".guest-bar")).toHaveCount(0);
+  await expect(p.getByRole("link", { name: "내 화면으로 돌아가기" })).toBeVisible();
+  await p.getByRole("button", { name: "로그인 풀고 둘러보기" }).click();
+  await expect(p.locator(".guest-bar")).toContainText("데모 체험");
+});

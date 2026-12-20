@@ -86,7 +86,7 @@ export default function Guest() {
   );
 }
 
-type Signed = "checking" | "none" | { name: string; home: string };
+type Signed = "checking" | "none" | "unknown" | { name: string; home: string };
 
 function useSigned(): Signed {
   const [signed, set] = useState<Signed>("checking");
@@ -97,30 +97,42 @@ function useSigned(): Signed {
       credentials: "include",
       signal: AbortSignal.timeout(8000),
     })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) =>
+        r.ok
+          ? r.json()
+          : r.status < 500 && r.status !== 408 && r.status !== 429
+            ? null
+            : undefined,
+      )
       .then(
         (
-          me: {
-            read_only?: boolean;
-            display_name: string;
-            role: string;
-          } | null,
+          me:
+            | {
+                read_only?: boolean;
+                display_name: string;
+                role: string;
+              }
+            | null
+            | undefined,
         ) => {
           if (!live) return;
+          // 로그인 안 됨(401 등 4xx)만 '없음'이다. 5xx·429·시간 초과·네트워크 오류는 '모름'이라 확인을 묻는다.
           const staff = me && me.read_only !== true;
           set(
-            staff
-              ? {
-                  name: me.display_name,
-                  home:
-                    me.role === "merchant" || me.role === "duty"
-                      ? "/m"
-                      : "/ops",
-                }
-              : "none",
+            me === undefined
+              ? "unknown"
+              : staff
+                ? {
+                    name: me.display_name,
+                    home:
+                      me.role === "merchant" || me.role === "duty"
+                        ? "/m"
+                        : "/ops",
+                  }
+                : "none",
           );
         },
-        () => live && set("none"),
+        () => live && set("unknown"),
       );
     return () => {
       live = false;
@@ -133,19 +145,27 @@ function SignedIn({
   signed,
   go,
 }: {
-  signed: { name: string; home: string };
+  signed: Exclude<Signed, "checking" | "none">;
   go: () => void;
 }) {
+  const known = typeof signed === "object";
   return (
     <>
       <Brand />
       <main className="phone stack">
-        <h1>직원 계정으로 로그인돼 있어요</h1>
+        <h1>
+          {known
+            ? "직원 계정으로 로그인돼 있어요"
+            : "직원 계정으로 로그인돼 있을 수 있어요"}
+        </h1>
         <p>
-          지금 {signed.name} 계정으로 로그인돼 있어요. 둘러보기(보기 전용)로
-          바꾸면 이 로그인이 풀리고 처리 단추를 쓸 수 없어요.
+          {known
+            ? `지금 ${signed.name} 계정으로 로그인돼 있어요. `
+            : "로그인 상태를 확인하지 못했어요. "}
+          둘러보기(보기 전용)로 바꾸면 이 로그인이 풀리고 처리 단추를 쓸 수
+          없어요.
         </p>
-        <a className="btn primary big" href={signed.home}>
+        <a className="btn primary big" href={known ? signed.home : "/"}>
           내 화면으로 돌아가기
         </a>
         <Button className="big" onClick={go}>
