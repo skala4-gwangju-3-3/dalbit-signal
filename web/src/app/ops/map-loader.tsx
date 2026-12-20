@@ -56,6 +56,8 @@ export type MapProps = {
   zone: string;
   filter: (id: string) => void;
   rows?: S["ReportCore"][];
+  // rows가 서버 전체가 아니라 최근 일부일 때(200건 제한)
+  partial?: boolean;
 };
 export type MapState = "waiting" | "failed" | "ready";
 export function canShowMap(me: S["Me"]) {

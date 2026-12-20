@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import type { S } from "./labels";
-import { loadReports, merge, queues } from "./reports";
+import { loadReports, merge, queues, truncation } from "./reports";
 
 function list(): S["ReportList"] {
   const data: S["ReportList"] = JSON.parse(
@@ -156,4 +156,12 @@ test("운영 기한은 긴급 우선, 다음 처리 단계까지 남은 초, 같
     newest,
     r,
   ]);
+});
+
+test("truncation reports the cap only when server counts.all exceeds items", () => {
+  const data = list();
+  expect(truncation(data)).toBeNull();
+  data.counts.all = 322;
+  expect(truncation(data)).toEqual({ shown: 1, total: 322 });
+  expect(truncation(undefined)).toBeNull();
 });

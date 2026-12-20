@@ -16,7 +16,7 @@ import { interval, clock, duration, lastWeek, formatTime } from "@/lib/time";
 import { formatNumber, formatUnits } from "@/lib/number";
 import { WhyLive } from "@/components/why-live";
 import { Staff, ReportCard, FirstReport, useReports } from "@/components/staff";
-import { queues } from "@/lib/reports";
+import { queues, truncation } from "@/lib/reports";
 import { Select } from "@/components/ui/select";
 import { List } from "@/components/list";
 import { Detail } from "@/components/detail";
@@ -290,6 +290,8 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         ? "all"
         : "pending");
   const visible = lists[queue];
+  const cut = truncation(q.data);
+  const basis = cut ? ` (최근 ${formatNumber(cut.shown)}건 기준)` : "";
   const shareCounts = q.data
     ? {
         all: whole.all.length,
@@ -298,6 +300,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         escalated: whole.escalated.length,
         replied: whole.replied.length,
         synthetic,
+        truncated: cut,
       }
     : undefined;
   // Check the full queue only when excluding synthetic reports left this area empty.
@@ -408,7 +411,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
         <section className="panel queue">
           <div className="row between">
             <h2 aria-live="polite">
-              민원{ready ? ` ${formatNumber(visible.length)}건` : ""}
+              민원{ready ? ` ${formatNumber(visible.length)}건${basis}` : ""}
             </h2>
             <div className="row">
               <small>유형</small>
@@ -436,6 +439,13 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             value={queue}
             onSelect={selectQueue}
           />
+          {cut && (
+            <Banner>
+              민원이 전체 {formatNumber(cut.total)}건이라 최근{" "}
+              {formatNumber(cut.shown)}건만 불러왔어요. 아래 건수와 빈 화면은
+              이 범위 기준이에요.
+            </Banner>
+          )}
           {zone && (
             <div className="row between queue-scope">
               <small title={zone.name}>{shortZone(zone.name)}</small>
@@ -461,8 +471,8 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
                   <div className="queue-empty">
                     <EmptyState>
                       {whole.all.length
-                        ? `지금 처리할 민원은 없어요. ${area === "all" ? "전체 상권" : "이 상권"} 민원 ${formatNumber(whole.all.length)}건은 모두 회신했거나 지자체로 넘겼어요.`
-                        : "지금 처리할 민원이 없어요"}
+                        ? `지금 처리할 민원은 없어요${basis}. ${area === "all" ? "전체 상권" : "이 상권"} 민원 ${formatNumber(whole.all.length)}건은 모두 회신했거나 지자체로 넘겼어요.`
+                        : `지금 처리할 민원이 없어요${basis}`}
                     </EmptyState>
                     <Button onClick={() => selectQueue("all")}>
                       {whole.all.length
@@ -504,6 +514,7 @@ function Overview({ me, nonce }: { me: S["Me"]; nonce: string }) {
             zone={zone?.id ?? ""}
             filter={filter}
             rows={q.data ? rows : undefined}
+            partial={!!cut}
           >
             {!places.data ? (
               <>
