@@ -4,7 +4,7 @@
 접수(AI 없음: 정규화 → 정규식 가림 → 안전 낱말 → 규칙 분류) → `POST …/classify`가 `pipeline.refine_report`를 부른다.
 `refine_report`: 원자적 claim(`ai_attempted_at`, 한 건에 한 번) → 캐시(7일) → 비용 상한 → 회로 차단기 → Jev 1회(1.5초) → 응답 검사 → 사람 확인 조건 → 저장·기한 재계산·묶기·알림.
 외국어는 같은 작업에서 luna 한국어 요약(3초, 1회 재시도). 회신 초안은 `pipeline.draft_reply`(luna 2.5초 → 검사기 → 실패하면 기본 문안).
-1분 작업 `classify_pending`: 20초 지난 미시도 건 최대 20건, 동시 4개, 429·5xx는 2초 뒤 1회 재시도. live에서 manipulation·spam ≥ 0.5인 건은 luna로 다시 보고 판정 코드만 `report_events`에 남긴다(분류는 안 바꿈).
+1분 작업 `classify_pending`: 20초 지난 미시도 건과, 시도했지만 요약·분류가 없이 2분 넘게 굳은 건(건당 최대 2번 다시, `ai_failed` 이벤트 수로 센다) 최대 20건, 동시 4개, 429·5xx는 2초 뒤 1회 재시도. live에서 manipulation·spam ≥ 0.5인 건은 luna로 다시 보고 판정 코드만 `report_events`에 남긴다(분류는 안 바꿈).
 AI에는 DB의 `text_masked`만 나간다. `ai_calls`·`report_events`·로그에는 본문이 없다.
 
 ## 모드·환경 (환경 변수)
@@ -30,4 +30,5 @@ AI에는 DB의 `text_masked`만 나간다. `ai_calls`·`report_events`·로그�
 | 계속 실패 | 모든 민원이 규칙 분류 + 상생지원단 확인 | 설정에서 `ai.mode`를 `off`로(또는 `AI_MODE=off`), 원인 해결 뒤 `live` |
 | 비용 상한 | 호출 없이 규칙·기본 문안 | 운영자 승인 없이 상한을 올리지 않는다 |
 | luna 초안 늦음·검사 실패 | 기본 문안(`source=template`) | 정상 동작. 2.5초 넘는 비율이 높으면 기본 문안을 그냥 쓴다 |
-| 요청 경로에서 취소(5초 대기 초과) | claim만 된 채 남을 수 있다(`ai_attempted_at`은 있고 `ai_classified_at`은 null) | 상생지원단이 규칙 분류로 처리. 필요하면 `ai_attempted_at`을 null로 되돌려 다시 시도 |
+| 요청 경로에서 취소(5초 대기 초과) | 취소돼도 규칙 결과로 대체 저장(`ai_failed` code=cancelled, 요약·`ai_unavailable`)한다. 프로세스가 죽어 claim만 남은 건은 2분 뒤 `classify_pending`이 다시 집는다(최대 2번) | 상생지원단이 확인. 수동으로 다시 시도하려면 `ai_attempted_at`을 null로 되돌린다 |
+| 접수 직후 `…/classify` 반복 호출 | 이미 시도한 건은 즉시 204(AI·예산 호출 없음), 아직 안 한 건은 접수번호당 10분 5회(DB 한도) | 정상 동작 |
