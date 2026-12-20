@@ -22,6 +22,7 @@ import {
   type S,
 } from "@/lib/labels";
 import { recommendedOwner } from "@/lib/handoff";
+import { forgetReplyDraft, rememberReplyDraft, restoreReplyDraft } from "@/lib/reply-draft";
 import { ReplyMailStatus } from "@/components/reply-email";
 import { dateClock, receivedAt, interval } from "@/lib/time";
 import { formatNumber } from "@/lib/number";
@@ -373,7 +374,7 @@ export function Detail({
       )}
       {me.role !== "gu" && <Handle row={r} />}
       {["duty", "ops"].includes(me.role) ? (
-        <Review r={r} />
+        <Review key={r.id} r={r} />
       ) : (
         !masked && <div className="excerpt">{r.text_masked}</div>
       )}
@@ -404,8 +405,23 @@ function Review({ r }: { r: S["ReportDetail"] }) {
   const guest = !!useContext(GuestSession);
   const { act, params, busy, error } = useAction(r.id);
   const [mode, set] = useState<keyof typeof reviewLabels | "">("");
-  const [message, write] = useState<string>();
-  const [ko, translate] = useState<string>();
+  // 쓰던 회신 글은 민원별로 이 탭에 보관한다(src/lib/reply-draft.ts). 세션이 끊겨 로그인 화면에 다녀와도 이어 쓴다.
+  const [saved] = useState(() => (guest ? undefined : restoreReplyDraft(r.id)));
+  const [message, setMessage] = useState<string | undefined>(saved?.text);
+  const [ko, setKo] = useState<string | undefined>(saved?.text_ko);
+  const mine = useRef({ text: saved?.text ?? "", text_ko: saved?.text_ko ?? "" });
+  function keep(next: Partial<{ text: string; text_ko: string }>) {
+    mine.current = { ...mine.current, ...next };
+    if (!guest) rememberReplyDraft(r.id, mine.current);
+  }
+  const write = (v: string) => {
+    setMessage(v);
+    keep({ text: v });
+  };
+  const translate = (v: string) => {
+    setKo(v);
+    keep({ text_ko: v });
+  };
   const [kind, confirm] = useState<S["ReplyRequest"]["kind"]>();
   const [drafting, lock] = useState(false);
   const [draftErr, fail] = useState<unknown>();
@@ -731,6 +747,9 @@ function Review({ r }: { r: S["ReportDetail"] }) {
               </Button>
             </div>
             {approvalHint && <small id="approval-hint">{approvalHint}</small>}
+            {saved && message === saved.text && (
+              <small>쓰던 회신 글을 이어서 불러왔어요</small>
+            )}
             {kind && (
               <Dialog
                 title="이 글로 민원인에게 회신합니다"
@@ -751,6 +770,8 @@ function Review({ r }: { r: S["ReportDetail"] }) {
                         ),
                       () => {
                         write("");
+                        translate("");
+                        forgetReplyDraft(r.id);
                         toast("회신을 보냈습니다");
                       },
                     );
