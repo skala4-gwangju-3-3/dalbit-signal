@@ -47,6 +47,10 @@ def test_action_completion_open_ended_now_keeps_today():
     assert str(prm[1]) == "2026-12-20"
 
 
+class _Stop(Exception):
+    """잠금 두 개를 본 뒤 시험이 일부러 끊는 신호. 다른 예외는 삼키지 않고 그대로 시험을 실패시킨다."""
+
+
 def test_group_reply_locks_whole_group_in_id_order_first(monkeypatch):
     """A-10: 자기 신고를 먼저 잠그면 같은 묶음의 두 건을 동시에 승인할 때 교착한다. 첫 잠금이 묶음 전체 `order by id` 여야 한다."""
     import uuid
@@ -62,11 +66,13 @@ def test_group_reply_locks_whole_group_in_id_order_first(monkeypatch):
             return {"id": rid, "group_id": None, "area_id": "seongsu-cafe", "status": "resolved", "store_ids": [], "lang": "ko"}
 
         async def fetchall(self):
-            return []
+            return [{"id": rid}]
 
     class Conn:
         async def execute(self, sql, prm=None):
             seen.append(sql)
+            if sum("for update" in s for s in seen) >= 2:  # 묶음 잠금(첫째)과 자기 행 잠금(둘째)까지 확인했으면 끝낸다
+                raise _Stop
             return Cur()
 
     class Tx:
@@ -78,12 +84,10 @@ def test_group_reply_locks_whole_group_in_id_order_first(monkeypatch):
 
     p = auth.Principal(user_id=uuid.uuid4(), role="ops", display_name="x")
     body = sr.ReplyRequest(text="조치를 마쳤어요 이용해 주셔서 감사해요", text_ko="조치를 마쳤어요 이용해 주셔서 감사해요", kind="final")
-    import contextlib
-
     monkeypatch.setattr(db, "tx", lambda: Tx())
     monkeypatch.setattr(sr, "rate_staff", lambda *a, **k: None)
-    with contextlib.suppress(Exception):
+    with pytest.raises(_Stop):  # 다른 예외(코드 오류)는 여기서 그대로 시험 실패가 된다
         asyncio.run(sr.approve_reply(rid, body, None, p))
     locks = [s for s in seen if "for update" in s]
-    assert locks, seen
+    assert len(locks) == 2, seen
     assert "order by" in locks[0] and "group_id" in locks[0], locks[0]

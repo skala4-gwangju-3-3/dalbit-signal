@@ -52,13 +52,31 @@ def test_call_internal_adds_bypass_header_only_when_secret_exists():
 
 
 @needs_db
-def test_call_internal_survives_missing_vault_view():
-    """Vault 가 없는 DB(우회 비밀 조회가 실패하는 곳)에서도 함수가 깨지지 않는다 — 우회 조회 실패는 헤더 없음으로 본다."""
+def test_call_internal_survives_failing_bypass_lookup():
+    """우회 비밀 조회가 실패해도(Vault 가 없거나 읽을 수 없는 DB) 호출은 우회 헤더 없이 그대로 나간다.
+    이 로컬 DB 의 Vault 는 한 행만 깨뜨릴 수 없어, 함수 정의가 읽는 표만 같은 모양의 시험용 표
+    (우회 비밀 줄을 읽으면 0 나누기 오류)로 바꿔 끼워 실제로 실행한다. 한 트랜잭션 안에서 하고 롤백한다."""
     with psycopg.connect(session_dsn()) as conn:
         _set_secret(conn, "dalbit_api_base", "https://example.invalid")
         _set_secret(conn, "dalbit_internal_secret", "internal-test")
         src = conn.execute("select pg_get_functiondef('app.call_internal(text,jsonb,integer)'::regprocedure)").fetchone()[0]  # type: ignore[index]
-        assert "exception when others" in src.lower(), "우회 비밀 조회가 실패해도 호출은 계속돼야 한다"
+        assert "vault.decrypted_secrets" in src
+        conn.execute("create schema zz_vault_fake")
+        conn.execute(
+            "create view zz_vault_fake.decrypted_secrets as select name, "
+            "case when name = 'dalbit_vercel_bypass' then (1 / (length(name) - length(name)))::text else decrypted_secret end as decrypted_secret "
+            "from vault.decrypted_secrets"
+        )
+        conn.execute(src.replace("vault.decrypted_secrets", "zz_vault_fake.decrypted_secrets"))
+        _set_secret(conn, "dalbit_vercel_bypass", "bypass-test")
+        conn.execute("savepoint s")
+        with pytest.raises(psycopg.errors.DivisionByZero):  # 시험용 표가 실제로 터진다는 확인(안 터지면 이 시험은 아무것도 보장하지 못한다)
+            conn.execute("select decrypted_secret from zz_vault_fake.decrypted_secrets where name = 'dalbit_vercel_bypass'")
+        conn.execute("rollback to savepoint s")
+        assert conn.execute("select app.call_internal('/api/internal/collect', '{}'::jsonb, 1000)").fetchone()[0] is not None  # type: ignore[index]
+        h = _queued_headers(conn)
+        assert BYPASS not in h, "우회 비밀 조회가 터졌으면 헤더 없이(0005 와 같게) 나간다"
+        assert h["x-internal-secret"] == "internal-test"
         conn.rollback()
 
 
