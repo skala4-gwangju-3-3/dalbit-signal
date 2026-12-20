@@ -20,7 +20,6 @@ import random
 import re
 import statistics
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -270,7 +269,7 @@ def verdict(summary: dict) -> bool:
 
 def verify(conn, target: int = 20, max_calls: int = 32, areas: list[str] | None = None, per_gu: int = 0) -> dict:
     """구역 안 영업 중 음식점 무작위(시드 고정)에서 카카오로 좌표화되는 target 곳을 모아 두 변환식을 비교한다."""
-    cache_path = Path(tempfile.gettempdir()) / "dalbit_kakao_verify_cache.json"
+    cache_path = common.private_tmp_dir() / "dalbit_kakao_verify_cache.json"
     cache: dict[str, list[float] | None] = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
 
     inside_rows = conn.execute(
@@ -349,7 +348,7 @@ def main() -> int:
         print(json.dumps({k: v for k, v in res.items() if k != "variants"}, ensure_ascii=False))
         for v, s in res["variants"].items():
             print(v, {k: s[k] for k in ("n", "median", "max", "mean", "pass")}, "구별:", s["by_gu"])
-        (Path(tempfile.gettempdir()) / "dalbit_permit_verify.json").write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+        (common.private_tmp_dir() / "dalbit_permit_verify.json").write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
         return 0
 
     if args.stores:

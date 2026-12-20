@@ -11,6 +11,8 @@ APP_ROOT="$ROOT"
 SECRETS_ENV="${DALBIT_SECRETS:-$APP_ROOT/.env}"   # 비밀 파일(.env) 경로. 없으면 저장소 루트의 .env
 SECRETS="$(dirname "$(realpath "$SECRETS_ENV")")"  # generated.env·demo_accounts.env 는 같은 폴더에서 찾는다
 set -a; source "$SECRETS_ENV"; source "$SECRETS/generated.env"; set +a
+# 운영 DB 가드: 원격(운영) DB 정보가 있으면 ALLOW_PROD_DB_TESTS=1 없이는 DB 에 닿기 전에 중단한다(종료 코드 2)
+python3 "$ROOT/scripts/prod_guard.py" || exit 2
 # 시연 계정 파일은 셸 확장 없이 그대로 읽는다(비밀번호의 특수 문자 보호, conftest._load 와 같은 규칙)
 while IFS= read -r line; do
   [[ -z "$line" || "$line" == \#* || "$line" != *=* ]] && continue
@@ -38,8 +40,9 @@ PG=$!
 trap 'kill $PG 2>/dev/null || true; kill $UV 2>/dev/null || true; wait $UV 2>/dev/null || true' EXIT
 
 set +e
-BASE=http://127.0.0.1:8765 QRS="$QRS" VUS="$VUS" DUR_S="$DUR_S" k6 run --quiet \
-  --summary-export "$OUT/k6_${LABEL}_summary.json" "$ROOT/loadtest/k6_load.js" > "$OUT/k6_${LABEL}_out.txt" 2>&1
+# 요약은 k6_load.js 의 handleSummary 가 setup 세션을 뺀 것만 쓴다(--summary-export 는 세션 값이 섞여 나가서 쓰지 않는다)
+BASE=http://127.0.0.1:8765 QRS="$QRS" VUS="$VUS" DUR_S="$DUR_S" SUMMARY_OUT="$OUT/k6_${LABEL}_summary.json" k6 run --quiet \
+  "$ROOT/loadtest/k6_load.js" > "$OUT/k6_${LABEL}_out.txt" 2>&1
 RC=$?
 set -e
 kill $PG 2>/dev/null || true
@@ -49,4 +52,6 @@ kill $PG 2>/dev/null || true
 "${PSQL[@]}" -c "update app.notifications set voided_at = now() where voided_at is null and report_id in (select id from app.reports where created_at >= '$START_TS' and text_masked like '[부하]%')"
 "${PSQL[@]}" -c "update app.reports set is_test = true, archived_at = coalesce(archived_at, now()) where created_at >= '$START_TS' and text_masked like '[부하]%'"
 echo "k6 rc=$RC" | tee -a "$OUT/k6_${LABEL}_db.txt"
+# 결과 폴더에 세션 값이 남지 않았는지 확인한다(값은 찍지 않는다). 결과 파일은 .gitignore 로 추적되지 않는다
+bash "$ROOT/scripts/scan_secrets_in_results.sh" "$OUT" || echo "경고: 결과 파일에 세션 값이 있다 — 커밋하지 않는다" >&2
 tail -60 "$OUT/k6_${LABEL}_out.txt"

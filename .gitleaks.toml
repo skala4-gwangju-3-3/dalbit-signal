@@ -5,3 +5,16 @@ useDefault = true
 [allowlist]
 description = "contracts/mock 의 가짜 토큰(화면 시험용, 실제 비밀 아님)"
 paths = ['''contracts/mock/[^/]+\.json''', '''\.venv/''', '''(^|/)\.next/''', '''(^|/)node_modules/''']
+
+# 세션 쿠키(감사 M11): 앱 세션은 Fernet 으로 암호화한 쿠키(dalbit_session)다. k6 setup() 결과·curl 로그에 섞여 커밋될 수 있다.
+[[rules]]
+id = "dalbit-session-cookie"
+description = "달빛신호등 세션 쿠키(dalbit_session=… 또는 Fernet 토큰 gAAAA…)"
+regex = '''(?:dalbit_session["']?\s*[=:]\s*["']?|(?:^|[^A-Za-z0-9_+/=\-]))(gAAAAAB[A-Za-z0-9_\-]{60,}={0,2})'''
+keywords = ["gaaaaab"]
+
+# 이력의 옛 세션 쿠키 15개(k6 요약 3개 파일 × 5개 직원 역할). 만료된 암호화 쿠키, 12/18 제거.
+# 세션은 서버에서 24시간 뒤 만료되고(auth.py 절대 만료), 12/18 에 파일의 값을 지웠다(eaef583). 이력은 고치지 않고 이 커밋만 이 규칙에서 뺀다.
+[[rules.allowlists]]
+description = "만료된 암호화 쿠키, 12/18 제거 — 커밋 7a8214b (loadtest/results/2026-12-16/p5/k6_*_summary.json)"
+commits = ["7a8214b4683a819be1d18db6d496767b264647ef"]

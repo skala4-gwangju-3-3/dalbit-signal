@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import re
 import sys
-import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -48,7 +47,7 @@ def main() -> int:
     p_field_out = sum(s.out_of_field for s in pstats)
     p_kept = sum(s.kept for s in pstats)
 
-    verify_path = Path(tempfile.gettempdir()) / "dalbit_permit_verify.json"
+    verify_path = common.private_tmp_dir() / "dalbit_permit_verify.json"
     ver = json.loads(verify_path.read_text(encoding="utf-8")) if verify_path.exists() else None
 
     rows_arch, ast = la.collect(common.ARCHIVE_DIR)

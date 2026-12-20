@@ -5,8 +5,9 @@
 #   사용: scripts/deploy_full.sh            (--prod 배포)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-STAGE="${TMPDIR:-/tmp}/dalbit-deploy-full"
-rm -r "$STAGE" 2>/dev/null || true
+# 배포물을 모을 폴더: 매번 새로 만드는 0700 임시 폴더(고정 /tmp 경로는 같은 PC 의 다른 사용자가 미리 만들어 둘 수 있다). 끝나면 지운다
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/.vercel"
 rsync -a \
   --exclude 'node_modules' --exclude '.next' --exclude 'test-results' --exclude 'playwright-report' \

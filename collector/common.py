@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import os
+import stat
+import tempfile
 from pathlib import Path
 
 import psycopg
@@ -154,3 +156,20 @@ def append_log_section(title: str, body: str, path: Path = DOCS_LOG) -> None:
     else:
         text = text.rstrip() + "\n\n" + block
     path.write_text(text, encoding="utf-8")
+
+
+def private_tmp_dir(name: str = "dalbit-collector") -> Path:
+    """내 소유 0700 임시 폴더(같은 PC 의 다른 사용자가 /tmp 에 같은 이름을 미리 만들어 두는 일을 막는다).
+
+    load_permits 가 쓴 검증 결과를 write_report 가 읽는 것처럼 실행 사이에 이어 쓰는 파일을 둔다. 이름은 사용자별로 다르다.
+    이미 있는 폴더가 심볼릭 링크이거나 남의 것이거나 0700 이 아니면 쓰지 않고 중단한다.
+    """
+    d = Path(tempfile.gettempdir()) / f"{name}-{os.getuid()}"
+    try:
+        d.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    st = os.lstat(d)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) != 0o700:
+        raise RuntimeError(f"임시 폴더를 믿을 수 없다(링크이거나 남의 것이거나 권한이 0700 이 아님): {d}")
+    return d

@@ -5,6 +5,7 @@
 *.pem
 *.key
 generated.env
+demo_accounts.env
 
 # 파이썬
 .venv/
@@ -33,6 +34,13 @@ data/raw/
 loadtest/results/**/*.csv
 !loadtest/results/.gitkeep
 !loadtest/results/2026-12-16/*.csv
+# k6 새 결과(요약·출력·pg 표본·서버 로그): 세션 값이 섞일 수 있어 추적하지 않는다. 이미 추적 중인 12/16 결과는 그대로 둔다
+loadtest/results/**/k6_*
+loadtest/results/**/*summary*.json
+loadtest/results/**/*out.txt
+
+# lighthouse 실행 폴더(loadtest/lighthouse.py)
+loadtest/.lighthouse-run/
 
 # QA 로그인 상태·시험 출력(비밀값 포함 가능, 커밋하지 않는다)
 .qa-state/

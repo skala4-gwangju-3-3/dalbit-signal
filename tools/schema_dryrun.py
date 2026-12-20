@@ -7,17 +7,18 @@
 
 사용: .venv/bin/python tools/schema_dryrun.py <schema.sql> <pg_smoke.sql>
 """
-import os
+import atexit
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 schema_src, smoke_src = map(pathlib.Path, sys.argv[1:3])
-tmp = pathlib.Path(os.environ.get("TMPDIR", tempfile.gettempdir())) / "p1_schema_dryrun"
-tmp.mkdir(parents=True, exist_ok=True)
+tmp = pathlib.Path(tempfile.mkdtemp(prefix="p1_schema_dryrun_"))  # 새 0700 폴더(고정 경로를 미리 만들어 두는 일을 막는다). 끝에 지운다
+atexit.register(shutil.rmtree, tmp, ignore_errors=True)
 
 
 def rename(text: str) -> str:

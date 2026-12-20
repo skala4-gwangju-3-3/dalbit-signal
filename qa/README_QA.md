@@ -26,6 +26,10 @@
 - `reset`(pytest 마커) / `@reset`(Playwright 제목): 시연 초기화·시연 시간 이동(+20h/+24h/되돌리기). 다른 사람이 시연 중이면 돌리지 않는다.
 - `lockout` / `@lockout`: 잠금·한도 시험(같은 이메일 로그인 5회 실패 → 그 이메일 10분 잠금, 한 IP 로그인 실패 10분 50회, 셀프 체험 IP 10분 200회, 초안 1분 10회). 끝난 뒤 시연 초기화가 `app.rate_limits`를 비워 잠금을 푼다.
 
+### 운영 DB 보호 스위치 `ALLOW_PROD_DB_TESTS=1`
+
+`qa/api_full`(DB 대조·정리), `qa/ai/eval.py --mode live`(누적 비용 확인), `loadtest/run_k6.sh`, `loadtest/lighthouse.py`는 운영 DB에 직접 붙는다. 셸·비밀 파일에 원격 DB 정보(`DATABASE_URL` 또는 `SUPABASE_POOLER_HOST`+`SUPABASE_DB_PASSWORD`)가 있으면 **`ALLOW_PROD_DB_TESTS=1` 없이는 시작하지 않는다**(`scripts/prod_guard.py`, 종료 코드 2). 운영을 일부러 시험할 때만 앞에 붙인다. 아래 실행 순서의 `qa/api_full` 명령은 모두 앞에 이 값이 필요하다.
+
 ### 운영 보호 스위치 `ALLOW_PROD_RESET=1`
 
 시연 초기화는 합성 아닌 신고를 모두 보관하고 시연 신고를 새로 만든다. 시연 중에 돌면 시연판이 날아간다. 그래서:
