@@ -2,6 +2,9 @@ import "server-only";
 import { headers } from "next/headers";
 import type { S } from "../labels";
 
+// 로그인 보호(302)나 서버 오류로 실패하면 한동안 다시 부르지 않는다. 매 요청마다 헛된 자기 호출이 나가지 않게 한다.
+const FAIL_MS = 30_000;
+let failedAt = 0;
 // Only public settings are shared. Zone cookies and private receipts stay in the browser.
 export async function publicConfig(): Promise<S["PublicConfig"] | undefined> {
   if (process.env.NEXT_PUBLIC_API_MOCKING === "on") return;
@@ -13,18 +16,20 @@ export async function publicConfig(): Promise<S["PublicConfig"] | undefined> {
       : host === "localhost:3000"
         ? "http://127.0.0.1:8000"
         : null;
-  if (!origin) return;
+  if (!origin || Date.now() - failedAt < FAIL_MS) return;
+  failedAt = 0;
   try {
     const response = await fetch(`${origin}/api/v1/public/config`, {
       next: { revalidate: 30 },
       redirect: "error",
       signal: AbortSignal.timeout(350),
     });
-    if (!response.ok) return;
-    const data: S["PublicConfig"] = await response.json();
-    if (data?.features && typeof data.text_max === "number") return data;
+    if (response.ok) {
+      const data: S["PublicConfig"] = await response.json();
+      if (data?.features && typeof data.text_max === "number") return data;
+    }
   } catch {
     // On timeout or invalid JSON, Public uses its normal same-origin retry UI.
-    return;
   }
+  failedAt = Date.now();
 }
