@@ -51,10 +51,12 @@ def pii_cleared(ai_row: dict[str, Any] | None, pii_min: float) -> bool:
     return pii is not None and float(pii) < pii_min
 
 
-def summary_for(role: str, summary: str | None, ai_row: dict[str, Any] | None, pii_min: float) -> str | None:
-    """가게에는 개인정보 낮음 판정이 없거나 의심 건이면 요약을 통째로 숨기고, 낮음 판정이면 패턴을 가려서 준다."""
-    if summary is None or role != "merchant":
+def summary_for(role: str, summary: str | None, ai_row: dict[str, Any] | None, pii_min: float, *, read_only: bool = False) -> str | None:
+    """가게·둘러보기(read_only)에는 개인정보 낮음 판정이 없거나 의심·표시(is_flagged) 건이면 요약을 통째로 숨기고, 낮음 판정이면 패턴을 가려서 준다.
+
+    직원 로그인(당번·운영·구청)은 원문을 보므로 그대로 둔다."""
+    if summary is None or (role != "merchant" and not read_only):
         return summary
-    if not pii_cleared(ai_row, pii_min):
+    if (ai_row or {}).get("is_flagged") or not pii_cleared(ai_row, pii_min):
         return HIDDEN_SUMMARY
     return redact_text(summary)

@@ -215,4 +215,5 @@ def test_guest_detail_hides_draft_and_memo_of_pii_suspected_report(monkeypatch):
     assert staff["text_masked"] == row["text_masked"] and staff["draft"]["text"] == row["replies_j"][0]["draft_text"] and staff["resolve_memo"] == "502호 방문"
     row["ai_flags"] = {"pii": 0.1}  # 의심 건이 아니면 둘러보기에도 그대로
     ok = asyncio.run(staff_reports.load_detail(Conn(), rid, auth.guest_principal(str(uuid.uuid4()))))
-    assert ok["text_masked"] == row["text_masked"] and ok["draft"] is not None and ok["resolve_memo"] == "502호 방문"
+    assert ok["text_masked"] == "김○○ 씨가 [상세주소] 앞에서 소리를 질러요"  # 둘러보기는 주소를 가려서(M7)
+    assert ok["draft"] is not None and ok["resolve_memo"] == "502호 방문"
