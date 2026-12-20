@@ -240,7 +240,8 @@ function Inbox({ me }: { me: S["Me"] }) {
               )}
             />
           )}
-          {!shop && counts && q.data && counts[filter] > q.data.items.length && (
+          {/* 탭을 바꾸는 동안(placeholder)에는 이전 탭 목록 길이와 새 탭 건수를 비교하지 않는다. */}
+          {!shop && counts && q.data && !q.isPlaceholderData && counts[filter] > q.data.items.length && (
             <small>
               전체 {formatNumber(counts[filter])}건 중 최근{" "}
               {formatNumber(q.data.items.length)}건만 보여 드려요.
