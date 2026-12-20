@@ -298,7 +298,15 @@ const contractHandlers = routes.map(({ path, method, id, roles }) =>
         const etag = `"${r.updated_at}-${r.feedback_score}"`;
         if (request.headers.get("If-None-Match") === etag)
           return new HttpResponse(null, { status: 304 });
-        return json(view(r), 200, { ETag: etag });
+        const body = view(r);
+        // ?mock=clock: 실제 API처럼 200에는 지금의 server_time을 싣고, ETag는 server_time과 상관없다(이후 304).
+        if (sc === "clock") {
+          const t0 = load<number>("dalbit.mock.clock0", 0) || Date.now();
+          store("dalbit.mock.clock0", t0);
+          body.server_time = new Date().toISOString();
+          body.reply_due_at = new Date(t0 + 86400000).toISOString();
+        }
+        return json(body, 200, { ETag: etag });
       }
       if (id === "sendFeedback" && r) {
         r.feedback_score = body.score;

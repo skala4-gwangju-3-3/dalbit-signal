@@ -6,6 +6,10 @@ const storage = {
   setItem: (k: string, v: string) => void data.set(k, v),
   removeItem: (k: string) => void data.delete(k),
   clear: () => data.clear(),
+  get length() {
+    return data.size;
+  },
+  key: (i: number) => [...data.keys()][i] ?? null,
 };
 vi.stubGlobal("localStorage", storage);
 import {
@@ -56,14 +60,14 @@ describe("my-reports", () => {
     localStorage.setItem("dalbit.draft.tk", JSON.stringify({ text: "x", key: "k" }));
     expect(readDraft("tk")).toEqual({ text: "", key: "" });
   });
-  it("이 기기에서 지우기는 초안과 내 민원을 모두 지운다", () => {
+  it("이 기기에서 지우기는 모든 구역의 초안과 내 민원을 지운다", () => {
     saveDraft("tk", { text: "a", key: "k" });
     saveDraft("other", { text: "b", key: "k" });
     saveMyReport(item(1));
     clearThisDevice("tk");
     expect(readDraft("tk").text).toBe("");
     expect(readMyReports()).toEqual([]);
-    expect(readDraft("other").text).toBe("b");
+    expect(readDraft("other").text).toBe("");
   });
   it("30일이 지나면 버린다", () => {
     const t = 10 * DAY;
@@ -94,5 +98,22 @@ describe("my-reports", () => {
   });
   it("상태 주소를 만든다", () => {
     expect(statusHref({ code: "D-1", token: "a/b" })).toBe("/s/D-1?t=a%2Fb");
+  });
+  it("B-14 이 기기에서 지우기는 다른 QR의 초안도 모두 지운다", () => {
+    saveDraft("tkA", { text: "A 구역 글", key: "a" });
+    saveDraft("tkB", { text: "B 구역 글", key: "b" });
+    localStorage.setItem("dalbit.language", '"en"');
+    clearThisDevice("tkA");
+    expect(localStorage.getItem("dalbit.draft.tkA")).toBeNull();
+    expect(localStorage.getItem("dalbit.draft.tkB")).toBeNull();
+    expect(localStorage.getItem("dalbit.language")).toBe('"en"');
+  });
+
+  it("B-14 다른 QR의 만료된 초안은 읽을 때 함께 치운다", () => {
+    saveDraft("old", { text: "옛 글", key: "o" }, 1000);
+    saveDraft("fresh", { text: "새 글", key: "f" }, 1000 + DRAFT_TTL_MS - 5);
+    readDraft("other", 1000 + DRAFT_TTL_MS + 1);
+    expect(localStorage.getItem("dalbit.draft.old")).toBeNull();
+    expect(localStorage.getItem("dalbit.draft.fresh")).not.toBeNull();
   });
 });

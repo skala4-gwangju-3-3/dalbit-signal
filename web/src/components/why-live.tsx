@@ -29,7 +29,7 @@ function Explain() {
         </p>
       </div>
       <div className="why-group">
-        <p>성수카페거리는 본선 시연 상권입니다.</p>
+        <p>성수카페거리는 본선 시연 때 쓴 상권이었어요.</p>
         <p>
           1기 상봉은 가까운 121장소가 없어, 같은 요일의 평소 패턴을 설명에만
           쓰고 위험도 계산에서는 뺍니다<span style={{ whiteSpace: "nowrap" }}>(실시간 아님).</span>

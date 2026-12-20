@@ -286,3 +286,20 @@ test("E19 숨김 30초 동안 정지, 복귀 즉시 한 번", async ({ page: p }
   await p.waitForTimeout(750);
   expect(calls.length).toBe(n + 1);
 });
+
+test("B-07 304 응답이 이어져도 '내 민원'의 남은 시간이 흘러간다", async ({ page: p }) => {
+  await p.clock.install();
+  await p.addInitScript(() => localStorage.setItem("dalbit.mock", "clock"));
+  await receipt(p);
+  await expect(p.getByText("1일 남음")).toBeVisible();
+  await p.waitForResponse((r) => r.url().includes("/public/reports/") && r.status() === 304);
+  await p.clock.fastForward(5 * 60 * 1000);
+  await expect(p.getByText(/^23시간 5[0-5]분 남음$/)).toBeVisible();
+});
+test("B-08 주소 복사를 눌러도 포커스가 그 단추에 남는다", async ({ page: p }) => {
+  await send(p);
+  const copy = button(p, "주소 복사");
+  await copy.click();
+  await expect(p.locator("span[role=status]")).not.toBeEmpty();
+  await expect(copy).toBeFocused();
+});

@@ -59,7 +59,8 @@ export function useAction(id: string) {
     } catch (e) {
       fail(e);
       if (e instanceof Problem && e.status === 409) {
-        toast("이미 처리된 민원입니다");
+        // 서버가 이유를 준 409(CONFLICT_STATE)는 그 문구를, 이미 끝난 일(ALREADY_DONE)은 기존 문구를 쓴다.
+        toast(e.info?.code !== "ALREADY_DONE" && e.info?.message ? e.info.message : "이미 처리된 민원입니다");
         void client.invalidateQueries({ queryKey: ["detail", id] });
         void client.invalidateQueries({ queryKey: ["reports"] });
       }

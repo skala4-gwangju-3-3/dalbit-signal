@@ -64,7 +64,7 @@ for (const [name, path, selector] of routes)
     if (name === "home") {
       await expect(p).toHaveURL("/");
       await expect(p.locator("h1")).toHaveText("오늘 밤 야장, 어느 골목을 살필까요?");
-      await expect(p.locator(".note")).toHaveText("회원가입·로그인 없이 바로 둘러보기");
+      await expect(p.locator(".note")).toHaveText("회원가입·직원 계정 없이 바로 둘러보기");
       await expect(p.locator(".actions")).toContainText("사용법");
       await expect(p.locator(".actions a")).toHaveCount(2);
       await expect(p.locator(".device-steps button")).toHaveText([

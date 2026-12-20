@@ -2,6 +2,8 @@
 import { useResource } from "@/lib/resource";
 import { config } from "@/lib/api/client";
 import { Brand, Wait } from "./ui";
+import { Words } from "./ui/words";
+import { useWords } from "./language";
 import type { S } from "@/lib/labels";
 import type { ReactNode } from "react";
 export function Public({
@@ -17,8 +19,9 @@ export function Public({
 }) {
   const q = useResource(initial ? undefined : config);
   const cfg = initial ?? q.data;
+  const t = useWords(cfg?.features.i18n ?? true);
   return (
-    <>
+    <Words.Provider value={t}>
       <Brand>{wide && <a href="/login" title="운영진·개발자 전용">직원용 로그인</a>}</Brand>
       <main className={wide ? "wrap stack" : "phone stack"}>
         {!cfg && pending}
@@ -29,6 +32,6 @@ export function Public({
           <a className="foot" href="/">← 처음 화면</a>
         )}
       </main>
-    </>
+    </Words.Provider>
   );
 }

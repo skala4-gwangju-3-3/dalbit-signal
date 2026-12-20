@@ -55,6 +55,22 @@ export const clock = (iso?: string | null) => formatTime(iso, "clock");
 export const dateTime = (iso?: string | null) => formatTime(iso, "full");
 export const receivedAt = (iso: string, now: string) =>
   formatTime(iso, "relative", now);
+// 접수·처리 시각. 서버의 오늘이 아닌 날이면 날짜를 붙인다(밤에 접수해 다음 날 아침에 회신된 민원).
+export function stamp(language: string, now: string) {
+  const other =
+    language === "ko"
+      ? null
+      : new Intl.DateTimeFormat(language, {
+          timeZone,
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        });
+  return (iso: string) =>
+    other && day(iso) !== day(now) ? other.format(new Date(iso)) : receivedAt(iso, now);
+}
 export function signalHour(date: string, hour: number) {
   const iso = new Date(
     Date.parse(date) + (hour < 6 ? 86400000 : 0),

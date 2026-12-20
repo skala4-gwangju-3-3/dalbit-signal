@@ -1,10 +1,14 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { preinit } from "react-dom";
+import { usePathname } from "next/navigation";
 import HelpClose from "./help-close";
+import { useWords } from "./language";
 let warned = false;
 export default function Providers({ children }: { children: ReactNode }) {
   const [offline, setOffline] = useState(false);
+  // 접수·내 민원 화면에서는 고른 언어로 안내한다. 직원 화면은 한국어 그대로.
+  const t = useWords(/^\/[rs]\//.test(usePathname()));
   useEffect(() => {
     // The HTML shell uses local fonts. Keep the large unicode-range sheet cacheable.
     preinit("/fonts/pretendardvariable-dynamic-subset.css", {
@@ -38,7 +42,7 @@ export default function Providers({ children }: { children: ReactNode }) {
       )}
       {offline && (
         <div role="alert" className="banner red">
-          인터넷 연결을 확인해 주세요
+          {t("인터넷 연결을 확인해 주세요")}
         </div>
       )}
       {children}

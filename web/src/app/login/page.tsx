@@ -42,7 +42,7 @@ export default function Login() {
         <section className={styles.notice} aria-labelledby="login-only">
           <strong id="login-only">운영진·개발자 전용 로그인이에요</strong>
           <p>
-            심사위원이나 방문하신 분은 로그인 없이 둘러볼 수 있어요.
+            둘러보려는 분은 직원 계정 없이 ‘둘러보기(체험)’로 화면을 볼 수 있어요.
           </p>
           <div className={styles.actions}>
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}

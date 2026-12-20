@@ -357,3 +357,17 @@ test("구역 목록 필터와 지자체 읽기 전용", async ({ page: p }) => {
   await expect(p.getByRole("dialog")).toContainText("처리 기록");
   await expect(p.getByRole("dialog").getByRole("button")).toHaveCount(1);
 });
+
+test("B-10 외국어를 고른 시민에게 오류·대기·접수 중지 안내도 그 언어로 나온다", async ({ page: p }) => {
+  await p.addInitScript(() => localStorage.setItem("dalbit.language", '"en"'));
+  await p.goto(report + "?mock=error_send");
+  await p.locator("textarea").fill("Too loud");
+  await p.getByText("Send", { exact: true }).click();
+  const problem = p.locator(".problem");
+  await expect(problem).toContainText("The server has a temporary problem");
+  await expect(problem).toContainText("Reference number");
+  expect(await problem.innerText()).not.toMatch(/[가-힣]/);
+  await p.goto(report + "?mock=closed");
+  await expect(p.locator(".safety")).toContainText("Emergency? Call");
+  await expect(p.locator("main")).not.toContainText("위급하면");
+});

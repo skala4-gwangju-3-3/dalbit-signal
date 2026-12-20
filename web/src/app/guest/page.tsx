@@ -54,7 +54,7 @@ export default function Guest() {
         <h1>화면별로 둘러보기</h1>
         <p className={styles.intro}>
           <span>보고 싶은 사람의 화면을 고르세요.</span>{" "}
-          <span>로그인 없이 보기 전용으로 열려요.</span>
+          <span>직원 계정 없이 보기 전용으로 열려요.</span>
         </p>
         <p className={styles.intro}>
           <span>역할을 고르면 위쪽 띠에서 지금 화면 이름</span>{" "}

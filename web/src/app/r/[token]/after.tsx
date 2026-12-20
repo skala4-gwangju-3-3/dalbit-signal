@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { notice } from "./safety";
 import { DeadEnd } from "@/app/s/dead-end";
 import { Button, Card } from "@/components/ui";
 import { ReplyMailNotice } from "@/components/reply-email";
@@ -11,9 +12,10 @@ import { statusHref, type readMyReports } from "@/lib/my-reports";
 
 // report.tsx가 next/dynamic으로 늦게 받는 화면들. 첫 화면 JS 예산(scripts/analyze.mjs)을 지키려고 나눴다.
 export function Closed({ cfg }: { cfg: S["PublicConfig"] }) {
-  const { selector, t } = useLanguage(cfg.features.i18n);
+  const { selector, t, language } = useLanguage(cfg.features.i18n);
   return (
     <div className="stack">
+      {notice(language, t)}
       <div className="row between">
         <h1>{t("지금은 이 구역에서 민원을 받지 않습니다")}</h1>
         {selector}
@@ -33,6 +35,8 @@ export function NotFound({ error, retry }: { error: Problem; retry: () => void }
   );
 }
 
+// 렌더마다 새 함수를 주면 다시 그릴 때(주소 복사) 포커스가 접수번호로 되돌아간다. 한 번만 맞춘다.
+const focusOnce = (el: HTMLElement | null) => el?.focus();
 export function Receipt({
   receipt,
   zone,
@@ -59,13 +63,7 @@ export function Receipt({
           <h1>
             {t("접수증")} · {zone.zone_name}
           </h1>
-          <strong
-            className="receipt-code"
-            tabIndex={-1}
-            ref={(el) => {
-              el?.focus();
-            }}
-          >
+          <strong className="receipt-code" tabIndex={-1} ref={focusOnce}>
             {receipt.public_code}
           </strong>
           <p>
