@@ -22,7 +22,7 @@ import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-ROOT = Path(__file__).resolve().parents[2]  # dalbit-app
+ROOT = Path(__file__).resolve().parents[2]  # 저장소 루트
 sys.path.insert(0, str(ROOT / "api"))
 sys.path.insert(0, str(ROOT / "scripts"))
 import prod_guard  # noqa: E402  (운영 DB 가드: scripts/prod_guard.py)

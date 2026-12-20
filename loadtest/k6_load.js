@@ -58,7 +58,7 @@ function uuid() {
 
 export function setup() {
   const sessions = {};
-  const ip = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.1`; // 로그인 IP 한도 재실행 충돌 방지용(로컬 전용). 서버가 읽는 헤더는 X-Real-IP 뿐이다
+  const ip = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.1`; // 로그인 IP 한도(IP당 10분 50회, 이메일당 5회) 재실행 충돌 방지용(로컬 전용). 서버가 읽는 헤더는 X-Real-IP 뿐이다
   for (const role of ["merchant1", "merchant2", "merchant3", "duty", "ops"]) {
     const r = http.post(
       `${BASE}/api/v1/auth/login`,

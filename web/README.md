@@ -1,6 +1,6 @@
 # 달빛신호등 웹
 
-Node 22, npm, Next.js 16.5.2 App Router, React 19, TypeScript 5.9.3. 명령은 `dalbit-app/web/`에서 실행합니다. 계약 원본은 `../contracts/`입니다.
+Node 22, npm, Next.js 16.5.2 App Router, React 19, TypeScript 5.9.3. 명령은 저장소의 `web/`에서 실행합니다. 계약 원본은 `../contracts/`입니다.
 
 ## 처음 실행
 

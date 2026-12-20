@@ -2,7 +2,7 @@
 -- 바꾸는 것: app.zones 5개 상권 20행의 geom · is_provisional(true 유지) / app.stores 중 새 구역 밖이 된 시드 가게의 위치(id·zone_id·표시명은 그대로)
 -- 안 바꾸는 것: id · zone_no · name · qr_token · accepting · residential_adjacency · adjacency_note (0098 값 그대로 — 두 기준이 달라 일부러 건드리지 않는다)
 --   달빛야장 6곳(yj-*)은 상권마다 구역 1개(골목 전체)라 건드리지 않는다(0094b: 늘리면 가게 id 공식이 깨진다).
--- 근거: 본선준비/데이터/가중치_구역_근거/REPORT.md, 분석/z7_make_sql.py (zones_v2.geojson 에서 만든 좌표, 손으로 옮긴 좌표 없음)
+-- 근거: 팀 내부 자료(저장소 미포함: 구역 근거 REPORT.md, 좌표 생성 스크립트) (zones_v2.geojson 에서 만든 좌표, 손으로 옮긴 좌표 없음)
 -- 영향: 같은 가중치에서 신호 칸 일부 색이 달라지고, 저장해 둔 15시 예보·할 일과의 대조가 적용 시각에서 끊긴다. 같은 id가 다른 땅을 가리킨다(CD-1·GR-1·KD-3 등).
 -- 위치: migrations/alt/ — 0102b 와 택일이라 번호순 일괄 적용(scripts/check_migrations_fresh.sh) 대상이 아니다. 필요할 때만 psql -f 로 직접 적용한다. 0102b 는 이 파일의 백업 표가 남아 있으면 멈춘다.
 -- 순서: 이 파일 한 번 적용(트랜잭션, 검사 실패 시 전체 취소) → API 재배포 필요 없음(구역·가게는 읽기만 하는 값). 되돌리기: supabase/rollback/0102a_zones_v2_geom_down.sql
