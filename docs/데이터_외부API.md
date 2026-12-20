@@ -16,7 +16,7 @@
 | 서울시 주요 121장소 영역 | OA-21285 첨부 파일 | 파일 | 운영 상권 경계 | 12/15 수집 |
 | 기상청 단기예보 조회서비스(공공데이터포털) | 15084084 | API | 날씨 대조, 도시데이터 실패 시 대체 | 12/16부터 3시간마다 |
 
-수집한 원자료는 용량과 재배포 조건 때문에 저장소에 넣지 않습니다([`.gitignore`](../.gitignore)). [`collector/fixtures/replay/`](../collector/fixtures/replay/)에는 재생용 발췌만 있습니다. 사전 개발 기간에 모은 자료의 범위는 [`사전개발_기록.md`](사전개발_기록.md), 적재 결과는 [`적재_기록.md`](적재_기록.md)에 있습니다.
+수집한 원자료는 `DALBIT_RAW_DIR`(기본 `DALBIT_ROOT/data/source`) 폴더에 두며, 용량과 재배포 조건 때문에 저장소에 넣지 않습니다([`.gitignore`](../.gitignore)). [`collector/fixtures/replay/`](../collector/fixtures/replay/)에는 재생용 발췌만 있습니다. 사전 개발 기간에 모은 자료의 범위는 [`사전개발_기록.md`](사전개발_기록.md), 적재 결과는 [`적재_기록.md`](적재_기록.md)에 있습니다.
 
 ## 카카오
 
