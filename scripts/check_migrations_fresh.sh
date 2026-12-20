@@ -12,7 +12,8 @@ cd "$(dirname "$0")/.."
 NAME="${1:-dalbit-migfresh-$$}"; KEEP=0; [ "${2:-}" = "--keep" ] && KEEP=1
 IMAGE="${IMAGE:-public.ecr.aws/supabase/postgres:17.6.1.043}"
 CREATED=0
-cleanup() { [ "$CREATED" = 1 ] && [ "$KEEP" = 0 ] && docker rm -f "$NAME" >/dev/null 2>&1; }
+POSTAPPLY="$(mktemp)"  # 0600 새 임시 파일(고정 /tmp 경로를 쓰지 않는다)
+cleanup() { rm -f "$POSTAPPLY"; [ "$CREATED" = 1 ] && [ "$KEEP" = 0 ] && docker rm -f "$NAME" >/dev/null 2>&1; }
 trap cleanup EXIT
 psqlc() { docker exec -i -e PGPASSWORD=pw "$NAME" psql -h 127.0.0.1 -U postgres -d postgres -X -q "$@"; }
 
@@ -35,8 +36,8 @@ for f in supabase/migrations/0105_*.sql; do
   psqlc -v ON_ERROR_STOP=1 -f - < "$f" >/dev/null 2>&1 && echo "OK   again $(basename "$f")" || { echo "FAIL again $(basename "$f")"; fail=1; }
 done
 echo "--- post_apply_check ---"
-psqlc -v ON_ERROR_STOP=1 -f - < supabase/tests/post_apply_check.sql > /tmp/post_apply_$$.txt 2>&1 || { echo "FAIL post_apply_check"; fail=1; }
-grep -E "^ *(areas|zones|stores|cron_jobs|tables_without_rls|anon_auth_policies) " /tmp/post_apply_$$.txt; rm -f /tmp/post_apply_$$.txt
+psqlc -v ON_ERROR_STOP=1 -f - < supabase/tests/post_apply_check.sql > "$POSTAPPLY" 2>&1 || { echo "FAIL post_apply_check"; fail=1; }
+grep -E "^ *(areas|zones|stores|cron_jobs|tables_without_rls|anon_auth_policies) " "$POSTAPPLY"
 echo "--- 값 확인 ---"
 p=$(psqlc -At -c "select value#>>'{weather,precip}' from app.settings where key='signal'")
 echo "settings.signal.weather.precip = $p"; [ "$p" = "0.9" ] || { echo "FAIL: 0.9 가 아님(문서·코드 기본값은 ×0.9)"; fail=1; }

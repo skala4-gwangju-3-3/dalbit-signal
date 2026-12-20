@@ -3,8 +3,9 @@
 당번 2명(duty2·duty3, 성수·건대 담당) 추가 + 이번 주 밤 근무 칸(성수·건대) + 시연 초기화용 settings.demo_duty.
 
 - 서비스 키(SUPABASE_SERVICE_ROLE_KEY)는 이 스크립트 실행 때만 쓴다(배포 환경에 넣지 않는다).
-- 비밀번호는 새로 무작위로 만들어 비밀 파일과 같은 폴더의 demo_accounts.env(권한 600, 저장소 밖)에만 쓴다. 화면에 찍지 않는다.
-사용: cd api && uv run python ../scripts/seed_accounts.py [--rotate]   (--rotate: 이미 있는 계정도 비밀번호를 새로 만든다)
+- 비밀번호는 새로 무작위로 만들어 비밀 파일과 같은 폴더의 demo_accounts.env(O_EXCL 로 0600 생성, 저장소 밖. .gitignore 에도 있다)에만 쓴다. 화면에 찍지 않는다.
+사용: cd api && uv run python ../scripts/seed_accounts.py [--rotate] [--reactivate]
+  --rotate: 이미 있는 계정도 비밀번호를 새로 만든다. --reactivate: 비활성으로 바꿔 둔 계정도 되살린다(없으면 비활성은 그대로).
 """
 from __future__ import annotations
 
@@ -41,6 +42,29 @@ KST = timezone(timedelta(hours=9))
 DOMAIN = "dalbit-signal.vercel.app"
 
 
+def write_secret_file(path: Path, text: str) -> None:
+    """비밀 파일을 처음부터 0600 으로 쓴다. 같은 폴더의 새 파일을 O_EXCL 로 만들고 바꿔 끼운다(기존 링크·파일을 따라가지 않는다. umask 와 무관)."""
+    tmp = path.with_name(f".{path.name}.{secrets.token_hex(6)}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def profile_upsert_sql(reactivate: bool) -> str:
+    """프로필 upsert. 비활성(퇴사·정지) 계정은 --reactivate 가 있을 때만 되살린다."""
+    return (
+        "insert into app.profiles (user_id, role, store_id, display_name) values (%s, %s::app.staff_role, %s, %s) "
+        "on conflict (user_id) do update set role = excluded.role, store_id = excluded.store_id, display_name = excluded.display_name"
+        + (", active = true" if reactivate else "")
+    )
+
+
 def load_env() -> dict[str, str]:
     env: dict[str, str] = {}
     for f in (SECRETS_ENV,):
@@ -54,6 +78,7 @@ def load_env() -> dict[str, str]:
 
 def main() -> int:
     rotate = "--rotate" in sys.argv
+    reactivate = "--reactivate" in sys.argv
     env = load_env()
     url = env["SUPABASE_URL"].rstrip("/")
     svc = env["SUPABASE_SERVICE_ROLE_KEY"]
@@ -96,11 +121,7 @@ def main() -> int:
             saved[f"DEMO_EMAIL_{key}"] = email
             saved[f"DEMO_PASSWORD_{key}"] = pw
             store_id = stores[store_idx] if store_idx is not None else None
-            conn.execute(
-                "insert into app.profiles (user_id, role, store_id, display_name) values (%s, %s::app.staff_role, %s, %s) "
-                "on conflict (user_id) do update set role = excluded.role, store_id = excluded.store_id, display_name = excluded.display_name, active = true",
-                (uid, role, store_id, name),
-            )
+            conn.execute(profile_upsert_sql(reactivate), (uid, role, store_id, name))
             if key in AREAS:
                 conn.execute("update app.profiles set area_ids = %s where user_id = %s", (AREAS[key], uid))
             uids[key] = str(uid)
@@ -114,8 +135,7 @@ def main() -> int:
         n = seed_roster(conn, uids)
         print(f"근무 칸 {n}개 넣음(겹치는 칸이 이미 있으면 건너뜀)")
         conn.commit()
-    out_file.write_text("\n".join(f"{k}={v}" for k, v in saved.items()) + "\n", encoding="utf-8")
-    os.chmod(out_file, stat.S_IRUSR | stat.S_IWUSR)
+    write_secret_file(out_file, "\n".join(f"{k}={v}" for k, v in saved.items()) + "\n")
     print("비밀번호는 demo_accounts.env(권한 600)에만 있다.")
     return 0
 

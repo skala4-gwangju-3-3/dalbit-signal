@@ -3,7 +3,7 @@
 
 사용: cd api && uv run python ../loadtest/lighthouse.py --label before --out ../loadtest/results/2026-12-16/tuning/lh
 - /r/<QR>(신고 화면)과 /s/<접수번호>?t=(내 신고) 두 화면. /s 용 신고는 [측정] 글로 하나 만들고 끝에 is_test·보관 처리한다.
-- 실행: npx --yes lighthouse@12 <url> --form-factor=mobile(기본) --only-categories=performance,accessibility,best-practices
+- 실행: npx --yes lighthouse@12.8.2 <url>(버전 고정, 비밀을 지운 환경, cwd 는 loadtest/.lighthouse-run) --form-factor=mobile(기본) --only-categories=performance,accessibility,best-practices
 - Chrome: 시스템 Google Chrome을 headless로 따로 띄운다(사용자 창과 무관).
 원값 JSON은 --out 폴더에 남긴다. 접수 토큰이 든 /s 주소는 출력·요약에 가린다.
 """
@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import tempfile
 import statistics
 import subprocess
 import sys
@@ -26,12 +25,28 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
 from tests import conftest  # noqa: E402
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+LH_PACKAGE = "lighthouse@12.8.2"  # 버전 고정(12 만 쓰면 npx 가 매번 새 12.x 를 받아 실행한다)
+LH_CWD = Path(__file__).resolve().parent / ".lighthouse-run"  # 저장소 안 전용 폴더(.gitignore). 공용 temp 에서 실행하지 않는다
+# lighthouse·npx 에 넘기는 환경: 이 이름만 통과시킨다(운영 비밀이 든 SUPABASE_*·DATABASE_URL·*SECRET*·*TOKEN* 등은 넘기지 않는다)
+_ENV_ALLOW = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "NO_UPDATE_NOTIFIER")
+
+
+def scrubbed_env(environ: dict[str, str] | None = None) -> dict[str, str]:
+    src = os.environ if environ is None else environ
+    env = {k: v for k, v in src.items() if k in _ENV_ALLOW}
+    env["CHROME_PATH"] = CHROME
+    env["NO_UPDATE_NOTIFIER"] = "1"
+    return env
+
+
+def lighthouse_cmd(url: str, out: Path) -> list[str]:
+    return ["npx", "--yes", LH_PACKAGE, url, "--quiet", "--output=json", f"--output-path={out}",
+            "--only-categories=performance,accessibility,best-practices", "--chrome-flags=--headless=new --no-first-run --no-default-browser-check"]
 
 
 def run_lh(url: str, out: Path) -> dict:
-    cmd = ["npx", "--yes", "lighthouse@12", url, "--quiet", "--output=json", f"--output-path={out}",
-           "--only-categories=performance,accessibility,best-practices", "--chrome-flags=--headless=new --no-first-run --no-default-browser-check"]
-    subprocess.run(cmd, check=True, env={**os.environ, "CHROME_PATH": CHROME}, cwd=tempfile.gettempdir())
+    LH_CWD.mkdir(parents=True, exist_ok=True)
+    subprocess.run(lighthouse_cmd(url, out), check=True, env=scrubbed_env(), cwd=LH_CWD)
     d = json.loads(out.read_text(encoding="utf-8"))
     a = d["audits"]
     # 토큰 가리기(원값 파일에도)

@@ -5,8 +5,9 @@
 # 값은 Vercel 환경 변수에서 온다. 목 자료는 비운다(deploy_full.sh 와 같은 규칙).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-STAGE="${TMPDIR:-/tmp}/dalbit-deploy-staged"
-rm -r "$STAGE" 2>/dev/null || true
+# 배포물을 모을 폴더: 매번 새로 만드는 0700 임시 폴더(고정 /tmp 경로는 같은 PC 의 다른 사용자가 미리 만들어 둘 수 있다). 끝나면 지운다
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/.vercel"
 git archive HEAD web api | tar -x -C "$STAGE"
 rm -r "$STAGE/api/tests" 2>/dev/null || true
