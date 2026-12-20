@@ -1,0 +1,62 @@
+-- 0108 되돌리기: call_internal 은 0005 판(우회 헤더 없음), cron_status 는 0006 판, push_pending 은 0093 판, purge_ephemeral 은 0107 판으로.
+-- 새 함수·인덱스·정리 예약을 지운다. 이미 지워진 실행 기록·한도 행은 돌아오지 않는다. Vault 'dalbit_vercel_bypass' 는 건드리지 않는다.
+create or replace function app.call_internal(p_path text, p_body jsonb default '{}', p_timeout_ms integer default 25000)
+returns bigint language plpgsql security definer set search_path = app, pg_temp as $$
+declare base text; secret text;
+begin
+  select decrypted_secret into base   from vault.decrypted_secrets where name = 'dalbit_api_base';
+  select decrypted_secret into secret from vault.decrypted_secrets where name = 'dalbit_internal_secret';
+  if base is null or secret is null then
+    raise warning 'vault 비밀 없음: dalbit_api_base / dalbit_internal_secret';
+    return null;
+  end if;
+  return net.http_post(
+    url := base || p_path,
+    body := p_body,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'X-Internal-Secret', secret),
+    timeout_milliseconds := p_timeout_ms);
+end $$;
+revoke all on function app.call_internal(text, jsonb, integer) from public, dalbit_api;
+
+create or replace function app.cron_status()
+returns table (job text, last_run_at timestamptz, last_status text)
+language sql stable security definer set search_path = app, cron, pg_temp as $$
+  select j.jobname::text,
+         (select max(d.start_time) from cron.job_run_details d where d.jobid = j.jobid),
+         (select d.status::text from cron.job_run_details d where d.jobid = j.jobid order by d.start_time desc limit 1)
+    from cron.job j where j.active order by j.jobname
+$$;
+revoke all on function app.cron_status() from public, anon, authenticated;
+grant execute on function app.cron_status() to dalbit_api;
+
+create or replace function app.push_pending()
+returns boolean language sql stable set search_path = app, pg_temp as $$
+  select coalesce((app.setting('push')->>'enabled')::boolean, false)
+     and (exists (select 1 from app.notifications where push_state is null and voided_at is null and created_at > now() - interval '30 minutes')
+          or exists (select 1 from app.resident_pushes where push_state is null and created_at > now() - interval '30 minutes'))
+$$;
+
+create or replace function app.purge_ephemeral() returns jsonb
+language plpgsql set search_path = app, pg_temp as $$
+declare a int; b int; c int; d int;
+begin
+  update app.reports set device_hash = null where device_hash is not null and created_at < now() - interval '24 hours';
+  get diagnostics a = row_count;
+  delete from app.rate_limits where window_start < now() - interval '2 days';
+  get diagnostics b = row_count;
+  c := app.purge_sandbox(24);
+  delete from app.team_devices where expires_at < now();
+  get diagnostics d = row_count;
+  return jsonb_build_object('device_hash_cleared', a, 'rate_limits_deleted', b, 'sandbox_deleted', c, 'devices_expired', d);
+end $$;
+
+drop index if exists app.notifications_push_sending;
+drop index if exists app.resident_pushes_push_sending;
+drop function if exists app.cron_health(integer);
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') and exists (select 1 from cron.job where jobname = 'dalbit-cron-purge') then
+    perform cron.unschedule('dalbit-cron-purge');
+  end if;
+end $$;
+drop function if exists app.purge_cron_history(integer);
