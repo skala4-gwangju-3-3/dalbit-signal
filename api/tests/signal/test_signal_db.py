@@ -156,3 +156,16 @@ async def test_signals_trigger_allows_live_update():
         await conn.execute("update app.signals set score = 1 where run = 'live' and target_date = %s", (DAY,))  # live는 허용
         cur = await conn.execute("select count(*)::int as n from app.signals where run = 'live' and target_date = %s and score = 1", (DAY,))
         assert (await cur.fetchone())["n"] == 72
+
+
+@needs_db
+@pytest.mark.asyncio
+async def test_db_weather_precip_matches_docs_09():
+    """0105: DB 설정의 비·눈 계수가 문서·코드 기본값(×0.9)과 같다. 0.3 이면 병합 결과가 DB 값을 따라 문서와 어긋난다(D-01)."""
+    async with rollback_conn() as conn:
+        cur = await conn.execute("select value from app.settings where key = 'signal'")
+        raw = (await cur.fetchone())["value"]
+    cfg = r.merged_cfg(raw)
+    assert float(cfg["weather"]["precip"]) == 0.9
+    assert r.weather_multiplier(15.0, "비", None, cfg) == (0.9, "강수")
+    assert r.weather_multiplier(15.0, "없음", 60.0, cfg)[0] == 0.9
