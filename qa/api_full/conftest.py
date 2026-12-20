@@ -32,6 +32,10 @@ SECRETS_ENV = Path(os.environ.get("DALBIT_SECRETS") or ROOT / ".env")
 SECRETS = SECRETS_ENV.resolve().parent
 BASE = os.environ.get("BASE_URL", "https://dalbit-signal.vercel.app").rstrip("/")
 GAP_S = float(os.environ.get("QA_GAP_S", "0.6"))
+# 로컬 서버(scripts/run_api_local.sh 등)를 TRUST_PROXY_HEADERS=1 로 띄웠다면 X-Real-IP 를 읽는다. 시험이 만드는 신고마다 다른 IP 를 보내
+# 같은 IP 10분 20대 한도(새 기기 쿠키 발급·쿠키 없는 접수)에 걸리지 않게 한다. 운영 한도는 그대로이고(운영 Vercel 은 이 헤더를 덮어쓴다) 운영 주소에는 보내지 않는다.
+LOCAL_BASE = any(h in BASE for h in ("127.0.0.1", "localhost", "[::1]"))
+TEAM_DEVICE = os.environ.get("QA_TEAM_DEVICE") == "1"  # 운영 주소에서 새 기기 한도를 피하려면 켠다(ops 로그인으로 팀 기기 쿠키를 받는다. 운영 DB 에 팀 기기 한 줄이 생긴다)
 QA_TAG = "[QA시험]"
 CSRF = {"X-Requested-With": "dalbit-web"}
 ROLES = ("merchant1", "merchant2", "duty", "ops", "gu")
@@ -59,6 +63,9 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def dsn() -> str:
     prod_guard.require()
+    local = os.environ.get("DATABASE_URL", "")
+    if any(h in local.split("@")[-1].split("/")[0].split(":")[0] for h in ("127.0.0.1", "localhost", "::1")):
+        return local  # 로컬 DB(scripts/test_db_local.sh 의 DB + 로컬 API)로 전수 시험을 돌릴 때
     return (
         f"postgresql://postgres.{os.environ['SUPABASE_PROJECT_REF']}:{quote(os.environ['SUPABASE_DB_PASSWORD'], safe='')}"
         f"@{os.environ['SUPABASE_POOLER_HOST']}:5432/postgres?sslmode=require"
@@ -111,9 +118,11 @@ class Api:
 
     _last = 0.0
 
-    def __init__(self, role: str | None = None, session: str | None = None):
+    def __init__(self, role: str | None = None, session: str | None = None, fresh_ip: bool = False):
         self.role = role
         self.c = httpx.Client(base_url=BASE, timeout=30, headers={"User-Agent": "dalbit-qa-a/1"}, follow_redirects=False)
+        if fresh_ip and LOCAL_BASE:  # 로컬 서버 한정: 이 클라이언트만의 IP
+            self.c.headers["X-Real-IP"] = f"10.{uuid.uuid4().int % 250}.{uuid.uuid4().int % 250}.{1 + uuid.uuid4().int % 250}"
         if session:
             self.c.cookies.set("dalbit_session", session, domain=httpx.URL(BASE).host)
 
@@ -188,11 +197,26 @@ def qr() -> str:
     return sql("select qr_token from app.zones where id = 'SS-2'")[0]["qr_token"]
 
 
+_TEAM_COOKIE: list[str] = []
+
+
+def _team_cookie() -> str | None:
+    """QA_TEAM_DEVICE=1 일 때 한 번만 ops 로그인 → /demo/device 로 팀 기기 쿠키를 받아 재사용한다."""
+    if not _TEAM_COOKIE:
+        a = Api("ops", login_cookie("ops"))
+        r = a.post("/api/v1/demo/device", json={"label": "qa-api-full"})
+        _TEAM_COOKIE.append(r.cookies.get("dalbit_team") or "" if r.status_code == 200 else "")
+    return _TEAM_COOKIE[0] or None
+
+
 def new_report(qr_token: str, text: str, lang: str = "ko", client: Api | None = None, key: str | None = None) -> dict[str, Any]:
-    """시험 신고 하나(글 앞 QA_TAG). 새 기기(쿠키)로 보낸다 → 기기 한도에 안 걸린다. 번호는 정리 목록에 넣는다."""
-    c = client or Api()
+    """시험 신고 하나(글 앞 QA_TAG). 새 기기(쿠키)로 보낸다 → 기기 한도에 안 걸린다. 로컬 서버면 신고마다 다른 IP(X-Real-IP)로, 운영이면 QA_TEAM_DEVICE=1 일 때 팀 기기 쿠키로 같은 IP 한도를 피한다. 번호는 정리 목록에 넣는다."""
+    c = client or Api(fresh_ip=True)
     if client is None:
-        c.get(f"/api/v1/public/zones/{qr_token}")  # 기기 쿠키
+        if TEAM_DEVICE and not LOCAL_BASE and (tc := _team_cookie()):
+            c.c.cookies.set("dalbit_team", tc, domain=httpx.URL(BASE).host)  # 팀 기기: 접수 한도 면제(운영 한도는 그대로)
+        else:
+            c.get(f"/api/v1/public/zones/{qr_token}")  # 기기 쿠키
     r = c.post("/api/v1/public/reports", json={"qr_token": qr_token, "text": f"{QA_TAG} {text}", "lang": lang}, headers={"Idempotency-Key": key or str(uuid.uuid4())})
     assert r.status_code == 201, r.text[:200]
     b = r.json()

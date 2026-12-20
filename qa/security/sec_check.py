@@ -4,8 +4,8 @@
 사용: cd api && uv run python ../qa/security/sec_check.py [--ratelimit] [--cost-cap] --out ../qa/security/result.json
 - 비밀값(시연 계정·키)은 비밀 파일에서 환경 변수로만 읽고 출력하지 않는다.
 - 만든 시험 신고([보안점검])는 끝에 is_test·보관 처리한다.
-- --ratelimit: 틀린 로그인 5회(가짜 이메일) → 6번째 429 확인, X-Forwarded-For 위조로 우회되는지 확인.
-  이 맥의 IP가 10분 동안 로그인에 막힌다(성공한 로그인은 세지 않음). 종단 시험은 그 뒤에 돌린다.
+- --ratelimit: 틀린 로그인을 IP 한도(LOGIN_IP_LIMIT, 지금 50)만큼(이메일은 매번 다른 가짜) → 그 다음 번이 429 인지, X-Forwarded-For 위조로 우회되는지 확인.
+  1건/초라 약 1분 걸리고, 이 맥의 IP가 10분 동안 로그인에 막힌다(성공한 로그인은 세지 않음). 종단 시험은 그 뒤에 돌린다.
 - --cost-cap: settings.ai_budget.prod_daily_cap_usd를 0.0001로 낮춰 분류·초안이 규칙/기본 문안으로 떨어지는지 본 뒤 원래 값으로 되돌린다.
 """
 from __future__ import annotations
@@ -33,6 +33,16 @@ results: list[dict] = []
 def rec(no: str, name: str, ok: bool, detail: str) -> None:
     results.append({"no": no, "name": name, "ok": ok, "detail": detail})
     print(("PASS " if ok else "FAIL ") + f"{no} {name}: {detail}", flush=True)
+
+
+def login_ip_limit() -> int:
+    """로그인 IP 한도를 api 소스에서 읽는다(상수를 바꿔도 이 점검이 같이 따라간다)."""
+    import re
+
+    src = (Path(__file__).resolve().parents[2] / "api" / "app" / "routers" / "auth_me.py").read_text(encoding="utf-8")
+    m = re.search(r"^LOGIN_IP_LIMIT = (\d+)", src, flags=re.M)
+    assert m, "auth_me.py 에서 LOGIN_IP_LIMIT 를 찾지 못했다"
+    return int(m.group(1))
 
 
 class Pacer:
@@ -255,14 +265,15 @@ def main() -> int:
 
         # ---- 3-11 로그인 시도 제한 + XFF 위조 ----
         if a.ratelimit:
+            limit = login_ip_limit()  # 같은 IP 10분 실패 한도(api/app/routers/auth_me.py LOGIN_IP_LIMIT). 이메일 한도(5)는 따로 있어 이메일을 매번 바꾼다
             fake = f"probe-{secrets.token_hex(4)}@example.invalid"
             st = []
-            for i in range(5):
-                r = p.req("POST", "/api/v1/auth/login", json={"email": f"x{i}-{fake}", "password": "wrong-password-123456"}, headers={**CSRF, "X-Forwarded-For": f"203.0.113.{10 + i}"})
+            for i in range(limit):
+                r = p.req("POST", "/api/v1/auth/login", json={"email": f"x{i}-{fake}", "password": "wrong-password-123456"}, headers={**CSRF, "X-Forwarded-For": f"203.0.113.{10 + i % 200}"})
                 st.append(r.status_code)
             r6 = p.req("POST", "/api/v1/auth/login", json={"email": f"x9-{fake}", "password": "wrong-password-123456"}, headers=CSRF)
             r7 = p.req("POST", "/api/v1/auth/login", json={"email": f"x8-{fake}", "password": "wrong-password-123456"}, headers={**CSRF, "X-Forwarded-For": "198.51.100.77", "X-Real-IP": "198.51.100.77"})
-            rec("3-11", "틀린 로그인 5회(XFF 위조 헤더 붙임) 뒤 6번째 429 = IP 한도가 실제 IP로 셈", r6.status_code == 429, f"앞 5회 {st}, 6번째 {r6.status_code}")
+            rec("3-11", f"틀린 로그인 {limit}회(XFF 위조 헤더 붙임) 뒤 {limit + 1}번째 429 = IP 한도가 실제 IP로 셈", r6.status_code == 429 and 429 not in st, f"앞 {limit}회 429 {st.count(429)}번, {limit + 1}번째 {r6.status_code}")
             rec("3-11", "막힌 뒤 XFF·X-Real-IP 위조로 우회 안 됨", r7.status_code == 429, f"{r7.status_code}")
             same = [p.req("POST", "/api/v1/auth/login", json={"email": fake, "password": "x" * 12}, headers=CSRF).status_code for _ in range(1)]
             rec("3-11", "같은 IP 계속 막힘(Retry-After)", same[0] == 429, f"{same}")
