@@ -430,6 +430,7 @@ body:has(.phone) > .banner {
 .problem {
   gap: 8px;
 }
+.problem h1 {font-size:1em;font-weight:700;color:inherit;}
 .problem small,
 .red h2 {
   color: inherit;
@@ -2091,3 +2092,9 @@ body:has(.guest-bar) .notice-panel button[aria-disabled=true],
 @media (width < 480px) {
   .nav-end .account .user {display:none;}
 }
+
+/* 예방 조치 카드는 목록과 따로 불러온다. 불러오는 동안에도 한 건 높이를 비워 두어, 늦게 도착해도 아래 목록이 밀리지 않게 한다. */
+.prevention {min-height:6.5rem;}
+
+/* 접수 화면 맨 아래 '자세히 보기' 링크: 글줄 높이(16px)만큼만 눌려 엄지로 누르기 어려웠다. 눌리는 높이를 24px 이상으로 한다. */
+.privacy-note a {display:inline-block;min-height:24px;line-height:24px;}
