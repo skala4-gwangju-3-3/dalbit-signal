@@ -449,7 +449,7 @@ def test_broken_row_fails_alone_and_daily_cap_holds_queue(conn, sent, monkeypatc
 
 async def _staff(c: psycopg.Connection) -> Principal:
     u = c.execute("select user_id, display_name from app.profiles where role = 'duty' order by user_id limit 1").fetchone()
-    return Principal(user_id=u["user_id"], role="duty", display_name=u["display_name"])
+    return Principal(user_id=u["user_id"], role="duty", display_name=u["display_name"], area_ids=["seongsu-cafe", "kondae"])  # 당번은 맡은 상권 신고만 처리한다(12/20)
 
 
 @local_db

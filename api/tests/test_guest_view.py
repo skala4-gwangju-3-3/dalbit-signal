@@ -188,7 +188,7 @@ def test_guest_detail_hides_draft_and_memo_of_pii_suspected_report(monkeypatch):
     from app.domain.reports import view
     from app.routers import staff_reports
 
-    row = {"store_ids": [], "stores_j": [], "events_j": [], "text_masked": "김○○ 씨가 3동 502호 앞에서 소리를 질러요", "ai_flags": {"pii": 0.9},
+    row = {"area_id": "seongsu-cafe", "store_ids": [], "stores_j": [], "events_j": [], "text_masked": "김○○ 씨가 3동 502호 앞에서 소리를 질러요", "ai_flags": {"pii": 0.9},
            "replies_j": [{"approved_at": None, "draft_text": "3동 502호 앞 소음은 안내했어요", "lang": "ko", "draft_text_ko": None, "draft_source": "ai", "draft_created_at": None}],
            "resolve_code": None, "resolve_memo": "502호 방문", "feedback_score": None}
 

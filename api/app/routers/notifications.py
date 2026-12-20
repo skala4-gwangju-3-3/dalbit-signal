@@ -24,6 +24,9 @@ def _target(p: Principal) -> tuple[str, list[Any]]:
 @router.get("/api/v1/notifications")
 async def list_notifications(request: Request, since: datetime | None = None, p: Principal = require_roles(*STAFF)):
     tsql, tp = _target(p)
+    if p.role in ("duty", "gu"):  # 신고 알림도 맡은 상권 것만(다른 상권 신고의 id·접수번호가 새지 않게)
+        tsql += " and (r.id is null or r.area_id = any(%s::text[]))"
+        tp = [*tp, list(p.area_ids or [])]
     base = (
         " from app.notifications n left join app.reports r on r.id = n.report_id left join app.zones z on z.id = r.zone_id"
         f" where n.voided_at is null and {tsql} and n.created_at > now() - interval '3 days'"
