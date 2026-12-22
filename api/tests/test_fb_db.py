@@ -1,6 +1,6 @@
-"""Fable 재검토(R1·R3) api 갈래, 마이그레이션 0108·0109: R1R-04/R3R-04(체험 삭제 실패 표시) · R1R-10(updated_at 보존) · 0108 lock_timeout.
+"""12/21 재검토(R1·R3) api 갈래, 마이그레이션 0108·0109: R1R-04/R3R-04(체험 삭제 실패 표시) · R1R-10(updated_at 보존) · 0108 lock_timeout.
 DB 시험은 한 트랜잭션 안에서 하고 롤백한다(lock_timeout 시험만 실제 두 연결). 로컬 DB 필요(scripts/test_db_local.sh).
-R1R-12(시험 보강)는 test_ops_fable.py·test_fa_staff.py·test_purge_seam.py 에 있다."""
+R1R-12(시험 보강)는 test_fa_ops.py·test_fa_staff.py·test_purge_seam.py 에 있다."""
 from __future__ import annotations
 
 import time

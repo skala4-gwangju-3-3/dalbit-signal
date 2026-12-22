@@ -1,4 +1,4 @@
--- 0109_idem_hash_purge — 재전송 판별용 본문 해시(idem_body_hash)와 Idempotency-Key 를 24시간 뒤 지운다 (Fable D-04, 2026-12-21)
+-- 0109_idem_hash_purge — 재전송 판별용 본문 해시(idem_body_hash)와 Idempotency-Key 를 24시간 뒤 지운다 (정밀 분석 D-04, 2026-12-21)
 -- 원칙: 표·열 변화 없음. 함수 하나를 or replace 로 바꾸고 기존 행의 값을 한 번 비운다. 멱등. 되돌리기: supabase/rollback/0109_idem_hash_purge_down.sql
 --   * 지금까지: idem_body_hash 가 '가리기 전 원문'의 소금 없는 SHA-256 이고 영구히 남았다 → DB 를 읽는 사람이 QR 토큰·언어를 알면
 --     전화번호 숫자를 대입해 가려진 번호를 되찾을 수 있다('원문 미저장' 안내와 어긋남).

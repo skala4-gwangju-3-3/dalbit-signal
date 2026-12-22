@@ -1,4 +1,4 @@
-"""12/20 3차 보완(Fable A-09~A-15) staff 갈래. DB 없이 도는 단위 시험. DB 시험은 test_fa_staff_db.py."""
+"""12/20 3차 보완(A-09~A-15) staff 갈래. DB 없이 도는 단위 시험. DB 시험은 test_fa_staff_db.py."""
 from __future__ import annotations
 
 import asyncio

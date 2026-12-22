@@ -41,7 +41,7 @@
 
 ## 평가
 
-[`qa/ai/RESULT_eval.md`](../qa/ai/RESULT_eval.md)는 12/16 기준입니다. 평가 문장 110건(정상 70, 외국어 6, 공격 34)과 정답 라벨은 모두 AI가 만든 가상 값이며([`qa/ai/dataset_v1.py`](../qa/ai/dataset_v1.py)) 실제 민원으로 잰 값이 아닙니다.
+[`qa/ai/RESULT_eval.md`](../qa/ai/RESULT_eval.md)는 12/16 기준입니다. 평가 문장 110건(정상 70, 외국어 6, 공격 34)과 정답 라벨은 모두 가상 데이터이고([`qa/ai/dataset_v1.py`](../qa/ai/dataset_v1.py)) 사람이 따로 검수한 정답이 아닙니다. 실제 민원으로 잰 값이 아닙니다.
 
 | 항목 | 값 |
 |---|---|

@@ -390,7 +390,7 @@ def write_reports(res: dict[str, Any], out_dir: Path) -> None:
     cal = res["calibration"]
     c = ["# 확신도 문턱 보정표 (calibrated=false 유지)", "",
          f"- 근거: v1 정상 70 + 외국어 6 = {cal['category']['n']}건, Jev {res['jev_model']}, 실행 {res['mode']} {res['finished_at']}.",
-         "- **표본이 200건 안쪽이고 정답 라벨을 한 주체(AI)가 혼자 정했으므로 구간별 정답률의 신뢰구간이 매우 넓다.** 구간마다 건수가 한두 건이다.",
+         "- **표본이 200건 안쪽이고 정답도 사람이 따로 검수하지 않은 가상 데이터이므로 구간별 정답률의 신뢰구간이 매우 넓다.** 구간마다 건수가 한두 건이다.",
          "  아래 값으로 `settings.ai_review`를 바꾸지 않는다. 0.8·0.7은 잠정값 그대로이고 `calibrated=false`다.",
          "  보정은 평가 세트 v2(팀원 30건 + 거친 글 30건 추가) 이후에 한다.", ""]
     for name, label in (("category", "유형 확률(cat_p)"), ("urgency", "긴급도 확률(urg_p)")):

@@ -1,4 +1,4 @@
--- 0108_ops_cron_health — 예약 호출·헬스·푸시·정리 보완 (Fable 분석 갈래 ops: A-01·A-04·A-07·A-08·D-01·D-02·D-03·D-05·D-06·D-11)
+-- 0108_ops_cron_health — 예약 호출·헬스·푸시·정리 보완 (12/20 정밀 분석 ops 갈래: A-01·A-04·A-07·A-08·D-01·D-02·D-03·D-05·D-06·D-11)
 -- 원칙: 함수 or replace + 인덱스 + 예약 1건 추가. 표·열 변화 없음. 멱등(두 번 적용해도 같은 결과). 되돌리기: supabase/rollback/0108_ops_cron_health_down.sql
 --   * call_internal : Vault 비밀 'dalbit_vercel_bypass' 가 있을 때만 x-vercel-protection-bypass 헤더를 더한다. 없거나 Vault 조회가 실패하면 0005 와 똑같이 동작한다.
 --                     비밀값은 이 파일에 없다. 켜는 방법(사용자가 정한다): select vault.create_secret('<우회 비밀>', 'dalbit_vercel_bypass');

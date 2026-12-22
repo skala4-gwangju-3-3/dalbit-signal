@@ -1,4 +1,4 @@
-"""Fable A 분석(ai 갈래) 시험: A-02(a) 일시 실패 재시도 · A-03 늦은 AI 부분 저장 · A-05 가림 중 요약·초안 · A-06 숫자 반복 · A-19 Jev 검증 실패 비용.
+"""12/20 정밀 분석(ai 갈래) 시험: A-02(a) 일시 실패 재시도 · A-03 늦은 AI 부분 저장 · A-05 가림 중 요약·초안 · A-06 숫자 반복 · A-19 Jev 검증 실패 비용.
 
 AI는 mock·가짜 함수만 쓴다(live 호출 없음). DB 시험은 is_test 신고만 만들고 끝에 보관 처리한다.
 """
@@ -213,7 +213,7 @@ async def test_non_transient_fallback_is_not_retried(make_report, monkeypatch):
     assert not await _pending(rid)
 
 
-# ---------------------------------------------------------------- R1R-01 · R1R-02 · R1R-07 (Fable 재검토)
+# ---------------------------------------------------------------- R1R-01 · R1R-02 · R1R-07 (12/21 재검토)
 @pytest.mark.asyncio
 async def test_late_ai_abuse_verdict_hides_from_merchant(make_report, monkeypatch):
     """R1R-01: 열람이 AI보다 먼저 끝나도 욕설 판정이면 is_flagged 가 서서 가게·둘러보기에 안 나간다."""

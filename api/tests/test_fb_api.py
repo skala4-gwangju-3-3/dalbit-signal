@@ -1,4 +1,4 @@
-"""Fable 재검토(R1) api 갈래, 코드·계약: R1R-05(팀 쿠키 길이) · R1R-09(푸시 계약·접수 설명) · R1R-11(재전송 한도).
+"""12/21 재검토(R1) api 갈래, 코드·계약: R1R-05(팀 쿠키 길이) · R1R-09(푸시 계약·접수 설명) · R1R-11(재전송 한도).
 R1R-08(로그인 환불)은 test_fa_core.py, R1R-06(/ops/status)은 test_flow.py 에 있다. 로컬 DB 가 필요한 시험은 needs_db."""
 from __future__ import annotations
 

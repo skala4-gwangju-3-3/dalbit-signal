@@ -1,4 +1,4 @@
-"""12/20 3차 보완(Fable A-09~A-14) staff 갈래 로컬 DB 시험."""
+"""12/20 3차 보완(A-09~A-14) staff 갈래 로컬 DB 시험."""
 from __future__ import annotations
 
 import threading
