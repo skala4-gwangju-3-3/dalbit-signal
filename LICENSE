@@ -1,0 +1,25 @@
+Copyright (c) 2026 팀 불좀켜줄래 (신주용, 이정인, 채수아, 박상명, 김규진). All rights reserved.
+
+이 저장소의 소스 코드, 문서, 이미지, 영상과 그 밖의 모든 자료(제3자의 것은 제외)에 대한 권리는 팀 불좀켜줄래에 있고, 팀 구성원만 쓸 수 있습니다.
+
+- 팀 구성원이 아닌 사람은 아래 예외를 빼고는 팀 불좀켜줄래의 사전 서면 허락 없이 이 저장소의 전부 또는 일부를 복제, 수정, 배포, 판매하거나, 다른 사람에게 이용을 허락하거나, 그 밖의 방법으로 쓸 수 없습니다.
+- 예외 1: 이 저장소는 공개되어 있으므로 누구나 GitHub 이용약관이 허용하는 만큼 GitHub에서 보고 포크할 수 있습니다. 이 예외는 포크한 뒤 고치거나 다른 곳에 쓰는 것까지 허락하지는 않습니다.
+- 예외 2: 2026 서울 야간경제 활성화 해커톤 규칙에 따라 서울특별시와 서울경제진흥원은 대회에 낸 응모작을 서울시 야간경제 정책 홍보, 시정 서비스 시범 적용(PoC), 성과 공유 목적에 한해 비독점적으로 활용할 수 있습니다. 이 라이선스는 대회 규칙이 정한 두 기관의 권리를 바꾸지 않습니다.
+- 어떠한 보증도 없이 "있는 그대로" 제공합니다. 사용으로 생긴 손해에 대해 팀 불좀켜줄래는 책임지지 않습니다.
+- 이 저장소에 들어 있거나 이 저장소가 쓰는 제3자 구성 요소와 자료(공공데이터 포함)는 각 권리자의 것이며, 위의 제한 대신 각자의 라이선스와 이용 조건을 따릅니다. 목록은 NOTICE에 있습니다.
+
+허락이 필요하면 GitHub 이슈로 연락해 주세요.
+
+---
+
+Copyright (c) 2026 Team 불좀켜줄래 (신주용, 이정인, 채수아, 박상명, 김규진). All rights reserved.
+
+Except for third-party material, all rights to the source code, documentation, images, videos and all other material in this repository are reserved by Team 불좀켜줄래. Only team members may use them.
+
+- Except as stated below, no one other than the team members may copy, modify, distribute, sublicense, sell, or otherwise use any part of this repository without prior written permission from Team 불좀켜줄래.
+- Exception 1: because this repository is public, anyone may view it and fork it on GitHub to the extent permitted by the GitHub Terms of Service. This does not permit modifying a fork or using it elsewhere.
+- Exception 2: under the rules of the 2026 Seoul night economy hackathon (2026 서울 야간경제 활성화 해커톤), the Seoul Metropolitan Government and the Seoul Business Agency (SBA) may use the work submitted to the hackathon on a non-exclusive basis, solely to promote Seoul's night economy policy, to pilot city services (PoC) and to share results. This license does not change the rights those rules give to the two organizations.
+- This project is provided "AS IS", without warranty of any kind. Team 불좀켜줄래 is not liable for any damages arising from its use.
+- Third-party components and materials included in or used by this repository, including public data, belong to their respective owners and are governed by their own licenses and terms, not by the restrictions above. They are listed in NOTICE.
+
+To ask for permission, please open a GitHub issue.
