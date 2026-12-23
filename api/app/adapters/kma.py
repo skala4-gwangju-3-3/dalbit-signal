@@ -14,7 +14,7 @@ from urllib.parse import unquote
 import httpx
 
 KST = timezone(timedelta(hours=9))
-URL = "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
+URL = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
 TIMEOUT_S = 10.0
 BASE_HOURS = (2, 5, 8, 11, 14, 17, 20, 23)  # 발표 시각(하루 8회)
 
