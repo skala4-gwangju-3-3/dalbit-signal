@@ -100,6 +100,10 @@ def test_url_is_encoded_and_key_never_in_errors(monkeypatch):
     assert out and "SUPERSECRETKEY" not in out and "http_ConnectError" in out
 
 
+def test_kma_url_uses_https():
+    assert kma.URL.startswith("https://apis.data.go.kr/")
+
+
 def test_kma_grid_seoul_city_hall_is_60_127():
     assert kma.latlon_to_grid(37.5663, 126.9779) == (60, 127)
 
